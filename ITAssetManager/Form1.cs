@@ -605,5 +605,20 @@ namespace ITAssetManager
             FormQrCode qrForm = new FormQrCode(swNo);
             qrForm.ShowDialog();
         }
+
+        private void btnKnowledgeBase_Click_1(object sender, EventArgs e)
+        {
+            FormKnowledgeBase kbForm = new FormKnowledgeBase();
+            kbForm.ShowDialog();
+        }
+
+        private void 登记设备报修ToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (dataGridView1.CurrentRow == null) return;
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+
+            FormWorkOrder orderForm = new FormWorkOrder(swNo);
+            orderForm.ShowDialog();
+        }
     }
 }

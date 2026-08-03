@@ -36,6 +36,7 @@
             编辑此设备ToolStripMenuItem = new ToolStripMenuItem();
             toolStripMenuItem1 = new ToolStripMenuItem();
             办理设备转移ToolStripMenuItem = new ToolStripMenuItem();
+            打印导出资产标签ToolStripMenuItem = new ToolStripMenuItem();
             cmsAsset = new ContextMenuStrip(components);
             查看变更履历ToolStripMenuItem = new ToolStripMenuItem();
             textBox1 = new TextBox();
@@ -55,7 +56,8 @@
             btnResetFilter = new Button();
             btnChangePwd = new Button();
             btnUserMgmt = new Button();
-            打印导出资产标签ToolStripMenuItem = new ToolStripMenuItem();
+            btnKnowledgeBase = new Button();
+            登记设备报修ToolStripMenuItem = new ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             contextMenuStrip1.SuspendLayout();
             cmsAsset.SuspendLayout();
@@ -88,9 +90,9 @@
             // 
             // contextMenuStrip1
             // 
-            contextMenuStrip1.Items.AddRange(new ToolStripItem[] { 一键报废ToolStripMenuItem, 编辑此设备ToolStripMenuItem, toolStripMenuItem1, 办理设备转移ToolStripMenuItem, 打印导出资产标签ToolStripMenuItem });
+            contextMenuStrip1.Items.AddRange(new ToolStripItem[] { 一键报废ToolStripMenuItem, 编辑此设备ToolStripMenuItem, toolStripMenuItem1, 办理设备转移ToolStripMenuItem, 打印导出资产标签ToolStripMenuItem, 登记设备报修ToolStripMenuItem });
             contextMenuStrip1.Name = "contextMenuStrip1";
-            contextMenuStrip1.Size = new Size(181, 136);
+            contextMenuStrip1.Size = new Size(181, 158);
             contextMenuStrip1.Text = "一键报废  ";
             contextMenuStrip1.Opening += contextMenuStrip1_Opening;
             // 
@@ -121,6 +123,13 @@
             办理设备转移ToolStripMenuItem.Size = new Size(180, 22);
             办理设备转移ToolStripMenuItem.Text = "办理设备转移";
             办理设备转移ToolStripMenuItem.Click += 办理设备转移ToolStripMenuItem_Click;
+            // 
+            // 打印导出资产标签ToolStripMenuItem
+            // 
+            打印导出资产标签ToolStripMenuItem.Name = "打印导出资产标签ToolStripMenuItem";
+            打印导出资产标签ToolStripMenuItem.Size = new Size(180, 22);
+            打印导出资产标签ToolStripMenuItem.Text = "打印/导出资产标签";
+            打印导出资产标签ToolStripMenuItem.Click += 打印导出资产标签ToolStripMenuItem_Click;
             // 
             // cmsAsset
             // 
@@ -157,7 +166,7 @@
             // button3
             // 
             button3.Anchor = AnchorStyles.Bottom;
-            button3.Location = new Point(474, 415);
+            button3.Location = new Point(538, 413);
             button3.Name = "button3";
             button3.Size = new Size(75, 23);
             button3.TabIndex = 5;
@@ -316,18 +325,29 @@
             btnUserMgmt.UseVisualStyleBackColor = true;
             btnUserMgmt.Click += btnUserMgmt_Click;
             // 
-            // 打印导出资产标签ToolStripMenuItem
+            // btnKnowledgeBase
             // 
-            打印导出资产标签ToolStripMenuItem.Name = "打印导出资产标签ToolStripMenuItem";
-            打印导出资产标签ToolStripMenuItem.Size = new Size(180, 22);
-            打印导出资产标签ToolStripMenuItem.Text = "打印/导出资产标签";
-            打印导出资产标签ToolStripMenuItem.Click += 打印导出资产标签ToolStripMenuItem_Click;
+            btnKnowledgeBase.Location = new Point(457, 413);
+            btnKnowledgeBase.Name = "btnKnowledgeBase";
+            btnKnowledgeBase.Size = new Size(75, 23);
+            btnKnowledgeBase.TabIndex = 20;
+            btnKnowledgeBase.Text = "故障知识库";
+            btnKnowledgeBase.UseVisualStyleBackColor = true;
+            btnKnowledgeBase.Click += btnKnowledgeBase_Click_1;
+            // 
+            // 登记设备报修ToolStripMenuItem
+            // 
+            登记设备报修ToolStripMenuItem.Name = "登记设备报修ToolStripMenuItem";
+            登记设备报修ToolStripMenuItem.Size = new Size(180, 22);
+            登记设备报修ToolStripMenuItem.Text = "登记设备报修";
+            登记设备报修ToolStripMenuItem.Click += 登记设备报修ToolStripMenuItem_Click;
             // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(btnKnowledgeBase);
             Controls.Add(btnUserMgmt);
             Controls.Add(btnChangePwd);
             Controls.Add(btnResetFilter);
@@ -386,5 +406,7 @@
         private Button btnChangePwd;
         private Button btnUserMgmt;
         private ToolStripMenuItem 打印导出资产标签ToolStripMenuItem;
+        private Button btnKnowledgeBase;
+        private ToolStripMenuItem 登记设备报修ToolStripMenuItem;
     }
 }
