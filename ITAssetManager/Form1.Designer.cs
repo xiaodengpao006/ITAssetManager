@@ -37,6 +37,7 @@
             toolStripMenuItem1 = new ToolStripMenuItem();
             办理设备转移ToolStripMenuItem = new ToolStripMenuItem();
             打印导出资产标签ToolStripMenuItem = new ToolStripMenuItem();
+            登记设备报修ToolStripMenuItem = new ToolStripMenuItem();
             cmsAsset = new ContextMenuStrip(components);
             查看变更履历ToolStripMenuItem = new ToolStripMenuItem();
             textBox1 = new TextBox();
@@ -57,7 +58,6 @@
             btnChangePwd = new Button();
             btnUserMgmt = new Button();
             btnKnowledgeBase = new Button();
-            登记设备报修ToolStripMenuItem = new ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             contextMenuStrip1.SuspendLayout();
             cmsAsset.SuspendLayout();
@@ -66,7 +66,7 @@
             // button1
             // 
             button1.Anchor = AnchorStyles.Bottom;
-            button1.Location = new Point(156, 413);
+            button1.Location = new Point(317, 413);
             button1.Name = "button1";
             button1.Size = new Size(75, 23);
             button1.TabIndex = 0;
@@ -92,44 +92,51 @@
             // 
             contextMenuStrip1.Items.AddRange(new ToolStripItem[] { 一键报废ToolStripMenuItem, 编辑此设备ToolStripMenuItem, toolStripMenuItem1, 办理设备转移ToolStripMenuItem, 打印导出资产标签ToolStripMenuItem, 登记设备报修ToolStripMenuItem });
             contextMenuStrip1.Name = "contextMenuStrip1";
-            contextMenuStrip1.Size = new Size(181, 158);
+            contextMenuStrip1.Size = new Size(178, 136);
             contextMenuStrip1.Text = "一键报废  ";
             contextMenuStrip1.Opening += contextMenuStrip1_Opening;
             // 
             // 一键报废ToolStripMenuItem
             // 
             一键报废ToolStripMenuItem.Name = "一键报废ToolStripMenuItem";
-            一键报废ToolStripMenuItem.Size = new Size(180, 22);
+            一键报废ToolStripMenuItem.Size = new Size(177, 22);
             一键报废ToolStripMenuItem.Text = "一键报废";
             一键报废ToolStripMenuItem.Click += 一键报废ToolStripMenuItem_Click;
             // 
             // 编辑此设备ToolStripMenuItem
             // 
             编辑此设备ToolStripMenuItem.Name = "编辑此设备ToolStripMenuItem";
-            编辑此设备ToolStripMenuItem.Size = new Size(180, 22);
+            编辑此设备ToolStripMenuItem.Size = new Size(177, 22);
             编辑此设备ToolStripMenuItem.Text = "编辑此设备";
             编辑此设备ToolStripMenuItem.Click += 编辑此设备ToolStripMenuItem_Click;
             // 
             // toolStripMenuItem1
             // 
             toolStripMenuItem1.Name = "toolStripMenuItem1";
-            toolStripMenuItem1.Size = new Size(180, 22);
+            toolStripMenuItem1.Size = new Size(177, 22);
             toolStripMenuItem1.Text = "查看变更履历";
             toolStripMenuItem1.Click += 查看变更履历ToolStripMenuItem_Click;
             // 
             // 办理设备转移ToolStripMenuItem
             // 
             办理设备转移ToolStripMenuItem.Name = "办理设备转移ToolStripMenuItem";
-            办理设备转移ToolStripMenuItem.Size = new Size(180, 22);
+            办理设备转移ToolStripMenuItem.Size = new Size(177, 22);
             办理设备转移ToolStripMenuItem.Text = "办理设备转移";
             办理设备转移ToolStripMenuItem.Click += 办理设备转移ToolStripMenuItem_Click;
             // 
             // 打印导出资产标签ToolStripMenuItem
             // 
             打印导出资产标签ToolStripMenuItem.Name = "打印导出资产标签ToolStripMenuItem";
-            打印导出资产标签ToolStripMenuItem.Size = new Size(180, 22);
+            打印导出资产标签ToolStripMenuItem.Size = new Size(177, 22);
             打印导出资产标签ToolStripMenuItem.Text = "打印/导出资产标签";
             打印导出资产标签ToolStripMenuItem.Click += 打印导出资产标签ToolStripMenuItem_Click;
+            // 
+            // 登记设备报修ToolStripMenuItem
+            // 
+            登记设备报修ToolStripMenuItem.Name = "登记设备报修ToolStripMenuItem";
+            登记设备报修ToolStripMenuItem.Size = new Size(177, 22);
+            登记设备报修ToolStripMenuItem.Text = "登记设备报修";
+            登记设备报修ToolStripMenuItem.Click += 登记设备报修ToolStripMenuItem_Click;
             // 
             // cmsAsset
             // 
@@ -189,7 +196,7 @@
             // 
             chkShowRetired.Anchor = AnchorStyles.Bottom;
             chkShowRetired.AutoSize = true;
-            chkShowRetired.Location = new Point(237, 415);
+            chkShowRetired.Location = new Point(398, 415);
             chkShowRetired.Name = "chkShowRetired";
             chkShowRetired.Size = new Size(111, 21);
             chkShowRetired.TabIndex = 7;
@@ -327,20 +334,14 @@
             // 
             // btnKnowledgeBase
             // 
-            btnKnowledgeBase.Location = new Point(457, 413);
+            btnKnowledgeBase.Anchor = AnchorStyles.Bottom;
+            btnKnowledgeBase.Location = new Point(12, 413);
             btnKnowledgeBase.Name = "btnKnowledgeBase";
-            btnKnowledgeBase.Size = new Size(75, 23);
+            btnKnowledgeBase.Size = new Size(90, 23);
             btnKnowledgeBase.TabIndex = 20;
             btnKnowledgeBase.Text = "故障知识库";
             btnKnowledgeBase.UseVisualStyleBackColor = true;
             btnKnowledgeBase.Click += btnKnowledgeBase_Click_1;
-            // 
-            // 登记设备报修ToolStripMenuItem
-            // 
-            登记设备报修ToolStripMenuItem.Name = "登记设备报修ToolStripMenuItem";
-            登记设备报修ToolStripMenuItem.Size = new Size(180, 22);
-            登记设备报修ToolStripMenuItem.Text = "登记设备报修";
-            登记设备报修ToolStripMenuItem.Click += 登记设备报修ToolStripMenuItem_Click;
             // 
             // Form1
             // 
