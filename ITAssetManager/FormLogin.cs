@@ -1,10 +1,7 @@
 ﻿using Microsoft.Data.SqlClient;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Data;
-using System.Drawing;
-using System.Text;
+using System.Threading.Tasks; // 引入异步命名空间
 using System.Windows.Forms;
 
 namespace ITAssetManager
@@ -18,8 +15,8 @@ namespace ITAssetManager
             this.Text = "BGX IT 资产管理系统 - 系统登录";
         }
 
-        // 登录按钮点击事件
-        private void btnLogin_Click(object sender, EventArgs e)
+        // 🌟 异步登录按钮点击事件（严格匹配 txtUsername、txtPassword、Real_Name）
+        private async void btnLogin_Click(object sender, EventArgs e)
         {
             string username = txtUsername.Text.Trim();
             string password = txtPassword.Text.Trim();
@@ -30,28 +27,35 @@ namespace ITAssetManager
                 return;
             }
 
-            // 🌟 借助 SqlHelper 安全查询账号密码
-            string sql = "SELECT * FROM Users WHERE Username = @user AND Password = @pwd";
-            SqlParameter[] parameters = new SqlParameter[]
-            {
-                new SqlParameter("@user", username),
-                new SqlParameter("@pwd", password)
-            };
+            // 1. 改变按钮状态给用户实时反馈，防止重复点击
+            btnLogin.Enabled = false;
+            btnLogin.Text = "登录中...";
 
             try
             {
-                DataTable dt = SqlHelper.ExecuteTable(sql, parameters);
+                // 2. 使用 Task.Run 异步连接数据库，UI 线程绝不卡顿
+                DataTable dt = await Task.Run(() =>
+                {
+                    string sql = "SELECT * FROM Users WHERE Username = @user AND Password = @pwd";
+                    SqlParameter[] parameters = new SqlParameter[]
+                    {
+                        new SqlParameter("@user", username),
+                        new SqlParameter("@pwd", password)
+                    };
 
-                if (dt.Rows.Count > 0)
+                    return SqlHelper.ExecuteTable(sql, parameters);
+                });
+
+                if (dt != null && dt.Rows.Count > 0)
                 {
                     DataRow row = dt.Rows[0];
 
-                    // 🌟 核心：登录成功，将用户信息存入 CurrentUser 记忆库
+                    // 核心：登录成功，将用户信息存入 CurrentUser 记忆库
                     CurrentUser.Username = row["Username"].ToString();
-                    CurrentUser.RealName = row["Real_Name"].ToString();
-                    CurrentUser.Role = row["Role"].ToString();
+                    CurrentUser.RealName = row["Real_Name"]?.ToString() ?? username; // 精准匹配 Real_Name
+                    CurrentUser.Role = row["Role"]?.ToString() ?? "User";
 
-                    MessageBox.Show($"登录成功！");
+                    MessageBox.Show("登录成功！");
 
                     this.DialogResult = DialogResult.OK; // 标记登录成功
                     this.Close(); // 关闭登录界面
@@ -64,6 +68,12 @@ namespace ITAssetManager
             catch (Exception ex)
             {
                 MessageBox.Show("登录过程发生错误：" + ex.Message, "系统错误");
+            }
+            finally
+            {
+                // 恢复按钮状态
+                btnLogin.Enabled = true;
+                btnLogin.Text = "登 录";
             }
         }
 

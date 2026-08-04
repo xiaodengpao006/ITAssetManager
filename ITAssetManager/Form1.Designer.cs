@@ -86,7 +86,6 @@
             dataGridView1.TabIndex = 1;
             dataGridView1.CellContentClick += dataGridView1_CellContentClick;
             dataGridView1.CellDoubleClick += dataGridView1_CellDoubleClick;
-            dataGridView1.CellFormatting += dataGridView1_CellFormatting;
             dataGridView1.CellMouseDown += dataGridView1_CellMouseDown;
             // 
             // contextMenuStrip1
