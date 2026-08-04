@@ -88,7 +88,6 @@
             label2.Size = new Size(35, 17);
             label2.TabIndex = 5;
             label2.Text = "密码:";
-            label2.Click += label2_Click;
             // 
             // FormLogin
             // 
@@ -107,7 +106,6 @@
             FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormLogin";
             Text = "FormLogin";
-            Load += FormLogin_Load;
             ResumeLayout(false);
             PerformLayout();
         }

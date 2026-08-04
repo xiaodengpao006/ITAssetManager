@@ -231,21 +231,20 @@ namespace ITAssetManager
             }
         }
 
-        // 🌟 2. 右键菜单【一键修正责任人/部门】
+        // 🌟 修复：将 Cells["责任人"] 改为 SQL 中定义的别名 Cells["姓名"]
         private void 一键修正责任人部门ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dgvInventory.CurrentRow == null) return;
 
             string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value.ToString();
-            string oldOwner = dgvInventory.CurrentRow.Cells["责任人"].Value?.ToString() ?? "";
+            // 🌟 此处修改为 "姓名"
+            string oldOwner = dgvInventory.CurrentRow.Cells["姓名"].Value?.ToString() ?? "";
 
-            // 弹出快捷输入框
             string newOwner = Microsoft.VisualBasic.Interaction.InputBox($"正在为设备【{swNo}】修正责任人：", "修正资产归属", oldOwner);
             if (string.IsNullOrEmpty(newOwner.Trim()) || newOwner == oldOwner) return;
 
             string newDept = Microsoft.VisualBasic.Interaction.InputBox($"请输入【{newOwner}】所在的新部门：", "修正使用部门", "ICT");
 
-            // 更新主资产表 Assets_Master
             string updateSql = "UPDATE Assets_Master SET Owner_Chinese_Name = @owner, Department = @dept WHERE SW_No = @swNo";
             SqlParameter[] parameters = new SqlParameter[]
             {
@@ -256,11 +255,10 @@ namespace ITAssetManager
 
             SqlHelper.ExecuteNonQuery(updateSql, parameters);
 
-            // 记录一条历史日志
             SqlHelper.WriteLog(swNo, "盘点修正", $"盘点过程中修正责任人为:[{newOwner}]，部门:[{newDept}]", CurrentUser.RealName ?? "IT运维");
 
             MessageBox.Show("资产责任人与部门已修正！", "提示");
-            LoadInventoryData(); // 刷新盘点界面
+            LoadInventoryData();
         }
 
         // 🌟 3. 右键菜单【标记为疑丢失/异常】

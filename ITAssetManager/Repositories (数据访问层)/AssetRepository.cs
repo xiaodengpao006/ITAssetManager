@@ -10,28 +10,30 @@ namespace ITAssetManager
     /// </summary>
     public class AssetRepository
     {
-        // 1. 获取主界面过滤后的资产台账数据
+        /// <summary>
+        /// 1. 获取主界面过滤后的资产台账数据（支持厂区、部门、类型、状态筛选及多字段万能模糊搜索）
+        /// </summary>
         public DataTable GetFilteredAssets(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey)
         {
             string sql = @"
             SELECT 
-            SW_No AS '资产编号', 
-            Owner_Chinese_Name AS '姓名', 
-            Department AS '使用部门', 
-            Host_Name AS '主机名', 
-            STATUS AS '状态', 
-            Device_Type AS '设备类型', 
-            Site AS '厂区', 
-            Brand AS '品牌', 
-            Model AS '型号',
-            [Host_SN] AS '序列号', 
-            Processor AS '处理器', 
-            RAM AS '内存', 
-            Hard_disk AS '硬盘', 
-            OS AS '操作系统', 
-            Antivirus AS '防毒软件', 
-            Buy_Date AS '购买日期', 
-            UpdatedAt AS '最后修改时间'
+                SW_No AS '资产编号', 
+                Owner_Chinese_Name AS '姓名', 
+                Department AS '使用部门', 
+                Host_Name AS '主机名', 
+                STATUS AS '状态', 
+                Device_Type AS '设备类型', 
+                Site AS '厂区', 
+                Brand AS '品牌', 
+                Model AS '型号',
+                [Host_SN] AS '序列号', 
+                Processor AS '处理器', 
+                RAM AS '内存', 
+                Hard_disk AS '硬盘', 
+                OS AS '操作系统', 
+                Antivirus AS '防毒软件', 
+                Buy_Date AS '购买日期', 
+                UpdatedAt AS '最后修改时间'
             FROM Assets_Master 
             WHERE 1=1";
 
@@ -69,19 +71,36 @@ namespace ITAssetManager
                 sql += " AND STATUS != 'Retired' AND STATUS != '报废'";
             }
 
-            // 姓名关键字查询
-            if (!string.IsNullOrEmpty(searchKey) && searchKey != "输入姓名")
+            // 🌟 核心优化：全局多字段万能模糊搜索（自动处理首尾空格与默认占位词）
+            if (!string.IsNullOrWhiteSpace(searchKey) && searchKey != "输入姓名" && searchKey != "搜索")
             {
-                sql += " AND Owner_Chinese_Name LIKE @name";
-                paramList.Add(new SqlParameter("@name", "%" + searchKey + "%"));
+                string cleanKey = searchKey.Trim();
+                sql += @" AND (
+                    Owner_Chinese_Name LIKE @search 
+                    OR SW_No LIKE @search 
+                    OR Host_Name LIKE @search 
+                    OR Host_SN LIKE @search 
+                    OR Brand LIKE @search 
+                    OR Model LIKE @search
+                )";
+                paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
             }
 
             return SqlHelper.ExecuteTable(sql, paramList.ToArray());
         }
 
-        // 2. 按姓名精确/模糊搜索 (用于 Button2)
+        /// <summary>
+        /// 2. 快捷模糊检索（用于点击按钮单独搜索，支持姓名、编号、主机名、SN码）
+        /// </summary>
         public DataTable GetAssetsByName(string searchKeyword)
         {
+            if (string.IsNullOrWhiteSpace(searchKeyword))
+            {
+                return new DataTable();
+            }
+
+            string cleanKey = searchKeyword.Trim();
+
             string sql = @"
             SELECT 
                 SW_No AS '资产编号', 
@@ -97,12 +116,18 @@ namespace ITAssetManager
                 Owner_Chinese_Name AS '姓名', 
                 STATUS AS '状态' 
             FROM Assets_Master 
-            WHERE Owner_Chinese_Name LIKE @name";
+            WHERE 
+                Owner_Chinese_Name LIKE @search
+                OR SW_No LIKE @search
+                OR Host_Name LIKE @search
+                OR Host_SN LIKE @search";
 
-            return SqlHelper.ExecuteTable(sql, new SqlParameter("@name", "%" + searchKeyword + "%"));
+            return SqlHelper.ExecuteTable(sql, new SqlParameter("@search", "%" + cleanKey + "%"));
         }
 
-        // 3. 获取顶部的 KPI 统计卡片数据
+        /// <summary>
+        /// 3. 获取顶部的 KPI 统计卡片数据
+        /// </summary>
         public DataTable GetKpiStatistics()
         {
             string sql = @"

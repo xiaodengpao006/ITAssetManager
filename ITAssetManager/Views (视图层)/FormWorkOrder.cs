@@ -1,5 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
 using System;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ITAssetManager
@@ -8,7 +9,6 @@ namespace ITAssetManager
     {
         private string defaultSwNo;
 
-        // 构造函数：支持从主界面右键带入资产编号
         public FormWorkOrder(string swNo = "")
         {
             InitializeComponent();
@@ -24,7 +24,6 @@ namespace ITAssetManager
                 txtSWNo.Text = defaultSwNo;
             }
 
-            // 初始化故障分类
             if (cmbCategory.Items.Count == 0)
             {
                 cmbCategory.Items.AddRange(new string[] { "软件报错", "硬件故障", "网络连接", "系统蓝屏", "打印机/外设", "账号权限", "其他" });
@@ -32,7 +31,7 @@ namespace ITAssetManager
             }
         }
 
-        private void btnSave_Click(object sender, EventArgs e)
+        private async void btnSave_Click(object sender, EventArgs e)
         {
             string requester = txtRequester.Text.Trim();
             string symptom = txtSymptom.Text.Trim();
@@ -42,6 +41,8 @@ namespace ITAssetManager
                 MessageBox.Show("【报修人】和【故障现象】为必填项！", "提示");
                 return;
             }
+
+            btnSave.Enabled = false;
 
             string sql = @"
                 INSERT INTO IT_Troubleshooting_Logs 
@@ -63,13 +64,15 @@ namespace ITAssetManager
 
             try
             {
-                int rows = SqlHelper.ExecuteNonQuery(sql, parameters);
+                int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
                 if (rows > 0)
                 {
-                    // 如果关联了资产编号，顺便写入主资产履历 Asset_Logs
                     if (!string.IsNullOrEmpty(txtSWNo.Text.Trim()))
                     {
-                        SqlHelper.WriteLog(txtSWNo.Text.Trim(), "设备维修", $"报修人:[{requester}]，现象:[{symptom}]，解决状态:[{(chkIsResolved.Checked ? "已解决" : "待跟进")}]", CurrentUser.RealName ?? "IT运维");
+                        string sw = txtSWNo.Text.Trim();
+                        string logText = $"报修人:[{requester}]，现象:[{symptom}]，解决状态:[{(chkIsResolved.Checked ? "已解决" : "待跟进")}]";
+                        string operatorName = CurrentUser.RealName ?? "IT运维";
+                        await Task.Run(() => SqlHelper.WriteLog(sw, "设备维修", logText, operatorName));
                     }
 
                     MessageBox.Show("维修工单录入成功！知识库已更新。", "成功");
@@ -80,6 +83,10 @@ namespace ITAssetManager
             catch (Exception ex)
             {
                 MessageBox.Show("工单保存失败：" + ex.Message, "错误");
+            }
+            finally
+            {
+                btnSave.Enabled = true;
             }
         }
     }

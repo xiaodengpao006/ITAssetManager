@@ -38,8 +38,8 @@
             // 
             // btnSelectFile
             // 
-            btnSelectFile.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnSelectFile.Location = new Point(317, 516);
+            btnSelectFile.Anchor = AnchorStyles.None;
+            btnSelectFile.Location = new Point(135, 384);
             btnSelectFile.Name = "btnSelectFile";
             btnSelectFile.Size = new Size(75, 23);
             btnSelectFile.TabIndex = 1;
@@ -49,8 +49,8 @@
             // 
             // btnDownloadTemplate
             // 
-            btnDownloadTemplate.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnDownloadTemplate.Location = new Point(530, 516);
+            btnDownloadTemplate.Anchor = AnchorStyles.None;
+            btnDownloadTemplate.Location = new Point(348, 384);
             btnDownloadTemplate.Name = "btnDownloadTemplate";
             btnDownloadTemplate.Size = new Size(75, 23);
             btnDownloadTemplate.TabIndex = 2;
@@ -60,9 +60,9 @@
             // 
             // btnImport
             // 
-            btnImport.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnImport.Anchor = AnchorStyles.None;
             btnImport.Enabled = false;
-            btnImport.Location = new Point(744, 516);
+            btnImport.Location = new Point(562, 384);
             btnImport.Name = "btnImport";
             btnImport.Size = new Size(75, 23);
             btnImport.TabIndex = 3;
@@ -72,9 +72,9 @@
             // 
             // lblFilePath
             // 
-            lblFilePath.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            lblFilePath.Anchor = AnchorStyles.None;
             lblFilePath.AutoSize = true;
-            lblFilePath.Location = new Point(825, 522);
+            lblFilePath.Location = new Point(643, 390);
             lblFilePath.Name = "lblFilePath";
             lblFilePath.Size = new Size(43, 17);
             lblFilePath.TabIndex = 4;
@@ -84,9 +84,9 @@
             // 
             dgvPreview.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             dgvPreview.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvPreview.Location = new Point(-2, 1);
+            dgvPreview.Location = new Point(1, 1);
             dgvPreview.Name = "dgvPreview";
-            dgvPreview.Size = new Size(1076, 492);
+            dgvPreview.Size = new Size(858, 377);
             dgvPreview.TabIndex = 5;
             dgvPreview.CellContentClick += dgvPreview_CellContentClick;
             // 
@@ -94,7 +94,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1076, 554);
+            ClientSize = new Size(860, 419);
             Controls.Add(dgvPreview);
             Controls.Add(lblFilePath);
             Controls.Add(btnImport);

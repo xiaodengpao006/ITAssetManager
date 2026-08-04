@@ -1,5 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Windows.Forms;
 
@@ -18,10 +19,15 @@ namespace ITAssetManager
 
         private void FormKnowledgeBase_Load(object sender, EventArgs e)
         {
-            SearchKnowledge(""); // 默认加载最近的历史记录
+            // 🌟 修复：权限控制在 Load 中初始化
+            if (!CurrentUser.IsAdmin)
+            {
+                删除此记录ToolStripMenuItem.Visible = false;
+            }
+
+            SearchKnowledge(""); // 默认加载历史记录
         }
 
-        // 🌟 核心智能检索逻辑（支持多词模糊匹配）
         private void SearchKnowledge(string keyword)
         {
             string sql = @"
@@ -43,7 +49,6 @@ namespace ITAssetManager
 
             if (!string.IsNullOrEmpty(keyword))
             {
-                // 支持针对“故障现象”、“解决方案”、“关键字标签”进行全方位模糊搜寻
                 sql += " AND (Symptom LIKE @key OR Solution LIKE @key OR Keywords LIKE @key OR Issue_Category LIKE @key)";
                 paramList.Add(new SqlParameter("@key", "%" + keyword + "%"));
             }
@@ -57,8 +62,8 @@ namespace ITAssetManager
 
                 if (dgvKnowledge.Columns.Count > 0)
                 {
-                    dgvKnowledge.Columns["故障现象"].Width = 200;
-                    dgvKnowledge.Columns["解决方案"].Width = 250;
+                    if (dgvKnowledge.Columns.Contains("故障现象")) dgvKnowledge.Columns["故障现象"].Width = 200;
+                    if (dgvKnowledge.Columns.Contains("解决方案")) dgvKnowledge.Columns["解决方案"].Width = 250;
                 }
             }
             catch (Exception ex)
@@ -72,7 +77,6 @@ namespace ITAssetManager
             SearchKnowledge(txtSearchKey.Text.Trim());
         }
 
-        // 点击表格任意行，在下方显示详细的现象与解决方案
         private void dgvKnowledge_SelectionChanged(object sender, EventArgs e)
         {
             if (dgvKnowledge.CurrentRow != null)
@@ -82,28 +86,24 @@ namespace ITAssetManager
             }
         }
 
-        // 在知识库界面也可以直接点击“新增维修记录”
         private void btnAddWorkOrder_Click(object sender, EventArgs e)
         {
             FormWorkOrder orderForm = new FormWorkOrder();
             if (orderForm.ShowDialog() == DialogResult.OK)
             {
-                SearchKnowledge(txtSearchKey.Text.Trim()); // 刷新列表
+                SearchKnowledge(txtSearchKey.Text.Trim());
             }
         }
 
         private void txtSearchKey_KeyDown(object sender, KeyEventArgs e)
         {
-            // 如果按下的是回车键 (Enter)，自动触发搜索
             if (e.KeyCode == Keys.Enter)
             {
                 SearchKnowledge(txtSearchKey.Text.Trim());
-                // 消除回车按键的“叮”提示音
                 e.SuppressKeyPress = true;
             }
         }
 
-        // 🌟 1. 右键点击表格单元格时，自动高亮选中当前行
         private void dgvKnowledge_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
         {
             if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
@@ -114,7 +114,6 @@ namespace ITAssetManager
             }
         }
 
-        // 🌟 2. 右键菜单【删除此记录】点击事件
         private void 删除此记录ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dgvKnowledge.CurrentRow == null) return;
@@ -133,18 +132,8 @@ namespace ITAssetManager
                 SqlHelper.ExecuteNonQuery(deleteSql, new SqlParameter("@id", ticketId));
 
                 MessageBox.Show("记录删除成功！", "提示");
-                SearchKnowledge(txtSearchKey.Text.Trim()); // 刷新表格
+                SearchKnowledge(txtSearchKey.Text.Trim());
             }
-            {
-                // 🌟 权限拦截：如果是普通用户，隐藏右键菜单中的“删除此记录”
-                if (!CurrentUser.IsAdmin)
-                {
-                    删除此记录ToolStripMenuItem.Visible = false;
-                }
-
-                SearchKnowledge(""); // 默认加载历史记录
-            }
-
         }
     }
 }

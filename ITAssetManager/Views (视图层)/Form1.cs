@@ -23,6 +23,12 @@ namespace ITAssetManager
         {
             try
             {
+                // 1. 查询开始，禁用搜索按钮，防止重复点击
+                button1.Enabled = false;
+                button2.Enabled = false;
+
+                dataGridView1.SuspendLayout();
+
                 // 获取 UI 控件参数
                 string site = cmbSiteFilter.SelectedIndex > 0 ? cmbSiteFilter.Text : "";
                 string dept = cmbDeptFilter.SelectedIndex > 0 ? cmbDeptFilter.Text : "";
@@ -31,23 +37,29 @@ namespace ITAssetManager
                 bool? showRetired = chkShowRetired?.Checked;
                 string searchKey = textBox1.Text.Trim();
 
-                // 使用 Task.Run 将查询丢入后台线程执行，不阻塞 UI
+                // 🌟 重新加上这一行：定义 dt 并从后台获取数据
                 DataTable dt = await Task.Run(() =>
                     _assetRepository.GetFilteredAssets(site, dept, type, status, showRetired, searchKey)
                 );
 
-                // 绑定数据到 UI
+                // 绑定数据到表格
                 dataGridView1.DataSource = dt;
-
-                // AllCells 会同时兼顾“内容”和“列头”的宽度，取最宽的那个，这样表头就不会被挤变形了
-                dataGridView1.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.AllCells);
+                dataGridView1.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("查询失败：" + ex.Message, "报错");
             }
+            finally
+            {
+                dataGridView1.ResumeLayout();
 
-            await UpdateKpiCardsAsync(); // 同步刷新 KPI 卡片
+                // 2. 无论成功还是失败，最后都重新启用按钮
+                button1.Enabled = true;
+                button2.Enabled = true;
+            }
+
+            await UpdateKpiCardsAsync();
         }
 
         // 🌟 改造2：原生高性能事件，只给屏幕能看到的行染色
@@ -137,6 +149,16 @@ namespace ITAssetManager
 
         private void 输入姓名_Click(object sender, EventArgs e)
         {
+        }
+
+        private async void textBox1_KeyDown(object sender, KeyEventArgs e)
+        {
+            // 监听回车键
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true; // 阻止系统的“叮~”一声报错提示音
+                await LoadDataAsync();     // 直接触发查询
+            }
         }
 
         private async void button2_Click(object sender, EventArgs e)
@@ -291,14 +313,15 @@ namespace ITAssetManager
             await LoadDataAsync();
         }
 
-        private async void Form1_Load(object sender, EventArgs e)
+        private void Form1_Load(object sender, EventArgs e)
         {
             this.KeyPreview = true;
             this.KeyDown += Form1_KeyDown;
 
-            // 绑定按需渲染事件
+            // 绑定按需染色事件
             this.dataGridView1.CellFormatting += new DataGridViewCellFormattingEventHandler(this.dataGridView1_CellFormatting);
 
+            // 开启双缓冲
             Type dgvType = dataGridView1.GetType();
             System.Reflection.PropertyInfo pi = dgvType.GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             pi.SetValue(dataGridView1, true, null);
@@ -306,20 +329,22 @@ namespace ITAssetManager
             this.Text = $"BGX IT 资产管理系统 - 当前登录：{CurrentUser.RealName} ({CurrentUser.Role})";
 
             InitFilterCombos();
+            InitModernUI(); // 初始化美化界面
 
             btnUserMgmt.Visible = CurrentUser.IsAdmin;
-
             if (!CurrentUser.IsAdmin)
             {
                 button3.Enabled = false;
                 编辑此设备ToolStripMenuItem.Visible = false;
                 一键报废ToolStripMenuItem.Visible = false;
             }
-            // ... 其他初始化代码保持不变
 
-            // 🌟 在加载数据之前，调用 UI 现代化美化
-            InitModernUI();
+            this.textBox1.KeyDown += new KeyEventHandler(this.textBox1_KeyDown);
+        }
 
+        // 🌟 新增：窗口正式显示出来后，再开始加载数据
+        private async void Form1_Shown(object sender, EventArgs e)
+        {
             await LoadDataAsync();
         }
 
@@ -339,22 +364,23 @@ namespace ITAssetManager
         {
             try
             {
-                // 从 Repository 获取 KPI 统计数据
                 DataTable dt = await Task.Run(() => _assetRepository.GetKpiStatistics());
 
                 if (dt.Rows.Count > 0)
                 {
                     DataRow row = dt.Rows[0];
-                    lblTotal.Text = $"💻 资产总量：{row["Total"]}";
-                    lblInUse.Text = $"✅ 在用：{row["InUseCount"]}";
-                    lblInStock.Text = $"📦 库存：{row["InStockCount"]}";
+
+                    // 采用更精简的字样，强化关键数字
+                    lblTotal.Text = $"💻 资产总量：{row["Total"]} 台";
+                    lblInUse.Text = $"✅ 在用：{row["InUseCount"]} ";
+                    lblInStock.Text = $"📦 闲置：{row["InStockCount"]} ";
 
                     if (lblSpare != null)
                     {
-                        lblSpare.Text = $"🛠️ 备用：{row["SpareCount"]}";
+                        lblSpare.Text = $"🛠️ 备用：{row["SpareCount"]} ";
                     }
 
-                    lblRetired.Text = $"❌ 报废：{row["RetiredCount"]}";
+                    lblRetired.Text = $"❌ 报废：{row["RetiredCount"]} ";
                 }
             }
             catch (Exception ex)
@@ -545,6 +571,53 @@ namespace ITAssetManager
             dataGridView1.DefaultCellStyle.SelectionForeColor = Color.White;
             dataGridView1.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridView1.DefaultCellStyle.Padding = new Padding(8, 0, 0, 0); // 增加左侧内边距，文字不再死死贴边
+
+            // ... 你之前写的 DataGridView 美化代码保持不变
+
+            // 🌟 在末尾加上这一句，瞬间美化所有按钮
+            ApplyButtonStyles();
         }
+
+        private void ApplyButtonStyles()
+        {
+            // 1. 设置主按钮（高亮科技蓝）
+            SetPrimaryButton(button3, Color.FromArgb(0, 120, 215));   // 新增设备
+            SetPrimaryButton(button1, Color.FromArgb(0, 120, 215));   // 一键查询
+
+            // 2. 设置次要按钮（白底灰色边框，鼠标悬停手势）
+            SetSecondaryButton(button4);            // 导出报表
+            SetSecondaryButton(btnBatchImport);     // 批量导入
+            SetSecondaryButton(btnKnowledgeBase);    // 故障知识
+            SetSecondaryButton(btnResetFilter);     // 重置筛选
+            SetSecondaryButton(btnInventoryMgmt);   // 资产盘点
+            SetSecondaryButton(btnUserMgmt);        // 账号管理
+            SetSecondaryButton(btnChangePwd);       // 修改密码
+        }
+
+        // 主按钮样式封装
+        private void SetPrimaryButton(Button btn, Color bg)
+        {
+            if (btn == null) return;
+            btn.FlatStyle = FlatStyle.Flat;
+            btn.FlatAppearance.BorderSize = 0; // 去掉生硬的 3D 边框
+            btn.BackColor = bg;
+            btn.ForeColor = Color.White; // 白字
+            btn.Font = new Font("微软雅黑", 9.5F, FontStyle.Bold);
+            btn.Cursor = Cursors.Hand; // 鼠标移上去变成手势
+        }
+
+        // 次要按钮样式封装
+        private void SetSecondaryButton(Button btn)
+        {
+            if (btn == null) return;
+            btn.FlatStyle = FlatStyle.Flat;
+            btn.FlatAppearance.BorderColor = Color.FromArgb(200, 200, 200); // 细灰边框
+            btn.FlatAppearance.BorderSize = 1;
+            btn.BackColor = Color.White;
+            btn.ForeColor = Color.FromArgb(51, 51, 51);
+            btn.Font = new Font("微软雅黑", 9F, FontStyle.Regular);
+            btn.Cursor = Cursors.Hand;
+        }
+
     }
 }

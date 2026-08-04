@@ -55,7 +55,7 @@
             label13 = new Label();
             txtDisk = new TextBox();
             label3 = new Label();
-            textBox11 = new TextBox();
+            txtHostName = new TextBox();
             label14 = new Label();
             txtOS = new TextBox();
             label15 = new Label();
@@ -100,7 +100,6 @@
             txtSWNo.Name = "txtSWNo";
             txtSWNo.Size = new Size(123, 23);
             txtSWNo.TabIndex = 4;
-            txtSWNo.TextChanged += textBox1_TextChanged;
             // 
             // textBox2
             // 
@@ -161,7 +160,6 @@
             label6.Size = new Size(59, 17);
             label6.TabIndex = 12;
             label6.Text = "使用部门:";
-            label6.Click += label6_Click;
             // 
             // label7
             // 
@@ -171,7 +169,6 @@
             label7.Size = new Size(83, 17);
             label7.TabIndex = 13;
             label7.Text = "使用者中文名:";
-            label7.Click += label7_Click;
             // 
             // label8
             // 
@@ -188,7 +185,6 @@
             textBox5.Name = "textBox5";
             textBox5.Size = new Size(100, 23);
             textBox5.TabIndex = 15;
-            textBox5.TextChanged += textBox5_TextChanged;
             // 
             // textBox6
             // 
@@ -215,7 +211,6 @@
             label9.Size = new Size(59, 17);
             label9.TabIndex = 18;
             label9.Text = "设备类型:";
-            label9.Click += label9_Click;
             // 
             // textBox7
             // 
@@ -232,7 +227,6 @@
             label10.Size = new Size(35, 17);
             label10.TabIndex = 19;
             label10.Text = "型号:";
-            label10.Click += label10_Click;
             // 
             // txtHostSN
             // 
@@ -288,7 +282,6 @@
             txtDisk.Name = "txtDisk";
             txtDisk.Size = new Size(121, 23);
             txtDisk.TabIndex = 28;
-            txtDisk.TextChanged += textBox3_TextChanged;
             // 
             // label3
             // 
@@ -299,12 +292,12 @@
             label3.TabIndex = 27;
             label3.Text = "硬盘:";
             // 
-            // textBox11
+            // txtHostName
             // 
-            textBox11.Location = new Point(144, 253);
-            textBox11.Name = "textBox11";
-            textBox11.Size = new Size(121, 23);
-            textBox11.TabIndex = 30;
+            txtHostName.Location = new Point(144, 253);
+            txtHostName.Name = "txtHostName";
+            txtHostName.Size = new Size(121, 23);
+            txtHostName.TabIndex = 30;
             // 
             // label14
             // 
@@ -321,7 +314,6 @@
             txtOS.Name = "txtOS";
             txtOS.Size = new Size(121, 23);
             txtOS.TabIndex = 32;
-            txtOS.TextChanged += textBox12_TextChanged;
             // 
             // label15
             // 
@@ -357,7 +349,6 @@
             dateTimePicker1.Name = "dateTimePicker1";
             dateTimePicker1.Size = new Size(130, 23);
             dateTimePicker1.TabIndex = 35;
-            dateTimePicker1.ValueChanged += dateTimePicker1_ValueChanged;
             // 
             // label17
             // 
@@ -400,7 +391,7 @@
             Controls.Add(comboBox4);
             Controls.Add(txtOS);
             Controls.Add(label15);
-            Controls.Add(textBox11);
+            Controls.Add(txtHostName);
             Controls.Add(label14);
             Controls.Add(txtDisk);
             Controls.Add(label3);
@@ -466,7 +457,7 @@
         private Label label13;
         private TextBox txtDisk;
         private Label label3;
-        private TextBox textBox11;
+        private TextBox txtHostName;
         private Label label14;
         private TextBox txtOS;
         private Label label15;

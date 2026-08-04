@@ -177,7 +177,6 @@
             label2.Size = new Size(56, 17);
             label2.TabIndex = 17;
             label2.Text = "接收日期";
-            label2.Click += label2_Click;
             // 
             // FormTransfer
             // 

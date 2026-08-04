@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.SqlClient;
 using System;
 using System.Data;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ITAssetManager
@@ -18,7 +19,6 @@ namespace ITAssetManager
 
         private void FormUserManagement_Load(object sender, EventArgs e)
         {
-            // 初始化角色下拉框
             cmbRole.Items.Clear();
             cmbRole.Items.Add("User");
             cmbRole.Items.Add("Admin");
@@ -27,20 +27,25 @@ namespace ITAssetManager
             LoadUserData();
         }
 
-        // 🌟 1. 加载所有用户列表
         private void LoadUserData()
         {
-            string sql = "SELECT User_ID AS '用户ID', Username AS '登录账号', Real_Name AS '真实姓名', Role AS '角色权限' FROM Users ORDER BY User_ID DESC";
-            DataTable dt = SqlHelper.ExecuteTable(sql);
-            dgvUsers.DataSource = dt;
-
-            if (dgvUsers.Columns.Count > 0)
+            try
             {
-                dgvUsers.Columns["真实姓名"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                string sql = "SELECT User_ID AS '用户ID', Username AS '登录账号', Real_Name AS '真实姓名', Role AS '角色权限' FROM Users ORDER BY User_ID DESC";
+                DataTable dt = SqlHelper.ExecuteTable(sql);
+                dgvUsers.DataSource = dt;
+
+                if (dgvUsers.Columns.Count > 0 && dgvUsers.Columns.Contains("真实姓名"))
+                {
+                    dgvUsers.Columns["真实姓名"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("加载用户数据失败：" + ex.Message, "报错");
             }
         }
 
-        // 🌟 2. 新增用户按钮
         private void btnAddUser_Click(object sender, EventArgs e)
         {
             string username = txtUsername.Text.Trim();
@@ -54,28 +59,26 @@ namespace ITAssetManager
                 return;
             }
 
-            // 检查账号是否重复
-            string checkSql = "SELECT COUNT(*) FROM Users WHERE Username = @user";
-            DataTable dtCheck = SqlHelper.ExecuteTable(checkSql, new SqlParameter("@user", username));
-
-            if (Convert.ToInt32(dtCheck.Rows[0][0]) > 0)
-            {
-                MessageBox.Show("该登录账号已存在，请换一个账号名！", "错误");
-                return;
-            }
-
-            // 插入新用户
-            string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role) VALUES (@user, @pwd, @realName, @role)";
-            SqlParameter[] parameters = new SqlParameter[]
-            {
-                new SqlParameter("@user", username),
-                new SqlParameter("@pwd", password),
-                new SqlParameter("@realName", realName),
-                new SqlParameter("@role", role)
-            };
-
             try
             {
+                string checkSql = "SELECT COUNT(*) FROM Users WHERE Username = @user";
+                DataTable dtCheck = SqlHelper.ExecuteTable(checkSql, new SqlParameter("@user", username));
+
+                if (Convert.ToInt32(dtCheck.Rows[0][0]) > 0)
+                {
+                    MessageBox.Show("该登录账号已存在，请换一个账号名！", "错误");
+                    return;
+                }
+
+                string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role) VALUES (@user, @pwd, @realName, @role)";
+                SqlParameter[] parameters = new SqlParameter[]
+                {
+                    new SqlParameter("@user", username),
+                    new SqlParameter("@pwd", password),
+                    new SqlParameter("@realName", realName),
+                    new SqlParameter("@role", role)
+                };
+
                 int rows = SqlHelper.ExecuteNonQuery(insertSql, parameters);
                 if (rows > 0)
                 {
@@ -83,7 +86,7 @@ namespace ITAssetManager
                     txtUsername.Clear();
                     txtPassword.Clear();
                     txtRealName.Clear();
-                    LoadUserData(); // 刷新表格
+                    LoadUserData();
                 }
             }
             catch (Exception ex)
@@ -92,7 +95,7 @@ namespace ITAssetManager
             }
         }
 
-        // 🌟 3. 重置选中用户的密码为 123456
+        // 🌟 补全异常保护
         private void btnResetPwd_Click(object sender, EventArgs e)
         {
             if (dgvUsers.CurrentRow == null)
@@ -108,13 +111,20 @@ namespace ITAssetManager
 
             if (result == DialogResult.Yes)
             {
-                string updateSql = "UPDATE Users SET Password = '123456' WHERE Username = @user";
-                SqlHelper.ExecuteNonQuery(updateSql, new SqlParameter("@user", targetUser));
-                MessageBox.Show($"用户【{realName}】的密码已重置为：123456", "成功");
+                try
+                {
+                    string updateSql = "UPDATE Users SET Password = '123456' WHERE Username = @user";
+                    SqlHelper.ExecuteNonQuery(updateSql, new SqlParameter("@user", targetUser));
+                    MessageBox.Show($"用户【{realName}】的密码已重置为：123456", "成功");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("重置密码失败：" + ex.Message, "报错");
+                }
             }
         }
 
-        // 🌟 4. 删除选中用户
+        // 🌟 补全异常保护
         private void btnDeleteUser_Click(object sender, EventArgs e)
         {
             if (dgvUsers.CurrentRow == null)
@@ -125,7 +135,6 @@ namespace ITAssetManager
 
             string targetUser = dgvUsers.CurrentRow.Cells["登录账号"].Value.ToString();
 
-            // 防呆校验：禁止删除自己
             if (targetUser.Equals(CurrentUser.Username, StringComparison.OrdinalIgnoreCase))
             {
                 MessageBox.Show("不能删除当前正在登录的管理员账号自己！", "警告", MessageBoxButtons.OK, MessageBoxIcon.Stop);
@@ -136,10 +145,17 @@ namespace ITAssetManager
 
             if (result == DialogResult.Yes)
             {
-                string deleteSql = "DELETE FROM Users WHERE Username = @user";
-                SqlHelper.ExecuteNonQuery(deleteSql, new SqlParameter("@user", targetUser));
-                MessageBox.Show("用户删除成功！", "提示");
-                LoadUserData();
+                try
+                {
+                    string deleteSql = "DELETE FROM Users WHERE Username = @user";
+                    SqlHelper.ExecuteNonQuery(deleteSql, new SqlParameter("@user", targetUser));
+                    MessageBox.Show("用户删除成功！", "提示");
+                    LoadUserData();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("删除用户失败：" + ex.Message, "报错");
+                }
             }
         }
     }
