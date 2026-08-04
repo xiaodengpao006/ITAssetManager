@@ -136,22 +136,5 @@ namespace ITAssetManager
                 SearchKnowledge(txtSearchKey.Text.Trim()); // 刷新表格
             }
         }
-
-        // 🌟 右键菜单【编辑/更新此记录】点击事件
-        private void 编辑更新此记录ToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            if (dgvKnowledge.CurrentRow == null) return;
-
-            // 1. 获取当前选中行的工单号 Ticket_ID
-            int ticketId = Convert.ToInt32(dgvKnowledge.CurrentRow.Cells["工单号"].Value);
-
-            // 2. 召唤编辑模式的 FormWorkOrder 并将 ticketId 传入
-            FormWorkOrder editForm = new FormWorkOrder(ticketId);
-            if (editForm.ShowDialog() == DialogResult.OK)
-            {
-                // 3. 编辑完成后，刷新知识库表格
-                SearchKnowledge(txtSearchKey.Text.Trim());
-            }
-        }
     }
 }

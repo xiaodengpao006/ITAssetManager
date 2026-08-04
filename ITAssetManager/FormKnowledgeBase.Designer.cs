@@ -99,7 +99,7 @@
             编辑更新此记录ToolStripMenuItem.Name = "编辑更新此记录ToolStripMenuItem";
             编辑更新此记录ToolStripMenuItem.Size = new Size(180, 22);
             编辑更新此记录ToolStripMenuItem.Text = "编辑/更新此记录";
-            编辑更新此记录ToolStripMenuItem.Click += 编辑更新此记录ToolStripMenuItem_Click;
+            编辑更新此记录ToolStripMenuItem.Click += btnAddWorkOrder_Click;
             // 
             // 删除此记录ToolStripMenuItem
             // 
