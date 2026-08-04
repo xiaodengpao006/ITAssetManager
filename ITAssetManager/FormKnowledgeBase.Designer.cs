@@ -47,7 +47,7 @@
             // txtSearchKey
             // 
             txtSearchKey.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            txtSearchKey.Location = new Point(310, 22);
+            txtSearchKey.Location = new Point(574, 22);
             txtSearchKey.Multiline = true;
             txtSearchKey.Name = "txtSearchKey";
             txtSearchKey.Size = new Size(305, 23);
@@ -58,7 +58,7 @@
             // btnSearch
             // 
             btnSearch.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnSearch.Location = new Point(621, 22);
+            btnSearch.Location = new Point(885, 22);
             btnSearch.Name = "btnSearch";
             btnSearch.Size = new Size(75, 23);
             btnSearch.TabIndex = 1;
@@ -69,7 +69,7 @@
             // btnAddWorkOrder
             // 
             btnAddWorkOrder.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnAddWorkOrder.Location = new Point(711, 22);
+            btnAddWorkOrder.Location = new Point(975, 22);
             btnAddWorkOrder.Name = "btnAddWorkOrder";
             btnAddWorkOrder.Size = new Size(107, 23);
             btnAddWorkOrder.TabIndex = 2;
@@ -84,7 +84,7 @@
             dgvKnowledge.ContextMenuStrip = contextMenuStrip1;
             dgvKnowledge.Location = new Point(12, 62);
             dgvKnowledge.Name = "dgvKnowledge";
-            dgvKnowledge.Size = new Size(806, 156);
+            dgvKnowledge.Size = new Size(1070, 188);
             dgvKnowledge.TabIndex = 3;
             dgvKnowledge.CellMouseDown += dgvKnowledge_CellMouseDown;
             // 
@@ -92,47 +92,47 @@
             // 
             contextMenuStrip1.Items.AddRange(new ToolStripItem[] { 编辑更新此记录ToolStripMenuItem, 删除此记录ToolStripMenuItem });
             contextMenuStrip1.Name = "contextMenuStrip1";
-            contextMenuStrip1.Size = new Size(181, 70);
+            contextMenuStrip1.Size = new Size(166, 48);
             // 
             // 编辑更新此记录ToolStripMenuItem
             // 
             编辑更新此记录ToolStripMenuItem.Name = "编辑更新此记录ToolStripMenuItem";
-            编辑更新此记录ToolStripMenuItem.Size = new Size(180, 22);
+            编辑更新此记录ToolStripMenuItem.Size = new Size(165, 22);
             编辑更新此记录ToolStripMenuItem.Text = "编辑/更新此记录";
             编辑更新此记录ToolStripMenuItem.Click += btnAddWorkOrder_Click;
             // 
             // 删除此记录ToolStripMenuItem
             // 
             删除此记录ToolStripMenuItem.Name = "删除此记录ToolStripMenuItem";
-            删除此记录ToolStripMenuItem.Size = new Size(180, 22);
+            删除此记录ToolStripMenuItem.Size = new Size(165, 22);
             删除此记录ToolStripMenuItem.Text = "删除此记录";
             删除此记录ToolStripMenuItem.Click += 删除此记录ToolStripMenuItem_Click;
             // 
             // txtDetailSymptom
             // 
             txtDetailSymptom.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            txtDetailSymptom.Location = new Point(12, 252);
+            txtDetailSymptom.Location = new Point(12, 282);
             txtDetailSymptom.Multiline = true;
             txtDetailSymptom.Name = "txtDetailSymptom";
             txtDetailSymptom.ReadOnly = true;
-            txtDetailSymptom.Size = new Size(806, 83);
+            txtDetailSymptom.Size = new Size(1070, 88);
             txtDetailSymptom.TabIndex = 4;
             // 
             // txtDetailSolution
             // 
             txtDetailSolution.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            txtDetailSolution.Location = new Point(12, 360);
+            txtDetailSolution.Location = new Point(12, 393);
             txtDetailSolution.Multiline = true;
             txtDetailSolution.Name = "txtDetailSolution";
             txtDetailSolution.ReadOnly = true;
-            txtDetailSolution.Size = new Size(806, 86);
+            txtDetailSolution.Size = new Size(1070, 102);
             txtDetailSolution.TabIndex = 5;
             // 
             // label1
             // 
             label1.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             label1.AutoSize = true;
-            label1.Location = new Point(12, 232);
+            label1.Location = new Point(12, 262);
             label1.Name = "label1";
             label1.Size = new Size(56, 17);
             label1.TabIndex = 6;
@@ -142,7 +142,7 @@
             // 
             label2.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             label2.AutoSize = true;
-            label2.Location = new Point(12, 340);
+            label2.Location = new Point(12, 373);
             label2.Name = "label2";
             label2.Size = new Size(56, 17);
             label2.TabIndex = 7;
@@ -152,7 +152,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(830, 458);
+            ClientSize = new Size(1094, 507);
             Controls.Add(label2);
             Controls.Add(label1);
             Controls.Add(txtDetailSolution);
@@ -161,6 +161,7 @@
             Controls.Add(btnAddWorkOrder);
             Controls.Add(btnSearch);
             Controls.Add(txtSearchKey);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormKnowledgeBase";
             Text = "FormKnowledgeBase";
             Load += FormKnowledgeBase_Load;

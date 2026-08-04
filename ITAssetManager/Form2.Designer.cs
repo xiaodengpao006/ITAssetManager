@@ -429,6 +429,7 @@
             Controls.Add(label4);
             Controls.Add(label2);
             Controls.Add(label1);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "Form2";
             Text = "添加设备";
             ResumeLayout(false);

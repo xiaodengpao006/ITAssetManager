@@ -51,7 +51,7 @@ namespace ITAssetManager
                     CurrentUser.RealName = row["Real_Name"].ToString();
                     CurrentUser.Role = row["Role"].ToString();
 
-                    MessageBox.Show($"欢迎回来，{CurrentUser.RealName}！", "登录成功");
+                    MessageBox.Show($"登录成功！");
 
                     this.DialogResult = DialogResult.OK; // 标记登录成功
                     this.Close(); // 关闭登录界面
@@ -74,6 +74,11 @@ namespace ITAssetManager
         }
 
         private void label2_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void FormLogin_Load(object sender, EventArgs e)
         {
 
         }

@@ -47,6 +47,7 @@
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
             Controls.Add(dgvLogs);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormLogHistory";
             Text = "FormLogHistory";
             Load += FormLogHistory_Load;

@@ -200,6 +200,7 @@
             Controls.Add(txtFromOwner);
             Controls.Add(txtHostName);
             Controls.Add(txtSWNo);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormTransfer";
             Text = "FormTransfer";
             Load += FormTransfer_Load;

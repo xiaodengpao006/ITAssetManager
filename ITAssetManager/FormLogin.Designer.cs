@@ -38,14 +38,14 @@
             // 
             // txtUsername
             // 
-            txtUsername.Location = new Point(353, 169);
+            txtUsername.Location = new Point(324, 126);
             txtUsername.Name = "txtUsername";
             txtUsername.Size = new Size(100, 23);
             txtUsername.TabIndex = 0;
             // 
             // txtPassword
             // 
-            txtPassword.Location = new Point(353, 208);
+            txtPassword.Location = new Point(324, 165);
             txtPassword.Name = "txtPassword";
             txtPassword.PasswordChar = '*';
             txtPassword.Size = new Size(100, 23);
@@ -53,7 +53,7 @@
             // 
             // btnLogin
             // 
-            btnLogin.Location = new Point(279, 257);
+            btnLogin.Location = new Point(250, 214);
             btnLogin.Name = "btnLogin";
             btnLogin.Size = new Size(75, 23);
             btnLogin.TabIndex = 2;
@@ -63,7 +63,7 @@
             // 
             // btnCancel
             // 
-            btnCancel.Location = new Point(425, 257);
+            btnCancel.Location = new Point(396, 214);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(75, 23);
             btnCancel.TabIndex = 3;
@@ -74,7 +74,7 @@
             // label1
             // 
             label1.AutoSize = true;
-            label1.Location = new Point(312, 172);
+            label1.Location = new Point(283, 129);
             label1.Name = "label1";
             label1.Size = new Size(35, 17);
             label1.TabIndex = 4;
@@ -83,7 +83,7 @@
             // label2
             // 
             label2.AutoSize = true;
-            label2.Location = new Point(312, 211);
+            label2.Location = new Point(283, 168);
             label2.Name = "label2";
             label2.Size = new Size(35, 17);
             label2.TabIndex = 5;
@@ -97,15 +97,17 @@
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.ActiveCaption;
             CancelButton = btnCancel;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(699, 388);
             Controls.Add(label2);
             Controls.Add(label1);
             Controls.Add(btnCancel);
             Controls.Add(btnLogin);
             Controls.Add(txtPassword);
             Controls.Add(txtUsername);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormLogin";
             Text = "FormLogin";
+            Load += FormLogin_Load;
             ResumeLayout(false);
             PerformLayout();
         }

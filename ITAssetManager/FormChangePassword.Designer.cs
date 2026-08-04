@@ -122,6 +122,7 @@
             Controls.Add(txtConfirmPassword);
             Controls.Add(txtNewPassword);
             Controls.Add(txtOldPassword);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormChangePassword";
             Text = "FormChangePassword";
             ResumeLayout(false);

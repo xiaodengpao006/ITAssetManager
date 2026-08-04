@@ -37,6 +37,7 @@
             toolStripMenuItem1 = new ToolStripMenuItem();
             办理设备转移ToolStripMenuItem = new ToolStripMenuItem();
             打印导出资产标签ToolStripMenuItem = new ToolStripMenuItem();
+            登记设备报修ToolStripMenuItem = new ToolStripMenuItem();
             cmsAsset = new ContextMenuStrip(components);
             查看变更履历ToolStripMenuItem = new ToolStripMenuItem();
             textBox1 = new TextBox();
@@ -57,7 +58,7 @@
             btnChangePwd = new Button();
             btnUserMgmt = new Button();
             btnKnowledgeBase = new Button();
-            登记设备报修ToolStripMenuItem = new ToolStripMenuItem();
+            btnInventoryMgmt = new Button();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             contextMenuStrip1.SuspendLayout();
             cmsAsset.SuspendLayout();
@@ -66,7 +67,7 @@
             // button1
             // 
             button1.Anchor = AnchorStyles.Bottom;
-            button1.Location = new Point(156, 413);
+            button1.Location = new Point(481, 494);
             button1.Name = "button1";
             button1.Size = new Size(75, 23);
             button1.TabIndex = 0;
@@ -81,7 +82,7 @@
             dataGridView1.ContextMenuStrip = contextMenuStrip1;
             dataGridView1.Location = new Point(1, 90);
             dataGridView1.Name = "dataGridView1";
-            dataGridView1.Size = new Size(688, 304);
+            dataGridView1.Size = new Size(1037, 385);
             dataGridView1.TabIndex = 1;
             dataGridView1.CellContentClick += dataGridView1_CellContentClick;
             dataGridView1.CellDoubleClick += dataGridView1_CellDoubleClick;
@@ -92,44 +93,51 @@
             // 
             contextMenuStrip1.Items.AddRange(new ToolStripItem[] { 一键报废ToolStripMenuItem, 编辑此设备ToolStripMenuItem, toolStripMenuItem1, 办理设备转移ToolStripMenuItem, 打印导出资产标签ToolStripMenuItem, 登记设备报修ToolStripMenuItem });
             contextMenuStrip1.Name = "contextMenuStrip1";
-            contextMenuStrip1.Size = new Size(181, 158);
+            contextMenuStrip1.Size = new Size(178, 136);
             contextMenuStrip1.Text = "一键报废  ";
             contextMenuStrip1.Opening += contextMenuStrip1_Opening;
             // 
             // 一键报废ToolStripMenuItem
             // 
             一键报废ToolStripMenuItem.Name = "一键报废ToolStripMenuItem";
-            一键报废ToolStripMenuItem.Size = new Size(180, 22);
+            一键报废ToolStripMenuItem.Size = new Size(177, 22);
             一键报废ToolStripMenuItem.Text = "一键报废";
             一键报废ToolStripMenuItem.Click += 一键报废ToolStripMenuItem_Click;
             // 
             // 编辑此设备ToolStripMenuItem
             // 
             编辑此设备ToolStripMenuItem.Name = "编辑此设备ToolStripMenuItem";
-            编辑此设备ToolStripMenuItem.Size = new Size(180, 22);
+            编辑此设备ToolStripMenuItem.Size = new Size(177, 22);
             编辑此设备ToolStripMenuItem.Text = "编辑此设备";
             编辑此设备ToolStripMenuItem.Click += 编辑此设备ToolStripMenuItem_Click;
             // 
             // toolStripMenuItem1
             // 
             toolStripMenuItem1.Name = "toolStripMenuItem1";
-            toolStripMenuItem1.Size = new Size(180, 22);
+            toolStripMenuItem1.Size = new Size(177, 22);
             toolStripMenuItem1.Text = "查看变更履历";
             toolStripMenuItem1.Click += 查看变更履历ToolStripMenuItem_Click;
             // 
             // 办理设备转移ToolStripMenuItem
             // 
             办理设备转移ToolStripMenuItem.Name = "办理设备转移ToolStripMenuItem";
-            办理设备转移ToolStripMenuItem.Size = new Size(180, 22);
+            办理设备转移ToolStripMenuItem.Size = new Size(177, 22);
             办理设备转移ToolStripMenuItem.Text = "办理设备转移";
             办理设备转移ToolStripMenuItem.Click += 办理设备转移ToolStripMenuItem_Click;
             // 
             // 打印导出资产标签ToolStripMenuItem
             // 
             打印导出资产标签ToolStripMenuItem.Name = "打印导出资产标签ToolStripMenuItem";
-            打印导出资产标签ToolStripMenuItem.Size = new Size(180, 22);
+            打印导出资产标签ToolStripMenuItem.Size = new Size(177, 22);
             打印导出资产标签ToolStripMenuItem.Text = "打印/导出资产标签";
             打印导出资产标签ToolStripMenuItem.Click += 打印导出资产标签ToolStripMenuItem_Click;
+            // 
+            // 登记设备报修ToolStripMenuItem
+            // 
+            登记设备报修ToolStripMenuItem.Name = "登记设备报修ToolStripMenuItem";
+            登记设备报修ToolStripMenuItem.Size = new Size(177, 22);
+            登记设备报修ToolStripMenuItem.Text = "登记设备报修";
+            登记设备报修ToolStripMenuItem.Click += 登记设备报修ToolStripMenuItem_Click;
             // 
             // cmsAsset
             // 
@@ -147,7 +155,7 @@
             // textBox1
             // 
             textBox1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            textBox1.Location = new Point(688, 38);
+            textBox1.Location = new Point(1037, 38);
             textBox1.Name = "textBox1";
             textBox1.Size = new Size(100, 23);
             textBox1.TabIndex = 2;
@@ -155,7 +163,7 @@
             // button2
             // 
             button2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            button2.Location = new Point(700, 67);
+            button2.Location = new Point(1049, 67);
             button2.Name = "button2";
             button2.Size = new Size(75, 23);
             button2.TabIndex = 4;
@@ -166,7 +174,7 @@
             // button3
             // 
             button3.Anchor = AnchorStyles.Bottom;
-            button3.Location = new Point(538, 413);
+            button3.Location = new Point(887, 494);
             button3.Name = "button3";
             button3.Size = new Size(75, 23);
             button3.TabIndex = 5;
@@ -177,7 +185,7 @@
             // button4
             // 
             button4.Anchor = AnchorStyles.Bottom;
-            button4.Location = new Point(619, 413);
+            button4.Location = new Point(968, 494);
             button4.Name = "button4";
             button4.Size = new Size(75, 23);
             button4.TabIndex = 6;
@@ -189,7 +197,7 @@
             // 
             chkShowRetired.Anchor = AnchorStyles.Bottom;
             chkShowRetired.AutoSize = true;
-            chkShowRetired.Location = new Point(237, 415);
+            chkShowRetired.Location = new Point(562, 496);
             chkShowRetired.Name = "chkShowRetired";
             chkShowRetired.Size = new Size(111, 21);
             chkShowRetired.TabIndex = 7;
@@ -240,7 +248,7 @@
             // btnBatchImport
             // 
             btnBatchImport.Anchor = AnchorStyles.Bottom;
-            btnBatchImport.Location = new Point(700, 413);
+            btnBatchImport.Location = new Point(1049, 494);
             btnBatchImport.Name = "btnBatchImport";
             btnBatchImport.Size = new Size(75, 23);
             btnBatchImport.TabIndex = 12;
@@ -253,7 +261,7 @@
             cmbSiteFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbSiteFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbSiteFilter.FormattingEnabled = true;
-            cmbSiteFilter.Location = new Point(700, 96);
+            cmbSiteFilter.Location = new Point(1049, 96);
             cmbSiteFilter.Name = "cmbSiteFilter";
             cmbSiteFilter.Size = new Size(88, 25);
             cmbSiteFilter.TabIndex = 13;
@@ -264,7 +272,7 @@
             cmbDeptFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbDeptFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbDeptFilter.FormattingEnabled = true;
-            cmbDeptFilter.Location = new Point(700, 127);
+            cmbDeptFilter.Location = new Point(1049, 127);
             cmbDeptFilter.Name = "cmbDeptFilter";
             cmbDeptFilter.Size = new Size(88, 25);
             cmbDeptFilter.TabIndex = 14;
@@ -275,7 +283,7 @@
             cmbTypeFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbTypeFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbTypeFilter.FormattingEnabled = true;
-            cmbTypeFilter.Location = new Point(700, 158);
+            cmbTypeFilter.Location = new Point(1049, 158);
             cmbTypeFilter.Name = "cmbTypeFilter";
             cmbTypeFilter.Size = new Size(88, 25);
             cmbTypeFilter.TabIndex = 15;
@@ -286,7 +294,7 @@
             cmbStatusFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbStatusFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbStatusFilter.FormattingEnabled = true;
-            cmbStatusFilter.Location = new Point(700, 189);
+            cmbStatusFilter.Location = new Point(1049, 189);
             cmbStatusFilter.Name = "cmbStatusFilter";
             cmbStatusFilter.Size = new Size(88, 25);
             cmbStatusFilter.TabIndex = 16;
@@ -295,7 +303,7 @@
             // btnResetFilter
             // 
             btnResetFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnResetFilter.Location = new Point(713, 220);
+            btnResetFilter.Location = new Point(1062, 220);
             btnResetFilter.Name = "btnResetFilter";
             btnResetFilter.Size = new Size(75, 23);
             btnResetFilter.TabIndex = 17;
@@ -306,7 +314,7 @@
             // btnChangePwd
             // 
             btnChangePwd.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnChangePwd.Location = new Point(700, 371);
+            btnChangePwd.Location = new Point(1049, 452);
             btnChangePwd.Name = "btnChangePwd";
             btnChangePwd.Size = new Size(75, 23);
             btnChangePwd.TabIndex = 18;
@@ -317,7 +325,7 @@
             // btnUserMgmt
             // 
             btnUserMgmt.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnUserMgmt.Location = new Point(700, 342);
+            btnUserMgmt.Location = new Point(1049, 423);
             btnUserMgmt.Name = "btnUserMgmt";
             btnUserMgmt.Size = new Size(75, 23);
             btnUserMgmt.TabIndex = 19;
@@ -327,7 +335,8 @@
             // 
             // btnKnowledgeBase
             // 
-            btnKnowledgeBase.Location = new Point(457, 413);
+            btnKnowledgeBase.Anchor = AnchorStyles.Bottom;
+            btnKnowledgeBase.Location = new Point(806, 494);
             btnKnowledgeBase.Name = "btnKnowledgeBase";
             btnKnowledgeBase.Size = new Size(75, 23);
             btnKnowledgeBase.TabIndex = 20;
@@ -335,18 +344,23 @@
             btnKnowledgeBase.UseVisualStyleBackColor = true;
             btnKnowledgeBase.Click += btnKnowledgeBase_Click_1;
             // 
-            // 登记设备报修ToolStripMenuItem
+            // btnInventoryMgmt
             // 
-            登记设备报修ToolStripMenuItem.Name = "登记设备报修ToolStripMenuItem";
-            登记设备报修ToolStripMenuItem.Size = new Size(180, 22);
-            登记设备报修ToolStripMenuItem.Text = "登记设备报修";
-            登记设备报修ToolStripMenuItem.Click += 登记设备报修ToolStripMenuItem_Click;
+            btnInventoryMgmt.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnInventoryMgmt.Location = new Point(1049, 394);
+            btnInventoryMgmt.Name = "btnInventoryMgmt";
+            btnInventoryMgmt.Size = new Size(75, 23);
+            btnInventoryMgmt.TabIndex = 21;
+            btnInventoryMgmt.Text = "资产盘点";
+            btnInventoryMgmt.UseVisualStyleBackColor = true;
+            btnInventoryMgmt.Click += btnInventoryMgmt_Click;
             // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(1149, 531);
+            Controls.Add(btnInventoryMgmt);
             Controls.Add(btnKnowledgeBase);
             Controls.Add(btnUserMgmt);
             Controls.Add(btnChangePwd);
@@ -367,6 +381,7 @@
             Controls.Add(textBox1);
             Controls.Add(dataGridView1);
             Controls.Add(button1);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "Form1";
             Text = "BGXIT资产管理";
             Load += Form1_Load;
@@ -408,5 +423,6 @@
         private ToolStripMenuItem 打印导出资产标签ToolStripMenuItem;
         private Button btnKnowledgeBase;
         private ToolStripMenuItem 登记设备报修ToolStripMenuItem;
+        private Button btnInventoryMgmt;
     }
 }

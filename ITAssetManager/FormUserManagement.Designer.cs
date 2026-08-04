@@ -163,6 +163,7 @@
             Controls.Add(txtPassword);
             Controls.Add(txtUsername);
             Controls.Add(dgvUsers);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormUserManagement";
             Text = "FormUserManagement";
             Load += FormUserManagement_Load;

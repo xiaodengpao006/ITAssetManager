@@ -421,6 +421,7 @@
             Controls.Add(label4);
             Controls.Add(label2);
             Controls.Add(label1);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "Form3";
             Text = "编辑设备信息";
             Load += Form3_Load;

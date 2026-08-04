@@ -73,6 +73,7 @@
             Controls.Add(btnPrint);
             Controls.Add(btnSaveImage);
             Controls.Add(picLabelPreview);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormQrCode";
             Text = "FormQrCode";
             Load += FormQrCode_Load;

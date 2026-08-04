@@ -620,5 +620,11 @@ namespace ITAssetManager
             FormWorkOrder orderForm = new FormWorkOrder(swNo);
             orderForm.ShowDialog();
         }
+
+        private void btnInventoryMgmt_Click(object sender, EventArgs e)
+        {
+            FormInventory invForm = new FormInventory();
+            invForm.ShowDialog();
+        }
     }
 }

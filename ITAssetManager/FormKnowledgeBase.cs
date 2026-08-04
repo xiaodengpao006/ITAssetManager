@@ -135,6 +135,16 @@ namespace ITAssetManager
                 MessageBox.Show("记录删除成功！", "提示");
                 SearchKnowledge(txtSearchKey.Text.Trim()); // 刷新表格
             }
+            {
+                // 🌟 权限拦截：如果是普通用户，隐藏右键菜单中的“删除此记录”
+                if (!CurrentUser.IsAdmin)
+                {
+                    删除此记录ToolStripMenuItem.Visible = false;
+                }
+
+                SearchKnowledge(""); // 默认加载历史记录
+            }
+
         }
     }
 }

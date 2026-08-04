@@ -39,7 +39,7 @@
             // btnSelectFile
             // 
             btnSelectFile.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnSelectFile.Location = new Point(142, 415);
+            btnSelectFile.Location = new Point(317, 516);
             btnSelectFile.Name = "btnSelectFile";
             btnSelectFile.Size = new Size(75, 23);
             btnSelectFile.TabIndex = 1;
@@ -50,7 +50,7 @@
             // btnDownloadTemplate
             // 
             btnDownloadTemplate.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnDownloadTemplate.Location = new Point(337, 415);
+            btnDownloadTemplate.Location = new Point(530, 516);
             btnDownloadTemplate.Name = "btnDownloadTemplate";
             btnDownloadTemplate.Size = new Size(75, 23);
             btnDownloadTemplate.TabIndex = 2;
@@ -62,7 +62,7 @@
             // 
             btnImport.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnImport.Enabled = false;
-            btnImport.Location = new Point(516, 415);
+            btnImport.Location = new Point(744, 516);
             btnImport.Name = "btnImport";
             btnImport.Size = new Size(75, 23);
             btnImport.TabIndex = 3;
@@ -74,7 +74,7 @@
             // 
             lblFilePath.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             lblFilePath.AutoSize = true;
-            lblFilePath.Location = new Point(597, 418);
+            lblFilePath.Location = new Point(825, 522);
             lblFilePath.Name = "lblFilePath";
             lblFilePath.Size = new Size(43, 17);
             lblFilePath.TabIndex = 4;
@@ -86,19 +86,20 @@
             dgvPreview.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvPreview.Location = new Point(-2, 1);
             dgvPreview.Name = "dgvPreview";
-            dgvPreview.Size = new Size(800, 404);
+            dgvPreview.Size = new Size(1076, 492);
             dgvPreview.TabIndex = 5;
             // 
             // FormImport
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(1076, 554);
             Controls.Add(dgvPreview);
             Controls.Add(lblFilePath);
             Controls.Add(btnImport);
             Controls.Add(btnDownloadTemplate);
             Controls.Add(btnSelectFile);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormImport";
             Text = "FormImport";
             ((System.ComponentModel.ISupportInitialize)dgvPreview).EndInit();

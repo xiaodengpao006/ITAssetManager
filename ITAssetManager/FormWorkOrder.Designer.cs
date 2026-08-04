@@ -176,6 +176,7 @@
             Controls.Add(cmbCategory);
             Controls.Add(txtRequester);
             Controls.Add(txtSWNo);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormWorkOrder";
             Text = "FormWorkOrder";
             Load += FormWorkOrder_Load;
