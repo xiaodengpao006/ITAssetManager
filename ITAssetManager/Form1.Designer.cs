@@ -59,6 +59,7 @@
             btnUserMgmt = new Button();
             btnKnowledgeBase = new Button();
             btnInventoryMgmt = new Button();
+            lblSpare = new Label();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             contextMenuStrip1.SuspendLayout();
             cmsAsset.SuspendLayout();
@@ -354,11 +355,22 @@
             btnInventoryMgmt.UseVisualStyleBackColor = true;
             btnInventoryMgmt.Click += btnInventoryMgmt_Click;
             // 
+            // lblSpare
+            // 
+            lblSpare.AutoSize = true;
+            lblSpare.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            lblSpare.Location = new Point(530, 36);
+            lblSpare.Name = "lblSpare";
+            lblSpare.Size = new Size(59, 20);
+            lblSpare.TabIndex = 22;
+            lblSpare.Text = "备用：0";
+            // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1149, 531);
+            Controls.Add(lblSpare);
             Controls.Add(btnInventoryMgmt);
             Controls.Add(btnKnowledgeBase);
             Controls.Add(btnUserMgmt);
@@ -423,5 +435,6 @@
         private Button btnKnowledgeBase;
         private ToolStripMenuItem 登记设备报修ToolStripMenuItem;
         private Button btnInventoryMgmt;
+        private Label lblSpare;
     }
 }

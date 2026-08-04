@@ -18,9 +18,8 @@ namespace ITAssetManager
         {
             try
             {
-                // 🌟 核心修改：重新编排 SQL 列顺序！最常看的字段放在最前面
                 string sql = @"
-    SELECT 
+        SELECT 
         SW_No AS '资产编号', 
         Owner_Chinese_Name AS '姓名', 
         Department AS '使用部门', 
@@ -38,8 +37,8 @@ namespace ITAssetManager
         Antivirus AS '防毒软件', 
         Buy_Date AS '购买日期', 
         UpdatedAt AS '最后修改时间'
-    FROM Assets_Master 
-    WHERE 1=1";
+        FROM Assets_Master 
+        WHERE 1=1";
 
                 List<SqlParameter> paramList = new List<SqlParameter>();
 
@@ -104,17 +103,22 @@ namespace ITAssetManager
                         }
                         else if (status == "In Stock" || status == "闲置" || status == "库存")
                         {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 250, 205); // 浅黄 (库存/闲置)
+                            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 250, 205); // 浅黄
                             row.DefaultCellStyle.ForeColor = Color.Black;
                         }
                         else if (status == "In Use" || status == "在使用")
                         {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(235, 247, 235); // 浅绿 (在使用)
+                            row.DefaultCellStyle.BackColor = Color.FromArgb(235, 247, 235); // 浅绿
+                            row.DefaultCellStyle.ForeColor = Color.Black;
+                        }
+                        else if (status == "Spare" || status == "备用")
+                        {
+                            row.DefaultCellStyle.BackColor = Color.FromArgb(220, 240, 255); // 浅蓝 (备用)
                             row.DefaultCellStyle.ForeColor = Color.Black;
                         }
                         else if (status == "In Repair" || status == "维修中" || status == "借出")
                         {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 224, 178); // 浅橙 (维修/借出)
+                            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 224, 178); // 浅橙
                             row.DefaultCellStyle.ForeColor = Color.Black;
                         }
                     }
@@ -126,6 +130,56 @@ namespace ITAssetManager
             }
 
             UpdateKpiCards(); // 同步刷新 KPI 卡片
+        }
+
+        // 🌟【全新核心逻辑】：明确使用 System.Windows.Forms.SortOrder 消除命名歧义！
+        private void ReloadAndRestorePosition()
+        {
+            if (dataGridView1.CurrentRow == null)
+            {
+                LoadData();
+                return;
+            }
+
+            // 1. 记忆当前选中的【资产编号主键】
+            string targetSwNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
+
+            // 2. 记忆当前的列排序状态
+            DataGridViewColumn sortedColumn = dataGridView1.SortedColumn;
+            System.Windows.Forms.SortOrder sortOrder = dataGridView1.SortOrder; // 🌟 显式指定命名空间
+
+            // 3. 重新读取数据库数据
+            LoadData();
+
+            // 4. 如果之前点击了列头排序，自动还原排序状态！
+            if (sortedColumn != null && sortOrder != System.Windows.Forms.SortOrder.None)
+            {
+                System.ComponentModel.ListSortDirection direction = (sortOrder == System.Windows.Forms.SortOrder.Ascending)
+                    ? System.ComponentModel.ListSortDirection.Ascending
+                    : System.ComponentModel.ListSortDirection.Descending;
+
+                dataGridView1.Sort(dataGridView1.Columns[sortedColumn.Name], direction);
+            }
+
+            // 5. 在新表格中精准寻找刚才那台设备并定位
+            if (!string.IsNullOrEmpty(targetSwNo))
+            {
+                foreach (DataGridViewRow row in dataGridView1.Rows)
+                {
+                    if (row.Cells["资产编号"].Value?.ToString() == targetSwNo)
+                    {
+                        dataGridView1.ClearSelection();
+                        row.Selected = true;
+                        dataGridView1.CurrentCell = row.Cells[0];
+
+                        if (row.Index >= 0 && row.Index < dataGridView1.Rows.Count)
+                        {
+                            dataGridView1.FirstDisplayedScrollingRowIndex = row.Index;
+                        }
+                        break;
+                    }
+                }
+            }
         }
 
         private void button1_Click(object sender, EventArgs e)
@@ -181,35 +235,6 @@ namespace ITAssetManager
             }
         }
 
-        private void dataGridView1_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex < 0) return;
-
-            int scrollPosition = dataGridView1.FirstDisplayedScrollingRowIndex;
-            int currentRowIndex = e.RowIndex;
-
-            string swNo = dataGridView1.Rows[e.RowIndex].Cells["资产编号"].Value.ToString();
-            Form3 editForm = new Form3(swNo);
-            editForm.ShowDialog();
-
-            LoadData();
-
-            if (dataGridView1.Rows.Count > 0)
-            {
-                if (currentRowIndex < dataGridView1.Rows.Count)
-                {
-                    if (scrollPosition >= 0 && scrollPosition < dataGridView1.Rows.Count)
-                    {
-                        dataGridView1.FirstDisplayedScrollingRowIndex = scrollPosition;
-                    }
-
-                    dataGridView1.ClearSelection();
-                    dataGridView1.Rows[currentRowIndex].Selected = true;
-                    dataGridView1.CurrentCell = dataGridView1.Rows[currentRowIndex].Cells[0];
-                }
-            }
-        }
-
         private void button3_Click(object sender, EventArgs e)
         {
             Form2 addForm = new Form2();
@@ -217,6 +242,7 @@ namespace ITAssetManager
             LoadData();
         }
 
+        // 🌟 1. 右键菜单编辑
         private void 编辑此设备ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dataGridView1.CurrentRow == null) return;
@@ -224,7 +250,22 @@ namespace ITAssetManager
             string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
             Form3 editForm = new Form3(swNo);
             editForm.ShowDialog();
-            LoadData();
+
+            // 调用智能排序定位刷新！
+            ReloadAndRestorePosition();
+        }
+
+        // 🌟 2. 双击表格编辑 (只保留这一个)
+        private void dataGridView1_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+
+            string swNo = dataGridView1.Rows[e.RowIndex].Cells["资产编号"].Value.ToString();
+            Form3 editForm = new Form3(swNo);
+            editForm.ShowDialog();
+
+            // 调用智能排序定位刷新！
+            ReloadAndRestorePosition();
         }
 
         private void 一键报废ToolStripMenuItem_Click(object sender, EventArgs e)
@@ -326,29 +367,35 @@ namespace ITAssetManager
 
         private void Form1_Load(object sender, EventArgs e)
         {
-            // 🌟 【黑科技】一行代码开启 DataGridView 双缓冲
+            this.KeyPreview = true;
+            this.KeyDown += Form1_KeyDown;
+
             Type dgvType = dataGridView1.GetType();
             System.Reflection.PropertyInfo pi = dgvType.GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             pi.SetValue(dataGridView1, true, null);
 
-            // 🌟 1. 标题栏显示当前登录人
             this.Text = $"BGX IT 资产管理系统 - 当前登录：{CurrentUser.RealName} ({CurrentUser.Role})";
 
-            // 🌟 2. 初始化筛选下拉框
             InitFilterCombos();
 
-            // 🌟 3. 权限控制：只有 Admin 管理员能看到“账号管理”按钮
             btnUserMgmt.Visible = CurrentUser.IsAdmin;
 
             if (!CurrentUser.IsAdmin)
             {
-                button3.Enabled = false; // 普通用户禁用新增
+                button3.Enabled = false;
                 编辑此设备ToolStripMenuItem.Visible = false;
                 一键报废ToolStripMenuItem.Visible = false;
             }
 
-            // 🌟 4. 统一加载一次数据
             LoadData();
+        }
+
+        private void Form1_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.F5)
+            {
+                btnResetFilter_Click(sender, e);
+            }
         }
 
         private void dataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
@@ -358,12 +405,12 @@ namespace ITAssetManager
 
         private void UpdateKpiCards()
         {
-            // 🌟 支持同时统计在用、库存/闲置、维修/借出、报废
             string sql = @"
         SELECT 
             COUNT(*) AS Total,
             ISNULL(SUM(CASE WHEN STATUS IN ('In Use', '在使用') THEN 1 ELSE 0 END), 0) AS InUseCount,
             ISNULL(SUM(CASE WHEN STATUS IN ('In Stock', '闲置', '库存') THEN 1 ELSE 0 END), 0) AS InStockCount,
+            ISNULL(SUM(CASE WHEN STATUS IN ('Spare', '备用') THEN 1 ELSE 0 END), 0) AS SpareCount,
             ISNULL(SUM(CASE WHEN STATUS IN ('Retired', '报废') THEN 1 ELSE 0 END), 0) AS RetiredCount
         FROM Assets_Master";
 
@@ -376,7 +423,13 @@ namespace ITAssetManager
                     DataRow row = dt.Rows[0];
                     lblTotal.Text = $"💻 资产总量：{row["Total"]}";
                     lblInUse.Text = $"✅ 在用：{row["InUseCount"]}";
-                    lblInStock.Text = $"📦 库存/闲置：{row["InStockCount"]}"; // 更改 Label 显示，更明确
+                    lblInStock.Text = $"📦 库存：{row["InStockCount"]}";
+
+                    if (lblSpare != null)
+                    {
+                        lblSpare.Text = $"🛠️ 备用：{row["SpareCount"]}";
+                    }
+
                     lblRetired.Text = $"❌ 报废：{row["RetiredCount"]}";
                 }
             }
@@ -444,9 +497,10 @@ namespace ITAssetManager
 
             cmbDeptFilter.Items.Clear();
             cmbDeptFilter.Items.Add("全部部门");
-            cmbDeptFilter.Items.Add("ICT");
-            cmbDeptFilter.Items.Add("HR");
-            cmbDeptFilter.Items.Add("FIN");
+            string[] depts = new string[] {
+            "ADM", "Buyer", "CS", "Customs", "EHS", "Facility", "HR", "ICT", "ME",
+            "MJ-PROD", "PC-PROD", "PMC", "PROD", "Production", "QA", "Shopping", "SMT", "Sourcing", "WH"};
+            cmbDeptFilter.Items.AddRange(depts);
             cmbDeptFilter.SelectedIndex = 0;
 
             cmbTypeFilter.Items.Clear();
@@ -456,11 +510,11 @@ namespace ITAssetManager
             cmbTypeFilter.Items.Add("Server");
             cmbTypeFilter.SelectedIndex = 0;
 
-            // 🌟 扩充下拉框里的状态选项，方便精准筛选
             cmbStatusFilter.Items.Clear();
             cmbStatusFilter.Items.Add("全部状态");
             cmbStatusFilter.Items.Add("In Use");     // 在用
             cmbStatusFilter.Items.Add("In Stock");   // 库存/闲置
+            cmbStatusFilter.Items.Add("Spare");      // 备用
             cmbStatusFilter.Items.Add("In Repair");  // 维修中
             cmbStatusFilter.Items.Add("Borrowed");   // 借出
             cmbStatusFilter.Items.Add("Retired");    // 报废
