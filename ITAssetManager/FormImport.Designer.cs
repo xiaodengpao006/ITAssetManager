@@ -88,6 +88,7 @@
             dgvPreview.Name = "dgvPreview";
             dgvPreview.Size = new Size(1076, 492);
             dgvPreview.TabIndex = 5;
+            dgvPreview.CellContentClick += dgvPreview_CellContentClick;
             // 
             // FormImport
             // 

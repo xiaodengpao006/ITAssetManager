@@ -168,5 +168,10 @@ namespace ITAssetManager
             this.DialogResult = DialogResult.OK;
             this.Close();
         }
+
+        private void dgvPreview_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+
+        }
     }
 }

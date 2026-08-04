@@ -432,6 +432,7 @@
             FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "Form2";
             Text = "添加设备";
+            Load += Form2_Load;
             ResumeLayout(false);
             PerformLayout();
         }

@@ -125,6 +125,7 @@
             FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormChangePassword";
             Text = "FormChangePassword";
+            Load += FormChangePassword_Load;
             ResumeLayout(false);
             PerformLayout();
         }

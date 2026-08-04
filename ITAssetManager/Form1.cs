@@ -22,7 +22,7 @@ namespace ITAssetManager
                 string sql = @"
     SELECT 
         SW_No AS '资产编号', 
-        Owner_Chinese_Name AS '责任人', 
+        Owner_Chinese_Name AS '姓名', 
         Department AS '使用部门', 
         Host_Name AS '主机名', 
         STATUS AS '状态', 
@@ -75,9 +75,9 @@ namespace ITAssetManager
                     sql += " AND STATUS != 'Retired'";
                 }
 
-                // 责任人关键字查询
+                // 姓名关键字查询
                 string searchKey = textBox1.Text.Trim();
-                if (!string.IsNullOrEmpty(searchKey) && searchKey != "输入责任人姓名")
+                if (!string.IsNullOrEmpty(searchKey) && searchKey != "输入姓名")
                 {
                     sql += " AND Owner_Chinese_Name LIKE @name";
                     paramList.Add(new SqlParameter("@name", "%" + searchKey + "%"));
