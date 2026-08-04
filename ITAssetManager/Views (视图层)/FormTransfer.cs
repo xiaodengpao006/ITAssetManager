@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.Threading.Tasks;
@@ -6,13 +7,15 @@ using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormTransfer : Form
+    public partial class FormTransfer : UIForm
     {
         private string swNo;
 
         public FormTransfer(string targetSwNo)
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 16]
+
             this.swNo = targetSwNo;
             this.Text = $"设备转移办理 - [{swNo}]";
             this.StartPosition = FormStartPosition.CenterParent;

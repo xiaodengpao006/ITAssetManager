@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.Drawing;
@@ -7,7 +8,7 @@ using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 namespace ITAssetManager
 {
-    public partial class FormInventory : Form
+    public partial class FormInventory : UIForm
     {
         private int currentTaskId = 0;
 
@@ -22,7 +23,9 @@ namespace ITAssetManager
 
         private void FormInventory_Load(object sender, EventArgs e)
         {
-            // 🌟 权限拦截：非管理员无法发起新盘点或结束当前盘点
+            // 🌟 注入美化
+            UITheme.ApplyTheme(this);
+
             if (!CurrentUser.IsAdmin)
             {
                 btnCreateTask.Enabled = false;

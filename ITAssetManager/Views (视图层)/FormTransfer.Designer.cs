@@ -50,7 +50,7 @@
             // 
             txtSWNo.Location = new Point(80, 72);
             txtSWNo.Name = "txtSWNo";
-            txtSWNo.Size = new Size(100, 23);
+            txtSWNo.Size = new Size(100, 26);
             txtSWNo.TabIndex = 0;
             txtSWNo.Text = "电脑编号";
             // 
@@ -58,7 +58,7 @@
             // 
             txtHostName.Location = new Point(336, 72);
             txtHostName.Name = "txtHostName";
-            txtHostName.Size = new Size(100, 23);
+            txtHostName.Size = new Size(100, 26);
             txtHostName.TabIndex = 1;
             txtHostName.Text = "电脑名";
             // 
@@ -66,7 +66,7 @@
             // 
             txtFromOwner.Location = new Point(578, 72);
             txtFromOwner.Name = "txtFromOwner";
-            txtFromOwner.Size = new Size(100, 23);
+            txtFromOwner.Size = new Size(100, 26);
             txtFromOwner.TabIndex = 2;
             txtFromOwner.Text = "转出人姓名";
             // 
@@ -74,7 +74,7 @@
             // 
             txtFromEmpNo.Location = new Point(336, 132);
             txtFromEmpNo.Name = "txtFromEmpNo";
-            txtFromEmpNo.Size = new Size(100, 23);
+            txtFromEmpNo.Size = new Size(100, 26);
             txtFromEmpNo.TabIndex = 4;
             txtFromEmpNo.Text = "转出人工号";
             // 
@@ -82,7 +82,7 @@
             // 
             txtFromDept.Location = new Point(80, 132);
             txtFromDept.Name = "txtFromDept";
-            txtFromDept.Size = new Size(100, 23);
+            txtFromDept.Size = new Size(100, 26);
             txtFromDept.TabIndex = 5;
             txtFromDept.Text = "转出人部门";
             // 
@@ -90,7 +90,7 @@
             // 
             txtToOwner.Location = new Point(80, 244);
             txtToOwner.Name = "txtToOwner";
-            txtToOwner.Size = new Size(100, 23);
+            txtToOwner.Size = new Size(100, 26);
             txtToOwner.TabIndex = 6;
             txtToOwner.Text = "接收人姓名";
             // 
@@ -98,7 +98,7 @@
             // 
             txtToEmpNo.Location = new Point(336, 244);
             txtToEmpNo.Name = "txtToEmpNo";
-            txtToEmpNo.Size = new Size(100, 23);
+            txtToEmpNo.Size = new Size(100, 26);
             txtToEmpNo.TabIndex = 7;
             txtToEmpNo.Text = "接收人工号";
             // 
@@ -106,7 +106,7 @@
             // 
             txtToTitle.Location = new Point(578, 244);
             txtToTitle.Name = "txtToTitle";
-            txtToTitle.Size = new Size(100, 23);
+            txtToTitle.Size = new Size(100, 26);
             txtToTitle.TabIndex = 8;
             txtToTitle.Text = "职务/职称";
             // 
@@ -114,7 +114,7 @@
             // 
             cmbToDept.Location = new Point(80, 301);
             cmbToDept.Name = "cmbToDept";
-            cmbToDept.Size = new Size(100, 23);
+            cmbToDept.Size = new Size(100, 26);
             cmbToDept.TabIndex = 9;
             cmbToDept.Text = "接收人部门";
             // 
@@ -122,7 +122,7 @@
             // 
             txtRemark.Location = new Point(336, 301);
             txtRemark.Name = "txtRemark";
-            txtRemark.Size = new Size(100, 23);
+            txtRemark.Size = new Size(100, 26);
             txtRemark.TabIndex = 10;
             txtRemark.Text = "备注";
             // 
@@ -150,38 +150,37 @@
             // 
             dtpFromDate.Location = new Point(578, 132);
             dtpFromDate.Name = "dtpFromDate";
-            dtpFromDate.Size = new Size(114, 23);
+            dtpFromDate.Size = new Size(114, 26);
             dtpFromDate.TabIndex = 14;
             // 
             // dtpToDate
             // 
             dtpToDate.Location = new Point(578, 301);
             dtpToDate.Name = "dtpToDate";
-            dtpToDate.Size = new Size(114, 23);
+            dtpToDate.Size = new Size(114, 26);
             dtpToDate.TabIndex = 15;
             // 
             // label1
             // 
             label1.AutoSize = true;
-            label1.Location = new Point(516, 135);
+            label1.Location = new Point(501, 135);
             label1.Name = "label1";
-            label1.Size = new Size(56, 17);
+            label1.Size = new Size(71, 16);
             label1.TabIndex = 16;
             label1.Text = "转出日期";
             // 
             // label2
             // 
             label2.AutoSize = true;
-            label2.Location = new Point(516, 304);
+            label2.Location = new Point(501, 308);
             label2.Name = "label2";
-            label2.Size = new Size(56, 17);
+            label2.Size = new Size(71, 16);
             label2.TabIndex = 17;
             label2.Text = "接收日期";
             // 
             // FormTransfer
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(800, 450);
             Controls.Add(label2);
             Controls.Add(label1);
@@ -199,9 +198,9 @@
             Controls.Add(txtFromOwner);
             Controls.Add(txtHostName);
             Controls.Add(txtSWNo);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormTransfer";
             Text = "FormTransfer";
+            ZoomScaleRect = new Rectangle(15, 15, 800, 450);
             Load += FormTransfer_Load;
             ResumeLayout(false);
             PerformLayout();

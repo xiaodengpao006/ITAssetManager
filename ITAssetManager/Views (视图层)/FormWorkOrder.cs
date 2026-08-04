@@ -1,17 +1,20 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormWorkOrder : Form
+    public partial class FormWorkOrder : UIForm
     {
         private string defaultSwNo;
 
         public FormWorkOrder(string swNo = "")
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 11]
+
             this.defaultSwNo = swNo;
             this.Text = "IT 维修工单登记";
             this.StartPosition = FormStartPosition.CenterParent;

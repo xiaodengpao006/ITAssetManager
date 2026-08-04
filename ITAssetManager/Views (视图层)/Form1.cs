@@ -5,10 +5,11 @@ using System.Data;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Sunny.UI; // 1. 引入 SunnyUI 命名空间
 
 namespace ITAssetManager
 {
-    public partial class Form1 : Form
+    public partial class Form1 : UIForm
     {
         // 实例化仓储层
         private readonly AssetRepository _assetRepository = new AssetRepository();
@@ -16,6 +17,8 @@ namespace ITAssetManager
         public Form1()
         {
             InitializeComponent();
+
+            // this.Style = UIStyle.Green;
         }
 
         // 🌟 改造1：全异步的数据加载方法，彻底告别界面卡顿
@@ -370,17 +373,22 @@ namespace ITAssetManager
                 {
                     DataRow row = dt.Rows[0];
 
-                    // 采用更精简的字样，强化关键数字
+                    // 强化关键数据数字，提升一眼可读性
                     lblTotal.Text = $"💻 资产总量：{row["Total"]} 台";
-                    lblInUse.Text = $"✅ 在用：{row["InUseCount"]} ";
-                    lblInStock.Text = $"📦 闲置：{row["InStockCount"]} ";
+                    lblInUse.ForeColor = Color.FromArgb(0, 150, 136); // 深翡翠绿
+                    lblInUse.Text = $"✅ 在用：{row["InUseCount"]} 台";
+
+                    lblInStock.ForeColor = Color.FromArgb(230, 140, 0); // 深暖黄
+                    lblInStock.Text = $"📦 闲置：{row["InStockCount"]} 台";
 
                     if (lblSpare != null)
                     {
-                        lblSpare.Text = $"🛠️ 备用：{row["SpareCount"]} ";
+                        lblSpare.ForeColor = Color.FromArgb(0, 120, 215); // 主科技蓝
+                        lblSpare.Text = $"🛠️ 备用：{row["SpareCount"]} 台";
                     }
 
-                    lblRetired.Text = $"❌ 报废：{row["RetiredCount"]} ";
+                    lblRetired.ForeColor = Color.FromArgb(180, 50, 50); // 警示红
+                    lblRetired.Text = $"❌ 报废：{row["RetiredCount"]} 台";
                 }
             }
             catch (Exception ex)
@@ -536,46 +544,8 @@ namespace ITAssetManager
 
         private void InitModernUI()
         {
-            // 1. 全局字体优化 (替换默认的宋体)
-            this.Font = new Font("微软雅黑", 9.5F, FontStyle.Regular);
-
-            // 2. 表格基础设置：去边框、改白底
-            dataGridView1.BackgroundColor = Color.White;
-            dataGridView1.BorderStyle = BorderStyle.None;
-
-            // 3. 隐藏最左侧无用的空白列 (Row Headers)
-            dataGridView1.RowHeadersVisible = false;
-
-            // 4. 网格线弱化：改为浅灰色的单横线，看起来更像现代 Web 表格
-            dataGridView1.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            dataGridView1.GridColor = Color.FromArgb(230, 230, 230);
-
-            // 5. 行高加宽，让数据透气
-            dataGridView1.RowTemplate.Height = 35;
-
-            // 6. 禁用默认列头样式，启用自定义现代化列头
-            dataGridView1.EnableHeadersVisualStyles = false;
-            dataGridView1.ColumnHeadersHeight = 40;
-            dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-
-            // 设计列头样式
-            DataGridViewCellStyle headerStyle = new DataGridViewCellStyle();
-            headerStyle.BackColor = Color.FromArgb(245, 247, 250); // 浅蓝灰背景
-            headerStyle.ForeColor = Color.FromArgb(51, 51, 51); // 深灰字体
-            headerStyle.Font = new Font("微软雅黑", 10F, FontStyle.Bold); // 列头加粗
-            headerStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            dataGridView1.ColumnHeadersDefaultCellStyle = headerStyle;
-
-            // 7. 单元格文本样式优化
-            dataGridView1.DefaultCellStyle.SelectionBackColor = Color.FromArgb(0, 120, 215); // 经典 Win10 蓝
-            dataGridView1.DefaultCellStyle.SelectionForeColor = Color.White;
-            dataGridView1.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridView1.DefaultCellStyle.Padding = new Padding(8, 0, 0, 0); // 增加左侧内边距，文字不再死死贴边
-
-            // ... 你之前写的 DataGridView 美化代码保持不变
-
-            // 🌟 在末尾加上这一句，瞬间美化所有按钮
-            ApplyButtonStyles();
+            // 🌟 一键应用全局主题（包含背景、表格、所有按钮的美化）
+            UITheme.ApplyTheme(this);
         }
 
         private void ApplyButtonStyles()

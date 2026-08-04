@@ -43,7 +43,7 @@
             txtOldPassword.Location = new Point(171, 199);
             txtOldPassword.Name = "txtOldPassword";
             txtOldPassword.PasswordChar = '*';
-            txtOldPassword.Size = new Size(100, 23);
+            txtOldPassword.Size = new Size(141, 26);
             txtOldPassword.TabIndex = 0;
             // 
             // txtNewPassword
@@ -51,7 +51,7 @@
             txtNewPassword.Location = new Point(358, 199);
             txtNewPassword.Name = "txtNewPassword";
             txtNewPassword.PasswordChar = '*';
-            txtNewPassword.Size = new Size(100, 23);
+            txtNewPassword.Size = new Size(137, 26);
             txtNewPassword.TabIndex = 1;
             // 
             // txtConfirmPassword
@@ -59,14 +59,14 @@
             txtConfirmPassword.Location = new Point(536, 199);
             txtConfirmPassword.Name = "txtConfirmPassword";
             txtConfirmPassword.PasswordChar = '*';
-            txtConfirmPassword.Size = new Size(100, 23);
+            txtConfirmPassword.Size = new Size(149, 26);
             txtConfirmPassword.TabIndex = 2;
             // 
             // btnSave
             // 
-            btnSave.Location = new Point(279, 259);
+            btnSave.Location = new Point(278, 259);
             btnSave.Name = "btnSave";
-            btnSave.Size = new Size(75, 23);
+            btnSave.Size = new Size(93, 35);
             btnSave.TabIndex = 3;
             btnSave.Text = "保存修改";
             btnSave.UseVisualStyleBackColor = true;
@@ -76,7 +76,7 @@
             // 
             btnCancel.Location = new Point(469, 259);
             btnCancel.Name = "btnCancel";
-            btnCancel.Size = new Size(75, 23);
+            btnCancel.Size = new Size(86, 35);
             btnCancel.TabIndex = 4;
             btnCancel.Text = "取消";
             btnCancel.UseVisualStyleBackColor = true;
@@ -87,7 +87,7 @@
             label1.AutoSize = true;
             label1.Location = new Point(171, 179);
             label1.Name = "label1";
-            label1.Size = new Size(44, 17);
+            label1.Size = new Size(55, 16);
             label1.TabIndex = 5;
             label1.Text = "旧密码";
             // 
@@ -96,7 +96,7 @@
             label2.AutoSize = true;
             label2.Location = new Point(358, 179);
             label2.Name = "label2";
-            label2.Size = new Size(44, 17);
+            label2.Size = new Size(55, 16);
             label2.TabIndex = 6;
             label2.Text = "新密码";
             // 
@@ -105,14 +105,13 @@
             label3.AutoSize = true;
             label3.Location = new Point(536, 179);
             label3.Name = "label3";
-            label3.Size = new Size(68, 17);
+            label3.Size = new Size(87, 16);
             label3.TabIndex = 7;
             label3.Text = "确认新密码";
             // 
             // FormChangePassword
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(800, 450);
             Controls.Add(label3);
             Controls.Add(label2);
@@ -122,9 +121,9 @@
             Controls.Add(txtConfirmPassword);
             Controls.Add(txtNewPassword);
             Controls.Add(txtOldPassword);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormChangePassword";
             Text = "FormChangePassword";
+            ZoomScaleRect = new Rectangle(15, 15, 800, 450);
             Load += FormChangePassword_Load;
             ResumeLayout(false);
             PerformLayout();

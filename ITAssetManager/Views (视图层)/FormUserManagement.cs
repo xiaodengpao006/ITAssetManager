@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.Threading.Tasks;
@@ -6,11 +7,13 @@ using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormUserManagement : Form
+    public partial class FormUserManagement : UIForm
     {
         public FormUserManagement()
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 15]
+
             this.Text = "系统用户与权限管理中心 (Admin 专属)";
             this.StartPosition = FormStartPosition.CenterParent;
             this.Width = 850;

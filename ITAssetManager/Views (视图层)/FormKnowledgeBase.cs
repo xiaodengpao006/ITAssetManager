@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -6,7 +7,7 @@ using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormKnowledgeBase : Form
+    public partial class FormKnowledgeBase : UIForm
     {
         public FormKnowledgeBase()
         {
@@ -19,13 +20,15 @@ namespace ITAssetManager
 
         private void FormKnowledgeBase_Load(object sender, EventArgs e)
         {
-            // 🌟 修复：权限控制在 Load 中初始化
+            // 🌟 注入美化
+            UITheme.ApplyTheme(this);
+
             if (!CurrentUser.IsAdmin)
             {
                 删除此记录ToolStripMenuItem.Visible = false;
             }
 
-            SearchKnowledge(""); // 默认加载历史记录
+            SearchKnowledge("");
         }
 
         private void SearchKnowledge(string keyword)

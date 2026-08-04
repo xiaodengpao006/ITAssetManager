@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -6,7 +7,7 @@ using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class Form3 : Form
+    public partial class Form3 : UIForm
     {
         // 保存传进来的资产编号
         string editSwNo = "";
@@ -14,6 +15,7 @@ namespace ITAssetManager
         public Form3(string swNo)
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 8]
             editSwNo = swNo;
         }
 

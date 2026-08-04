@@ -47,10 +47,10 @@
             // txtSearchKey
             // 
             txtSearchKey.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            txtSearchKey.Location = new Point(574, 22);
+            txtSearchKey.Location = new Point(459, 44);
             txtSearchKey.Multiline = true;
             txtSearchKey.Name = "txtSearchKey";
-            txtSearchKey.Size = new Size(305, 23);
+            txtSearchKey.Size = new Size(381, 23);
             txtSearchKey.TabIndex = 0;
             txtSearchKey.Text = "提示: 输入关键字、现象或解决方案，如: 蓝屏 AHCI";
             txtSearchKey.KeyDown += txtSearchKey_KeyDown;
@@ -58,9 +58,9 @@
             // btnSearch
             // 
             btnSearch.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnSearch.Location = new Point(885, 22);
+            btnSearch.Location = new Point(846, 38);
             btnSearch.Name = "btnSearch";
-            btnSearch.Size = new Size(75, 23);
+            btnSearch.Size = new Size(75, 41);
             btnSearch.TabIndex = 1;
             btnSearch.Text = "搜索";
             btnSearch.UseVisualStyleBackColor = true;
@@ -69,9 +69,9 @@
             // btnAddWorkOrder
             // 
             btnAddWorkOrder.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnAddWorkOrder.Location = new Point(975, 22);
+            btnAddWorkOrder.Location = new Point(927, 38);
             btnAddWorkOrder.Name = "btnAddWorkOrder";
-            btnAddWorkOrder.Size = new Size(107, 23);
+            btnAddWorkOrder.Size = new Size(155, 41);
             btnAddWorkOrder.TabIndex = 2;
             btnAddWorkOrder.Text = "+ 新增维修记录";
             btnAddWorkOrder.UseVisualStyleBackColor = true;
@@ -82,9 +82,9 @@
             dgvKnowledge.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             dgvKnowledge.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvKnowledge.ContextMenuStrip = contextMenuStrip1;
-            dgvKnowledge.Location = new Point(12, 62);
+            dgvKnowledge.Location = new Point(12, 82);
             dgvKnowledge.Name = "dgvKnowledge";
-            dgvKnowledge.Size = new Size(1070, 188);
+            dgvKnowledge.Size = new Size(1070, 177);
             dgvKnowledge.TabIndex = 3;
             dgvKnowledge.CellMouseDown += dgvKnowledge_CellMouseDown;
             // 
@@ -134,7 +134,7 @@
             label1.AutoSize = true;
             label1.Location = new Point(12, 262);
             label1.Name = "label1";
-            label1.Size = new Size(56, 17);
+            label1.Size = new Size(71, 16);
             label1.TabIndex = 6;
             label1.Text = "故障现象";
             // 
@@ -144,14 +144,13 @@
             label2.AutoSize = true;
             label2.Location = new Point(12, 373);
             label2.Name = "label2";
-            label2.Size = new Size(56, 17);
+            label2.Size = new Size(71, 16);
             label2.TabIndex = 7;
             label2.Text = "解决方案";
             // 
             // FormKnowledgeBase
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(1094, 507);
             Controls.Add(label2);
             Controls.Add(label1);
@@ -161,9 +160,9 @@
             Controls.Add(btnAddWorkOrder);
             Controls.Add(btnSearch);
             Controls.Add(txtSearchKey);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormKnowledgeBase";
             Text = "FormKnowledgeBase";
+            ZoomScaleRect = new Rectangle(15, 15, 1094, 507);
             Load += FormKnowledgeBase_Load;
             ((System.ComponentModel.ISupportInitialize)dgvKnowledge).EndInit();
             contextMenuStrip1.ResumeLayout(false);

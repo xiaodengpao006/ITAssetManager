@@ -68,9 +68,9 @@
             // button1
             // 
             button1.Anchor = AnchorStyles.Bottom;
-            button1.Location = new Point(481, 494);
+            button1.Location = new Point(359, 505);
             button1.Name = "button1";
-            button1.Size = new Size(75, 23);
+            button1.Size = new Size(105, 34);
             button1.TabIndex = 0;
             button1.Text = "一键查询";
             button1.UseVisualStyleBackColor = true;
@@ -83,7 +83,7 @@
             dataGridView1.ContextMenuStrip = contextMenuStrip1;
             dataGridView1.Location = new Point(1, 90);
             dataGridView1.Name = "dataGridView1";
-            dataGridView1.Size = new Size(1037, 385);
+            dataGridView1.Size = new Size(1071, 402);
             dataGridView1.TabIndex = 1;
             dataGridView1.CellContentClick += dataGridView1_CellContentClick;
             dataGridView1.CellDoubleClick += dataGridView1_CellDoubleClick;
@@ -155,17 +155,17 @@
             // textBox1
             // 
             textBox1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            textBox1.Location = new Point(1037, 38);
+            textBox1.Location = new Point(972, 51);
             textBox1.Name = "textBox1";
-            textBox1.Size = new Size(100, 23);
+            textBox1.Size = new Size(100, 26);
             textBox1.TabIndex = 2;
             // 
             // button2
             // 
             button2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            button2.Location = new Point(1049, 67);
+            button2.Location = new Point(1083, 40);
             button2.Name = "button2";
-            button2.Size = new Size(75, 23);
+            button2.Size = new Size(88, 44);
             button2.TabIndex = 4;
             button2.Text = "搜索";
             button2.UseVisualStyleBackColor = true;
@@ -174,9 +174,9 @@
             // button3
             // 
             button3.Anchor = AnchorStyles.Bottom;
-            button3.Location = new Point(887, 494);
+            button3.Location = new Point(847, 505);
             button3.Name = "button3";
-            button3.Size = new Size(75, 23);
+            button3.Size = new Size(99, 34);
             button3.TabIndex = 5;
             button3.Text = "新增设备";
             button3.UseVisualStyleBackColor = true;
@@ -185,9 +185,9 @@
             // button4
             // 
             button4.Anchor = AnchorStyles.Bottom;
-            button4.Location = new Point(968, 494);
+            button4.Location = new Point(952, 505);
             button4.Name = "button4";
-            button4.Size = new Size(75, 23);
+            button4.Size = new Size(109, 34);
             button4.TabIndex = 6;
             button4.Text = "导出报表";
             button4.UseVisualStyleBackColor = true;
@@ -197,9 +197,9 @@
             // 
             chkShowRetired.Anchor = AnchorStyles.Bottom;
             chkShowRetired.AutoSize = true;
-            chkShowRetired.Location = new Point(562, 496);
+            chkShowRetired.Location = new Point(470, 513);
             chkShowRetired.Name = "chkShowRetired";
-            chkShowRetired.Size = new Size(111, 21);
+            chkShowRetired.Size = new Size(138, 20);
             chkShowRetired.TabIndex = 7;
             chkShowRetired.Text = "包含已报废设备";
             chkShowRetired.UseVisualStyleBackColor = true;
@@ -209,7 +209,7 @@
             // 
             lblTotal.AutoSize = true;
             lblTotal.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            lblTotal.Location = new Point(21, 37);
+            lblTotal.Location = new Point(18, 51);
             lblTotal.Name = "lblTotal";
             lblTotal.Size = new Size(73, 20);
             lblTotal.TabIndex = 8;
@@ -219,7 +219,7 @@
             // 
             lblInUse.AutoSize = true;
             lblInUse.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            lblInUse.Location = new Point(156, 37);
+            lblInUse.Location = new Point(149, 51);
             lblInUse.Name = "lblInUse";
             lblInUse.Size = new Size(59, 20);
             lblInUse.TabIndex = 9;
@@ -229,7 +229,7 @@
             // 
             lblInStock.AutoSize = true;
             lblInStock.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            lblInStock.Location = new Point(277, 37);
+            lblInStock.Location = new Point(270, 51);
             lblInStock.Name = "lblInStock";
             lblInStock.Size = new Size(59, 20);
             lblInStock.TabIndex = 10;
@@ -239,7 +239,7 @@
             // 
             lblRetired.AutoSize = true;
             lblRetired.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            lblRetired.Location = new Point(398, 37);
+            lblRetired.Location = new Point(391, 51);
             lblRetired.Name = "lblRetired";
             lblRetired.Size = new Size(73, 20);
             lblRetired.TabIndex = 11;
@@ -248,9 +248,9 @@
             // btnBatchImport
             // 
             btnBatchImport.Anchor = AnchorStyles.Bottom;
-            btnBatchImport.Location = new Point(1049, 494);
+            btnBatchImport.Location = new Point(1067, 505);
             btnBatchImport.Name = "btnBatchImport";
-            btnBatchImport.Size = new Size(75, 23);
+            btnBatchImport.Size = new Size(104, 34);
             btnBatchImport.TabIndex = 12;
             btnBatchImport.Text = "批量导入";
             btnBatchImport.UseVisualStyleBackColor = true;
@@ -261,9 +261,9 @@
             cmbSiteFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbSiteFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbSiteFilter.FormattingEnabled = true;
-            cmbSiteFilter.Location = new Point(1049, 96);
+            cmbSiteFilter.Location = new Point(1083, 90);
             cmbSiteFilter.Name = "cmbSiteFilter";
-            cmbSiteFilter.Size = new Size(88, 25);
+            cmbSiteFilter.Size = new Size(88, 24);
             cmbSiteFilter.TabIndex = 13;
             cmbSiteFilter.SelectedIndexChanged += FilterCombo_SelectedIndexChanged;
             // 
@@ -272,9 +272,9 @@
             cmbDeptFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbDeptFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbDeptFilter.FormattingEnabled = true;
-            cmbDeptFilter.Location = new Point(1049, 127);
+            cmbDeptFilter.Location = new Point(1083, 121);
             cmbDeptFilter.Name = "cmbDeptFilter";
-            cmbDeptFilter.Size = new Size(88, 25);
+            cmbDeptFilter.Size = new Size(88, 24);
             cmbDeptFilter.TabIndex = 14;
             cmbDeptFilter.SelectedIndexChanged += FilterCombo_SelectedIndexChanged;
             // 
@@ -283,9 +283,9 @@
             cmbTypeFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbTypeFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbTypeFilter.FormattingEnabled = true;
-            cmbTypeFilter.Location = new Point(1049, 158);
+            cmbTypeFilter.Location = new Point(1083, 152);
             cmbTypeFilter.Name = "cmbTypeFilter";
-            cmbTypeFilter.Size = new Size(88, 25);
+            cmbTypeFilter.Size = new Size(88, 24);
             cmbTypeFilter.TabIndex = 15;
             cmbTypeFilter.SelectedIndexChanged += FilterCombo_SelectedIndexChanged;
             // 
@@ -294,18 +294,18 @@
             cmbStatusFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbStatusFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbStatusFilter.FormattingEnabled = true;
-            cmbStatusFilter.Location = new Point(1049, 189);
+            cmbStatusFilter.Location = new Point(1083, 183);
             cmbStatusFilter.Name = "cmbStatusFilter";
-            cmbStatusFilter.Size = new Size(88, 25);
+            cmbStatusFilter.Size = new Size(88, 24);
             cmbStatusFilter.TabIndex = 16;
             cmbStatusFilter.SelectedIndexChanged += FilterCombo_SelectedIndexChanged;
             // 
             // btnResetFilter
             // 
             btnResetFilter.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnResetFilter.Location = new Point(1062, 220);
+            btnResetFilter.Location = new Point(1083, 213);
             btnResetFilter.Name = "btnResetFilter";
-            btnResetFilter.Size = new Size(75, 23);
+            btnResetFilter.Size = new Size(88, 31);
             btnResetFilter.TabIndex = 17;
             btnResetFilter.Text = "重置筛选";
             btnResetFilter.UseVisualStyleBackColor = true;
@@ -314,9 +314,9 @@
             // btnChangePwd
             // 
             btnChangePwd.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnChangePwd.Location = new Point(1049, 452);
+            btnChangePwd.Location = new Point(1083, 459);
             btnChangePwd.Name = "btnChangePwd";
-            btnChangePwd.Size = new Size(75, 23);
+            btnChangePwd.Size = new Size(88, 33);
             btnChangePwd.TabIndex = 18;
             btnChangePwd.Text = "修改密码";
             btnChangePwd.UseVisualStyleBackColor = true;
@@ -325,9 +325,9 @@
             // btnUserMgmt
             // 
             btnUserMgmt.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnUserMgmt.Location = new Point(1049, 423);
+            btnUserMgmt.Location = new Point(1083, 423);
             btnUserMgmt.Name = "btnUserMgmt";
-            btnUserMgmt.Size = new Size(75, 23);
+            btnUserMgmt.Size = new Size(88, 30);
             btnUserMgmt.TabIndex = 19;
             btnUserMgmt.Text = "账号管理";
             btnUserMgmt.UseVisualStyleBackColor = true;
@@ -336,9 +336,9 @@
             // btnKnowledgeBase
             // 
             btnKnowledgeBase.Anchor = AnchorStyles.Bottom;
-            btnKnowledgeBase.Location = new Point(806, 494);
+            btnKnowledgeBase.Location = new Point(740, 505);
             btnKnowledgeBase.Name = "btnKnowledgeBase";
-            btnKnowledgeBase.Size = new Size(75, 23);
+            btnKnowledgeBase.Size = new Size(101, 34);
             btnKnowledgeBase.TabIndex = 20;
             btnKnowledgeBase.Text = "故障知识库";
             btnKnowledgeBase.UseVisualStyleBackColor = true;
@@ -347,9 +347,9 @@
             // btnInventoryMgmt
             // 
             btnInventoryMgmt.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnInventoryMgmt.Location = new Point(1049, 394);
+            btnInventoryMgmt.Location = new Point(1083, 385);
             btnInventoryMgmt.Name = "btnInventoryMgmt";
-            btnInventoryMgmt.Size = new Size(75, 23);
+            btnInventoryMgmt.Size = new Size(88, 32);
             btnInventoryMgmt.TabIndex = 21;
             btnInventoryMgmt.Text = "资产盘点";
             btnInventoryMgmt.UseVisualStyleBackColor = true;
@@ -359,7 +359,7 @@
             // 
             lblSpare.AutoSize = true;
             lblSpare.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            lblSpare.Location = new Point(530, 36);
+            lblSpare.Location = new Point(523, 50);
             lblSpare.Name = "lblSpare";
             lblSpare.Size = new Size(59, 20);
             lblSpare.TabIndex = 22;
@@ -367,9 +367,8 @@
             // 
             // Form1
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1149, 531);
+            AutoScaleMode = AutoScaleMode.None;
+            ClientSize = new Size(1183, 548);
             Controls.Add(lblSpare);
             Controls.Add(btnInventoryMgmt);
             Controls.Add(btnKnowledgeBase);
@@ -392,9 +391,9 @@
             Controls.Add(textBox1);
             Controls.Add(dataGridView1);
             Controls.Add(button1);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "Form1";
             Text = "BGXIT资产管理";
+            ZoomScaleRect = new Rectangle(15, 15, 1149, 531);
             Load += Form1_Load;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             contextMenuStrip1.ResumeLayout(false);

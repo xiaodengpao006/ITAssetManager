@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.Threading.Tasks;
@@ -6,11 +7,13 @@ using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormLogin : Form
+    public partial class FormLogin : UIForm
     {
         public FormLogin()
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 13]
+
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Text = "BGX IT 资产管理系统 - 系统登录";
 

@@ -48,7 +48,7 @@
             btnSaveImage.Anchor = AnchorStyles.Bottom;
             btnSaveImage.Location = new Point(207, 369);
             btnSaveImage.Name = "btnSaveImage";
-            btnSaveImage.Size = new Size(129, 23);
+            btnSaveImage.Size = new Size(133, 31);
             btnSaveImage.TabIndex = 1;
             btnSaveImage.Text = "保存为图片 (PNG)";
             btnSaveImage.UseVisualStyleBackColor = true;
@@ -59,7 +59,7 @@
             btnPrint.Anchor = AnchorStyles.Bottom;
             btnPrint.Location = new Point(493, 369);
             btnPrint.Name = "btnPrint";
-            btnPrint.Size = new Size(112, 23);
+            btnPrint.Size = new Size(122, 31);
             btnPrint.TabIndex = 2;
             btnPrint.Text = "直接打印标签";
             btnPrint.UseVisualStyleBackColor = true;
@@ -67,15 +67,14 @@
             // 
             // FormQrCode
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(800, 450);
             Controls.Add(btnPrint);
             Controls.Add(btnSaveImage);
             Controls.Add(picLabelPreview);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormQrCode";
             Text = "FormQrCode";
+            ZoomScaleRect = new Rectangle(15, 15, 800, 450);
             Load += FormQrCode_Load;
             ((System.ComponentModel.ISupportInitialize)picLabelPreview).EndInit();
             ResumeLayout(false);

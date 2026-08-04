@@ -1,11 +1,12 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormLogHistory : Form
+    public partial class FormLogHistory : UIForm
     {
         private string currentSwNo = "";
 
@@ -13,6 +14,8 @@ namespace ITAssetManager
         public FormLogHistory(string swNo)
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 4]
+
             this.currentSwNo = swNo;
             this.Text = $"资产 [{swNo}] 的历史变更履历";
             this.StartPosition = FormStartPosition.CenterParent; // 居中弹出

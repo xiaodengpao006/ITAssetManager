@@ -1,4 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.IO;
@@ -7,13 +8,15 @@ using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormImport : Form
+    public partial class FormImport : UIForm
     {
         private DataTable importTable;
 
         public FormImport()
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 10]
+
             this.Text = "批量资产数据导入";
             this.StartPosition = FormStartPosition.CenterParent;
             this.Width = 900;

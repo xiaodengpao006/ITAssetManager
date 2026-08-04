@@ -2,14 +2,16 @@
 using System;
 using System.Data;
 using System.Windows.Forms;
+using Sunny.UI;
 
 namespace ITAssetManager
 {
-    public partial class Form2 : Form
+    public partial class Form2 : UIForm
     {
         public Form2()
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 7]
             this.StartPosition = FormStartPosition.CenterParent;
         }
 

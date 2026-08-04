@@ -39,9 +39,9 @@
             // btnSelectFile
             // 
             btnSelectFile.Anchor = AnchorStyles.None;
-            btnSelectFile.Location = new Point(135, 384);
+            btnSelectFile.Location = new Point(92, 384);
             btnSelectFile.Name = "btnSelectFile";
-            btnSelectFile.Size = new Size(75, 23);
+            btnSelectFile.Size = new Size(140, 32);
             btnSelectFile.TabIndex = 1;
             btnSelectFile.Text = "选择 CSV 文件";
             btnSelectFile.UseVisualStyleBackColor = true;
@@ -50,9 +50,9 @@
             // btnDownloadTemplate
             // 
             btnDownloadTemplate.Anchor = AnchorStyles.None;
-            btnDownloadTemplate.Location = new Point(348, 384);
+            btnDownloadTemplate.Location = new Point(317, 384);
             btnDownloadTemplate.Name = "btnDownloadTemplate";
-            btnDownloadTemplate.Size = new Size(75, 23);
+            btnDownloadTemplate.Size = new Size(120, 32);
             btnDownloadTemplate.TabIndex = 2;
             btnDownloadTemplate.Text = "下载模板";
             btnDownloadTemplate.UseVisualStyleBackColor = true;
@@ -62,9 +62,9 @@
             // 
             btnImport.Anchor = AnchorStyles.None;
             btnImport.Enabled = false;
-            btnImport.Location = new Point(562, 384);
+            btnImport.Location = new Point(523, 384);
             btnImport.Name = "btnImport";
-            btnImport.Size = new Size(75, 23);
+            btnImport.Size = new Size(128, 32);
             btnImport.TabIndex = 3;
             btnImport.Text = "确认批量导入";
             btnImport.UseVisualStyleBackColor = true;
@@ -74,9 +74,9 @@
             // 
             lblFilePath.Anchor = AnchorStyles.None;
             lblFilePath.AutoSize = true;
-            lblFilePath.Location = new Point(643, 390);
+            lblFilePath.Location = new Point(657, 392);
             lblFilePath.Name = "lblFilePath";
-            lblFilePath.Size = new Size(43, 17);
+            lblFilePath.Size = new Size(55, 16);
             lblFilePath.TabIndex = 4;
             lblFilePath.Text = "label1";
             // 
@@ -84,25 +84,24 @@
             // 
             dgvPreview.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             dgvPreview.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvPreview.Location = new Point(1, 1);
+            dgvPreview.Location = new Point(1, 35);
             dgvPreview.Name = "dgvPreview";
-            dgvPreview.Size = new Size(858, 377);
+            dgvPreview.Size = new Size(856, 343);
             dgvPreview.TabIndex = 5;
             dgvPreview.CellContentClick += dgvPreview_CellContentClick;
             // 
             // FormImport
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(860, 419);
             Controls.Add(dgvPreview);
             Controls.Add(lblFilePath);
             Controls.Add(btnImport);
             Controls.Add(btnDownloadTemplate);
             Controls.Add(btnSelectFile);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormImport";
             Text = "FormImport";
+            ZoomScaleRect = new Rectangle(15, 15, 860, 419);
             ((System.ComponentModel.ISupportInitialize)dgvPreview).EndInit();
             ResumeLayout(false);
             PerformLayout();

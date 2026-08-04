@@ -47,14 +47,14 @@
             // 
             txtSWNo.Location = new Point(102, 87);
             txtSWNo.Name = "txtSWNo";
-            txtSWNo.Size = new Size(100, 23);
+            txtSWNo.Size = new Size(100, 26);
             txtSWNo.TabIndex = 0;
             // 
             // txtRequester
             // 
             txtRequester.Location = new Point(284, 87);
             txtRequester.Name = "txtRequester";
-            txtRequester.Size = new Size(100, 23);
+            txtRequester.Size = new Size(100, 26);
             txtRequester.TabIndex = 1;
             // 
             // cmbCategory
@@ -62,7 +62,7 @@
             cmbCategory.FormattingEnabled = true;
             cmbCategory.Location = new Point(461, 88);
             cmbCategory.Name = "cmbCategory";
-            cmbCategory.Size = new Size(121, 25);
+            cmbCategory.Size = new Size(121, 24);
             cmbCategory.TabIndex = 2;
             // 
             // chkIsResolved
@@ -70,7 +70,7 @@
             chkIsResolved.AutoSize = true;
             chkIsResolved.Location = new Point(633, 89);
             chkIsResolved.Name = "chkIsResolved";
-            chkIsResolved.Size = new Size(87, 21);
+            chkIsResolved.Size = new Size(106, 20);
             chkIsResolved.TabIndex = 3;
             chkIsResolved.Text = "已成功解决";
             chkIsResolved.UseVisualStyleBackColor = true;
@@ -97,15 +97,15 @@
             // 
             txtKeywords.Location = new Point(632, 48);
             txtKeywords.Name = "txtKeywords";
-            txtKeywords.Size = new Size(100, 23);
+            txtKeywords.Size = new Size(122, 26);
             txtKeywords.TabIndex = 6;
             // 
             // btnSave
             // 
             btnSave.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            btnSave.Location = new Point(401, 400);
+            btnSave.Location = new Point(364, 400);
             btnSave.Name = "btnSave";
-            btnSave.Size = new Size(75, 23);
+            btnSave.Size = new Size(91, 33);
             btnSave.TabIndex = 7;
             btnSave.Text = "保存工单";
             btnSave.UseVisualStyleBackColor = true;
@@ -114,27 +114,27 @@
             // label1
             // 
             label1.AutoSize = true;
-            label1.Location = new Point(40, 90);
+            label1.Location = new Point(25, 90);
             label1.Name = "label1";
-            label1.Size = new Size(56, 17);
+            label1.Size = new Size(71, 16);
             label1.TabIndex = 8;
             label1.Text = "资产编号";
             // 
             // label2
             // 
             label2.AutoSize = true;
-            label2.Location = new Point(235, 91);
+            label2.Location = new Point(223, 91);
             label2.Name = "label2";
-            label2.Size = new Size(44, 17);
+            label2.Size = new Size(55, 16);
             label2.TabIndex = 9;
             label2.Text = "报修人";
             // 
             // label3
             // 
             label3.AutoSize = true;
-            label3.Location = new Point(423, 91);
+            label3.Location = new Point(416, 93);
             label3.Name = "label3";
-            label3.Size = new Size(32, 17);
+            label3.Size = new Size(39, 16);
             label3.TabIndex = 10;
             label3.Text = "故障";
             // 
@@ -144,7 +144,7 @@
             label4.AutoSize = true;
             label4.Location = new Point(49, 140);
             label4.Name = "label4";
-            label4.Size = new Size(56, 17);
+            label4.Size = new Size(71, 16);
             label4.TabIndex = 11;
             label4.Text = "故障现象";
             // 
@@ -154,14 +154,13 @@
             label5.AutoSize = true;
             label5.Location = new Point(49, 271);
             label5.Name = "label5";
-            label5.Size = new Size(56, 17);
+            label5.Size = new Size(71, 16);
             label5.TabIndex = 12;
             label5.Text = "解决方案";
             // 
             // FormWorkOrder
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(800, 450);
             Controls.Add(label5);
             Controls.Add(label4);
@@ -176,9 +175,9 @@
             Controls.Add(cmbCategory);
             Controls.Add(txtRequester);
             Controls.Add(txtSWNo);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormWorkOrder";
             Text = "FormWorkOrder";
+            ZoomScaleRect = new Rectangle(15, 15, 800, 450);
             Load += FormWorkOrder_Load;
             ResumeLayout(false);
             PerformLayout();

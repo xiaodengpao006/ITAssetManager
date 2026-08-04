@@ -1,16 +1,17 @@
 ﻿using Microsoft.Data.SqlClient;
 using QRCoder;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.Drawing.Printing;
+using System.Drawing.Text;
 using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormQrCode : Form
+    public partial class FormQrCode : UIForm
     {
         private string swNo;
         private Bitmap generatedLabelBitmap;
@@ -18,6 +19,8 @@ namespace ITAssetManager
         public FormQrCode(string targetSwNo)
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 14]
+
             this.swNo = targetSwNo;
             this.Text = $"资产标签卡片 - [{swNo}]";
             this.StartPosition = FormStartPosition.CenterParent;

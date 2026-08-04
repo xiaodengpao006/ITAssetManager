@@ -1,15 +1,18 @@
 ﻿using Microsoft.Data.SqlClient;
+using Sunny.UI;
 using System;
 using System.Data;
 using System.Windows.Forms;
 
 namespace ITAssetManager
 {
-    public partial class FormChangePassword : Form
+    public partial class FormChangePassword : UIForm
     {
         public FormChangePassword()
         {
             InitializeComponent();
+            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 9]
+
             this.Text = "修改个人登录密码";
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
