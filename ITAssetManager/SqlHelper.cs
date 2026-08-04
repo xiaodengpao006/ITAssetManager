@@ -7,8 +7,9 @@ namespace ITAssetManager
 {
     public static class SqlHelper
     {
-        // 1. 自动从 App.config 读取连接字符串
-        private static readonly string connStr = ConfigurationManager.ConnectionStrings["DbConnStr"].ConnectionString;
+        // 🌟 数据库连接串：自动从配置文件读取并利用 AES 解密
+        private static string connStr = CryptoHelper.Decrypt(
+            System.Configuration.ConfigurationManager.ConnectionStrings["DbConnStr"]?.ConnectionString);
 
         /// <summary>
         /// 执行 SELECT 查询，直接返回一个 DataTable 表格对象

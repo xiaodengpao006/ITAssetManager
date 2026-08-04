@@ -46,7 +46,7 @@ namespace ITAssetManager
 
             string oldOwner = oldRow["Owner_Chinese_Name"]?.ToString().Trim();
             string newOwner = txtOwnerCN.Text.Trim();
-            if (oldOwner != newOwner) changeList.Add($"责任人:[{oldOwner}]->[{newOwner}]");
+            if (oldOwner != newOwner) changeList.Add($"姓名:[{oldOwner}]->[{newOwner}]");
 
             string oldDept = oldRow["Department"]?.ToString().Trim();
             string newDept = cmbDepartment.Text.Trim();

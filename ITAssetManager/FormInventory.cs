@@ -102,7 +102,7 @@ namespace ITAssetManager
         SELECT 
         d.Detail_ID AS '明细ID',
         d.SW_No AS '资产编号',
-        ISNULL(a.Owner_Chinese_Name, '未知/已作废') AS '责任人',
+        ISNULL(a.Owner_Chinese_Name, '未知/已作废') AS '姓名',
         ISNULL(a.Department, '未知部门') AS '使用部门',
         ISNULL(a.Device_Type, '未知类型') AS '设备类型',
         ISNULL(a.Model, '未知型号') AS '型号',

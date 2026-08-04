@@ -57,7 +57,7 @@ namespace ITAssetManager
             // 3. 使用 using 自动释放二维码生成器的内存
             Bitmap qrBitmap = null;
             using (QRCodeGenerator qrGenerator = new QRCodeGenerator())
-            using (QRCodeData qrCodeData = qrGenerator.CreateQrCode($"资产编号:{swNo}\n序列号:{sn}\n责任人:{owner}\n部门:{dept}", QRCodeGenerator.ECCLevel.Q))
+            using (QRCodeData qrCodeData = qrGenerator.CreateQrCode($"资产编号:{swNo}\n序列号:{sn}\n姓名:{owner}\n部门:{dept}", QRCodeGenerator.ECCLevel.Q))
             using (QRCode qrCode = new QRCode(qrCodeData))
             {
                 qrBitmap = qrCode.GetGraphic(6);

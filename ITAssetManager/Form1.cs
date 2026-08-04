@@ -133,7 +133,7 @@ namespace ITAssetManager
             LoadData();
         }
 
-        private void 输入责任人姓名_Click(object sender, EventArgs e)
+        private void 输入姓名_Click(object sender, EventArgs e)
         {
 
         }
@@ -144,7 +144,7 @@ namespace ITAssetManager
 
             if (string.IsNullOrEmpty(searchKeyword))
             {
-                MessageBox.Show("请输入你要搜索的责任人名字哦！", "提示");
+                MessageBox.Show("请输入你要搜索的名字哦！", "提示");
                 return;
             }
 
@@ -162,7 +162,7 @@ namespace ITAssetManager
                     Hard_disk AS '硬盘', 
                     OS AS '操作系统', 
                     Buy_Date AS '购买日期',
-                    Owner_Chinese_Name AS '责任人', 
+                    Owner_Chinese_Name AS '姓名', 
                     STATUS AS '状态' 
                 FROM Assets_Master 
                 WHERE Owner_Chinese_Name LIKE @name";
@@ -236,7 +236,7 @@ namespace ITAssetManager
             }
 
             string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
-            string owner = dataGridView1.CurrentRow.Cells["责任人"].Value.ToString();
+            string owner = dataGridView1.CurrentRow.Cells["姓名"].Value.ToString();
 
             DialogResult result = MessageBox.Show($"你确定要将【{owner}】名下的设备【{swNo}】作废吗？",
                                                   "报废确认",

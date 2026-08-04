@@ -67,7 +67,7 @@ namespace ITAssetManager
                 new SqlParameter("@remark", txtRemark.Text.Trim())
             };
 
-            // 2. 更新主表 Assets_Master 的责任人和部门
+            // 2. 更新主表 Assets_Master 的姓名和部门
             string updateMasterSql = @"
                 UPDATE Assets_Master 
                 SET Owner_Chinese_Name = @toOwner, 

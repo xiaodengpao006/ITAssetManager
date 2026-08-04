@@ -34,7 +34,7 @@ namespace ITAssetManager
                     using (StreamWriter sw = new StreamWriter(sfd.FileName, false, Encoding.UTF8))
                     {
                         // 写入标准表头
-                        sw.WriteLine("资产编号,厂区,使用部门,设备类型,品牌,型号,序列号,主机名,处理器,内存,硬盘,操作系统,防毒软件,责任人,状态");
+                        sw.WriteLine("资产编号,厂区,使用部门,设备类型,品牌,型号,序列号,主机名,处理器,内存,硬盘,操作系统,防毒软件,姓名,状态");
                         // 写入一行示例数据
                         sw.WriteLine("BGX-TEST-001,BGX,ICT,Desktop,DELL,OptiPlex 7090,SN12345678,PC-ICT-001,i7-11700,16GB,512GB SSD,Windows 11,Kaspersky,张三,In Stock");
                     }
@@ -144,7 +144,7 @@ namespace ITAssetManager
                     new SqlParameter("@disk", row["硬盘"]?.ToString().Trim() ?? ""),
                     new SqlParameter("@os", row["操作系统"]?.ToString().Trim() ?? ""),
                     new SqlParameter("@antivirus", row["防毒软件"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@owner", row["责任人"]?.ToString().Trim() ?? ""),
+                    new SqlParameter("@owner", row["姓名"]?.ToString().Trim() ?? ""),
                     new SqlParameter("@status", string.IsNullOrEmpty(row["状态"]?.ToString()) ? "In Stock" : row["状态"].ToString().Trim())
                 };
 
@@ -155,7 +155,7 @@ namespace ITAssetManager
                     {
                         successCount++;
                         // 写入审计日志
-                        SqlHelper.WriteLog(swNo, "批量导入", $"Excel 批量入库新资产，责任人:[{row["责任人"]}]", CurrentUser.RealName ?? "Admin");
+                        SqlHelper.WriteLog(swNo, "批量导入", $"Excel 批量入库新资产，姓名:[{row["姓名"]}]", CurrentUser.RealName ?? "Admin");
                     }
                 }
                 catch (Exception ex)

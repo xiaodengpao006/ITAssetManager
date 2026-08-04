@@ -355,11 +355,11 @@
             // label4
             // 
             label4.AutoSize = true;
-            label4.Location = new Point(524, 318);
+            label4.Location = new Point(560, 321);
             label4.Name = "label4";
-            label4.Size = new Size(71, 17);
+            label4.Size = new Size(35, 17);
             label4.TabIndex = 41;
-            label4.Text = "责任人姓名:";
+            label4.Text = "姓名:";
             // 
             // label2
             // 

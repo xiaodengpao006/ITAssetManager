@@ -77,7 +77,7 @@ namespace ITAssetManager
                 {
                     // 🌟 5. 写入详细的新增设备日志（带设备类型和主机名）
                     string deviceTag = $"【{deviceType} | 主机名:{hostName}】";
-                    SqlHelper.WriteLog(swNo, "新增设备", $"新设备入库 {deviceTag}，责任人:[{ownerCN}]", "CurrentUser.RealName");
+                    SqlHelper.WriteLog(swNo, "新增设备", $"新设备入库 {deviceTag}，姓名:[{ownerCN}]", "CurrentUser.RealName");
 
                     MessageBox.Show("设备信息完整录入成功！", "入库成功");
                     this.Close(); // 关闭窗口
