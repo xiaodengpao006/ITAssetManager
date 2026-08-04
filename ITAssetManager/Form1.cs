@@ -3,155 +3,104 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ITAssetManager
 {
     public partial class Form1 : Form
     {
+        // 实例化仓储层
+        private readonly AssetRepository _assetRepository = new AssetRepository();
+
         public Form1()
         {
             InitializeComponent();
         }
 
-        private void LoadData()
+        // 🌟 改造1：全异步的数据加载方法，彻底告别界面卡顿
+        private async Task LoadDataAsync()
         {
             try
             {
-                string sql = @"
-        SELECT 
-        SW_No AS '资产编号', 
-        Owner_Chinese_Name AS '姓名', 
-        Department AS '使用部门', 
-        Host_Name AS '主机名', 
-        STATUS AS '状态', 
-        Device_Type AS '设备类型', 
-        Site AS '厂区', 
-        Brand AS '品牌', 
-        Model AS '型号',
-        [Host_SN] AS '序列号', 
-        Processor AS '处理器', 
-        RAM AS '内存', 
-        Hard_disk AS '硬盘', 
-        OS AS '操作系统', 
-        Antivirus AS '防毒软件', 
-        Buy_Date AS '购买日期', 
-        UpdatedAt AS '最后修改时间'
-        FROM Assets_Master 
-        WHERE 1=1";
-
-                List<SqlParameter> paramList = new List<SqlParameter>();
-
-                // 厂区筛选
-                if (cmbSiteFilter.SelectedIndex > 0 && !string.IsNullOrEmpty(cmbSiteFilter.Text))
-                {
-                    sql += " AND Site = @site";
-                    paramList.Add(new SqlParameter("@site", cmbSiteFilter.Text));
-                }
-
-                // 部门筛选
-                if (cmbDeptFilter.SelectedIndex > 0 && !string.IsNullOrEmpty(cmbDeptFilter.Text))
-                {
-                    sql += " AND Department = @dept";
-                    paramList.Add(new SqlParameter("@dept", cmbDeptFilter.Text));
-                }
-
-                // 设备类型筛选
-                if (cmbTypeFilter.SelectedIndex > 0 && !string.IsNullOrEmpty(cmbTypeFilter.Text))
-                {
-                    sql += " AND Device_Type = @devType";
-                    paramList.Add(new SqlParameter("@devType", cmbTypeFilter.Text));
-                }
-
-                // 状态筛选
-                if (cmbStatusFilter.SelectedIndex > 0 && !string.IsNullOrEmpty(cmbStatusFilter.Text))
-                {
-                    sql += " AND STATUS = @status";
-                    paramList.Add(new SqlParameter("@status", cmbStatusFilter.Text));
-                }
-                else if (chkShowRetired != null && chkShowRetired.Checked == false)
-                {
-                    sql += " AND STATUS != 'Retired'";
-                }
-
-                // 姓名关键字查询
+                // 获取 UI 控件参数
+                string site = cmbSiteFilter.SelectedIndex > 0 ? cmbSiteFilter.Text : "";
+                string dept = cmbDeptFilter.SelectedIndex > 0 ? cmbDeptFilter.Text : "";
+                string type = cmbTypeFilter.SelectedIndex > 0 ? cmbTypeFilter.Text : "";
+                string status = cmbStatusFilter.SelectedIndex > 0 ? cmbStatusFilter.Text : "";
+                bool? showRetired = chkShowRetired?.Checked;
                 string searchKey = textBox1.Text.Trim();
-                if (!string.IsNullOrEmpty(searchKey) && searchKey != "输入姓名")
-                {
-                    sql += " AND Owner_Chinese_Name LIKE @name";
-                    paramList.Add(new SqlParameter("@name", "%" + searchKey + "%"));
-                }
 
-                DataTable dt = SqlHelper.ExecuteTable(sql, paramList.ToArray());
+                // 使用 Task.Run 将查询丢入后台线程执行，不阻塞 UI
+                DataTable dt = await Task.Run(() =>
+                    _assetRepository.GetFilteredAssets(site, dept, type, status, showRetired, searchKey)
+                );
+
+                // 绑定数据到 UI
                 dataGridView1.DataSource = dt;
 
-                // 自动缩紧无用空白列
-                dataGridView1.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
-
-                // 🌟 扩充后的状态高亮染色
-                foreach (DataGridViewRow row in dataGridView1.Rows)
-                {
-                    if (row.IsNewRow) continue;
-                    var statusValue = row.Cells["状态"].Value;
-                    if (statusValue != null && statusValue != DBNull.Value)
-                    {
-                        string status = statusValue.ToString();
-                        if (status == "Retired" || status == "报废")
-                        {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 230, 230); // 浅红
-                            row.DefaultCellStyle.ForeColor = Color.Gray;
-                        }
-                        else if (status == "In Stock" || status == "闲置" || status == "库存")
-                        {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 250, 205); // 浅黄
-                            row.DefaultCellStyle.ForeColor = Color.Black;
-                        }
-                        else if (status == "In Use" || status == "在使用")
-                        {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(235, 247, 235); // 浅绿
-                            row.DefaultCellStyle.ForeColor = Color.Black;
-                        }
-                        else if (status == "Spare" || status == "备用")
-                        {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(220, 240, 255); // 浅蓝 (备用)
-                            row.DefaultCellStyle.ForeColor = Color.Black;
-                        }
-                        else if (status == "In Repair" || status == "维修中" || status == "借出")
-                        {
-                            row.DefaultCellStyle.BackColor = Color.FromArgb(255, 224, 178); // 浅橙
-                            row.DefaultCellStyle.ForeColor = Color.Black;
-                        }
-                    }
-                }
+                // AllCells 会同时兼顾“内容”和“列头”的宽度，取最宽的那个，这样表头就不会被挤变形了
+                dataGridView1.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.AllCells);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("查询失败：" + ex.Message, "报错");
             }
 
-            UpdateKpiCards(); // 同步刷新 KPI 卡片
+            await UpdateKpiCardsAsync(); // 同步刷新 KPI 卡片
         }
 
-        // 🌟【全新核心逻辑】：明确使用 System.Windows.Forms.SortOrder 消除命名歧义！
-        private void ReloadAndRestorePosition()
+        // 🌟 改造2：原生高性能事件，只给屏幕能看到的行染色
+        private void dataGridView1_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (dataGridView1.Columns[e.ColumnIndex].Name == "状态" && e.Value != null)
+            {
+                string status = e.Value.ToString();
+                DataGridViewCellStyle style = e.CellStyle;
+
+                if (status == "Retired" || status == "报废")
+                {
+                    style.BackColor = Color.FromArgb(255, 230, 230); // 浅红
+                    style.ForeColor = Color.Gray;
+                }
+                else if (status == "In Stock" || status == "闲置" || status == "库存")
+                {
+                    style.BackColor = Color.FromArgb(255, 250, 205); // 浅黄
+                    style.ForeColor = Color.Black;
+                }
+                else if (status == "In Use" || status == "在使用")
+                {
+                    style.BackColor = Color.FromArgb(235, 247, 235); // 浅绿
+                    style.ForeColor = Color.Black;
+                }
+                else if (status == "Spare" || status == "备用")
+                {
+                    style.BackColor = Color.FromArgb(220, 240, 255); // 浅蓝
+                    style.ForeColor = Color.Black;
+                }
+                else if (status == "In Repair" || status == "维修中" || status == "借出")
+                {
+                    style.BackColor = Color.FromArgb(255, 224, 178); // 浅橙
+                    style.ForeColor = Color.Black;
+                }
+            }
+        }
+
+        // 保持原有的智能定位逻辑，已升级为异步
+        private async Task ReloadAndRestorePositionAsync()
         {
             if (dataGridView1.CurrentRow == null)
             {
-                LoadData();
+                await LoadDataAsync();
                 return;
             }
 
-            // 1. 记忆当前选中的【资产编号主键】
             string targetSwNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
-
-            // 2. 记忆当前的列排序状态
             DataGridViewColumn sortedColumn = dataGridView1.SortedColumn;
-            System.Windows.Forms.SortOrder sortOrder = dataGridView1.SortOrder; // 🌟 显式指定命名空间
+            System.Windows.Forms.SortOrder sortOrder = dataGridView1.SortOrder;
 
-            // 3. 重新读取数据库数据
-            LoadData();
+            await LoadDataAsync();
 
-            // 4. 如果之前点击了列头排序，自动还原排序状态！
             if (sortedColumn != null && sortOrder != System.Windows.Forms.SortOrder.None)
             {
                 System.ComponentModel.ListSortDirection direction = (sortOrder == System.Windows.Forms.SortOrder.Ascending)
@@ -161,7 +110,6 @@ namespace ITAssetManager
                 dataGridView1.Sort(dataGridView1.Columns[sortedColumn.Name], direction);
             }
 
-            // 5. 在新表格中精准寻找刚才那台设备并定位
             if (!string.IsNullOrEmpty(targetSwNo))
             {
                 foreach (DataGridViewRow row in dataGridView1.Rows)
@@ -182,17 +130,16 @@ namespace ITAssetManager
             }
         }
 
-        private void button1_Click(object sender, EventArgs e)
+        private async void button1_Click(object sender, EventArgs e)
         {
-            LoadData();
+            await LoadDataAsync();
         }
 
         private void 输入姓名_Click(object sender, EventArgs e)
         {
-
         }
 
-        private void button2_Click(object sender, EventArgs e)
+        private async void button2_Click(object sender, EventArgs e)
         {
             string searchKeyword = textBox1.Text.Trim();
 
@@ -204,24 +151,8 @@ namespace ITAssetManager
 
             try
             {
-                string sql = @"
-                SELECT 
-                    SW_No AS '资产编号', 
-                    Site AS '厂区', 
-                    Device_Type AS '设备类型', 
-                    Brand AS '品牌', 
-                    [Host_SN] AS '序列号', 
-                    Processor AS '处理器', 
-                    RAM AS '内存', 
-                    Hard_disk AS '硬盘', 
-                    OS AS '操作系统', 
-                    Buy_Date AS '购买日期',
-                    Owner_Chinese_Name AS '姓名', 
-                    STATUS AS '状态' 
-                FROM Assets_Master 
-                WHERE Owner_Chinese_Name LIKE @name";
-
-                DataTable dt = SqlHelper.ExecuteTable(sql, new SqlParameter("@name", "%" + searchKeyword + "%"));
+                // 使用 Repository 异步查询
+                DataTable dt = await Task.Run(() => _assetRepository.GetAssetsByName(searchKeyword));
                 dataGridView1.DataSource = dt;
 
                 if (dt.Rows.Count == 0)
@@ -235,15 +166,14 @@ namespace ITAssetManager
             }
         }
 
-        private void button3_Click(object sender, EventArgs e)
+        private async void button3_Click(object sender, EventArgs e)
         {
             Form2 addForm = new Form2();
             addForm.ShowDialog();
-            LoadData();
+            await LoadDataAsync();
         }
 
-        // 🌟 1. 右键菜单编辑
-        private void 编辑此设备ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 编辑此设备ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dataGridView1.CurrentRow == null) return;
 
@@ -251,12 +181,10 @@ namespace ITAssetManager
             Form3 editForm = new Form3(swNo);
             editForm.ShowDialog();
 
-            // 调用智能排序定位刷新！
-            ReloadAndRestorePosition();
+            await ReloadAndRestorePositionAsync();
         }
 
-        // 🌟 2. 双击表格编辑 (只保留这一个)
-        private void dataGridView1_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        private async void dataGridView1_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
 
@@ -264,11 +192,10 @@ namespace ITAssetManager
             Form3 editForm = new Form3(swNo);
             editForm.ShowDialog();
 
-            // 调用智能排序定位刷新！
-            ReloadAndRestorePosition();
+            await ReloadAndRestorePositionAsync();
         }
 
-        private void 一键报废ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 一键报废ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dataGridView1.CurrentRow == null)
             {
@@ -291,12 +218,12 @@ namespace ITAssetManager
                     string sql = "UPDATE Assets_Master SET STATUS = 'Retired' WHERE SW_No = @swNo";
                     SqlParameter param = new SqlParameter("@swNo", swNo);
 
-                    int rows = SqlHelper.ExecuteNonQuery(sql, param);
+                    int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, param));
                     if (rows > 0)
                     {
-                        SqlHelper.WriteLog(swNo, "设备报废", "管理员办理设备报废操作", CurrentUser.RealName ?? "IT管理员");
+                        await Task.Run(() => SqlHelper.WriteLog(swNo, "设备报废", "管理员办理设备报废操作", CurrentUser.RealName ?? "IT管理员"));
                         MessageBox.Show("操作成功！该设备已标记为报废。", "成功");
-                        LoadData();
+                        await LoadDataAsync();
                     }
                 }
                 catch (Exception ex)
@@ -308,7 +235,6 @@ namespace ITAssetManager
 
         private void contextMenuStrip1_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
-
         }
 
         private void button4_Click(object sender, EventArgs e)
@@ -360,15 +286,18 @@ namespace ITAssetManager
             }
         }
 
-        private void chkShowRetired_CheckedChanged(object sender, EventArgs e)
+        private async void chkShowRetired_CheckedChanged(object sender, EventArgs e)
         {
-            LoadData();
+            await LoadDataAsync();
         }
 
-        private void Form1_Load(object sender, EventArgs e)
+        private async void Form1_Load(object sender, EventArgs e)
         {
             this.KeyPreview = true;
             this.KeyDown += Form1_KeyDown;
+
+            // 绑定按需渲染事件
+            this.dataGridView1.CellFormatting += new DataGridViewCellFormattingEventHandler(this.dataGridView1_CellFormatting);
 
             Type dgvType = dataGridView1.GetType();
             System.Reflection.PropertyInfo pi = dgvType.GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
@@ -386,8 +315,12 @@ namespace ITAssetManager
                 编辑此设备ToolStripMenuItem.Visible = false;
                 一键报废ToolStripMenuItem.Visible = false;
             }
+            // ... 其他初始化代码保持不变
 
-            LoadData();
+            // 🌟 在加载数据之前，调用 UI 现代化美化
+            InitModernUI();
+
+            await LoadDataAsync();
         }
 
         private void Form1_KeyDown(object sender, KeyEventArgs e)
@@ -400,23 +333,14 @@ namespace ITAssetManager
 
         private void dataGridView1_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
-
         }
 
-        private void UpdateKpiCards()
+        private async Task UpdateKpiCardsAsync()
         {
-            string sql = @"
-        SELECT 
-            COUNT(*) AS Total,
-            ISNULL(SUM(CASE WHEN STATUS IN ('In Use', '在使用') THEN 1 ELSE 0 END), 0) AS InUseCount,
-            ISNULL(SUM(CASE WHEN STATUS IN ('In Stock', '闲置', '库存') THEN 1 ELSE 0 END), 0) AS InStockCount,
-            ISNULL(SUM(CASE WHEN STATUS IN ('Spare', '备用') THEN 1 ELSE 0 END), 0) AS SpareCount,
-            ISNULL(SUM(CASE WHEN STATUS IN ('Retired', '报废') THEN 1 ELSE 0 END), 0) AS RetiredCount
-        FROM Assets_Master";
-
             try
             {
-                DataTable dt = SqlHelper.ExecuteTable(sql);
+                // 从 Repository 获取 KPI 统计数据
+                DataTable dt = await Task.Run(() => _assetRepository.GetKpiStatistics());
 
                 if (dt.Rows.Count > 0)
                 {
@@ -462,7 +386,7 @@ namespace ITAssetManager
             logForm.ShowDialog();
         }
 
-        private void 办理设备转移ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 办理设备转移ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dataGridView1.CurrentRow == null)
             {
@@ -475,16 +399,16 @@ namespace ITAssetManager
             FormTransfer transferForm = new FormTransfer(swNo);
             if (transferForm.ShowDialog() == DialogResult.OK)
             {
-                LoadData();
+                await LoadDataAsync();
             }
         }
 
-        private void btnBatchImport_Click(object sender, EventArgs e)
+        private async void btnBatchImport_Click(object sender, EventArgs e)
         {
             FormImport importForm = new FormImport();
             if (importForm.ShowDialog() == DialogResult.OK)
             {
-                LoadData();
+                await LoadDataAsync();
             }
         }
 
@@ -512,21 +436,21 @@ namespace ITAssetManager
 
             cmbStatusFilter.Items.Clear();
             cmbStatusFilter.Items.Add("全部状态");
-            cmbStatusFilter.Items.Add("In Use");     // 在用
-            cmbStatusFilter.Items.Add("In Stock");   // 库存/闲置
-            cmbStatusFilter.Items.Add("Spare");      // 备用
-            cmbStatusFilter.Items.Add("In Repair");  // 维修中
-            cmbStatusFilter.Items.Add("Borrowed");   // 借出
-            cmbStatusFilter.Items.Add("Retired");    // 报废
+            cmbStatusFilter.Items.Add("In Use");
+            cmbStatusFilter.Items.Add("In Stock");
+            cmbStatusFilter.Items.Add("Spare");
+            cmbStatusFilter.Items.Add("In Repair");
+            cmbStatusFilter.Items.Add("Borrowed");
+            cmbStatusFilter.Items.Add("Retired");
             cmbStatusFilter.SelectedIndex = 0;
         }
 
-        private void FilterCombo_SelectedIndexChanged(object sender, EventArgs e)
+        private async void FilterCombo_SelectedIndexChanged(object sender, EventArgs e)
         {
-            LoadData();
+            await LoadDataAsync();
         }
 
-        private void btnResetFilter_Click(object sender, EventArgs e)
+        private async void btnResetFilter_Click(object sender, EventArgs e)
         {
             cmbSiteFilter.SelectedIndex = 0;
             cmbDeptFilter.SelectedIndex = 0;
@@ -534,7 +458,7 @@ namespace ITAssetManager
             cmbStatusFilter.SelectedIndex = 0;
             textBox1.Clear();
 
-            LoadData();
+            await LoadDataAsync();
         }
 
         private void btnChangePwd_Click_1(object sender, EventArgs e)
@@ -582,6 +506,45 @@ namespace ITAssetManager
         {
             FormInventory invForm = new FormInventory();
             invForm.ShowDialog();
+        }
+
+        private void InitModernUI()
+        {
+            // 1. 全局字体优化 (替换默认的宋体)
+            this.Font = new Font("微软雅黑", 9.5F, FontStyle.Regular);
+
+            // 2. 表格基础设置：去边框、改白底
+            dataGridView1.BackgroundColor = Color.White;
+            dataGridView1.BorderStyle = BorderStyle.None;
+
+            // 3. 隐藏最左侧无用的空白列 (Row Headers)
+            dataGridView1.RowHeadersVisible = false;
+
+            // 4. 网格线弱化：改为浅灰色的单横线，看起来更像现代 Web 表格
+            dataGridView1.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            dataGridView1.GridColor = Color.FromArgb(230, 230, 230);
+
+            // 5. 行高加宽，让数据透气
+            dataGridView1.RowTemplate.Height = 35;
+
+            // 6. 禁用默认列头样式，启用自定义现代化列头
+            dataGridView1.EnableHeadersVisualStyles = false;
+            dataGridView1.ColumnHeadersHeight = 40;
+            dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+
+            // 设计列头样式
+            DataGridViewCellStyle headerStyle = new DataGridViewCellStyle();
+            headerStyle.BackColor = Color.FromArgb(245, 247, 250); // 浅蓝灰背景
+            headerStyle.ForeColor = Color.FromArgb(51, 51, 51); // 深灰字体
+            headerStyle.Font = new Font("微软雅黑", 10F, FontStyle.Bold); // 列头加粗
+            headerStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dataGridView1.ColumnHeadersDefaultCellStyle = headerStyle;
+
+            // 7. 单元格文本样式优化
+            dataGridView1.DefaultCellStyle.SelectionBackColor = Color.FromArgb(0, 120, 215); // 经典 Win10 蓝
+            dataGridView1.DefaultCellStyle.SelectionForeColor = Color.White;
+            dataGridView1.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridView1.DefaultCellStyle.Padding = new Padding(8, 0, 0, 0); // 增加左侧内边距，文字不再死死贴边
         }
     }
 }
