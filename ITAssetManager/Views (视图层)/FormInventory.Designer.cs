@@ -40,7 +40,10 @@
             contextMenuStrip1 = new ContextMenuStrip(components);
             一键修正责任人部门ToolStripMenuItem = new ToolStripMenuItem();
             标记为疑丢失异常ToolStripMenuItem = new ToolStripMenuItem();
+            重置为待盘点ToolStripMenuItem = new ToolStripMenuItem();
+            从本次盘点中剔除ToolStripMenuItem = new ToolStripMenuItem();
             txtScanInput = new TextBox();
+            btnDeleteTask = new Button();
             ((System.ComponentModel.ISupportInitialize)dgvInventory).BeginInit();
             contextMenuStrip1.SuspendLayout();
             SuspendLayout();
@@ -60,7 +63,7 @@
             btnCreateTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnCreateTask.Location = new Point(921, 38);
             btnCreateTask.Name = "btnCreateTask";
-            btnCreateTask.Size = new Size(133, 24);
+            btnCreateTask.Size = new Size(133, 33);
             btnCreateTask.TabIndex = 1;
             btnCreateTask.Text = "+ 发起新盘点批次";
             btnCreateTask.UseVisualStyleBackColor = true;
@@ -127,23 +130,37 @@
             // 
             // contextMenuStrip1
             // 
-            contextMenuStrip1.Items.AddRange(new ToolStripItem[] { 一键修正责任人部门ToolStripMenuItem, 标记为疑丢失异常ToolStripMenuItem });
+            contextMenuStrip1.Items.AddRange(new ToolStripItem[] { 一键修正责任人部门ToolStripMenuItem, 标记为疑丢失异常ToolStripMenuItem, 重置为待盘点ToolStripMenuItem, 从本次盘点中剔除ToolStripMenuItem });
             contextMenuStrip1.Name = "contextMenuStrip1";
-            contextMenuStrip1.Size = new Size(190, 48);
+            contextMenuStrip1.Size = new Size(178, 92);
             // 
             // 一键修正责任人部门ToolStripMenuItem
             // 
             一键修正责任人部门ToolStripMenuItem.Name = "一键修正责任人部门ToolStripMenuItem";
-            一键修正责任人部门ToolStripMenuItem.Size = new Size(189, 22);
-            一键修正责任人部门ToolStripMenuItem.Text = "一键修正责任人/部门";
+            一键修正责任人部门ToolStripMenuItem.Size = new Size(177, 22);
+            一键修正责任人部门ToolStripMenuItem.Text = "修正责任人与部门";
             一键修正责任人部门ToolStripMenuItem.Click += 一键修正责任人部门ToolStripMenuItem_Click;
             // 
             // 标记为疑丢失异常ToolStripMenuItem
             // 
             标记为疑丢失异常ToolStripMenuItem.Name = "标记为疑丢失异常ToolStripMenuItem";
-            标记为疑丢失异常ToolStripMenuItem.Size = new Size(189, 22);
+            标记为疑丢失异常ToolStripMenuItem.Size = new Size(177, 22);
             标记为疑丢失异常ToolStripMenuItem.Text = "标记为疑丢失/异常";
             标记为疑丢失异常ToolStripMenuItem.Click += 标记为疑丢失异常ToolStripMenuItem_Click;
+            // 
+            // 重置为待盘点ToolStripMenuItem
+            // 
+            重置为待盘点ToolStripMenuItem.Name = "重置为待盘点ToolStripMenuItem";
+            重置为待盘点ToolStripMenuItem.Size = new Size(177, 22);
+            重置为待盘点ToolStripMenuItem.Text = "重置为待盘点";
+            重置为待盘点ToolStripMenuItem.Click += 重置为待盘点ToolStripMenuItem_Click;
+            // 
+            // 从本次盘点中剔除ToolStripMenuItem
+            // 
+            从本次盘点中剔除ToolStripMenuItem.Name = "从本次盘点中剔除ToolStripMenuItem";
+            从本次盘点中剔除ToolStripMenuItem.Size = new Size(177, 22);
+            从本次盘点中剔除ToolStripMenuItem.Text = "从本次盘点中剔除";
+            从本次盘点中剔除ToolStripMenuItem.Click += 从本次盘点剔除ToolStripMenuItem_Click;
             // 
             // txtScanInput
             // 
@@ -155,10 +172,21 @@
             txtScanInput.TabIndex = 14;
             txtScanInput.Text = "提示: 请对准二维码扫码或输入资产编号后按回车";
             // 
+            // btnDeleteTask
+            // 
+            btnDeleteTask.Location = new Point(921, 77);
+            btnDeleteTask.Name = "btnDeleteTask";
+            btnDeleteTask.Size = new Size(133, 31);
+            btnDeleteTask.TabIndex = 15;
+            btnDeleteTask.Text = "删除整个盘点批次";
+            btnDeleteTask.UseVisualStyleBackColor = true;
+            btnDeleteTask.Click += btnDeleteTask_Click;
+            // 
             // FormInventory
             // 
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(1066, 509);
+            Controls.Add(btnDeleteTask);
             Controls.Add(txtScanInput);
             Controls.Add(dgvInventory);
             Controls.Add(btnExportReport);
@@ -197,5 +225,8 @@
         private ContextMenuStrip contextMenuStrip1;
         private ToolStripMenuItem 一键修正责任人部门ToolStripMenuItem;
         private ToolStripMenuItem 标记为疑丢失异常ToolStripMenuItem;
+        private Button btnDeleteTask;
+        private ToolStripMenuItem 重置为待盘点ToolStripMenuItem;
+        private ToolStripMenuItem 从本次盘点中剔除ToolStripMenuItem;
     }
 }

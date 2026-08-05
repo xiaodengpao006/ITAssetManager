@@ -31,6 +31,7 @@
             picLabelPreview = new PictureBox();
             btnSaveImage = new Button();
             btnPrint = new Button();
+            btnCopy = new Button();
             ((System.ComponentModel.ISupportInitialize)picLabelPreview).BeginInit();
             SuspendLayout();
             // 
@@ -46,9 +47,9 @@
             // btnSaveImage
             // 
             btnSaveImage.Anchor = AnchorStyles.Bottom;
-            btnSaveImage.Location = new Point(207, 369);
+            btnSaveImage.Location = new Point(150, 369);
             btnSaveImage.Name = "btnSaveImage";
-            btnSaveImage.Size = new Size(133, 31);
+            btnSaveImage.Size = new Size(172, 31);
             btnSaveImage.TabIndex = 1;
             btnSaveImage.Text = "保存为图片 (PNG)";
             btnSaveImage.UseVisualStyleBackColor = true;
@@ -57,24 +58,33 @@
             // btnPrint
             // 
             btnPrint.Anchor = AnchorStyles.Bottom;
-            btnPrint.Location = new Point(493, 369);
+            btnPrint.Location = new Point(540, 369);
             btnPrint.Name = "btnPrint";
-            btnPrint.Size = new Size(122, 31);
+            btnPrint.Size = new Size(120, 31);
             btnPrint.TabIndex = 2;
-            btnPrint.Text = "直接打印标签";
+            btnPrint.Text = "打印标签";
             btnPrint.UseVisualStyleBackColor = true;
             btnPrint.Click += btnPrint_Click;
+            // 
+            // btnCopy
+            // 
+            btnCopy.Location = new Point(382, 369);
+            btnCopy.Name = "btnCopy";
+            btnCopy.Size = new Size(100, 31);
+            btnCopy.TabIndex = 3;
+            btnCopy.Text = "复制图片";
+            btnCopy.UseVisualStyleBackColor = true;
             // 
             // FormQrCode
             // 
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(800, 450);
+            Controls.Add(btnCopy);
             Controls.Add(btnPrint);
             Controls.Add(btnSaveImage);
             Controls.Add(picLabelPreview);
             Name = "FormQrCode";
             Text = "FormQrCode";
-            ZoomScaleRect = new Rectangle(15, 15, 800, 450);
             Load += FormQrCode_Load;
             ((System.ComponentModel.ISupportInitialize)picLabelPreview).EndInit();
             ResumeLayout(false);
@@ -85,5 +95,6 @@
         private PictureBox picLabelPreview;
         private Button btnSaveImage;
         private Button btnPrint;
+        private Button btnCopy;
     }
 }
