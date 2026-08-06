@@ -36,7 +36,6 @@ namespace ITAssetManager
                 return;
             }
 
-            // 🌟 修复：统一使用 Host_SN 字段名
             string sql = @"
                 INSERT INTO Assets_Master 
                 (SW_No, Site, Device_Type, Owner_Chinese_Name, Host_SN, Host_Name, Processor, RAM, Hard_disk, OS, Buy_Date, STATUS, UpdatedAt)

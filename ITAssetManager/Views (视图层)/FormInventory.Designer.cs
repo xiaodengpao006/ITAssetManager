@@ -116,7 +116,7 @@
             btnExportReport.TabIndex = 11;
             btnExportReport.Text = "导出盘点分析报告";
             btnExportReport.UseVisualStyleBackColor = true;
-            btnExportReport.Click += FormInventory_Load;
+            btnExportReport.Click += btnExportReport_Click;
             // 
             // dgvInventory
             // 
@@ -174,6 +174,7 @@
             // 
             // btnDeleteTask
             // 
+            btnDeleteTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnDeleteTask.Location = new Point(921, 77);
             btnDeleteTask.Name = "btnDeleteTask";
             btnDeleteTask.Size = new Size(133, 31);

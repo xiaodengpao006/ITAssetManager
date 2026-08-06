@@ -84,12 +84,19 @@ namespace ITAssetManager
                     importTable.Columns.Add(header.Trim());
                 }
 
-                // 填充数据行
+                // 填充数据行（带列数对齐容错）
                 for (int i = 1; i < lines.Length; i++)
                 {
                     if (string.IsNullOrWhiteSpace(lines[i])) continue;
                     string[] fields = lines[i].Split(',');
-                    importTable.Rows.Add(fields);
+
+                    // 补齐或截断，确保数组长度与列数一致，防止溢出崩溃
+                    string[] rowData = new string[importTable.Columns.Count];
+                    for (int j = 0; j < importTable.Columns.Count; j++)
+                    {
+                        rowData[j] = j < fields.Length ? fields[j].Trim() : "";
+                    }
+                    importTable.Rows.Add(rowData);
                 }
 
                 dgvPreview.DataSource = importTable;

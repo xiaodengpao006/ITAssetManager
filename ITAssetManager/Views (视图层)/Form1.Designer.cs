@@ -38,8 +38,6 @@
             办理设备转移ToolStripMenuItem = new ToolStripMenuItem();
             打印导出资产标签ToolStripMenuItem = new ToolStripMenuItem();
             登记设备报修ToolStripMenuItem = new ToolStripMenuItem();
-            cmsAsset = new ContextMenuStrip(components);
-            查看变更履历ToolStripMenuItem = new ToolStripMenuItem();
             textBox1 = new TextBox();
             button2 = new Button();
             button3 = new Button();
@@ -62,7 +60,6 @@
             lblSpare = new Label();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             contextMenuStrip1.SuspendLayout();
-            cmsAsset.SuspendLayout();
             SuspendLayout();
             // 
             // button1
@@ -138,19 +135,6 @@
             登记设备报修ToolStripMenuItem.Size = new Size(177, 22);
             登记设备报修ToolStripMenuItem.Text = "登记设备报修";
             登记设备报修ToolStripMenuItem.Click += 登记设备报修ToolStripMenuItem_Click;
-            // 
-            // cmsAsset
-            // 
-            cmsAsset.Items.AddRange(new ToolStripItem[] { 查看变更履历ToolStripMenuItem });
-            cmsAsset.Name = "cmsAsset";
-            cmsAsset.Size = new Size(149, 26);
-            // 
-            // 查看变更履历ToolStripMenuItem
-            // 
-            查看变更履历ToolStripMenuItem.Name = "查看变更履历ToolStripMenuItem";
-            查看变更履历ToolStripMenuItem.Size = new Size(148, 22);
-            查看变更履历ToolStripMenuItem.Text = "查看变更履历";
-            查看变更履历ToolStripMenuItem.Click += 查看变更履历ToolStripMenuItem_Click;
             // 
             // textBox1
             // 
@@ -397,7 +381,6 @@
             Load += Form1_Load;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             contextMenuStrip1.ResumeLayout(false);
-            cmsAsset.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
@@ -418,8 +401,6 @@
         private Label lblInUse;
         private Label lblInStock;
         private Label lblRetired;
-        private ContextMenuStrip cmsAsset;
-        private ToolStripMenuItem 查看变更履历ToolStripMenuItem;
         private ToolStripMenuItem toolStripMenuItem1;
         private ToolStripMenuItem 办理设备转移ToolStripMenuItem;
         private Button btnBatchImport;

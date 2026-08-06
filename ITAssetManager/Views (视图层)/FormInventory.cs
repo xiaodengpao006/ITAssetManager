@@ -381,5 +381,53 @@ namespace ITAssetManager
                 dgvInventory.CurrentCell = dgvInventory.Rows[e.RowIndex].Cells[0];
             }
         }
+
+        private void btnExportReport_Click(object sender, EventArgs e)
+        {
+            if (dgvInventory.Rows.Count == 0)
+            {
+                UIMessageBox.ShowWarning("当前无盘点数据可供导出！");
+                return;
+            }
+
+            SaveFileDialog sfd = new SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"IT资产盘点报告_Task{currentTaskId}_{DateTime.Now:yyyyMMdd}.csv"
+            };
+
+            if (sfd.ShowDialog() == DialogResult.OK)
+            {
+                try
+                {
+                    using (var sw = new System.IO.StreamWriter(sfd.FileName, false, System.Text.Encoding.UTF8))
+                    {
+                        string headers = "";
+                        for (int i = 0; i < dgvInventory.Columns.Count; i++)
+                        {
+                            headers += dgvInventory.Columns[i].HeaderText + ",";
+                        }
+                        sw.WriteLine(headers.TrimEnd(','));
+
+                        for (int i = 0; i < dgvInventory.Rows.Count; i++)
+                        {
+                            if (dgvInventory.Rows[i].IsNewRow) continue;
+                            string rowData = "";
+                            for (int j = 0; j < dgvInventory.Columns.Count; j++)
+                            {
+                                string val = dgvInventory.Rows[i].Cells[j].Value?.ToString() ?? "";
+                                rowData += val.Replace(",", "，") + ",";
+                            }
+                            sw.WriteLine(rowData.TrimEnd(','));
+                        }
+                    }
+                    UIMessageBox.ShowSuccess("盘点分析报告导出成功！");
+                }
+                catch (Exception ex)
+                {
+                    UIMessageBox.ShowError("导出失败，原因：" + ex.Message);
+                }
+            }
+        }
     }
 }

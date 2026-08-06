@@ -74,6 +74,7 @@
             btnCopy.TabIndex = 3;
             btnCopy.Text = "复制图片";
             btnCopy.UseVisualStyleBackColor = true;
+            btnCopy.Click += btnCopy_Click;
             // 
             // FormQrCode
             // 

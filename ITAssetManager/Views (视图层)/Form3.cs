@@ -118,7 +118,7 @@ namespace ITAssetManager
                 if (rows > 0)
                 {
                     // 修改成功后写入日志（仅写入一次）
-                    SqlHelper.WriteLog(editSwNo, "修改设备", logDetails, "CurrentUser.RealName");
+                    SqlHelper.WriteLog(editSwNo, "修改设备", logDetails, CurrentUser.RealName ?? "IT管理员");
 
                     MessageBox.Show("所有设备信息修改成功！", "成功");
                     this.Close();
