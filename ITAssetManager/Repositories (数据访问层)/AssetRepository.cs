@@ -152,19 +152,22 @@ namespace ITAssetManager
         {
             try
             {
+                // 一次查询同时检查两个列是否存在，减少往返
                 DataTable colCheck = SqlHelper.ExecuteTable(
-                    "SELECT COUNT(*) AS C FROM sys.columns WHERE object_id = OBJECT_ID('Assets_Master') AND name = 'IsDeleted'");
-                bool hasIsDeleted = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["C"]) > 0;
+                    @"SELECT
+                        ISNULL(SUM(CASE WHEN name = 'IsDeleted' THEN 1 ELSE 0 END), 0) AS HasIsDeleted,
+                        ISNULL(SUM(CASE WHEN name = 'DeletedAt' THEN 1 ELSE 0 END), 0) AS HasDeletedAt
+                      FROM sys.columns
+                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt')");
+
+                bool hasIsDeleted = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasIsDeleted"]) > 0;
+                bool hasDeletedAt = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDeletedAt"]) > 0;
 
                 if (!hasIsDeleted)
                 {
                     SqlHelper.ExecuteNonQuery(
                         "ALTER TABLE Assets_Master ADD IsDeleted INT NOT NULL CONSTRAINT DF_Assets_Master_IsDeleted DEFAULT(0)");
                 }
-
-                DataTable deletedAtCheck = SqlHelper.ExecuteTable(
-                    "SELECT COUNT(*) AS C FROM sys.columns WHERE object_id = OBJECT_ID('Assets_Master') AND name = 'DeletedAt'");
-                bool hasDeletedAt = deletedAtCheck.Rows.Count > 0 && Convert.ToInt32(deletedAtCheck.Rows[0]["C"]) > 0;
 
                 if (!hasDeletedAt)
                 {
@@ -203,14 +206,13 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 7. 彻底删除：先清理该设备的日志，再从主表物理删除（仅回收站内允许）
+        /// 7. 彻底删除：先清理该设备的日志，再从主表物理删除（仅回收站内允许，事务保证原子性）
         /// </summary>
         public int PurgeAsset(string swNo)
         {
-            SqlParameter swParam = new SqlParameter("@swNo", swNo);
-            SqlHelper.ExecuteNonQuery("DELETE FROM Asset_Logs WHERE SW_No = @swNo", swParam);
-            return SqlHelper.ExecuteNonQuery(
-                "DELETE FROM Assets_Master WHERE SW_No = @swNo AND IsDeleted = 1", swParam);
+            return SqlHelper.ExecuteInTransaction(
+                ("DELETE FROM Asset_Logs WHERE SW_No = @swNo", new[] { new SqlParameter("@swNo", swNo) }),
+                ("DELETE FROM Assets_Master WHERE SW_No = @swNo AND IsDeleted = 1", new[] { new SqlParameter("@swNo", swNo) }));
         }
 
         /// <summary>

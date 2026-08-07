@@ -11,6 +11,9 @@ namespace ITAssetManager
     {
         private readonly AssetRepository _assetRepository = new AssetRepository();
 
+        // 图表渲染版本号：防止快速切换维度/图表类型时旧数据覆盖新选择
+        private int _chartVersion;
+
         public FormDashboard()
         {
             InitializeComponent();
@@ -66,12 +69,16 @@ namespace ITAssetManager
         /// <summary>根据当前选中的维度与图表类型渲染图表</summary>
         private async void RenderChart()
         {
+            int version = ++_chartVersion;
             try
             {
                 string dimension = cmbAnalyze.SelectedItem?.ToString() ?? "状态";
                 string chartType = cmbChartType.SelectedItem?.ToString() ?? "饼图";
 
                 DataTable dt = await Task.Run(() => _assetRepository.GetDashboardData(dimension));
+
+                // 🌟 期间又切换了维度/图表类型则丢弃本次过期结果
+                if (version != _chartVersion) return;
 
                 chartStatus.Series.Clear();
                 chartStatus.ChartAreas.Clear();

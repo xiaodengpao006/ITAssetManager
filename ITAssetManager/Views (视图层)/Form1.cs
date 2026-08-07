@@ -18,6 +18,9 @@ namespace ITAssetManager
         // 列宽/排序记忆是否已应用（避免刷新时覆盖用户手动调整）
         private bool _gridSettingsApplied;
 
+        // 加载版本号：防止快速切换筛选时旧查询结果覆盖新结果
+        private int _loadVersion;
+
         public Form1()
         {
             InitializeComponent();
@@ -28,6 +31,7 @@ namespace ITAssetManager
         // 🌟 改造1：全异步的数据加载方法，彻底告别界面卡顿
         private async Task LoadDataAsync()
         {
+            int version = ++_loadVersion;
             try
             {
                 // 1. 查询开始，禁用搜索按钮，防止重复点击
@@ -45,14 +49,19 @@ namespace ITAssetManager
                     _assetRepository.GetFilteredAssets(p.Site, p.Dept, p.Type, p.Status, p.ShowRetired, p.SearchKey)
                 );
 
+                // 🌟 若期间又发起了更新的加载，则丢弃本次过期结果，避免乱序覆盖
+                if (version != _loadVersion) return;
+
                 // 绑定数据到表格
                 dataGridView1.DataSource = dt;
 
-                // 🌟 首次加载时：自动调整列宽并还原记忆的列宽/排序，后续刷新不再强制重排
+                // 🌟 首次加载时：还原记忆的列宽/排序；无记忆设置才自动调整列宽
                 if (!_gridSettingsApplied)
                 {
-                    dataGridView1.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
-                    ApplySavedGridSettings();
+                    if (!ApplySavedGridSettings())
+                    {
+                        dataGridView1.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+                    }
                     _gridSettingsApplied = true;
                 }
 
@@ -97,28 +106,28 @@ namespace ITAssetManager
 
                 if (status == "Retired" || status == "报废")
                 {
-                    style.BackColor = Color.FromArgb(255, 230, 230); // 浅红
-                    style.ForeColor = Color.Gray;
+                    style.BackColor = UITheme.StatusRetiredBg;
+                    style.ForeColor = UITheme.StatusRetiredFg;
                 }
                 else if (status == "In Stock" || status == "闲置" || status == "库存")
                 {
-                    style.BackColor = Color.FromArgb(255, 250, 205); // 浅黄
-                    style.ForeColor = Color.Black;
+                    style.BackColor = UITheme.StatusInStockBg;
+                    style.ForeColor = UITheme.StatusInStockFg;
                 }
                 else if (status == "In Use" || status == "在使用")
                 {
-                    style.BackColor = Color.FromArgb(235, 247, 235); // 浅绿
-                    style.ForeColor = Color.Black;
+                    style.BackColor = UITheme.StatusInUseBg;
+                    style.ForeColor = UITheme.StatusInUseFg;
                 }
                 else if (status == "Spare" || status == "备用")
                 {
-                    style.BackColor = Color.FromArgb(220, 240, 255); // 浅蓝
-                    style.ForeColor = Color.Black;
+                    style.BackColor = UITheme.StatusSpareBg;
+                    style.ForeColor = UITheme.StatusSpareFg;
                 }
                 else if (status == "In Repair" || status == "维修中" || status == "借出")
                 {
-                    style.BackColor = Color.FromArgb(255, 224, 178); // 浅橙
-                    style.ForeColor = Color.Black;
+                    style.BackColor = UITheme.StatusRepairBg;
+                    style.ForeColor = UITheme.StatusRepairFg;
                 }
             }
         }
@@ -196,10 +205,15 @@ namespace ITAssetManager
                 return;
             }
 
+            int version = ++_loadVersion;
             try
             {
                 // 使用 Repository 异步查询
                 DataTable dt = await Task.Run(() => _assetRepository.GetAssetsByName(searchKeyword));
+
+                // 期间又发起了更新加载则丢弃过期结果，避免旧搜索结果覆盖新筛选
+                if (version != _loadVersion) return;
+
                 dataGridView1.DataSource = dt;
 
                 if (dt.Rows.Count == 0)
@@ -313,7 +327,7 @@ namespace ITAssetManager
                         string headers = "";
                         for (int i = 0; i < dt.Columns.Count; i++)
                         {
-                            headers += dt.Columns[i].ColumnName + ",";
+                            headers += CsvEscape(dt.Columns[i].ColumnName) + ",";
                         }
                         sw.WriteLine(headers.TrimEnd(','));
 
@@ -322,9 +336,9 @@ namespace ITAssetManager
                             string rowData = "";
                             for (int j = 0; j < dt.Columns.Count; j++)
                             {
-                                string cellValue = row[j].ToString();
-                                cellValue = cellValue.Replace(",", "，");
-                                rowData += cellValue + ",";
+                                object raw = row[j];
+                                string cellValue = raw == null || raw == DBNull.Value ? "" : raw.ToString() ?? "";
+                                rowData += CsvEscape(cellValue) + ",";
                             }
                             sw.WriteLine(rowData.TrimEnd(','));
                         }
@@ -343,6 +357,24 @@ namespace ITAssetManager
             }
         }
 
+        // 🌟 CSV 单元格转义：RFC4180 引号包裹 + 防 Excel 公式注入
+        private static string CsvEscape(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+
+            if (value[0] == '=' || value[0] == '+' || value[0] == '-' || value[0] == '@')
+            {
+                value = "'" + value;
+            }
+
+            if (value.Contains(",") || value.Contains("\"") || value.Contains("\n") || value.Contains("\r"))
+            {
+                value = "\"" + value.Replace("\"", "\"\"") + "\"";
+            }
+
+            return value;
+        }
+
         private async void chkShowRetired_CheckedChanged(object sender, EventArgs e)
         {
             await LoadDataAsync();
@@ -355,11 +387,6 @@ namespace ITAssetManager
 
             // 绑定按需染色事件
             this.dataGridView1.CellFormatting += new DataGridViewCellFormattingEventHandler(this.dataGridView1_CellFormatting);
-
-            // 开启双缓冲
-            Type dgvType = dataGridView1.GetType();
-            System.Reflection.PropertyInfo pi = dgvType.GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            pi.SetValue(dataGridView1, true, null);
 
             this.Text = $"BGX IT 资产管理系统 - 当前登录：{CurrentUser.RealName} ({CurrentUser.Role})";
 
@@ -456,6 +483,7 @@ namespace ITAssetManager
             catch (Exception ex)
             {
                 Console.WriteLine("KPI 统计失败：" + ex.Message);
+                lblStatusInfo.Text = "KPI 统计失败";
             }
         }
 
@@ -763,12 +791,12 @@ namespace ITAssetManager
             }
         }
 
-        private void ApplySavedGridSettings()
+        private bool ApplySavedGridSettings()
         {
             try
             {
                 GridSettings gs = GridSettingsHelper.Load();
-                if (gs == null || gs.Columns == null || gs.Columns.Count == 0) return;
+                if (gs == null || gs.Columns == null || gs.Columns.Count == 0) return false;
 
                 foreach (GridColumnSetting col in gs.Columns)
                 {
@@ -788,10 +816,13 @@ namespace ITAssetManager
 
                     dataGridView1.Sort(dataGridView1.Columns[gs.SortColumn], dir);
                 }
+
+                return true;
             }
             catch
             {
                 // 还原失败不阻断
+                return false;
             }
         }
 
@@ -799,47 +830,6 @@ namespace ITAssetManager
         {
             // 🌟 一键应用全局主题（包含背景、表格、所有按钮的美化）
             UITheme.ApplyTheme(this);
-        }
-
-        private void ApplyButtonStyles()
-        {
-            // 1. 设置主按钮（高亮科技蓝）
-            SetPrimaryButton(button3, Color.FromArgb(0, 120, 215));   // 新增设备
-            SetPrimaryButton(button1, Color.FromArgb(0, 120, 215));   // 一键查询
-
-            // 2. 设置次要按钮（白底灰色边框，鼠标悬停手势）
-            SetSecondaryButton(button4);            // 导出报表
-            SetSecondaryButton(btnBatchImport);     // 批量导入
-            SetSecondaryButton(btnKnowledgeBase);    // 故障知识
-            SetSecondaryButton(btnResetFilter);     // 重置筛选
-            SetSecondaryButton(btnInventoryMgmt);   // 资产盘点
-            SetSecondaryButton(btnUserMgmt);        // 账号管理
-            SetSecondaryButton(btnChangePwd);       // 修改密码
-        }
-
-        // 主按钮样式封装
-        private void SetPrimaryButton(Button btn, Color bg)
-        {
-            if (btn == null) return;
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.FlatAppearance.BorderSize = 0; // 去掉生硬的 3D 边框
-            btn.BackColor = bg;
-            btn.ForeColor = Color.White; // 白字
-            btn.Font = new Font("微软雅黑", 9.5F, FontStyle.Bold);
-            btn.Cursor = Cursors.Hand; // 鼠标移上去变成手势
-        }
-
-        // 次要按钮样式封装
-        private void SetSecondaryButton(Button btn)
-        {
-            if (btn == null) return;
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.FlatAppearance.BorderColor = Color.FromArgb(200, 200, 200); // 细灰边框
-            btn.FlatAppearance.BorderSize = 1;
-            btn.BackColor = Color.White;
-            btn.ForeColor = Color.FromArgb(51, 51, 51);
-            btn.Font = new Font("微软雅黑", 9F, FontStyle.Regular);
-            btn.Cursor = Cursors.Hand;
         }
 
     }

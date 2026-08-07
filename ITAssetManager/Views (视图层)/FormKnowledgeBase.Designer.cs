@@ -110,7 +110,7 @@
             // 
             // txtDetailSymptom
             // 
-            txtDetailSymptom.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            txtDetailSymptom.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtDetailSymptom.Location = new Point(12, 282);
             txtDetailSymptom.Multiline = true;
             txtDetailSymptom.Name = "txtDetailSymptom";
@@ -120,7 +120,7 @@
             // 
             // txtDetailSolution
             // 
-            txtDetailSolution.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            txtDetailSolution.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtDetailSolution.Location = new Point(12, 393);
             txtDetailSolution.Multiline = true;
             txtDetailSolution.Name = "txtDetailSolution";
@@ -130,7 +130,7 @@
             // 
             // label1
             // 
-            label1.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            label1.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             label1.AutoSize = true;
             label1.Location = new Point(12, 262);
             label1.Name = "label1";
@@ -140,7 +140,7 @@
             // 
             // label2
             // 
-            label2.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            label2.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             label2.AutoSize = true;
             label2.Location = new Point(12, 373);
             label2.Name = "label2";

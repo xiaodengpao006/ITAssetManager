@@ -54,6 +54,42 @@ namespace ITAssetManager
         }
     
 
+        /// <summary>
+        /// 在一个事务中依次执行多条写语句，全部成功才提交，任一出错则整体回滚
+        /// </summary>
+        public static int ExecuteInTransaction(params (string Sql, SqlParameter[] Parameters)[] commands)
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            {
+                conn.Open();
+                using (SqlTransaction tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        int result = 0;
+                        foreach (var (Sql, Parameters) in commands)
+                        {
+                            using (SqlCommand cmd = new SqlCommand(Sql, conn, tx))
+                            {
+                                if (Parameters != null && Parameters.Length > 0)
+                                {
+                                    cmd.Parameters.AddRange(Parameters);
+                                }
+                                result = cmd.ExecuteNonQuery();
+                            }
+                        }
+                        tx.Commit();
+                        return result;
+                    }
+                    catch
+                    {
+                        tx.Rollback();
+                        throw;
+                    }
+                }
+            }
+        }
+
     /// <summary>
 /// 写入资产操作日志
 /// </summary>
