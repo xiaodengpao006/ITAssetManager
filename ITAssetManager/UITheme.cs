@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Windows.Forms;
 
@@ -90,6 +91,25 @@ namespace ITAssetManager
                 {
                     ApplyThemeToControls(ctrl.Controls);
                 }
+            }
+        }
+
+        /// <summary>
+        /// 为控件设置圆角（用于 KPI 卡片等现代卡片效果）
+        /// </summary>
+        public static void RoundedCorners(Control ctrl, int radius = 8)
+        {
+            if (ctrl == null || ctrl.Width <= 0 || ctrl.Height <= 0) return;
+
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                int d = radius * 2;
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
+                path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
+                path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
+                path.CloseFigure();
+                ctrl.Region = new Region(path);
             }
         }
 
