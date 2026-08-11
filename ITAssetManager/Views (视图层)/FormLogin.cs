@@ -12,14 +12,17 @@ namespace ITAssetManager
         public FormLogin()
         {
             InitializeComponent();
-            UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 13]
 
-            this.StartPosition = FormStartPosition.CenterScreen;
-            this.Text = "BGX IT 资产管理系统 - 系统登录";
+            UITheme.ApplyTheme(this); // 🌟 全局统一主题
 
-            // 🌟 设置默认响应按键：回车键直接触发登录，Esc 直接退出
-            this.AcceptButton = btnLogin;
-            this.CancelButton = btnCancel;
+            // 🌟 品牌区深靛蓝渐变背景
+            UITheme.ApplyGradient(pnlBrand, UITheme.Primary, Color.FromArgb(30, 27, 75), 90F);
+
+            // 🌟 登录按钮保持大号主色样式，输入框保持舒适字号
+            btnLogin.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
+            btnCancel.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular);
+            txtUsername.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Regular);
+            txtPassword.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Regular);
         }
 
         private async void btnLogin_Click(object sender, EventArgs e)
@@ -54,7 +57,7 @@ namespace ITAssetManager
                 {
                     DataRow row = dt.Rows[0];
 
-                    CurrentUser.Username = row["Username"].ToString();
+                    CurrentUser.Username = row["Username"].ToString()!;
                     CurrentUser.RealName = row["Real_Name"]?.ToString() ?? username;
                     CurrentUser.Role = row["Role"]?.ToString() ?? "User";
 
@@ -73,7 +76,7 @@ namespace ITAssetManager
             finally
             {
                 btnLogin.Enabled = true;
-                btnLogin.Text = "登 录";
+                btnLogin.Text = "🔐 登录";
             }
         }
 

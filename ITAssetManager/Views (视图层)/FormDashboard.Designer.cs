@@ -142,7 +142,7 @@
             btnRefresh.Name = "btnRefresh";
             btnRefresh.Size = new Size(82, 32);
             btnRefresh.TabIndex = 9;
-            btnRefresh.Text = "刷新数据";
+            btnRefresh.Text = "🔄 刷新数据";
             btnRefresh.UseVisualStyleBackColor = true;
             btnRefresh.Click += btnRefresh_Click;
             // 
@@ -153,7 +153,7 @@
             btnClose.Name = "btnClose";
             btnClose.Size = new Size(82, 32);
             btnClose.TabIndex = 10;
-            btnClose.Text = "关闭";
+            btnClose.Text = "✖ 关闭";
             btnClose.UseVisualStyleBackColor = true;
             btnClose.Click += btnClose_Click;
             // 

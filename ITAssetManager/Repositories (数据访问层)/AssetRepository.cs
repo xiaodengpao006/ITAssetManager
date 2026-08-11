@@ -270,5 +270,30 @@ namespace ITAssetManager
 
             return SqlHelper.ExecuteTable(sql);
         }
+        /// <summary>
+        /// 10. 获取指定列的去重选项（用于动态填充筛选下拉框，解决硬编码列表不完整问题）
+        /// </summary>
+        public DataTable GetDistinctOptions(string column)
+        {
+            // 白名单映射，column 不可来自用户输入，杜绝 SQL 注入
+            string safeColumn = column switch
+            {
+                "Site" => "Site",
+                "Department" => "Department",
+                "Device_Type" => "Device_Type",
+                "STATUS" => "STATUS",
+                _ => throw new ArgumentException("不支持的筛选列：" + column)
+            };
+
+            string sql = $@"
+                SELECT DISTINCT {safeColumn} AS OptionValue
+                FROM Assets_Master
+                WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                  AND {safeColumn} IS NOT NULL
+                  AND LTRIM(RTRIM(CONVERT(NVARCHAR(200), {safeColumn}))) <> ''
+                ORDER BY {safeColumn}";
+
+            return SqlHelper.ExecuteTable(sql);
+        }
     }
 }

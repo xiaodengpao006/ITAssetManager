@@ -380,7 +380,7 @@ namespace ITAssetManager
             await LoadDataAsync();
         }
 
-        private void Form1_Load(object sender, EventArgs e)
+        private async void Form1_Load(object sender, EventArgs e)
         {
             this.KeyPreview = true;
             this.KeyDown += Form1_KeyDown;
@@ -390,7 +390,6 @@ namespace ITAssetManager
 
             this.Text = $"BGX IT 资产管理系统 - 当前登录：{CurrentUser.RealName} ({CurrentUser.Role})";
 
-            InitFilterCombos();
             InitModernUI(); // 初始化美化界面
 
             btnUserMgmt.Visible = CurrentUser.IsAdmin;
@@ -406,6 +405,9 @@ namespace ITAssetManager
             this.textBox1.KeyDown += new KeyEventHandler(this.textBox1_KeyDown);
 
             WireKpiCards();
+
+            // 🌟 筛选下拉改为从数据库动态加载真实部门/厂区/类型/状态
+            await InitFilterCombosAsync();
         }
 
         // 🌟 KPI 卡片：圆角 + 整卡可点击联动筛选
@@ -536,37 +538,63 @@ namespace ITAssetManager
             }
         }
 
-        private void InitFilterCombos()
+        /// <summary>
+        /// 🌟 筛选下拉改为从数据库动态加载真实值（解决部门列表硬编码且不完整的问题）
+        /// 加载失败时回退到内置兜底选项，保证界面可用
+        /// </summary>
+        private async Task InitFilterCombosAsync()
         {
             cmbSiteFilter.Items.Clear();
-            cmbSiteFilter.Items.Add("全部厂区");
-            cmbSiteFilter.Items.Add("BGX");
-            cmbSiteFilter.SelectedIndex = 0;
-
             cmbDeptFilter.Items.Clear();
-            cmbDeptFilter.Items.Add("全部部门");
-            string[] depts = new string[] {
-            "ADM", "Buyer", "CS", "Customs", "EHS", "Facility", "HR", "ICT", "ME",
-            "MJ-PROD", "PC-PROD", "PMC", "PROD", "Production", "QA", "Shopping", "SMT", "Sourcing", "WH"};
-            cmbDeptFilter.Items.AddRange(depts);
-            cmbDeptFilter.SelectedIndex = 0;
-
             cmbTypeFilter.Items.Clear();
-            cmbTypeFilter.Items.Add("全部类型");
-            cmbTypeFilter.Items.Add("Desktop");
-            cmbTypeFilter.Items.Add("Laptop");
-            cmbTypeFilter.Items.Add("Server");
-            cmbTypeFilter.SelectedIndex = 0;
-
             cmbStatusFilter.Items.Clear();
+
+            cmbSiteFilter.Items.Add("全部厂区");
+            cmbDeptFilter.Items.Add("全部部门");
+            cmbTypeFilter.Items.Add("全部类型");
             cmbStatusFilter.Items.Add("全部状态");
-            cmbStatusFilter.Items.Add("In Use");
-            cmbStatusFilter.Items.Add("In Stock");
-            cmbStatusFilter.Items.Add("Spare");
-            cmbStatusFilter.Items.Add("In Repair");
-            cmbStatusFilter.Items.Add("Borrowed");
-            cmbStatusFilter.Items.Add("Retired");
+
+            // 先选中“全部”，即使异步加载期间 Shown 触发查询也能拿到有效值
+            cmbSiteFilter.SelectedIndex = 0;
+            cmbDeptFilter.SelectedIndex = 0;
+            cmbTypeFilter.SelectedIndex = 0;
             cmbStatusFilter.SelectedIndex = 0;
+
+            try
+            {
+                DataTable sites = await Task.Run(() => _assetRepository.GetDistinctOptions("Site"));
+                foreach (DataRow row in sites.Rows)
+                {
+                    cmbSiteFilter.Items.Add(row["OptionValue"].ToString()!);
+                }
+
+                DataTable depts = await Task.Run(() => _assetRepository.GetDistinctOptions("Department"));
+                foreach (DataRow row in depts.Rows)
+                {
+                    cmbDeptFilter.Items.Add(row["OptionValue"].ToString()!);
+                }
+
+                DataTable types = await Task.Run(() => _assetRepository.GetDistinctOptions("Device_Type"));
+                foreach (DataRow row in types.Rows)
+                {
+                    cmbTypeFilter.Items.Add(row["OptionValue"].ToString()!);
+                }
+
+                DataTable statuses = await Task.Run(() => _assetRepository.GetDistinctOptions("STATUS"));
+                foreach (DataRow row in statuses.Rows)
+                {
+                    cmbStatusFilter.Items.Add(row["OptionValue"].ToString()!);
+                }
+            }
+            catch (Exception ex)
+            {
+                // 数据库不可用时回退到常用选项
+                cmbSiteFilter.Items.Add("BGX");
+                cmbDeptFilter.Items.AddRange(new string[] { "ADM", "ICT", "ME", "PROD", "QA", "WH" });
+                cmbTypeFilter.Items.AddRange(new string[] { "Desktop", "Laptop", "Server" });
+                cmbStatusFilter.Items.AddRange(new string[] { "In Use", "In Stock", "Spare", "In Repair", "Borrowed", "Retired" });
+                lblStatusInfo.Text = $"筛选选项加载失败({ex.Message})，已使用默认选项";
+            }
         }
 
         private async void FilterCombo_SelectedIndexChanged(object sender, EventArgs e)

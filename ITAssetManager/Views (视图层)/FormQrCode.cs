@@ -21,6 +21,9 @@ namespace ITAssetManager
             this.StartPosition = FormStartPosition.CenterParent;
             this.Width = 680;
             this.Height = 480;
+
+            // 🌟 与全应用统一主题（此前该窗体未应用）
+            UITheme.ApplyTheme(this);
         }
 
         private void FormQrCode_Load(object sender, EventArgs e)

@@ -81,7 +81,7 @@
             button1.Name = "button1";
             button1.Size = new Size(105, 34);
             button1.TabIndex = 0;
-            button1.Text = "一键查询";
+            button1.Text = "🔍 一键查询";
             button1.UseVisualStyleBackColor = true;
             button1.Click += button1_Click;
             // 
@@ -110,56 +110,56 @@
             // 
             一键报废ToolStripMenuItem.Name = "一键报废ToolStripMenuItem";
             一键报废ToolStripMenuItem.Size = new Size(177, 22);
-            一键报废ToolStripMenuItem.Text = "一键报废";
+            一键报废ToolStripMenuItem.Text = "📉 一键报废";
             一键报废ToolStripMenuItem.Click += 一键报废ToolStripMenuItem_Click;
             // 
             // 编辑此设备ToolStripMenuItem
             // 
             编辑此设备ToolStripMenuItem.Name = "编辑此设备ToolStripMenuItem";
             编辑此设备ToolStripMenuItem.Size = new Size(177, 22);
-            编辑此设备ToolStripMenuItem.Text = "编辑此设备";
+            编辑此设备ToolStripMenuItem.Text = "✏️ 编辑此设备";
             编辑此设备ToolStripMenuItem.Click += 编辑此设备ToolStripMenuItem_Click;
             // 
             // toolStripMenuItem1
             // 
             toolStripMenuItem1.Name = "toolStripMenuItem1";
             toolStripMenuItem1.Size = new Size(177, 22);
-            toolStripMenuItem1.Text = "查看变更履历";
+            toolStripMenuItem1.Text = "📜 查看变更履历";
             toolStripMenuItem1.Click += 查看变更履历ToolStripMenuItem_Click;
             // 
             // 办理设备转移ToolStripMenuItem
             // 
             办理设备转移ToolStripMenuItem.Name = "办理设备转移ToolStripMenuItem";
             办理设备转移ToolStripMenuItem.Size = new Size(177, 22);
-            办理设备转移ToolStripMenuItem.Text = "办理设备转移";
+            办理设备转移ToolStripMenuItem.Text = "🔄 办理设备转移";
             办理设备转移ToolStripMenuItem.Click += 办理设备转移ToolStripMenuItem_Click;
             // 
             // 打印导出资产标签ToolStripMenuItem
             // 
             打印导出资产标签ToolStripMenuItem.Name = "打印导出资产标签ToolStripMenuItem";
             打印导出资产标签ToolStripMenuItem.Size = new Size(177, 22);
-            打印导出资产标签ToolStripMenuItem.Text = "打印/导出资产标签";
+            打印导出资产标签ToolStripMenuItem.Text = "🏷️ 打印/导出资产标签";
             打印导出资产标签ToolStripMenuItem.Click += 打印导出资产标签ToolStripMenuItem_Click;
             // 
             // 登记设备报修ToolStripMenuItem
             // 
             登记设备报修ToolStripMenuItem.Name = "登记设备报修ToolStripMenuItem";
             登记设备报修ToolStripMenuItem.Size = new Size(177, 22);
-            登记设备报修ToolStripMenuItem.Text = "登记设备报修";
+            登记设备报修ToolStripMenuItem.Text = "🔧 登记设备报修";
             登记设备报修ToolStripMenuItem.Click += 登记设备报修ToolStripMenuItem_Click;
             // 
             // 复制设备信息ToolStripMenuItem
             // 
             复制设备信息ToolStripMenuItem.Name = "复制设备信息ToolStripMenuItem";
             复制设备信息ToolStripMenuItem.Size = new Size(177, 22);
-            复制设备信息ToolStripMenuItem.Text = "复制设备信息";
+            复制设备信息ToolStripMenuItem.Text = "📋 复制设备信息";
             复制设备信息ToolStripMenuItem.Click += 复制设备信息ToolStripMenuItem_Click;
             // 
             // 删除此设备ToolStripMenuItem
             // 
             删除此设备ToolStripMenuItem.Name = "删除此设备ToolStripMenuItem";
             删除此设备ToolStripMenuItem.Size = new Size(177, 22);
-            删除此设备ToolStripMenuItem.Text = "删除（移入回收站）";
+            删除此设备ToolStripMenuItem.Text = "🗑️ 删除（移入回收站）";
             删除此设备ToolStripMenuItem.Click += 删除此设备ToolStripMenuItem_Click;
             // 
             // textBox1
@@ -177,7 +177,7 @@
             button2.Name = "button2";
             button2.Size = new Size(88, 44);
             button2.TabIndex = 4;
-            button2.Text = "搜索";
+            button2.Text = "🔎 搜索";
             button2.UseVisualStyleBackColor = true;
             button2.Click += button2_Click;
             // 
@@ -188,7 +188,7 @@
             button3.Name = "button3";
             button3.Size = new Size(99, 34);
             button3.TabIndex = 5;
-            button3.Text = "新增设备";
+            button3.Text = "➕ 新增设备";
             button3.UseVisualStyleBackColor = true;
             button3.Click += button3_Click;
             // 
@@ -199,7 +199,7 @@
             button4.Name = "button4";
             button4.Size = new Size(109, 34);
             button4.TabIndex = 6;
-            button4.Text = "导出报表";
+            button4.Text = "📥 导出报表";
             button4.UseVisualStyleBackColor = true;
             button4.Click += button4_Click;
             // 
@@ -274,7 +274,7 @@
             btnBatchImport.Name = "btnBatchImport";
             btnBatchImport.Size = new Size(104, 34);
             btnBatchImport.TabIndex = 12;
-            btnBatchImport.Text = "批量导入";
+            btnBatchImport.Text = "📤 批量导入";
             btnBatchImport.UseVisualStyleBackColor = true;
             btnBatchImport.Click += btnBatchImport_Click;
             // 
@@ -329,7 +329,7 @@
             btnResetFilter.Name = "btnResetFilter";
             btnResetFilter.Size = new Size(88, 31);
             btnResetFilter.TabIndex = 17;
-            btnResetFilter.Text = "重置筛选";
+            btnResetFilter.Text = "🔄 重置筛选";
             btnResetFilter.UseVisualStyleBackColor = true;
             btnResetFilter.Click += btnResetFilter_Click;
             // 
@@ -340,7 +340,7 @@
             btnChangePwd.Name = "btnChangePwd";
             btnChangePwd.Size = new Size(88, 33);
             btnChangePwd.TabIndex = 18;
-            btnChangePwd.Text = "修改密码";
+            btnChangePwd.Text = "🔒 修改密码";
             btnChangePwd.UseVisualStyleBackColor = true;
             btnChangePwd.Click += btnChangePwd_Click_1;
             // 
@@ -351,7 +351,7 @@
             btnUserMgmt.Name = "btnUserMgmt";
             btnUserMgmt.Size = new Size(88, 30);
             btnUserMgmt.TabIndex = 19;
-            btnUserMgmt.Text = "账号管理";
+            btnUserMgmt.Text = "👤 账号管理";
             btnUserMgmt.UseVisualStyleBackColor = true;
             btnUserMgmt.Click += btnUserMgmt_Click;
             // 
@@ -362,7 +362,7 @@
             btnKnowledgeBase.Name = "btnKnowledgeBase";
             btnKnowledgeBase.Size = new Size(101, 34);
             btnKnowledgeBase.TabIndex = 20;
-            btnKnowledgeBase.Text = "故障知识库";
+            btnKnowledgeBase.Text = "📘 故障知识库";
             btnKnowledgeBase.UseVisualStyleBackColor = true;
             btnKnowledgeBase.Click += btnKnowledgeBase_Click_1;
             // 
@@ -373,7 +373,7 @@
             btnInventoryMgmt.Name = "btnInventoryMgmt";
             btnInventoryMgmt.Size = new Size(88, 32);
             btnInventoryMgmt.TabIndex = 21;
-            btnInventoryMgmt.Text = "资产盘点";
+            btnInventoryMgmt.Text = "📋 资产盘点";
             btnInventoryMgmt.UseVisualStyleBackColor = true;
             btnInventoryMgmt.Click += btnInventoryMgmt_Click;
             // 
@@ -455,7 +455,7 @@
             btnDashboard.Name = "btnDashboard";
             btnDashboard.Size = new Size(88, 32);
             btnDashboard.TabIndex = 24;
-            btnDashboard.Text = "图表分析";
+            btnDashboard.Text = "📊 图表分析";
             btnDashboard.UseVisualStyleBackColor = true;
             btnDashboard.Click += btnDashboard_Click;
             // 
@@ -466,7 +466,7 @@
             btnRecycleBin.Name = "btnRecycleBin";
             btnRecycleBin.Size = new Size(88, 32);
             btnRecycleBin.TabIndex = 25;
-            btnRecycleBin.Text = "回收站";
+            btnRecycleBin.Text = "🗑️ 回收站";
             btnRecycleBin.UseVisualStyleBackColor = true;
             btnRecycleBin.Click += btnRecycleBin_Click;
             // 

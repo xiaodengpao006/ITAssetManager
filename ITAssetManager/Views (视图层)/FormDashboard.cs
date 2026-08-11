@@ -41,17 +41,17 @@ namespace ITAssetManager
             try
             {
                 btnRefresh.Enabled = false;
-                lblCardTotal.Text = "总资产：加载中...";
+                lblCardTotal.Text = "💻 总资产：加载中...";
 
                 DataTable kpi = await Task.Run(() => _assetRepository.GetKpiStatistics());
 
                 if (kpi.Rows.Count > 0)
                 {
                     DataRow row = kpi.Rows[0];
-                    lblCardTotal.Text = $"总资产：{row["Total"]} 台";
-                    lblCardInUse.Text = $"在用：{row["InUseCount"]} 台";
-                    lblCardInStock.Text = $"闲置：{row["InStockCount"]} 台";
-                    lblCardRetired.Text = $"报废：{row["RetiredCount"]} 台";
+                    lblCardTotal.Text = $"💻 总资产：{row["Total"]} 台";
+                    lblCardInUse.Text = $"✅ 在用：{row["InUseCount"]} 台";
+                    lblCardInStock.Text = $"📦 闲置：{row["InStockCount"]} 台";
+                    lblCardRetired.Text = $"❌ 报废：{row["RetiredCount"]} 台";
                 }
 
                 RenderChart();

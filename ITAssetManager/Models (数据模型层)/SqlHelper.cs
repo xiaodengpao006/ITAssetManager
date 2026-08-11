@@ -9,7 +9,7 @@ namespace ITAssetManager
     {
         // 🌟 数据库连接串：自动从配置文件读取并利用 AES 解密
         private static string connStr = CryptoHelper.Decrypt(
-            System.Configuration.ConfigurationManager.ConnectionStrings["DbConnStr"]?.ConnectionString);
+            System.Configuration.ConfigurationManager.ConnectionStrings["DbConnStr"]?.ConnectionString ?? string.Empty);
 
         /// <summary>
         /// 执行 SELECT 查询，直接返回一个 DataTable 表格对象

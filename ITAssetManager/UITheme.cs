@@ -77,20 +77,103 @@ namespace ITAssetManager
                 }
                 else if (ctrl is Label lbl)
                 {
-                    if (lbl.Font.Bold || lbl.Font.Size > 11)
+                    NormalizeFont(lbl);
+                    // 仅对默认文字颜色的标签统一上色；Designer 里特意设置的颜色（如统计卡片）保持原样
+                    if (lbl.ForeColor == SystemColors.ControlText)
                     {
-                        lbl.ForeColor = TextMain;
+                        lbl.ForeColor = (lbl.Font.Bold || lbl.Font.Size > 11) ? TextMain : TextMuted;
                     }
-                    else
-                    {
-                        lbl.ForeColor = TextMuted;
-                    }
+                }
+                else if (ctrl is CheckBox || ctrl is RadioButton)
+                {
+                    ctrl.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular);
+                    ctrl.ForeColor = TextMain;
+                }
+                else if (ctrl is Panel pnl && pnl.BackColor == SystemColors.Control)
+                {
+                    // 仅把默认灰色面板统一为纯白卡片色；带主题色的面板（KPI 卡片等）保持原样
+                    pnl.BackColor = CardBackground;
+                }
+                else if (ctrl is StatusStrip status)
+                {
+                    StyleStatusStrip(status);
+                }
+                else if (ctrl is ContextMenuStrip menu)
+                {
+                    StyleContextMenu(menu);
+                }
+                else if (ctrl is ToolStrip strip)
+                {
+                    StyleToolStrip(strip);
                 }
 
                 if (ctrl.HasChildren)
                 {
                     ApplyThemeToControls(ctrl.Controls);
                 }
+            }
+        }
+
+        /// <summary>
+        /// 统一历史遗留字体（宋体等）为微软雅黑，保持所有窗体观感一致
+        /// </summary>
+        private static void NormalizeFont(Control ctrl)
+        {
+            string family = ctrl.Font.FontFamily.Name;
+            if (family == "宋体" || family == "SimSun" || family == "SimSun-ExtB" ||
+                family == "MS Sans Serif" || family == "Microsoft Sans Serif" || family == "Tahoma")
+            {
+                ctrl.Font = new Font("Microsoft YaHei UI", ctrl.Font.Size, ctrl.Font.Style);
+            }
+        }
+
+        /// <summary>
+        /// 状态栏：白底、浅灰提示文字
+        /// </summary>
+        private static void StyleStatusStrip(StatusStrip strip)
+        {
+            strip.BackColor = CardBackground;
+            strip.ForeColor = TextMuted;
+            strip.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
+            strip.GripStyle = ToolStripGripStyle.Hidden;
+            foreach (ToolStripItem item in strip.Items)
+            {
+                item.Font = strip.Font;
+                item.ForeColor = TextMuted;
+            }
+        }
+
+        /// <summary>
+        /// 右键菜单：白底、深色文字
+        /// </summary>
+        private static void StyleContextMenu(ContextMenuStrip menu)
+        {
+            menu.BackColor = CardBackground;
+            menu.ForeColor = TextMain;
+            menu.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
+            foreach (ToolStripItem item in menu.Items)
+            {
+                item.Font = menu.Font;
+                if (item is ToolStripMenuItem mi)
+                {
+                    mi.ForeColor = TextMain;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 工具栏：白底、深色文字
+        /// </summary>
+        private static void StyleToolStrip(ToolStrip strip)
+        {
+            strip.BackColor = CardBackground;
+            strip.ForeColor = TextMain;
+            strip.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
+            strip.GripStyle = ToolStripGripStyle.Hidden;
+            foreach (ToolStripItem item in strip.Items)
+            {
+                item.Font = strip.Font;
+                item.ForeColor = TextMain;
             }
         }
 
@@ -114,6 +197,27 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 为控件绘制渐变背景（用于登录页品牌区等现代卡片效果），开启双缓冲避免闪烁
+        /// </summary>
+        public static void ApplyGradient(Control ctrl, Color start, Color end, float angle = 90F)
+        {
+            if (ctrl == null) return;
+
+            Type t = ctrl.GetType();
+            System.Reflection.PropertyInfo? pi = t.GetProperty("DoubleBuffered",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            pi?.SetValue(ctrl, true, null);
+
+            ctrl.Paint += (s, e) =>
+            {
+                using (LinearGradientBrush brush = new LinearGradientBrush(ctrl.ClientRectangle, start, end, angle))
+                {
+                    e.Graphics.FillRectangle(brush, ctrl.ClientRectangle);
+                }
+            };
+        }
+
+        /// <summary>
         /// 打造现代 Web 级 DataGridView（轻阴影、高间距、柔和选中）
         /// </summary>
         public static void StyleDataGridView(DataGridView dgv)
@@ -122,7 +226,7 @@ namespace ITAssetManager
 
             // 开启双缓冲防卡顿
             Type dgvType = dgv.GetType();
-            PropertyInfo pi = dgvType.GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
+            PropertyInfo? pi = dgvType.GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
             pi?.SetValue(dgv, true, null);
 
             dgv.BackgroundColor = CardBackground;
