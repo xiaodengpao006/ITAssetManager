@@ -40,7 +40,7 @@
             // 
             // txtOldPassword
             // 
-            txtOldPassword.Location = new Point(171, 199);
+            txtOldPassword.Location = new Point(154, 199);
             txtOldPassword.Name = "txtOldPassword";
             txtOldPassword.PasswordChar = '*';
             txtOldPassword.Size = new Size(141, 26);
@@ -48,7 +48,7 @@
             // 
             // txtNewPassword
             // 
-            txtNewPassword.Location = new Point(358, 199);
+            txtNewPassword.Location = new Point(341, 199);
             txtNewPassword.Name = "txtNewPassword";
             txtNewPassword.PasswordChar = '*';
             txtNewPassword.Size = new Size(137, 26);
@@ -56,7 +56,7 @@
             // 
             // txtConfirmPassword
             // 
-            txtConfirmPassword.Location = new Point(536, 199);
+            txtConfirmPassword.Location = new Point(519, 199);
             txtConfirmPassword.Name = "txtConfirmPassword";
             txtConfirmPassword.PasswordChar = '*';
             txtConfirmPassword.Size = new Size(149, 26);
@@ -64,7 +64,7 @@
             // 
             // btnSave
             // 
-            btnSave.Location = new Point(278, 259);
+            btnSave.Location = new Point(261, 259);
             btnSave.Name = "btnSave";
             btnSave.Size = new Size(93, 35);
             btnSave.TabIndex = 3;
@@ -74,7 +74,7 @@
             // 
             // btnCancel
             // 
-            btnCancel.Location = new Point(469, 259);
+            btnCancel.Location = new Point(452, 259);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(86, 35);
             btnCancel.TabIndex = 4;
@@ -85,7 +85,7 @@
             // label1
             // 
             label1.AutoSize = true;
-            label1.Location = new Point(171, 179);
+            label1.Location = new Point(154, 179);
             label1.Name = "label1";
             label1.Size = new Size(55, 16);
             label1.TabIndex = 5;
@@ -94,7 +94,7 @@
             // label2
             // 
             label2.AutoSize = true;
-            label2.Location = new Point(358, 179);
+            label2.Location = new Point(341, 179);
             label2.Name = "label2";
             label2.Size = new Size(55, 16);
             label2.TabIndex = 6;
@@ -103,7 +103,7 @@
             // label3
             // 
             label3.AutoSize = true;
-            label3.Location = new Point(536, 179);
+            label3.Location = new Point(519, 179);
             label3.Name = "label3";
             label3.Size = new Size(87, 16);
             label3.TabIndex = 7;

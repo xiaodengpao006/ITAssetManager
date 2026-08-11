@@ -18,7 +18,9 @@ namespace ITAssetManager
             this.Height = 650;
         }
 
-        private void FormKnowledgeBase_Load(object sender, EventArgs e)
+        private readonly KnowledgeBaseRepository _kbRepository = new KnowledgeBaseRepository();
+
+        private async void FormKnowledgeBase_Load(object sender, EventArgs e)
         {
             // 🌟 注入美化
             UITheme.ApplyTheme(this);
@@ -28,39 +30,14 @@ namespace ITAssetManager
                 删除此记录ToolStripMenuItem.Visible = false;
             }
 
-            SearchKnowledge("");
+            await SearchKnowledgeAsync("");
         }
 
-        private void SearchKnowledge(string keyword)
+        private async Task SearchKnowledgeAsync(string keyword)
         {
-            string sql = @"
-                SELECT 
-                    Ticket_ID AS '工单号', 
-                    Repair_Date AS '维修日期', 
-                    Issue_Category AS '分类', 
-                    SW_No AS '关联资产', 
-                    Requester AS '报修人', 
-                    Symptom AS '故障现象', 
-                    Solution AS '解决方案', 
-                    Keywords AS '关键字标签',
-                    CASE WHEN Is_Resolved = 1 THEN '已解决' ELSE '待跟进' END AS '状态',
-                    Handler AS '处理人'
-                FROM IT_Troubleshooting_Logs
-                WHERE 1=1";
-
-            List<SqlParameter> paramList = new List<SqlParameter>();
-
-            if (!string.IsNullOrEmpty(keyword))
-            {
-                sql += " AND (Symptom LIKE @key OR Solution LIKE @key OR Keywords LIKE @key OR Issue_Category LIKE @key)";
-                paramList.Add(new SqlParameter("@key", "%" + keyword + "%"));
-            }
-
-            sql += " ORDER BY Ticket_ID DESC";
-
             try
             {
-                DataTable dt = SqlHelper.ExecuteTable(sql, paramList.ToArray());
+                DataTable dt = await _kbRepository.GetKnowledgeAsync(keyword);
                 dgvKnowledge.DataSource = dt;
 
                 if (dgvKnowledge.Columns.Count > 0)
@@ -75,9 +52,9 @@ namespace ITAssetManager
             }
         }
 
-        private void btnSearch_Click(object sender, EventArgs e)
+        private async void btnSearch_Click(object sender, EventArgs e)
         {
-            SearchKnowledge(txtSearchKey.Text.Trim());
+            await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
         }
 
         private void dgvKnowledge_SelectionChanged(object sender, EventArgs e)
@@ -89,20 +66,20 @@ namespace ITAssetManager
             }
         }
 
-        private void btnAddWorkOrder_Click(object sender, EventArgs e)
+        private async void btnAddWorkOrder_Click(object sender, EventArgs e)
         {
             FormWorkOrder orderForm = new FormWorkOrder();
             if (orderForm.ShowDialog() == DialogResult.OK)
             {
-                SearchKnowledge(txtSearchKey.Text.Trim());
+                await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
             }
         }
 
-        private void txtSearchKey_KeyDown(object sender, KeyEventArgs e)
+        private async void txtSearchKey_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Enter)
             {
-                SearchKnowledge(txtSearchKey.Text.Trim());
+                await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
                 e.SuppressKeyPress = true;
             }
         }
@@ -117,7 +94,7 @@ namespace ITAssetManager
             }
         }
 
-        private void 删除此记录ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 删除此记录ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dgvKnowledge.CurrentRow == null) return;
 
@@ -131,11 +108,12 @@ namespace ITAssetManager
 
             if (result == DialogResult.Yes)
             {
-                string deleteSql = "DELETE FROM IT_Troubleshooting_Logs WHERE Ticket_ID = @id";
-                SqlHelper.ExecuteNonQuery(deleteSql, new SqlParameter("@id", ticketId));
-
-                MessageBox.Show("记录删除成功！", "提示");
-                SearchKnowledge(txtSearchKey.Text.Trim());
+                bool success = await _kbRepository.DeleteKnowledgeAsync(ticketId);
+                if (success)
+                {
+                    MessageBox.Show("记录删除成功！", "提示");
+                    await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
+                }
             }
         }
     }

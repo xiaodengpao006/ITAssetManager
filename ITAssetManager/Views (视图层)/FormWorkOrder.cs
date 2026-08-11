@@ -34,6 +34,8 @@ namespace ITAssetManager
             }
         }
 
+        private readonly WorkOrderRepository _workOrderRepository = new WorkOrderRepository();
+
         private async void btnSave_Click(object sender, EventArgs e)
         {
             string requester = txtRequester.Text.Trim();
@@ -47,37 +49,21 @@ namespace ITAssetManager
 
             btnSave.Enabled = false;
 
-            string sql = @"
-                INSERT INTO IT_Troubleshooting_Logs 
-                (SW_No, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
-                VALUES 
-                (@swNo, @requester, @category, @symptom, @isResolved, @solution, @keywords, @handler)";
-
-            SqlParameter[] parameters = new SqlParameter[]
-            {
-                new SqlParameter("@swNo", string.IsNullOrEmpty(txtSWNo.Text) ? (object)DBNull.Value : txtSWNo.Text.Trim()),
-                new SqlParameter("@requester", requester),
-                new SqlParameter("@category", cmbCategory.Text),
-                new SqlParameter("@symptom", symptom),
-                new SqlParameter("@isResolved", chkIsResolved.Checked ? 1 : 0),
-                new SqlParameter("@solution", txtSolution.Text.Trim()),
-                new SqlParameter("@keywords", txtKeywords.Text.Trim()),
-                new SqlParameter("@handler", CurrentUser.RealName ?? "IT运维")
-            };
-
             try
             {
-                int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
-                if (rows > 0)
-                {
-                    if (!string.IsNullOrEmpty(txtSWNo.Text.Trim()))
-                    {
-                        string sw = txtSWNo.Text.Trim();
-                        string logText = $"报修人:[{requester}]，现象:[{symptom}]，解决状态:[{(chkIsResolved.Checked ? "已解决" : "待跟进")}]";
-                        string operatorName = CurrentUser.RealName ?? "IT运维";
-                        await Task.Run(() => SqlHelper.WriteLog(sw, "设备维修", logText, operatorName));
-                    }
+                bool success = await _workOrderRepository.AddWorkOrderAsync(
+                    swNo: txtSWNo.Text.Trim(),
+                    requester: requester,
+                    category: cmbCategory.Text,
+                    symptom: symptom,
+                    isResolved: chkIsResolved.Checked,
+                    solution: txtSolution.Text.Trim(),
+                    keywords: txtKeywords.Text.Trim(),
+                    handler: CurrentUser.RealName ?? "IT运维"
+                );
 
+                if (success)
+                {
                     MessageBox.Show("维修工单录入成功！知识库已更新。", "成功");
                     this.DialogResult = DialogResult.OK;
                     this.Close();

@@ -20,27 +20,28 @@ namespace ITAssetManager
             this.Height = 500;
         }
 
-        private void FormUserManagement_Load(object sender, EventArgs e)
+        private readonly UserRepository _userRepository = new UserRepository();
+
+        private async void FormUserManagement_Load(object sender, EventArgs e)
         {
             cmbRole.Items.Clear();
             cmbRole.Items.Add("User");
             cmbRole.Items.Add("Admin");
             cmbRole.SelectedIndex = 0;
 
-            LoadUserData();
+            await LoadUserDataAsync();
         }
 
-        private void LoadUserData()
+        private async Task LoadUserDataAsync()
         {
             try
             {
-                string sql = "SELECT User_ID AS '用户ID', Username AS '登录账号', Real_Name AS '真实姓名', Role AS '角色权限' FROM Users ORDER BY User_ID DESC";
-                DataTable dt = SqlHelper.ExecuteTable(sql);
-                dgvUsers.DataSource = dt;
+                List<User> userList = await _userRepository.GetUsersAsync();
+                dgvUsers.DataSource = userList;
 
-                if (dgvUsers.Columns.Count > 0 && dgvUsers.Columns.Contains("真实姓名"))
+                if (dgvUsers.Columns.Count > 0 && dgvUsers.Columns.Contains("RealName"))
                 {
-                    dgvUsers.Columns["真实姓名"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                    dgvUsers.Columns["RealName"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
                 }
             }
             catch (Exception ex)
@@ -49,7 +50,7 @@ namespace ITAssetManager
             }
         }
 
-        private void btnAddUser_Click(object sender, EventArgs e)
+        private async void btnAddUser_Click(object sender, EventArgs e)
         {
             string username = txtUsername.Text.Trim();
             string password = txtPassword.Text.Trim();
@@ -62,44 +63,46 @@ namespace ITAssetManager
                 return;
             }
 
+            btnAddUser.Enabled = false;
+
             try
             {
-                string checkSql = "SELECT COUNT(*) FROM Users WHERE Username = @user";
-                DataTable dtCheck = SqlHelper.ExecuteTable(checkSql, new SqlParameter("@user", username));
-
-                if (Convert.ToInt32(dtCheck.Rows[0][0]) > 0)
+                bool exists = await _userRepository.IsUsernameExistsAsync(username);
+                if (exists)
                 {
                     MessageBox.Show("该登录账号已存在，请换一个账号名！", "错误");
                     return;
                 }
 
-                string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role) VALUES (@user, @pwd, @realName, @role)";
-                SqlParameter[] parameters = new SqlParameter[]
+                User newUser = new User
                 {
-                    new SqlParameter("@user", username),
-                    new SqlParameter("@pwd", password),
-                    new SqlParameter("@realName", realName),
-                    new SqlParameter("@role", role)
+                    Username = username,
+                    Password = password,
+                    RealName = realName,
+                    Role = role
                 };
 
-                int rows = SqlHelper.ExecuteNonQuery(insertSql, parameters);
-                if (rows > 0)
+                bool success = await _userRepository.AddUserAsync(newUser);
+                if (success)
                 {
                     MessageBox.Show($"用户【{realName}】创建成功！", "成功");
                     txtUsername.Clear();
                     txtPassword.Clear();
                     txtRealName.Clear();
-                    LoadUserData();
+                    await LoadUserDataAsync();
                 }
             }
             catch (Exception ex)
             {
                 MessageBox.Show("创建用户失败：" + ex.Message, "报错");
             }
+            finally
+            {
+                btnAddUser.Enabled = true;
+            }
         }
 
-        // 🌟 补全异常保护
-        private void btnResetPwd_Click(object sender, EventArgs e)
+        private async void btnResetPwd_Click(object sender, EventArgs e)
         {
             if (dgvUsers.CurrentRow == null)
             {
@@ -116,9 +119,11 @@ namespace ITAssetManager
             {
                 try
                 {
-                    string updateSql = "UPDATE Users SET Password = '123456' WHERE Username = @user";
-                    SqlHelper.ExecuteNonQuery(updateSql, new SqlParameter("@user", targetUser));
-                    MessageBox.Show($"用户【{realName}】的密码已重置为：123456", "成功");
+                    bool success = await _userRepository.ResetPasswordAsync(targetUser);
+                    if (success)
+                    {
+                        MessageBox.Show($"用户【{realName}】的密码已重置为：123456", "成功");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -127,8 +132,7 @@ namespace ITAssetManager
             }
         }
 
-        // 🌟 补全异常保护
-        private void btnDeleteUser_Click(object sender, EventArgs e)
+        private async void btnDeleteUser_Click(object sender, EventArgs e)
         {
             if (dgvUsers.CurrentRow == null)
             {
@@ -150,10 +154,12 @@ namespace ITAssetManager
             {
                 try
                 {
-                    string deleteSql = "DELETE FROM Users WHERE Username = @user";
-                    SqlHelper.ExecuteNonQuery(deleteSql, new SqlParameter("@user", targetUser));
-                    MessageBox.Show("用户删除成功！", "提示");
-                    LoadUserData();
+                    bool success = await _userRepository.DeleteUserAsync(targetUser);
+                    if (success)
+                    {
+                        MessageBox.Show("用户删除成功！", "提示");
+                        await LoadUserDataAsync();
+                    }
                 }
                 catch (Exception ex)
                 {

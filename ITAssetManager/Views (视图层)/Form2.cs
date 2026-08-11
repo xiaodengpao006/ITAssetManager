@@ -15,14 +15,16 @@ namespace ITAssetManager
             this.StartPosition = FormStartPosition.CenterParent;
         }
 
-        private void button1_Click(object sender, EventArgs e)
+        private readonly AssetRepository _assetRepository = new AssetRepository();
+
+        private async void button1_Click(object sender, EventArgs e)
         {
             string swNo = txtSWNo.Text.Trim();
             string site = cmbSite.Text;
             string deviceType = cmbDeviceType.Text;
             string ownerCN = txtOwnerCN.Text.Trim();
             string hostSN = txtHostSN.Text.Trim();
-            string hostName = txtHostName.Text.Trim(); // 🌟 修复：绑定正确的控件 txtHostName
+            string hostName = txtHostName.Text.Trim();
             string cpu = txtCPU.Text.Trim();
             string ram = txtRAM.Text.Trim();
             string disk = txtDisk.Text.Trim();
@@ -36,39 +38,18 @@ namespace ITAssetManager
                 return;
             }
 
-            string sql = @"
-                INSERT INTO Assets_Master 
-                (SW_No, Site, Device_Type, Owner_Chinese_Name, Host_SN, Host_Name, Processor, RAM, Hard_disk, OS, Buy_Date, STATUS, UpdatedAt)
-                VALUES 
-                (@swNo, @site, @deviceType, @ownerCN, @hostSN, @hostName, @cpu, @ram, @disk, @os, @buyDate, @status, GETDATE())";
-
-            SqlParameter[] parameters = new SqlParameter[]
-            {
-                new SqlParameter("@swNo", swNo),
-                new SqlParameter("@site", site),
-                new SqlParameter("@deviceType", deviceType),
-                new SqlParameter("@ownerCN", ownerCN),
-                new SqlParameter("@hostSN", hostSN),
-                new SqlParameter("@hostName", hostName),
-                new SqlParameter("@cpu", cpu),
-                new SqlParameter("@ram", ram),
-                new SqlParameter("@disk", disk),
-                new SqlParameter("@os", os),
-                new SqlParameter("@buyDate", buyDate),
-                new SqlParameter("@status", string.IsNullOrEmpty(status) ? "In Stock" : status)
-            };
+            button1.Enabled = false;
 
             try
             {
-                int rows = SqlHelper.ExecuteNonQuery(sql, parameters);
+                bool success = await _assetRepository.AddAssetAsync(
+                    swNo, site, deviceType, ownerCN, hostSN, hostName,
+                    cpu, ram, disk, os, buyDate, status,
+                    CurrentUser.RealName ?? "IT管理员"
+                );
 
-                if (rows > 0)
+                if (success)
                 {
-                    string deviceTag = $"【{deviceType} | 主机名:{hostName}】";
-                    // 🌟 修复：去除双引号，传入动态当前用户名
-                    string operatorName = CurrentUser.RealName ?? "IT管理员";
-                    SqlHelper.WriteLog(swNo, "新增设备", $"新设备入库 {deviceTag}，姓名:[{ownerCN}]", operatorName);
-
                     MessageBox.Show("设备信息完整录入成功！", "入库成功");
                     this.DialogResult = DialogResult.OK;
                     this.Close();
@@ -77,6 +58,10 @@ namespace ITAssetManager
             catch (Exception ex)
             {
                 MessageBox.Show("保存失败，具体原因：" + ex.Message, "系统错误");
+            }
+            finally
+            {
+                button1.Enabled = true;
             }
         }
 

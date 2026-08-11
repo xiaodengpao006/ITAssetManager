@@ -34,28 +34,23 @@ namespace ITAssetManager
             int version = ++_loadVersion;
             try
             {
-                // 1. 查询开始，禁用搜索按钮，防止重复点击
                 button1.Enabled = false;
                 button2.Enabled = false;
                 lblStatusInfo.Text = "正在加载数据...";
 
                 dataGridView1.SuspendLayout();
 
-                // 获取 UI 控件参数
                 var p = GetCurrentFilterParams();
 
-                // 🌟 重新加上这一行：定义 dt 并从后台获取数据
-                DataTable dt = await Task.Run(() =>
-                    _assetRepository.GetFilteredAssets(p.Site, p.Dept, p.Type, p.Status, p.ShowRetired, p.SearchKey)
+                // 🌟 改为接收 List<Asset> 强类型集合
+                List<Asset> assetList = await _assetRepository.GetFilteredAssetListAsync(
+                    p.Site, p.Dept, p.Type, p.Status, p.ShowRetired, p.SearchKey
                 );
 
-                // 🌟 若期间又发起了更新的加载，则丢弃本次过期结果，避免乱序覆盖
                 if (version != _loadVersion) return;
 
-                // 绑定数据到表格
-                dataGridView1.DataSource = dt;
+                dataGridView1.DataSource = assetList;
 
-                // 🌟 首次加载时：还原记忆的列宽/排序；无记忆设置才自动调整列宽
                 if (!_gridSettingsApplied)
                 {
                     if (!ApplySavedGridSettings())
@@ -65,7 +60,7 @@ namespace ITAssetManager
                     _gridSettingsApplied = true;
                 }
 
-                lblStatusInfo.Text = $"共 {dt.Rows.Count} 条记录";
+                lblStatusInfo.Text = $"共 {assetList.Count} 条记录";
             }
             catch (Exception ex)
             {
@@ -76,7 +71,6 @@ namespace ITAssetManager
             {
                 dataGridView1.ResumeLayout();
 
-                // 2. 无论成功还是失败，最后都重新启用按钮
                 button1.Enabled = true;
                 button2.Enabled = true;
             }

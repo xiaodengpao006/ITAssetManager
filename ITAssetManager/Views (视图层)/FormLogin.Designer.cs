@@ -29,10 +29,9 @@
         private void InitializeComponent()
         {
             pnlBrand = new Panel();
-            lblLogo = new Label();
-            lblTitle = new Label();
-            lblSubtitle = new Label();
             lblCopyright = new Label();
+            lblTitle = new Label();
+            lblLogo = new Label();
             lblWelcome = new Label();
             lblWelcomeSub = new Label();
             lblAccount = new Label();
@@ -48,17 +47,37 @@
             // 
             pnlBrand.BackColor = Color.FromArgb(79, 70, 229);
             pnlBrand.Controls.Add(lblCopyright);
-            pnlBrand.Controls.Add(lblSubtitle);
             pnlBrand.Controls.Add(lblTitle);
             pnlBrand.Controls.Add(lblLogo);
-            pnlBrand.Location = new Point(0, 0);
+            pnlBrand.Location = new Point(0, 35);
             pnlBrand.Name = "pnlBrand";
             pnlBrand.Size = new Size(520, 600);
             pnlBrand.TabIndex = 0;
             // 
+            // lblCopyright
+            // 
+            lblCopyright.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            lblCopyright.ForeColor = Color.FromArgb(165, 180, 252);
+            lblCopyright.Location = new Point(0, 538);
+            lblCopyright.Name = "lblCopyright";
+            lblCopyright.Size = new Size(520, 24);
+            lblCopyright.TabIndex = 3;
+            lblCopyright.Text = "© 2026 BGX IT 资产管理平台";
+            lblCopyright.TextAlign = ContentAlignment.MiddleCenter;
+            // 
+            // lblTitle
+            // 
+            lblTitle.AutoSize = true;
+            lblTitle.Font = new Font("Microsoft YaHei UI", 24F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblTitle.ForeColor = Color.White;
+            lblTitle.Location = new Point(110, 280);
+            lblTitle.Name = "lblTitle";
+            lblTitle.Size = new Size(329, 42);
+            lblTitle.TabIndex = 1;
+            lblTitle.Text = "BGX IT 资产管理系统";
+            // 
             // lblLogo
             // 
-            lblLogo.AutoSize = false;
             lblLogo.Font = new Font("Segoe UI Emoji", 60F, FontStyle.Regular, GraphicsUnit.Point, 0);
             lblLogo.ForeColor = Color.White;
             lblLogo.Location = new Point(190, 130);
@@ -68,40 +87,6 @@
             lblLogo.Text = "💻";
             lblLogo.TextAlign = ContentAlignment.MiddleCenter;
             // 
-            // lblTitle
-            // 
-            lblTitle.AutoSize = true;
-            lblTitle.Font = new Font("Microsoft YaHei UI", 24F, FontStyle.Bold, GraphicsUnit.Point, 134);
-            lblTitle.ForeColor = Color.White;
-            lblTitle.Location = new Point(110, 280);
-            lblTitle.Name = "lblTitle";
-            lblTitle.Size = new Size(300, 42);
-            lblTitle.TabIndex = 1;
-            lblTitle.Text = "BGX IT 资产管理系统";
-            // 
-            // lblSubtitle
-            // 
-            lblSubtitle.AutoSize = true;
-            lblSubtitle.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            lblSubtitle.ForeColor = Color.FromArgb(226, 232, 240);
-            lblSubtitle.Location = new Point(150, 335);
-            lblSubtitle.Name = "lblSubtitle";
-            lblSubtitle.Size = new Size(224, 21);
-            lblSubtitle.TabIndex = 2;
-            lblSubtitle.Text = "企业 IT 资产智能管理平台";
-            // 
-            // lblCopyright
-            // 
-            lblCopyright.AutoSize = false;
-            lblCopyright.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            lblCopyright.ForeColor = Color.FromArgb(165, 180, 252);
-            lblCopyright.Location = new Point(0, 552);
-            lblCopyright.Name = "lblCopyright";
-            lblCopyright.Size = new Size(520, 24);
-            lblCopyright.TabIndex = 3;
-            lblCopyright.Text = "© 2026 BGX IT 资产管理平台";
-            lblCopyright.TextAlign = ContentAlignment.MiddleCenter;
-            // 
             // lblWelcome
             // 
             lblWelcome.AutoSize = true;
@@ -109,7 +94,7 @@
             lblWelcome.ForeColor = Color.FromArgb(15, 23, 42);
             lblWelcome.Location = new Point(590, 120);
             lblWelcome.Name = "lblWelcome";
-            lblWelcome.Size = new Size(132, 40);
+            lblWelcome.Size = new Size(137, 40);
             lblWelcome.TabIndex = 4;
             lblWelcome.Text = "欢迎登录";
             // 
@@ -120,7 +105,7 @@
             lblWelcomeSub.ForeColor = Color.FromArgb(100, 116, 139);
             lblWelcomeSub.Location = new Point(590, 172);
             lblWelcomeSub.Name = "lblWelcomeSub";
-            lblWelcomeSub.Size = new Size(264, 20);
+            lblWelcomeSub.Size = new Size(275, 20);
             lblWelcomeSub.TabIndex = 5;
             lblWelcomeSub.Text = "请输入账号和密码，开始您的资产管理工作";
             // 
@@ -131,7 +116,7 @@
             lblAccount.ForeColor = Color.FromArgb(15, 23, 42);
             lblAccount.Location = new Point(590, 230);
             lblAccount.Name = "lblAccount";
-            lblAccount.Size = new Size(60, 20);
+            lblAccount.Size = new Size(61, 19);
             lblAccount.TabIndex = 6;
             lblAccount.Text = "👤 账号";
             // 
@@ -141,7 +126,7 @@
             txtUsername.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Regular, GraphicsUnit.Point, 134);
             txtUsername.Location = new Point(590, 258);
             txtUsername.Name = "txtUsername";
-            txtUsername.Size = new Size(340, 27);
+            txtUsername.Size = new Size(340, 26);
             txtUsername.TabIndex = 7;
             // 
             // lblPwd
@@ -151,7 +136,7 @@
             lblPwd.ForeColor = Color.FromArgb(15, 23, 42);
             lblPwd.Location = new Point(590, 322);
             lblPwd.Name = "lblPwd";
-            lblPwd.Size = new Size(60, 20);
+            lblPwd.Size = new Size(61, 19);
             lblPwd.TabIndex = 8;
             lblPwd.Text = "🔒 密码";
             // 
@@ -162,7 +147,7 @@
             txtPassword.Location = new Point(590, 350);
             txtPassword.Name = "txtPassword";
             txtPassword.PasswordChar = '*';
-            txtPassword.Size = new Size(340, 27);
+            txtPassword.Size = new Size(340, 26);
             txtPassword.TabIndex = 9;
             // 
             // btnLogin
@@ -210,12 +195,11 @@
             Controls.Add(lblWelcomeSub);
             Controls.Add(lblWelcome);
             Controls.Add(pnlBrand);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = false;
             Name = "FormLogin";
-            StartPosition = FormStartPosition.CenterScreen;
             Text = "BGX IT 资产管理系统 - 系统登录";
+            ZoomScaleRect = new Rectangle(15, 15, 960, 600);
             pnlBrand.ResumeLayout(false);
             pnlBrand.PerformLayout();
             ResumeLayout(false);
@@ -227,7 +211,6 @@
         private Panel pnlBrand;
         private Label lblLogo;
         private Label lblTitle;
-        private Label lblSubtitle;
         private Label lblCopyright;
         private Label lblWelcome;
         private Label lblWelcomeSub;

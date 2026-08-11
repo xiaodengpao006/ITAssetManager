@@ -46,9 +46,9 @@
             // dgvUsers
             // 
             dgvUsers.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvUsers.Location = new Point(0, 35);
+            dgvUsers.Location = new Point(3, 38);
             dgvUsers.Name = "dgvUsers";
-            dgvUsers.Size = new Size(666, 449);
+            dgvUsers.Size = new Size(663, 409);
             dgvUsers.TabIndex = 0;
             // 
             // txtUsername

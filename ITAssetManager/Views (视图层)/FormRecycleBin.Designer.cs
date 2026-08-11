@@ -30,31 +30,10 @@ namespace ITAssetManager
             // 
             dataGridView1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView1.Location = new Point(12, 46);
+            dataGridView1.Location = new Point(12, 76);
             dataGridView1.Name = "dataGridView1";
-            dataGridView1.Size = new Size(736, 350);
+            dataGridView1.Size = new Size(736, 320);
             dataGridView1.TabIndex = 0;
-            // 
-            // lblTitle
-            // 
-            lblTitle.AutoSize = true;
-            lblTitle.Font = new Font("Microsoft YaHei UI", 14F, FontStyle.Bold, GraphicsUnit.Point, 134);
-            lblTitle.Location = new Point(12, 9);
-            lblTitle.Name = "lblTitle";
-            lblTitle.Size = new Size(150, 26);
-            lblTitle.TabIndex = 1;
-            lblTitle.Text = "回收站（软删除）";
-            // 
-            // btnRefresh
-            // 
-            btnRefresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnRefresh.Location = new Point(340, 416);
-            btnRefresh.Name = "btnRefresh";
-            btnRefresh.Size = new Size(90, 34);
-            btnRefresh.TabIndex = 2;
-            btnRefresh.Text = "刷新";
-            btnRefresh.UseVisualStyleBackColor = true;
-            btnRefresh.Click += btnRefresh_Click;
             // 
             // btnRestore
             // 
@@ -78,6 +57,17 @@ namespace ITAssetManager
             btnPurge.UseVisualStyleBackColor = true;
             btnPurge.Click += btnPurge_Click;
             // 
+            // btnRefresh
+            // 
+            btnRefresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnRefresh.Location = new Point(340, 416);
+            btnRefresh.Name = "btnRefresh";
+            btnRefresh.Size = new Size(90, 34);
+            btnRefresh.TabIndex = 2;
+            btnRefresh.Text = "刷新";
+            btnRefresh.UseVisualStyleBackColor = true;
+            btnRefresh.Click += btnRefresh_Click;
+            // 
             // btnClose
             // 
             btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
@@ -88,6 +78,16 @@ namespace ITAssetManager
             btnClose.Text = "关闭";
             btnClose.UseVisualStyleBackColor = true;
             btnClose.Click += btnClose_Click;
+            // 
+            // lblTitle
+            // 
+            lblTitle.AutoSize = true;
+            lblTitle.Font = new Font("Microsoft YaHei UI", 14F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblTitle.Location = new Point(12, 42);
+            lblTitle.Name = "lblTitle";
+            lblTitle.Size = new Size(164, 26);
+            lblTitle.TabIndex = 1;
+            lblTitle.Text = "回收站（软删除）";
             // 
             // FormRecycleBin
             // 
@@ -101,6 +101,7 @@ namespace ITAssetManager
             Controls.Add(dataGridView1);
             Name = "FormRecycleBin";
             Text = "回收站";
+            ZoomScaleRect = new Rectangle(15, 15, 760, 466);
             Load += FormRecycleBin_Load;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             ResumeLayout(false);

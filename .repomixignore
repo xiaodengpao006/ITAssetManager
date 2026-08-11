@@ -1,0 +1,10 @@
+# 忽略 VS 和编译生成文件
+.vs/
+bin/
+obj/
+*.user
+*.suo
+
+# 忽略日志及临时文件
+*.log
+.vsconfig

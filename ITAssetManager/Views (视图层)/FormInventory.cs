@@ -10,6 +10,7 @@ namespace ITAssetManager
 {
     public partial class FormInventory : UIForm
     {
+        private readonly InventoryRepository _inventoryRepository = new InventoryRepository();
         private int currentTaskId = 0;
         private bool isCurrentTaskFinished = false; // 当前任务是否已归档
 
@@ -22,7 +23,7 @@ namespace ITAssetManager
             this.Height = 700;
         }
 
-        private void FormInventory_Load(object sender, EventArgs e)
+        private async void FormInventory_Load(object sender, EventArgs e)
         {
             UITheme.ApplyTheme(this);
 
@@ -37,17 +38,16 @@ namespace ITAssetManager
             txtScanInput.KeyDown -= txtScanInput_KeyDown;
             txtScanInput.KeyDown += txtScanInput_KeyDown;
 
-            LoadTasksCombo();
+            await LoadTasksComboAsync();
         }
 
         // 🌟 1. 加载所有盘点任务列表到下拉框
-        private void LoadTasksCombo()
+        private async Task LoadTasksComboAsync()
         {
             cmbTasks.Items.Clear();
-            string sql = "SELECT Task_ID, Task_Name, STATUS FROM Inventory_Tasks ORDER BY Task_ID DESC";
-            DataTable dt = SqlHelper.ExecuteTable(sql);
+            DataTable dt = await _inventoryRepository.GetTasksAsync();
 
-            if (dt.Rows.Count > 0)
+            if (dt != null && dt.Rows.Count > 0)
             {
                 foreach (DataRow row in dt.Rows)
                 {
@@ -63,7 +63,7 @@ namespace ITAssetManager
         }
 
         // 下拉框切换任务
-        private void cmbTasks_SelectedIndexChanged(object sender, EventArgs e)
+        private async void cmbTasks_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (cmbTasks.SelectedItem == null) return;
 
@@ -84,76 +84,64 @@ namespace ITAssetManager
                 txtScanInput.Text = "";
             }
 
-            LoadInventoryData();
+            await LoadInventoryDataAsync();
             if (!isCurrentTaskFinished) txtScanInput.Focus();
         }
 
         // 🌟 2. 发起新的盘点批次
-        private void btnCreateTask_Click(object sender, EventArgs e)
+        private async void btnCreateTask_Click(object sender, EventArgs e)
         {
             string taskName = Microsoft.VisualBasic.Interaction.InputBox("请输入新的盘点任务名称：", "发起新盘点", $"{DateTime.Now:yyyy年MM月} IT资产大盘点");
 
             if (string.IsNullOrEmpty(taskName.Trim())) return;
 
-            string insertTaskSql = "INSERT INTO Inventory_Tasks (Task_Name, Created_By) VALUES (@name, @user); SELECT SCOPE_IDENTITY();";
-            SqlParameter[] taskParams = new SqlParameter[]
+            btnCreateTask.Enabled = false;
+
+            try
             {
-                new SqlParameter("@name", taskName.Trim()),
-                new SqlParameter("@user", CurrentUser.RealName ?? "IT管理员")
-            };
+                int newTaskId = await _inventoryRepository.CreateTaskAsync(
+                    taskName.Trim(),
+                    CurrentUser.RealName ?? "IT管理员"
+                );
 
-            DataTable dtResult = SqlHelper.ExecuteTable(insertTaskSql, taskParams);
-            int newTaskId = Convert.ToInt32(dtResult.Rows[0][0]);
-
-            // 快照装载全库未报废资产
-            string insertDetailsSql = @"
-                INSERT INTO Inventory_Details (Task_ID, SW_No, Scan_Status)
-                SELECT @taskId, SW_No, '待盘点' 
-                FROM Assets_Master 
-                WHERE STATUS != 'Retired'";
-
-            SqlHelper.ExecuteNonQuery(insertDetailsSql, new SqlParameter("@taskId", newTaskId));
-
-            UIMessageBox.ShowSuccess($"盘点任务【{taskName}】发起成功！已载入待盘点资产。");
-            LoadTasksCombo();
+                if (newTaskId > 0)
+                {
+                    UIMessageBox.ShowSuccess($"盘点任务【{taskName}】发起成功！已载入待盘点资产。");
+                    await LoadTasksComboAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                UIMessageBox.ShowError("发起新盘点失败：" + ex.Message);
+            }
+            finally
+            {
+                btnCreateTask.Enabled = true;
+            }
         }
 
         // 🌟 3. 加载盘点明细数据并刷新 KPI 看板
-        private void LoadInventoryData()
+        private async Task LoadInventoryDataAsync()
         {
             if (currentTaskId == 0) return;
 
-            string sql = @"
-        SELECT 
-        d.Detail_ID AS '明细ID',
-        d.SW_No AS '资产编号',
-        ISNULL(a.Owner_Chinese_Name, '未知/未登记') AS '姓名',
-        ISNULL(a.Department, '未知部门') AS '使用部门',
-        ISNULL(a.Device_Type, '未知类型') AS '设备类型',
-        ISNULL(a.Model, '未知型号') AS '型号',
-        d.Scan_Status AS '盘点状态',
-        d.Scan_Time AS '盘点时间',
-        d.Operator AS '盘点人'
-        FROM Inventory_Details d
-        LEFT JOIN Assets_Master a ON d.SW_No = a.SW_No
-        WHERE d.Task_ID = @taskId
-        ORDER BY CASE WHEN d.Scan_Status = '已盘点' THEN 0 WHEN d.Scan_Status = '疑丢失' THEN 1 ELSE 2 END, d.Scan_Time DESC";
-
-            DataTable dt = SqlHelper.ExecuteTable(sql, new SqlParameter("@taskId", currentTaskId));
+            DataTable dt = await _inventoryRepository.GetInventoryDetailsAsync(currentTaskId);
             dgvInventory.DataSource = dt;
 
-            // 刷新统计看板
-            int total = dt.Rows.Count;
-            int inventoried = dt.Select("盘点状态 = '已盘点'").Length;
-            int pending = total - inventoried;
+            if (dt != null)
+            {
+                int total = dt.Rows.Count;
+                int inventoried = dt.Select("盘点状态 = '已盘点'").Length;
+                int pending = total - inventoried;
 
-            lblTaskTotal.Text = $"💻 应盘总量：{total}";
-            lblInventoried.Text = $"✅ 已盘点：{inventoried}";
-            lblPending.Text = $"⏳ 待盘点：{pending}";
+                lblTaskTotal.Text = $"💻 应盘总量：{total}";
+                lblInventoried.Text = $"✅ 已盘点：{inventoried}";
+                lblPending.Text = $"⏳ 待盘点：{pending}";
+            }
         }
 
         // 🌟 4. 核心：扫码/回车录入 (含盘盈自动补录逻辑)
-        private void txtScanInput_KeyDown(object sender, KeyEventArgs e)
+        private async void txtScanInput_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Enter)
             {
@@ -172,53 +160,34 @@ namespace ITAssetManager
 
                 if (string.IsNullOrEmpty(swNo) || currentTaskId == 0) return;
 
-                // 检查设备是否在当前盘点列表中
-                string checkSql = "SELECT COUNT(*) FROM Inventory_Details WHERE Task_ID = @taskId AND SW_No = @swNo";
-                SqlParameter[] checkParams = new SqlParameter[]
-                {
-                    new SqlParameter("@taskId", currentTaskId),
-                    new SqlParameter("@swNo", swNo)
-                };
-
-                DataTable dtCheck = SqlHelper.ExecuteTable(checkSql, checkParams);
+                bool exists = await _inventoryRepository.IsAssetInTaskAsync(currentTaskId, swNo);
 
                 // 🌟【盘盈处理】：如果不在列表中，询问是否快捷补录加入
-                if (Convert.ToInt32(dtCheck.Rows[0][0]) == 0)
+                if (!exists)
                 {
                     SystemSounds.Exclamation.Play();
                     if (UIMessageBox.ShowAsk($"资产【{swNo}】不在本次预设清单中。\n\n是否作为【盘盈资产】直接补录并标记为已盘点？"))
                     {
-                        string addProfitSql = "INSERT INTO Inventory_Details (Task_ID, SW_No, Scan_Status, Scan_Time, Operator) VALUES (@taskId, @swNo, '已盘点', GETDATE(), @operator)";
-                        SqlParameter[] profitParams = new SqlParameter[]
-                        {
-                            new SqlParameter("@taskId", currentTaskId),
-                            new SqlParameter("@swNo", swNo),
-                            new SqlParameter("@operator", CurrentUser.RealName ?? "IT运维")
-                        };
-                        SqlHelper.ExecuteNonQuery(addProfitSql, profitParams);
-                        LoadInventoryData();
+                        await _inventoryRepository.AddProfitAssetAsync(
+                            currentTaskId,
+                            swNo,
+                            CurrentUser.RealName ?? "IT运维"
+                        );
+                        await LoadInventoryDataAsync();
                     }
                     return;
                 }
 
-                // 更新盘点状态为已盘点
-                string updateSql = @"
-                    UPDATE Inventory_Details 
-                    SET Scan_Status = '已盘点', Scan_Time = GETDATE(), Operator = @operator 
-                    WHERE Task_ID = @taskId AND SW_No = @swNo";
+                bool success = await _inventoryRepository.MarkInventoriedAsync(
+                    currentTaskId,
+                    swNo,
+                    CurrentUser.RealName ?? "IT运维"
+                );
 
-                SqlParameter[] updateParams = new SqlParameter[]
-                {
-                    new SqlParameter("@taskId", currentTaskId),
-                    new SqlParameter("@swNo", swNo),
-                    new SqlParameter("@operator", CurrentUser.RealName ?? "IT运维")
-                };
-
-                int rows = SqlHelper.ExecuteNonQuery(updateSql, updateParams);
-                if (rows > 0)
+                if (success)
                 {
                     SystemSounds.Asterisk.Play();
-                    LoadInventoryData();
+                    await LoadInventoryDataAsync();
                 }
             }
         }
@@ -249,25 +218,21 @@ namespace ITAssetManager
         }
 
         // 🌟 6. 右键菜单：【重置 / 撤销为待盘点】
-        private void 重置为待盘点ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 重置为待盘点ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
             string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value.ToString();
 
-            string updateSql = "UPDATE Inventory_Details SET Scan_Status = '待盘点', Scan_Time = NULL, Operator = NULL WHERE Task_ID = @taskId AND SW_No = @swNo";
-            SqlParameter[] parameters = new SqlParameter[]
+            bool success = await _inventoryRepository.ResetToPendingAsync(currentTaskId, swNo);
+            if (success)
             {
-                new SqlParameter("@taskId", currentTaskId),
-                new SqlParameter("@swNo", swNo)
-            };
-
-            SqlHelper.ExecuteNonQuery(updateSql, parameters);
-            LoadInventoryData();
+                await LoadInventoryDataAsync();
+            }
         }
 
         // 🌟 7. 右键菜单：【从本次盘点中剔除 / 删除单条明细】
-        private void 从本次盘点剔除ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 从本次盘点剔除ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
@@ -275,41 +240,33 @@ namespace ITAssetManager
 
             if (UIMessageBox.ShowAsk($"确定要将设备【{swNo}】从本次盘点清单中彻底剔除吗？"))
             {
-                string deleteSql = "DELETE FROM Inventory_Details WHERE Task_ID = @taskId AND SW_No = @swNo";
-                SqlParameter[] parameters = new SqlParameter[]
+                bool success = await _inventoryRepository.RemoveDetailAsync(currentTaskId, swNo);
+                if (success)
                 {
-                    new SqlParameter("@taskId", currentTaskId),
-                    new SqlParameter("@swNo", swNo)
-                };
-
-                SqlHelper.ExecuteNonQuery(deleteSql, parameters);
-                UIMessageBox.ShowSuccess($"设备【{swNo}】已从清单中剔除！");
-                LoadInventoryData();
+                    UIMessageBox.ShowSuccess($"设备【{swNo}】已从清单中剔除！");
+                    await LoadInventoryDataAsync();
+                }
             }
         }
 
         // 🌟 8.【新增功能】彻底删除整批盘点任务
-        private void btnDeleteTask_Click(object sender, EventArgs e)
+        private async void btnDeleteTask_Click(object sender, EventArgs e)
         {
             if (currentTaskId == 0) return;
 
             if (UIMessageBox.ShowAsk($"⚠️ 警告：确定要删除当前的整个盘点批次（Task_ID: {currentTaskId}）及其所有明细吗？删除后不可恢复！"))
             {
-                // 先删明细，再删主任务
-                string deleteDetailsSql = "DELETE FROM Inventory_Details WHERE Task_ID = @taskId";
-                string deleteTaskSql = "DELETE FROM Inventory_Tasks WHERE Task_ID = @taskId";
-
-                SqlParameter param = new SqlParameter("@taskId", currentTaskId);
-                SqlHelper.ExecuteNonQuery(deleteDetailsSql, param);
-                SqlHelper.ExecuteNonQuery(deleteTaskSql, new SqlParameter("@taskId", currentTaskId));
-
-                UIMessageBox.ShowSuccess("该盘点任务已彻底删除！");
-                LoadTasksCombo();
+                bool success = await _inventoryRepository.DeleteTaskBatchAsync(currentTaskId);
+                if (success)
+                {
+                    UIMessageBox.ShowSuccess("该盘点任务已彻底删除！");
+                    await LoadTasksComboAsync();
+                }
             }
         }
 
         // 🌟 9. 右键修正责任人部门
-        private void 一键修正责任人部门ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 一键修正责任人部门ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
@@ -321,23 +278,22 @@ namespace ITAssetManager
 
             string newDept = Microsoft.VisualBasic.Interaction.InputBox($"请输入【{newOwner}】所在的新部门：", "修正使用部门", "ICT");
 
-            string updateSql = "UPDATE Assets_Master SET Owner_Chinese_Name = @owner, Department = @dept WHERE SW_No = @swNo";
-            SqlParameter[] parameters = new SqlParameter[]
+            bool success = await _inventoryRepository.CorrectOwnerAndDeptAsync(
+                swNo,
+                newOwner.Trim(),
+                string.IsNullOrEmpty(newDept) ? "未分配" : newDept.Trim(),
+                CurrentUser.RealName ?? "IT运维"
+            );
+
+            if (success)
             {
-                new SqlParameter("@owner", newOwner.Trim()),
-                new SqlParameter("@dept", string.IsNullOrEmpty(newDept) ? "未分配" : newDept.Trim()),
-                new SqlParameter("@swNo", swNo)
-            };
-
-            SqlHelper.ExecuteNonQuery(updateSql, parameters);
-            SqlHelper.WriteLog(swNo, "盘点修正", $"盘点修正责任人为:[{newOwner}]，部门:[{newDept}]", CurrentUser.RealName ?? "IT运维");
-
-            UIMessageBox.ShowSuccess("资产责任人与部门已修正！");
-            LoadInventoryData();
+                UIMessageBox.ShowSuccess("资产责任人与部门已修正！");
+                await LoadInventoryDataAsync();
+            }
         }
 
         // 🌟 10. 标记为疑丢失/异常
-        private void 标记为疑丢失异常ToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void 标记为疑丢失异常ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
@@ -345,30 +301,31 @@ namespace ITAssetManager
 
             if (UIMessageBox.ShowAsk($"确定要将设备【{swNo}】标记为【疑丢失/异常】吗？"))
             {
-                string updateSql = "UPDATE Inventory_Details SET Scan_Status = '疑丢失', Scan_Time = GETDATE(), Operator = @operator WHERE Task_ID = @taskId AND SW_No = @swNo";
-                SqlParameter[] parameters = new SqlParameter[]
-                {
-                    new SqlParameter("@operator", CurrentUser.RealName ?? "IT运维"),
-                    new SqlParameter("@taskId", currentTaskId),
-                    new SqlParameter("@swNo", swNo)
-                };
+                bool success = await _inventoryRepository.MarkMissingAsync(
+                    currentTaskId,
+                    swNo,
+                    CurrentUser.RealName ?? "IT运维"
+                );
 
-                SqlHelper.ExecuteNonQuery(updateSql, parameters);
-                LoadInventoryData();
+                if (success)
+                {
+                    await LoadInventoryDataAsync();
+                }
             }
         }
 
-        private void btnFinishTask_Click(object sender, EventArgs e)
+        private async void btnFinishTask_Click(object sender, EventArgs e)
         {
             if (currentTaskId == 0) return;
 
             if (UIMessageBox.ShowAsk("确定要归档结束当前盘点任务吗？归档后将不能继续扫码盘点。"))
             {
-                string updateSql = "UPDATE Inventory_Tasks SET STATUS = '已完成' WHERE Task_ID = @taskId";
-                SqlHelper.ExecuteNonQuery(updateSql, new SqlParameter("@taskId", currentTaskId));
-
-                UIMessageBox.ShowSuccess("盘点任务已成功归档！");
-                LoadTasksCombo();
+                bool success = await _inventoryRepository.FinishTaskAsync(currentTaskId);
+                if (success)
+                {
+                    UIMessageBox.ShowSuccess("盘点任务已成功归档！");
+                    await LoadTasksComboAsync();
+                }
             }
         }
 

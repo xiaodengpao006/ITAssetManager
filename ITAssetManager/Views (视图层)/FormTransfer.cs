@@ -43,6 +43,9 @@ namespace ITAssetManager
             }
         }
 
+        // 实例化仓储层对象
+        private readonly AssetRepository _assetRepository = new AssetRepository();
+
         private async void btnSubmit_Click(object sender, EventArgs e)
         {
             string toOwner = txtToOwner.Text.Trim();
@@ -56,58 +59,30 @@ namespace ITAssetManager
 
             btnSubmit.Enabled = false;
 
-            // 🌟 核心优化：使用 SQL 事务（BEGIN TRANSACTION ... COMMIT TRANSACTION）包裹两条语句，确保要么全部成功，要么全部撤销
-            string batchSql = @"
-                BEGIN TRANSACTION;
-                BEGIN TRY
-                    -- 1. 插入转移日志
-                    INSERT INTO Assets_Transfer_Logs 
-                    (SW_No, Host_Name, From_Owner, From_EmpNo, From_Dept, From_Date, To_Owner, To_EmpNo, To_Title, To_Dept, To_Date, Remark)
-                    VALUES 
-                    (@swNo, @hostName, @fromOwner, @fromEmpNo, @fromDept, @fromDate, @toOwner, @toEmpNo, @toTitle, @toDept, @toDate, @remark);
-
-                    -- 2. 更新主表归属人
-                    UPDATE Assets_Master 
-                    SET Owner_Chinese_Name = @toOwner, 
-                        Department = @toDept, 
-                        UpdatedAt = GETDATE() 
-                    WHERE SW_No = @swNo;
-
-                    COMMIT TRANSACTION;
-                END TRY
-                BEGIN CATCH
-                    ROLLBACK TRANSACTION;
-                    THROW;
-                END CATCH;";
-
-            SqlParameter[] parameters = new SqlParameter[]
-            {
-                new SqlParameter("@swNo", txtSWNo.Text),
-                new SqlParameter("@hostName", txtHostName.Text),
-                new SqlParameter("@fromOwner", txtFromOwner.Text),
-                new SqlParameter("@fromEmpNo", txtFromEmpNo.Text.Trim()),
-                new SqlParameter("@fromDept", txtFromDept.Text),
-                new SqlParameter("@fromDate", dtpFromDate.Value),
-                new SqlParameter("@toOwner", toOwner),
-                new SqlParameter("@toEmpNo", txtToEmpNo.Text.Trim()),
-                new SqlParameter("@toTitle", txtToTitle.Text.Trim()),
-                new SqlParameter("@toDept", toDept),
-                new SqlParameter("@toDate", dtpToDate.Value),
-                new SqlParameter("@remark", txtRemark.Text.Trim())
-            };
-
             try
             {
-                int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(batchSql, parameters));
+                bool success = await _assetRepository.TransferAssetAsync(
+                    swNo: txtSWNo.Text,
+                    hostName: txtHostName.Text,
+                    fromOwner: txtFromOwner.Text,
+                    fromEmpNo: txtFromEmpNo.Text.Trim(),
+                    fromDept: txtFromDept.Text,
+                    fromDate: dtpFromDate.Value,
+                    toOwner: toOwner,
+                    toEmpNo: txtToEmpNo.Text.Trim(),
+                    toTitle: txtToTitle.Text.Trim(),
+                    toDept: toDept,
+                    toDate: dtpToDate.Value,
+                    remark: txtRemark.Text.Trim(),
+                    operatorName: CurrentUser.RealName ?? "Admin"
+                );
 
-                // 写入全流程审计日志 Asset_Logs
-                string logDetails = $"【设备转移】转出人:[{txtFromOwner.Text}]({txtFromDept.Text}) -> 接收人:[{toOwner}]({toDept})";
-                string operatorName = CurrentUser.RealName ?? "Admin";
-                await Task.Run(() => SqlHelper.WriteLog(swNo, "设备转移", logDetails, operatorName));
-
-                MessageBox.Show("设备转移办理成功！", "成功");
-                this.DialogResult = DialogResult.OK;
-                this.Close();
+                if (success)
+                {
+                    MessageBox.Show("设备转移办理成功！", "成功");
+                    this.DialogResult = DialogResult.OK;
+                    this.Close();
+                }
             }
             catch (Exception ex)
             {

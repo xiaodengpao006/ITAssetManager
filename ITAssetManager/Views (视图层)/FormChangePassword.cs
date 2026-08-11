@@ -19,7 +19,9 @@ namespace ITAssetManager
             this.MaximizeBox = false;
         }
 
-        private void btnSave_Click(object sender, EventArgs e)
+        private readonly UserRepository _userRepository = new UserRepository();
+
+        private async void btnSave_Click(object sender, EventArgs e)
         {
             string oldPwd = txtOldPassword.Text.Trim();
             string newPwd = txtNewPassword.Text.Trim();
@@ -38,33 +40,21 @@ namespace ITAssetManager
                 return;
             }
 
-            // 2. 校验旧密码是否正确
-            string checkSql = "SELECT COUNT(*) FROM Users WHERE Username = @user AND Password = @oldPwd";
-            SqlParameter[] checkParams = new SqlParameter[]
-            {
-                new SqlParameter("@user", CurrentUser.Username),
-                new SqlParameter("@oldPwd", oldPwd)
-            };
-
-            DataTable dt = SqlHelper.ExecuteTable(checkSql, checkParams);
-            if (Convert.ToInt32(dt.Rows[0][0]) == 0)
-            {
-                MessageBox.Show("【原密码】输入错误，请重新确认！", "错误");
-                return;
-            }
-
-            // 3. 执行密码更新
-            string updateSql = "UPDATE Users SET Password = @newPwd WHERE Username = @user";
-            SqlParameter[] updateParams = new SqlParameter[]
-            {
-                new SqlParameter("@newPwd", newPwd),
-                new SqlParameter("@user", CurrentUser.Username)
-            };
+            btnSave.Enabled = false;
 
             try
             {
-                int rows = SqlHelper.ExecuteNonQuery(updateSql, updateParams);
-                if (rows > 0)
+                // 2. 校验旧密码是否正确
+                bool isOldPwdValid = await _userRepository.VerifyPasswordAsync(CurrentUser.Username, oldPwd);
+                if (!isOldPwdValid)
+                {
+                    MessageBox.Show("【原密码】输入错误，请重新确认！", "错误");
+                    return;
+                }
+
+                // 3. 执行密码更新
+                bool success = await _userRepository.ChangePasswordAsync(CurrentUser.Username, newPwd);
+                if (success)
                 {
                     MessageBox.Show("密码修改成功！下次登录请使用新密码。", "成功");
                     this.Close();
@@ -73,6 +63,10 @@ namespace ITAssetManager
             catch (Exception ex)
             {
                 MessageBox.Show("密码修改失败：" + ex.Message, "报错");
+            }
+            finally
+            {
+                btnSave.Enabled = true;
             }
         }
 
