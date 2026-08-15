@@ -64,10 +64,12 @@
             lblTip = new Label();
             lblPageTitle = new Label();
             pnlCard = new Panel();
+            tlpCard = new TableLayoutPanel();
             lblSection = new Label();
             lblReqSWNo = new Label();
             lblReqOwner = new Label();
             pnlCard.SuspendLayout();
+            tlpCard.SuspendLayout();
             SuspendLayout();
             // 
             // lblPageTitle
@@ -84,402 +86,494 @@
             // pnlCard
             // 
             pnlCard.BackColor = Color.White;
-            pnlCard.Controls.Add(lblReqOwner);
-            pnlCard.Controls.Add(lblReqSWNo);
-            pnlCard.Controls.Add(lblSection);
-            pnlCard.Controls.Add(lblStatus);
-            pnlCard.Controls.Add(cmbStatus);
-            pnlCard.Controls.Add(lblBuyDate);
-            pnlCard.Controls.Add(dateTimePicker1);
-            pnlCard.Controls.Add(lblAntivirus);
-            pnlCard.Controls.Add(cmbAntivirus);
-            pnlCard.Controls.Add(lblOS);
-            pnlCard.Controls.Add(txtOS);
-            pnlCard.Controls.Add(lblDisk);
-            pnlCard.Controls.Add(txtDisk);
-            pnlCard.Controls.Add(lblRAM);
-            pnlCard.Controls.Add(txtRAM);
-            pnlCard.Controls.Add(lblCPU);
-            pnlCard.Controls.Add(txtCPU);
-            pnlCard.Controls.Add(lblHostName);
-            pnlCard.Controls.Add(txtHostName);
-            pnlCard.Controls.Add(lblSN);
-            pnlCard.Controls.Add(txtHostSN);
-            pnlCard.Controls.Add(lblOwner);
-            pnlCard.Controls.Add(txtOwnerCN);
-            pnlCard.Controls.Add(lblModel);
-            pnlCard.Controls.Add(txtModel);
-            pnlCard.Controls.Add(lblBrand);
-            pnlCard.Controls.Add(txtBrand);
-            pnlCard.Controls.Add(lblDeviceType);
-            pnlCard.Controls.Add(cmbDeviceType);
-            pnlCard.Controls.Add(lblDept);
-            pnlCard.Controls.Add(cmbDept);
-            pnlCard.Controls.Add(lblSite);
-            pnlCard.Controls.Add(cmbSite);
-            pnlCard.Controls.Add(lblSWNo);
-            pnlCard.Controls.Add(txtSWNo);
+            pnlCard.Controls.Add(tlpCard);
             pnlCard.Location = new Point(16, 52);
             pnlCard.Name = "pnlCard";
-            pnlCard.Size = new Size(668, 496);
+            pnlCard.Size = new Size(668, 520);
             pnlCard.TabIndex = 35;
+            // 
+            // tlpCard
+            // 
+            tlpCard.ColumnCount = 2;
+            tlpCard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpCard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpCard.Controls.Add(lblSection, 0, 0);
+            tlpCard.Dock = DockStyle.Fill;
+            tlpCard.Location = new Point(40, 40);
+            tlpCard.Margin = new Padding(40, 40, 40, 16);
+            tlpCard.Name = "tlpCard";
+            tlpCard.RowCount = 9;
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.Size = new Size(588, 464);
+            tlpCard.TabIndex = 36;
+            tlpCard.SetColumnSpan(lblSection, 2);
             // 
             // lblSection
             // 
+            lblSection.Dock = DockStyle.Fill;
             lblSection.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSection.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSection.Location = new Point(40, 10);
             lblSection.Name = "lblSection";
-            lblSection.Size = new Size(160, 24);
-            lblSection.TabIndex = 36;
+            lblSection.Size = new Size(588, 30);
+            lblSection.TabIndex = 37;
             lblSection.Text = "设备信息";
             lblSection.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // lblSWNo
             // 
             lblSWNo.AutoSize = false;
+            lblSWNo.Dock = DockStyle.Top;
             lblSWNo.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblSWNo.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSWNo.Location = new Point(40, 44);
+            lblSWNo.Height = 20;
             lblSWNo.Name = "lblSWNo";
-            lblSWNo.Size = new Size(90, 22);
             lblSWNo.TabIndex = 0;
             lblSWNo.Text = "资产编号";
             lblSWNo.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // lblReqSWNo
             // 
+            lblReqSWNo.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             lblReqSWNo.AutoSize = false;
             lblReqSWNo.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblReqSWNo.ForeColor = Color.FromArgb(220, 38, 38);
-            lblReqSWNo.Location = new Point(96, 44);
+            lblReqSWNo.Location = new Point(96, 1);
             lblReqSWNo.Name = "lblReqSWNo";
-            lblReqSWNo.Size = new Size(12, 22);
-            lblReqSWNo.TabIndex = 37;
+            lblReqSWNo.Size = new Size(12, 18);
+            lblReqSWNo.TabIndex = 38;
             lblReqSWNo.Text = "*";
             lblReqSWNo.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtSWNo
             // 
-            txtSWNo.Location = new Point(40, 72);
+            txtSWNo.Dock = DockStyle.Fill;
             txtSWNo.Name = "txtSWNo";
-            txtSWNo.Size = new Size(260, 30);
             txtSWNo.TabIndex = 1;
             // 
             // lblSite
             // 
             lblSite.AutoSize = false;
+            lblSite.Dock = DockStyle.Top;
             lblSite.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblSite.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSite.Location = new Point(360, 44);
+            lblSite.Height = 20;
             lblSite.Name = "lblSite";
-            lblSite.Size = new Size(90, 22);
             lblSite.TabIndex = 2;
             lblSite.Text = "厂区";
             lblSite.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // cmbSite
             // 
+            cmbSite.Dock = DockStyle.Fill;
             cmbSite.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbSite.FormattingEnabled = true;
             cmbSite.Items.AddRange(new object[] { "BGX", "TRP", "BPS" });
-            cmbSite.Location = new Point(360, 72);
             cmbSite.Name = "cmbSite";
-            cmbSite.Size = new Size(260, 30);
             cmbSite.TabIndex = 3;
             // 
             // lblDept
             // 
             lblDept.AutoSize = false;
+            lblDept.Dock = DockStyle.Top;
             lblDept.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblDept.ForeColor = Color.FromArgb(15, 23, 42);
-            lblDept.Location = new Point(40, 98);
+            lblDept.Height = 20;
             lblDept.Name = "lblDept";
-            lblDept.Size = new Size(90, 22);
             lblDept.TabIndex = 4;
             lblDept.Text = "使用部门";
             lblDept.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // cmbDept
             // 
+            cmbDept.Dock = DockStyle.Fill;
             cmbDept.FormattingEnabled = true;
-            cmbDept.Location = new Point(40, 126);
             cmbDept.Name = "cmbDept";
-            cmbDept.Size = new Size(260, 30);
             cmbDept.TabIndex = 5;
             // 
             // lblDeviceType
             // 
             lblDeviceType.AutoSize = false;
+            lblDeviceType.Dock = DockStyle.Top;
             lblDeviceType.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblDeviceType.ForeColor = Color.FromArgb(15, 23, 42);
-            lblDeviceType.Location = new Point(360, 98);
+            lblDeviceType.Height = 20;
             lblDeviceType.Name = "lblDeviceType";
-            lblDeviceType.Size = new Size(90, 22);
             lblDeviceType.TabIndex = 6;
             lblDeviceType.Text = "设备类型";
             lblDeviceType.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // cmbDeviceType
             // 
+            cmbDeviceType.Dock = DockStyle.Fill;
             cmbDeviceType.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbDeviceType.FormattingEnabled = true;
             cmbDeviceType.Items.AddRange(new object[] { "Desktop", "Laptop", "Monitor", "Server" });
-            cmbDeviceType.Location = new Point(360, 126);
             cmbDeviceType.Name = "cmbDeviceType";
-            cmbDeviceType.Size = new Size(260, 30);
             cmbDeviceType.TabIndex = 7;
             // 
             // lblBrand
             // 
             lblBrand.AutoSize = false;
+            lblBrand.Dock = DockStyle.Top;
             lblBrand.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblBrand.ForeColor = Color.FromArgb(15, 23, 42);
-            lblBrand.Location = new Point(40, 152);
+            lblBrand.Height = 20;
             lblBrand.Name = "lblBrand";
-            lblBrand.Size = new Size(90, 22);
             lblBrand.TabIndex = 8;
             lblBrand.Text = "品牌";
             lblBrand.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtBrand
             // 
-            txtBrand.Location = new Point(40, 180);
+            txtBrand.Dock = DockStyle.Fill;
             txtBrand.Name = "txtBrand";
-            txtBrand.Size = new Size(260, 30);
             txtBrand.TabIndex = 9;
             // 
             // lblModel
             // 
             lblModel.AutoSize = false;
+            lblModel.Dock = DockStyle.Top;
             lblModel.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblModel.ForeColor = Color.FromArgb(15, 23, 42);
-            lblModel.Location = new Point(360, 152);
+            lblModel.Height = 20;
             lblModel.Name = "lblModel";
-            lblModel.Size = new Size(90, 22);
             lblModel.TabIndex = 10;
             lblModel.Text = "型号";
             lblModel.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtModel
             // 
-            txtModel.Location = new Point(360, 180);
+            txtModel.Dock = DockStyle.Fill;
             txtModel.Name = "txtModel";
-            txtModel.Size = new Size(260, 30);
             txtModel.TabIndex = 11;
             // 
             // lblOwner
             // 
             lblOwner.AutoSize = false;
+            lblOwner.Dock = DockStyle.Top;
             lblOwner.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblOwner.ForeColor = Color.FromArgb(15, 23, 42);
-            lblOwner.Location = new Point(40, 206);
+            lblOwner.Height = 20;
             lblOwner.Name = "lblOwner";
-            lblOwner.Size = new Size(90, 22);
             lblOwner.TabIndex = 12;
             lblOwner.Text = "姓名";
             lblOwner.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // lblReqOwner
             // 
+            lblReqOwner.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             lblReqOwner.AutoSize = false;
             lblReqOwner.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblReqOwner.ForeColor = Color.FromArgb(220, 38, 38);
-            lblReqOwner.Location = new Point(70, 206);
+            lblReqOwner.Location = new Point(70, 1);
             lblReqOwner.Name = "lblReqOwner";
-            lblReqOwner.Size = new Size(12, 22);
-            lblReqOwner.TabIndex = 38;
+            lblReqOwner.Size = new Size(12, 18);
+            lblReqOwner.TabIndex = 39;
             lblReqOwner.Text = "*";
             lblReqOwner.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtOwnerCN
             // 
-            txtOwnerCN.Location = new Point(40, 234);
+            txtOwnerCN.Dock = DockStyle.Fill;
             txtOwnerCN.Name = "txtOwnerCN";
-            txtOwnerCN.Size = new Size(260, 30);
             txtOwnerCN.TabIndex = 13;
             // 
             // lblSN
             // 
             lblSN.AutoSize = false;
+            lblSN.Dock = DockStyle.Top;
             lblSN.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblSN.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSN.Location = new Point(360, 206);
+            lblSN.Height = 20;
             lblSN.Name = "lblSN";
-            lblSN.Size = new Size(90, 22);
             lblSN.TabIndex = 14;
             lblSN.Text = "序列号/SN码";
             lblSN.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtHostSN
             // 
-            txtHostSN.Location = new Point(360, 234);
+            txtHostSN.Dock = DockStyle.Fill;
             txtHostSN.Name = "txtHostSN";
-            txtHostSN.Size = new Size(260, 30);
             txtHostSN.TabIndex = 15;
             // 
             // lblHostName
             // 
             lblHostName.AutoSize = false;
+            lblHostName.Dock = DockStyle.Top;
             lblHostName.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblHostName.ForeColor = Color.FromArgb(15, 23, 42);
-            lblHostName.Location = new Point(40, 260);
+            lblHostName.Height = 20;
             lblHostName.Name = "lblHostName";
-            lblHostName.Size = new Size(90, 22);
             lblHostName.TabIndex = 16;
             lblHostName.Text = "主机名";
             lblHostName.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtHostName
             // 
-            txtHostName.Location = new Point(40, 288);
+            txtHostName.Dock = DockStyle.Fill;
             txtHostName.Name = "txtHostName";
-            txtHostName.Size = new Size(260, 30);
             txtHostName.TabIndex = 17;
             // 
             // lblCPU
             // 
             lblCPU.AutoSize = false;
+            lblCPU.Dock = DockStyle.Top;
             lblCPU.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblCPU.ForeColor = Color.FromArgb(15, 23, 42);
-            lblCPU.Location = new Point(360, 260);
+            lblCPU.Height = 20;
             lblCPU.Name = "lblCPU";
-            lblCPU.Size = new Size(90, 22);
             lblCPU.TabIndex = 18;
             lblCPU.Text = "处理器";
             lblCPU.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtCPU
             // 
-            txtCPU.Location = new Point(360, 288);
+            txtCPU.Dock = DockStyle.Fill;
             txtCPU.Name = "txtCPU";
-            txtCPU.Size = new Size(260, 30);
             txtCPU.TabIndex = 19;
             // 
             // lblRAM
             // 
             lblRAM.AutoSize = false;
+            lblRAM.Dock = DockStyle.Top;
             lblRAM.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblRAM.ForeColor = Color.FromArgb(15, 23, 42);
-            lblRAM.Location = new Point(40, 314);
+            lblRAM.Height = 20;
             lblRAM.Name = "lblRAM";
-            lblRAM.Size = new Size(90, 22);
             lblRAM.TabIndex = 20;
             lblRAM.Text = "内存";
             lblRAM.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtRAM
             // 
-            txtRAM.Location = new Point(40, 342);
+            txtRAM.Dock = DockStyle.Fill;
             txtRAM.Name = "txtRAM";
-            txtRAM.Size = new Size(260, 30);
             txtRAM.TabIndex = 21;
             // 
             // lblDisk
             // 
             lblDisk.AutoSize = false;
+            lblDisk.Dock = DockStyle.Top;
             lblDisk.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblDisk.ForeColor = Color.FromArgb(15, 23, 42);
-            lblDisk.Location = new Point(360, 314);
+            lblDisk.Height = 20;
             lblDisk.Name = "lblDisk";
-            lblDisk.Size = new Size(90, 22);
             lblDisk.TabIndex = 22;
             lblDisk.Text = "硬盘";
             lblDisk.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtDisk
             // 
-            txtDisk.Location = new Point(360, 342);
+            txtDisk.Dock = DockStyle.Fill;
             txtDisk.Name = "txtDisk";
-            txtDisk.Size = new Size(260, 30);
             txtDisk.TabIndex = 23;
             // 
             // lblOS
             // 
             lblOS.AutoSize = false;
+            lblOS.Dock = DockStyle.Top;
             lblOS.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblOS.ForeColor = Color.FromArgb(15, 23, 42);
-            lblOS.Location = new Point(40, 368);
+            lblOS.Height = 20;
             lblOS.Name = "lblOS";
-            lblOS.Size = new Size(90, 22);
             lblOS.TabIndex = 24;
             lblOS.Text = "操作系统";
             lblOS.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtOS
             // 
-            txtOS.Location = new Point(40, 396);
+            txtOS.Dock = DockStyle.Fill;
             txtOS.Name = "txtOS";
-            txtOS.Size = new Size(260, 30);
             txtOS.TabIndex = 25;
             // 
             // lblAntivirus
             // 
             lblAntivirus.AutoSize = false;
+            lblAntivirus.Dock = DockStyle.Top;
             lblAntivirus.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblAntivirus.ForeColor = Color.FromArgb(15, 23, 42);
-            lblAntivirus.Location = new Point(360, 368);
+            lblAntivirus.Height = 20;
             lblAntivirus.Name = "lblAntivirus";
-            lblAntivirus.Size = new Size(90, 22);
             lblAntivirus.TabIndex = 26;
             lblAntivirus.Text = "防毒软件";
             lblAntivirus.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // cmbAntivirus
             // 
+            cmbAntivirus.Dock = DockStyle.Fill;
             cmbAntivirus.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbAntivirus.FormattingEnabled = true;
             cmbAntivirus.Items.AddRange(new object[] { "ESET", "CheckPoint" });
-            cmbAntivirus.Location = new Point(360, 396);
             cmbAntivirus.Name = "cmbAntivirus";
-            cmbAntivirus.Size = new Size(260, 30);
             cmbAntivirus.TabIndex = 27;
             // 
             // lblBuyDate
             // 
             lblBuyDate.AutoSize = false;
+            lblBuyDate.Dock = DockStyle.Top;
             lblBuyDate.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblBuyDate.ForeColor = Color.FromArgb(15, 23, 42);
-            lblBuyDate.Location = new Point(40, 422);
+            lblBuyDate.Height = 20;
             lblBuyDate.Name = "lblBuyDate";
-            lblBuyDate.Size = new Size(90, 22);
             lblBuyDate.TabIndex = 28;
             lblBuyDate.Text = "购买日期";
             lblBuyDate.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // dateTimePicker1
             // 
-            dateTimePicker1.Location = new Point(40, 450);
+            dateTimePicker1.Dock = DockStyle.Fill;
             dateTimePicker1.Name = "dateTimePicker1";
-            dateTimePicker1.Size = new Size(260, 30);
             dateTimePicker1.TabIndex = 29;
             // 
             // lblStatus
             // 
             lblStatus.AutoSize = false;
+            lblStatus.Dock = DockStyle.Top;
             lblStatus.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblStatus.ForeColor = Color.FromArgb(15, 23, 42);
-            lblStatus.Location = new Point(360, 422);
+            lblStatus.Height = 20;
             lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(90, 22);
             lblStatus.TabIndex = 30;
             lblStatus.Text = "当前状态";
             lblStatus.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // cmbStatus
             // 
+            cmbStatus.Dock = DockStyle.Fill;
             cmbStatus.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbStatus.FormattingEnabled = true;
             cmbStatus.Items.AddRange(new object[] { "In Stock", "In Use", "Spare", "In Repair", "Retired" });
-            cmbStatus.Location = new Point(360, 450);
             cmbStatus.Name = "cmbStatus";
-            cmbStatus.Size = new Size(260, 30);
             cmbStatus.TabIndex = 31;
             cmbStatus.SelectedIndex = 0;
             // 
+            // 字段单元格（标签在上、输入在下，加入表格各单元）
+            // 
+            Panel cell_swNo = new Panel();
+            cell_swNo.Dock = DockStyle.Fill;
+            cell_swNo.Margin = new Padding(0, 0, 12, 0);
+            cell_swNo.Controls.Add(txtSWNo);
+            cell_swNo.Controls.Add(lblReqSWNo);
+            cell_swNo.Controls.Add(lblSWNo);
+            tlpCard.Controls.Add(cell_swNo, 0, 1);
+
+            Panel cell_site = new Panel();
+            cell_site.Dock = DockStyle.Fill;
+            cell_site.Margin = new Padding(0);
+            cell_site.Controls.Add(cmbSite);
+            cell_site.Controls.Add(lblSite);
+            tlpCard.Controls.Add(cell_site, 1, 1);
+
+            Panel cell_dept = new Panel();
+            cell_dept.Dock = DockStyle.Fill;
+            cell_dept.Margin = new Padding(0, 0, 12, 0);
+            cell_dept.Controls.Add(cmbDept);
+            cell_dept.Controls.Add(lblDept);
+            tlpCard.Controls.Add(cell_dept, 0, 2);
+
+            Panel cell_deviceType = new Panel();
+            cell_deviceType.Dock = DockStyle.Fill;
+            cell_deviceType.Margin = new Padding(0);
+            cell_deviceType.Controls.Add(cmbDeviceType);
+            cell_deviceType.Controls.Add(lblDeviceType);
+            tlpCard.Controls.Add(cell_deviceType, 1, 2);
+
+            Panel cell_brand = new Panel();
+            cell_brand.Dock = DockStyle.Fill;
+            cell_brand.Margin = new Padding(0, 0, 12, 0);
+            cell_brand.Controls.Add(txtBrand);
+            cell_brand.Controls.Add(lblBrand);
+            tlpCard.Controls.Add(cell_brand, 0, 3);
+
+            Panel cell_model = new Panel();
+            cell_model.Dock = DockStyle.Fill;
+            cell_model.Margin = new Padding(0);
+            cell_model.Controls.Add(txtModel);
+            cell_model.Controls.Add(lblModel);
+            tlpCard.Controls.Add(cell_model, 1, 3);
+
+            Panel cell_owner = new Panel();
+            cell_owner.Dock = DockStyle.Fill;
+            cell_owner.Margin = new Padding(0, 0, 12, 0);
+            cell_owner.Controls.Add(txtOwnerCN);
+            cell_owner.Controls.Add(lblReqOwner);
+            cell_owner.Controls.Add(lblOwner);
+            tlpCard.Controls.Add(cell_owner, 0, 4);
+
+            Panel cell_sn = new Panel();
+            cell_sn.Dock = DockStyle.Fill;
+            cell_sn.Margin = new Padding(0);
+            cell_sn.Controls.Add(txtHostSN);
+            cell_sn.Controls.Add(lblSN);
+            tlpCard.Controls.Add(cell_sn, 1, 4);
+
+            Panel cell_hostName = new Panel();
+            cell_hostName.Dock = DockStyle.Fill;
+            cell_hostName.Margin = new Padding(0, 0, 12, 0);
+            cell_hostName.Controls.Add(txtHostName);
+            cell_hostName.Controls.Add(lblHostName);
+            tlpCard.Controls.Add(cell_hostName, 0, 5);
+
+            Panel cell_cpu = new Panel();
+            cell_cpu.Dock = DockStyle.Fill;
+            cell_cpu.Margin = new Padding(0);
+            cell_cpu.Controls.Add(txtCPU);
+            cell_cpu.Controls.Add(lblCPU);
+            tlpCard.Controls.Add(cell_cpu, 1, 5);
+
+            Panel cell_ram = new Panel();
+            cell_ram.Dock = DockStyle.Fill;
+            cell_ram.Margin = new Padding(0, 0, 12, 0);
+            cell_ram.Controls.Add(txtRAM);
+            cell_ram.Controls.Add(lblRAM);
+            tlpCard.Controls.Add(cell_ram, 0, 6);
+
+            Panel cell_disk = new Panel();
+            cell_disk.Dock = DockStyle.Fill;
+            cell_disk.Margin = new Padding(0);
+            cell_disk.Controls.Add(txtDisk);
+            cell_disk.Controls.Add(lblDisk);
+            tlpCard.Controls.Add(cell_disk, 1, 6);
+
+            Panel cell_os = new Panel();
+            cell_os.Dock = DockStyle.Fill;
+            cell_os.Margin = new Padding(0, 0, 12, 0);
+            cell_os.Controls.Add(txtOS);
+            cell_os.Controls.Add(lblOS);
+            tlpCard.Controls.Add(cell_os, 0, 7);
+
+            Panel cell_antivirus = new Panel();
+            cell_antivirus.Dock = DockStyle.Fill;
+            cell_antivirus.Margin = new Padding(0);
+            cell_antivirus.Controls.Add(cmbAntivirus);
+            cell_antivirus.Controls.Add(lblAntivirus);
+            tlpCard.Controls.Add(cell_antivirus, 1, 7);
+
+            Panel cell_buyDate = new Panel();
+            cell_buyDate.Dock = DockStyle.Fill;
+            cell_buyDate.Margin = new Padding(0, 0, 12, 0);
+            cell_buyDate.Controls.Add(dateTimePicker1);
+            cell_buyDate.Controls.Add(lblBuyDate);
+            tlpCard.Controls.Add(cell_buyDate, 0, 8);
+
+            Panel cell_status = new Panel();
+            cell_status.Dock = DockStyle.Fill;
+            cell_status.Margin = new Padding(0);
+            cell_status.Controls.Add(cmbStatus);
+            cell_status.Controls.Add(lblStatus);
+            tlpCard.Controls.Add(cell_status, 1, 8);
+            // 
             // button1
             // 
-            button1.Location = new Point(290, 596);
+            button1.Location = new Point(290, 607);
             button1.Name = "button1";
             button1.Size = new Size(120, 40);
             button1.TabIndex = 32;
@@ -492,7 +586,7 @@
             lblTip.AutoSize = true;
             lblTip.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblTip.ForeColor = Color.FromArgb(100, 116, 139);
-            lblTip.Location = new Point(40, 566);
+            lblTip.Location = new Point(40, 580);
             lblTip.Name = "lblTip";
             lblTip.Size = new Size(220, 17);
             lblTip.TabIndex = 33;
@@ -501,7 +595,7 @@
             // Form2
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(700, 640);
+            ClientSize = new Size(700, 664);
             Controls.Add(button1);
             Controls.Add(lblTip);
             Controls.Add(pnlCard);
@@ -509,9 +603,10 @@
             Name = "Form2";
             StartPosition = FormStartPosition.CenterParent;
             Text = "新增设备";
-            ZoomScaleRect = new Rectangle(15, 15, 700, 640);
+            ZoomScaleRect = new Rectangle(15, 15, 700, 664);
             Load += Form2_Load;
             pnlCard.ResumeLayout(false);
+            tlpCard.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
@@ -554,6 +649,7 @@
         private Label lblTip;
         private Label lblPageTitle;
         private Panel pnlCard;
+        private TableLayoutPanel tlpCard;
         private Label lblSection;
         private Label lblReqSWNo;
         private Label lblReqOwner;

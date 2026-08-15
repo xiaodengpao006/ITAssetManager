@@ -38,8 +38,10 @@
             label3 = new Label();
             lblPageTitle = new Label();
             pnlCard = new Panel();
+            tlpCard = new TableLayoutPanel();
             lblSection = new Label();
             pnlCard.SuspendLayout();
+            tlpCard.SuspendLayout();
             SuspendLayout();
             // 
             // lblPageTitle
@@ -56,51 +58,95 @@
             // pnlCard
             // 
             pnlCard.BackColor = Color.White;
-            pnlCard.Controls.Add(lblSection);
-            pnlCard.Controls.Add(label3);
-            pnlCard.Controls.Add(label2);
-            pnlCard.Controls.Add(label1);
-            pnlCard.Controls.Add(txtConfirmPassword);
-            pnlCard.Controls.Add(txtNewPassword);
-            pnlCard.Controls.Add(txtOldPassword);
+            pnlCard.Controls.Add(tlpCard);
             pnlCard.Location = new Point(16, 56);
             pnlCard.Name = "pnlCard";
             pnlCard.Size = new Size(448, 300);
             pnlCard.TabIndex = 9;
             // 
+            // tlpCard
+            // 
+            tlpCard.ColumnCount = 1;
+            tlpCard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tlpCard.Controls.Add(lblSection, 0, 0);
+            tlpCard.Dock = DockStyle.Fill;
+            tlpCard.Location = new Point(40, 40);
+            tlpCard.Margin = new Padding(40, 40, 40, 20);
+            tlpCard.Name = "tlpCard";
+            tlpCard.RowCount = 4;
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.Size = new Size(368, 240);
+            tlpCard.TabIndex = 11;
+            // 
             // lblSection
             // 
+            lblSection.Dock = DockStyle.Fill;
             lblSection.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSection.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSection.Location = new Point(40, 12);
             lblSection.Name = "lblSection";
-            lblSection.Size = new Size(160, 24);
+            lblSection.Size = new Size(368, 30);
             lblSection.TabIndex = 10;
             lblSection.Text = "账户安全";
             lblSection.TextAlign = ContentAlignment.MiddleLeft;
             // 
+            // label1
+            // 
+            label1.AutoSize = false;
+            label1.Dock = DockStyle.Top;
+            label1.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            label1.ForeColor = Color.FromArgb(15, 23, 42);
+            label1.Height = 20;
+            label1.Name = "label1";
+            label1.TabIndex = 5;
+            label1.Text = "旧密码";
+            label1.TextAlign = ContentAlignment.MiddleLeft;
+            // 
             // txtOldPassword
             // 
-            txtOldPassword.Location = new Point(40, 84);
+            txtOldPassword.Dock = DockStyle.Fill;
             txtOldPassword.Name = "txtOldPassword";
             txtOldPassword.PasswordChar = '*';
-            txtOldPassword.Size = new Size(360, 32);
             txtOldPassword.TabIndex = 0;
+            // 
+            // label2
+            // 
+            label2.AutoSize = false;
+            label2.Dock = DockStyle.Top;
+            label2.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            label2.ForeColor = Color.FromArgb(15, 23, 42);
+            label2.Height = 20;
+            label2.Name = "label2";
+            label2.TabIndex = 6;
+            label2.Text = "新密码";
+            label2.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtNewPassword
             // 
-            txtNewPassword.Location = new Point(40, 164);
+            txtNewPassword.Dock = DockStyle.Fill;
             txtNewPassword.Name = "txtNewPassword";
             txtNewPassword.PasswordChar = '*';
-            txtNewPassword.Size = new Size(360, 32);
             txtNewPassword.TabIndex = 1;
+            // 
+            // label3
+            // 
+            label3.AutoSize = false;
+            label3.Dock = DockStyle.Top;
+            label3.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            label3.ForeColor = Color.FromArgb(15, 23, 42);
+            label3.Height = 20;
+            label3.Name = "label3";
+            label3.TabIndex = 7;
+            label3.Text = "确认新密码";
+            label3.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtConfirmPassword
             // 
-            txtConfirmPassword.Location = new Point(40, 244);
+            txtConfirmPassword.Dock = DockStyle.Fill;
             txtConfirmPassword.Name = "txtConfirmPassword";
             txtConfirmPassword.PasswordChar = '*';
-            txtConfirmPassword.Size = new Size(360, 32);
             txtConfirmPassword.TabIndex = 2;
             // 
             // btnSave
@@ -123,41 +169,28 @@
             btnCancel.UseVisualStyleBackColor = true;
             btnCancel.Click += btnCancel_Click;
             // 
-            // label1
+            // 字段单元格（标签在上、输入在下，加入表格各单元）
             // 
-            label1.AutoSize = false;
-            label1.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            label1.ForeColor = Color.FromArgb(15, 23, 42);
-            label1.Location = new Point(40, 56);
-            label1.Name = "label1";
-            label1.Size = new Size(90, 22);
-            label1.TabIndex = 5;
-            label1.Text = "旧密码";
-            label1.TextAlign = ContentAlignment.MiddleLeft;
-            // 
-            // label2
-            // 
-            label2.AutoSize = false;
-            label2.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            label2.ForeColor = Color.FromArgb(15, 23, 42);
-            label2.Location = new Point(40, 136);
-            label2.Name = "label2";
-            label2.Size = new Size(90, 22);
-            label2.TabIndex = 6;
-            label2.Text = "新密码";
-            label2.TextAlign = ContentAlignment.MiddleLeft;
-            // 
-            // label3
-            // 
-            label3.AutoSize = false;
-            label3.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            label3.ForeColor = Color.FromArgb(15, 23, 42);
-            label3.Location = new Point(40, 216);
-            label3.Name = "label3";
-            label3.Size = new Size(90, 22);
-            label3.TabIndex = 7;
-            label3.Text = "确认新密码";
-            label3.TextAlign = ContentAlignment.MiddleLeft;
+            Panel cell_old = new Panel();
+            cell_old.Dock = DockStyle.Fill;
+            cell_old.Margin = new Padding(0);
+            cell_old.Controls.Add(txtOldPassword);
+            cell_old.Controls.Add(label1);
+            tlpCard.Controls.Add(cell_old, 0, 1);
+
+            Panel cell_new = new Panel();
+            cell_new.Dock = DockStyle.Fill;
+            cell_new.Margin = new Padding(0);
+            cell_new.Controls.Add(txtNewPassword);
+            cell_new.Controls.Add(label2);
+            tlpCard.Controls.Add(cell_new, 0, 2);
+
+            Panel cell_confirm = new Panel();
+            cell_confirm.Dock = DockStyle.Fill;
+            cell_confirm.Margin = new Padding(0);
+            cell_confirm.Controls.Add(txtConfirmPassword);
+            cell_confirm.Controls.Add(label3);
+            tlpCard.Controls.Add(cell_confirm, 0, 3);
             // 
             // FormChangePassword
             // 
@@ -172,6 +205,7 @@
             ZoomScaleRect = new Rectangle(15, 15, 480, 460);
             Load += FormChangePassword_Load;
             pnlCard.ResumeLayout(false);
+            tlpCard.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
@@ -188,6 +222,7 @@
         private Label label3;
         private Label lblPageTitle;
         private Panel pnlCard;
+        private TableLayoutPanel tlpCard;
         private Label lblSection;
     }
 }

@@ -51,6 +51,15 @@ namespace ITAssetManager
         public static readonly Color StatusRetiredBg = Color.FromArgb(255, 228, 230);  // Rose-100 浅玫瑰红
         public static readonly Color StatusRetiredFg = Color.FromArgb(190, 18, 60);    // Rose-700
 
+        // ===== 母版布局度量（全系统单一来源：改间距/高度只改这里） =====
+        public const int Margin = 16;              // 窗体内容外边距
+        public const int PageTitleTop = 12;        // 页标题顶距
+        public const int PageTitleHeight = 32;     // 页标题高度
+        public const int CardPadding = 40;         // 卡片内边距
+        public const int FieldLabelHeight = 20;    // 字段标签高度
+        public const int FieldRowHeight = 54;      // 字段行高（标签 + 输入）
+        public const int SectionHeaderHeight = 30; // 分区标题行高
+
         /// <summary>
         /// 应用程序全局主题应用
         /// </summary>
@@ -60,6 +69,17 @@ namespace ITAssetManager
 
             form.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular);
             form.BackColor = SurfaceBackground;
+
+            // 母版规范：页标题统一左上角（单一来源，覆盖各窗体手写坐标）
+            foreach (Control c in form.Controls)
+            {
+                if (c is Label title && title.Name == "lblPageTitle")
+                {
+                    title.Location = new Point(Margin, PageTitleTop);
+                    title.Size = new Size(Math.Max(title.Size.Width, 400), PageTitleHeight);
+                    StylePageTitle(title);
+                }
+            }
 
             ApplyThemeToControls(form.Controls);
         }

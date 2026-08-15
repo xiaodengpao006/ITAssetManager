@@ -103,7 +103,8 @@
             // 
             // FormQrCode
             // 
-            AutoScaleMode = AutoScaleMode.None;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(680, 500);
             Controls.Add(btnCopy);
             Controls.Add(btnPrint);

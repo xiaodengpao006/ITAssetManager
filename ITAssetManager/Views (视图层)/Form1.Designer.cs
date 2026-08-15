@@ -510,6 +510,7 @@
             // 
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(1183, 548);
+            MinimumSize = new Size(1000, 500);
             pnlCardTotal.Controls.Add(lblTotal);
             pnlCardInUse.Controls.Add(lblInUse);
             pnlCardInStock.Controls.Add(lblInStock);
@@ -545,7 +546,7 @@
             Controls.Add(button1);
             Name = "Form1";
             Text = "IT资产管理中心";
-            ZoomScaleRect = new Rectangle(15, 15, 1149, 531);
+            ZoomScaleRect = new Rectangle(15, 15, 1183, 548);
             Load += Form1_Load;
             FormClosing += Form1_FormClosing;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();

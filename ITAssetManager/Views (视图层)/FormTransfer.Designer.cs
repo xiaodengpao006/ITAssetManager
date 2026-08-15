@@ -46,6 +46,7 @@
             label2 = new Label();
             lblPageTitle = new Label();
             pnlCard = new Panel();
+            tlpCard = new TableLayoutPanel();
             lblSectionFrom = new Label();
             lblSectionTo = new Label();
             lblSWNo = new Label();
@@ -59,6 +60,7 @@
             lblToDept = new Label();
             lblRemark = new Label();
             pnlCard.SuspendLayout();
+            tlpCard.SuspendLayout();
             SuspendLayout();
             // 
             // lblPageTitle
@@ -75,55 +77,56 @@
             // pnlCard
             // 
             pnlCard.BackColor = Color.White;
-            pnlCard.Controls.Add(lblRemark);
-            pnlCard.Controls.Add(lblToDept);
-            pnlCard.Controls.Add(lblToTitle);
-            pnlCard.Controls.Add(lblToEmpNo);
-            pnlCard.Controls.Add(lblToOwner);
-            pnlCard.Controls.Add(lblFromDept);
-            pnlCard.Controls.Add(lblFromEmpNo);
-            pnlCard.Controls.Add(lblFromOwner);
-            pnlCard.Controls.Add(lblHostName);
-            pnlCard.Controls.Add(lblSWNo);
-            pnlCard.Controls.Add(lblSectionTo);
-            pnlCard.Controls.Add(lblSectionFrom);
-            pnlCard.Controls.Add(label2);
-            pnlCard.Controls.Add(label1);
-            pnlCard.Controls.Add(dtpToDate);
-            pnlCard.Controls.Add(dtpFromDate);
-            pnlCard.Controls.Add(txtRemark);
-            pnlCard.Controls.Add(cmbToDept);
-            pnlCard.Controls.Add(txtToTitle);
-            pnlCard.Controls.Add(txtToEmpNo);
-            pnlCard.Controls.Add(txtToOwner);
-            pnlCard.Controls.Add(txtFromDept);
-            pnlCard.Controls.Add(txtFromEmpNo);
-            pnlCard.Controls.Add(txtFromOwner);
-            pnlCard.Controls.Add(txtHostName);
-            pnlCard.Controls.Add(txtSWNo);
+            pnlCard.Controls.Add(tlpCard);
             pnlCard.Location = new Point(16, 52);
             pnlCard.Name = "pnlCard";
             pnlCard.Size = new Size(668, 520);
             pnlCard.TabIndex = 19;
             // 
+            // tlpCard
+            // 
+            tlpCard.ColumnCount = 2;
+            tlpCard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpCard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tlpCard.Controls.Add(lblSectionFrom, 0, 0);
+            tlpCard.Controls.Add(lblSectionTo, 0, 4);
+            tlpCard.Dock = DockStyle.Fill;
+            tlpCard.Location = new Point(40, 40);
+            tlpCard.Margin = new Padding(40, 40, 40, 16);
+            tlpCard.Name = "tlpCard";
+            tlpCard.RowCount = 9;
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 30F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
+            tlpCard.RowStyles.Add(new RowStyle(SizeType.Absolute, 54F));
+            tlpCard.Size = new Size(588, 464);
+            tlpCard.TabIndex = 32;
+            tlpCard.SetColumnSpan(lblSectionFrom, 2);
+            tlpCard.SetColumnSpan(lblSectionTo, 2);
+            // 
             // lblSectionFrom
             // 
+            lblSectionFrom.Dock = DockStyle.Fill;
             lblSectionFrom.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSectionFrom.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSectionFrom.Location = new Point(40, 10);
             lblSectionFrom.Name = "lblSectionFrom";
-            lblSectionFrom.Size = new Size(160, 24);
+            lblSectionFrom.Size = new Size(588, 30);
             lblSectionFrom.TabIndex = 20;
             lblSectionFrom.Text = "转出信息";
             lblSectionFrom.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // lblSectionTo
             // 
+            lblSectionTo.Dock = DockStyle.Fill;
             lblSectionTo.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSectionTo.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSectionTo.Location = new Point(40, 256);
             lblSectionTo.Name = "lblSectionTo";
-            lblSectionTo.Size = new Size(160, 24);
+            lblSectionTo.Size = new Size(588, 30);
             lblSectionTo.TabIndex = 21;
             lblSectionTo.Text = "接收信息";
             lblSectionTo.TextAlign = ContentAlignment.MiddleLeft;
@@ -131,230 +134,218 @@
             // lblSWNo
             // 
             lblSWNo.AutoSize = false;
+            lblSWNo.Dock = DockStyle.Top;
             lblSWNo.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblSWNo.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSWNo.Location = new Point(40, 48);
+            lblSWNo.Height = 20;
             lblSWNo.Name = "lblSWNo";
-            lblSWNo.Size = new Size(90, 22);
             lblSWNo.TabIndex = 22;
             lblSWNo.Text = "资产编号";
             lblSWNo.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtSWNo
             // 
-            txtSWNo.Location = new Point(40, 76);
+            txtSWNo.Dock = DockStyle.Fill;
             txtSWNo.Name = "txtSWNo";
-            txtSWNo.Size = new Size(260, 30);
             txtSWNo.TabIndex = 0;
             // 
             // lblHostName
             // 
             lblHostName.AutoSize = false;
+            lblHostName.Dock = DockStyle.Top;
             lblHostName.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblHostName.ForeColor = Color.FromArgb(15, 23, 42);
-            lblHostName.Location = new Point(360, 48);
+            lblHostName.Height = 20;
             lblHostName.Name = "lblHostName";
-            lblHostName.Size = new Size(90, 22);
             lblHostName.TabIndex = 23;
             lblHostName.Text = "电脑名";
             lblHostName.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtHostName
             // 
-            txtHostName.Location = new Point(360, 76);
+            txtHostName.Dock = DockStyle.Fill;
             txtHostName.Name = "txtHostName";
-            txtHostName.Size = new Size(260, 30);
             txtHostName.TabIndex = 1;
             // 
             // lblFromOwner
             // 
             lblFromOwner.AutoSize = false;
+            lblFromOwner.Dock = DockStyle.Top;
             lblFromOwner.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblFromOwner.ForeColor = Color.FromArgb(15, 23, 42);
-            lblFromOwner.Location = new Point(40, 116);
+            lblFromOwner.Height = 20;
             lblFromOwner.Name = "lblFromOwner";
-            lblFromOwner.Size = new Size(90, 22);
             lblFromOwner.TabIndex = 24;
             lblFromOwner.Text = "转出人姓名";
             lblFromOwner.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtFromOwner
             // 
-            txtFromOwner.Location = new Point(40, 144);
+            txtFromOwner.Dock = DockStyle.Fill;
             txtFromOwner.Name = "txtFromOwner";
-            txtFromOwner.Size = new Size(260, 30);
             txtFromOwner.TabIndex = 2;
             // 
             // lblFromEmpNo
             // 
             lblFromEmpNo.AutoSize = false;
+            lblFromEmpNo.Dock = DockStyle.Top;
             lblFromEmpNo.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblFromEmpNo.ForeColor = Color.FromArgb(15, 23, 42);
-            lblFromEmpNo.Location = new Point(360, 116);
+            lblFromEmpNo.Height = 20;
             lblFromEmpNo.Name = "lblFromEmpNo";
-            lblFromEmpNo.Size = new Size(90, 22);
             lblFromEmpNo.TabIndex = 25;
             lblFromEmpNo.Text = "转出人工号";
             lblFromEmpNo.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtFromEmpNo
             // 
-            txtFromEmpNo.Location = new Point(360, 144);
+            txtFromEmpNo.Dock = DockStyle.Fill;
             txtFromEmpNo.Name = "txtFromEmpNo";
-            txtFromEmpNo.Size = new Size(260, 30);
             txtFromEmpNo.TabIndex = 4;
             // 
             // lblFromDept
             // 
             lblFromDept.AutoSize = false;
+            lblFromDept.Dock = DockStyle.Top;
             lblFromDept.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblFromDept.ForeColor = Color.FromArgb(15, 23, 42);
-            lblFromDept.Location = new Point(40, 184);
+            lblFromDept.Height = 20;
             lblFromDept.Name = "lblFromDept";
-            lblFromDept.Size = new Size(90, 22);
             lblFromDept.TabIndex = 26;
             lblFromDept.Text = "转出人部门";
             lblFromDept.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtFromDept
             // 
-            txtFromDept.Location = new Point(40, 212);
+            txtFromDept.Dock = DockStyle.Fill;
             txtFromDept.Name = "txtFromDept";
-            txtFromDept.Size = new Size(260, 30);
             txtFromDept.TabIndex = 5;
             // 
             // label1
             // 
             label1.AutoSize = false;
+            label1.Dock = DockStyle.Top;
             label1.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             label1.ForeColor = Color.FromArgb(15, 23, 42);
-            label1.Location = new Point(360, 184);
+            label1.Height = 20;
             label1.Name = "label1";
-            label1.Size = new Size(90, 22);
             label1.TabIndex = 16;
             label1.Text = "转出日期";
             label1.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // dtpFromDate
             // 
-            dtpFromDate.Location = new Point(360, 212);
+            dtpFromDate.Dock = DockStyle.Fill;
             dtpFromDate.Name = "dtpFromDate";
-            dtpFromDate.Size = new Size(260, 30);
             dtpFromDate.TabIndex = 14;
             // 
             // lblToOwner
             // 
             lblToOwner.AutoSize = false;
+            lblToOwner.Dock = DockStyle.Top;
             lblToOwner.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblToOwner.ForeColor = Color.FromArgb(15, 23, 42);
-            lblToOwner.Location = new Point(40, 288);
+            lblToOwner.Height = 20;
             lblToOwner.Name = "lblToOwner";
-            lblToOwner.Size = new Size(90, 22);
             lblToOwner.TabIndex = 27;
             lblToOwner.Text = "接收人姓名";
             lblToOwner.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtToOwner
             // 
-            txtToOwner.Location = new Point(40, 316);
+            txtToOwner.Dock = DockStyle.Fill;
             txtToOwner.Name = "txtToOwner";
-            txtToOwner.Size = new Size(260, 30);
             txtToOwner.TabIndex = 6;
             // 
             // lblToEmpNo
             // 
             lblToEmpNo.AutoSize = false;
+            lblToEmpNo.Dock = DockStyle.Top;
             lblToEmpNo.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblToEmpNo.ForeColor = Color.FromArgb(15, 23, 42);
-            lblToEmpNo.Location = new Point(360, 288);
+            lblToEmpNo.Height = 20;
             lblToEmpNo.Name = "lblToEmpNo";
-            lblToEmpNo.Size = new Size(90, 22);
             lblToEmpNo.TabIndex = 28;
             lblToEmpNo.Text = "接收人工号";
             lblToEmpNo.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtToEmpNo
             // 
-            txtToEmpNo.Location = new Point(360, 316);
+            txtToEmpNo.Dock = DockStyle.Fill;
             txtToEmpNo.Name = "txtToEmpNo";
-            txtToEmpNo.Size = new Size(260, 30);
             txtToEmpNo.TabIndex = 7;
             // 
             // lblToTitle
             // 
             lblToTitle.AutoSize = false;
+            lblToTitle.Dock = DockStyle.Top;
             lblToTitle.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblToTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblToTitle.Location = new Point(40, 356);
+            lblToTitle.Height = 20;
             lblToTitle.Name = "lblToTitle";
-            lblToTitle.Size = new Size(90, 22);
             lblToTitle.TabIndex = 29;
             lblToTitle.Text = "职务/职称";
             lblToTitle.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtToTitle
             // 
-            txtToTitle.Location = new Point(40, 384);
+            txtToTitle.Dock = DockStyle.Fill;
             txtToTitle.Name = "txtToTitle";
-            txtToTitle.Size = new Size(260, 30);
             txtToTitle.TabIndex = 8;
             // 
             // lblToDept
             // 
             lblToDept.AutoSize = false;
+            lblToDept.Dock = DockStyle.Top;
             lblToDept.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblToDept.ForeColor = Color.FromArgb(15, 23, 42);
-            lblToDept.Location = new Point(360, 356);
+            lblToDept.Height = 20;
             lblToDept.Name = "lblToDept";
-            lblToDept.Size = new Size(90, 22);
             lblToDept.TabIndex = 30;
             lblToDept.Text = "接收人部门";
             lblToDept.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // cmbToDept
             // 
-            cmbToDept.Location = new Point(360, 384);
+            cmbToDept.Dock = DockStyle.Fill;
             cmbToDept.Name = "cmbToDept";
-            cmbToDept.Size = new Size(260, 30);
             cmbToDept.TabIndex = 9;
             // 
             // lblRemark
             // 
             lblRemark.AutoSize = false;
+            lblRemark.Dock = DockStyle.Top;
             lblRemark.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblRemark.ForeColor = Color.FromArgb(15, 23, 42);
-            lblRemark.Location = new Point(40, 424);
+            lblRemark.Height = 20;
             lblRemark.Name = "lblRemark";
-            lblRemark.Size = new Size(90, 22);
             lblRemark.TabIndex = 31;
             lblRemark.Text = "备注";
             lblRemark.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // txtRemark
             // 
-            txtRemark.Location = new Point(40, 452);
+            txtRemark.Dock = DockStyle.Fill;
             txtRemark.Multiline = true;
             txtRemark.Name = "txtRemark";
-            txtRemark.Size = new Size(260, 60);
             txtRemark.TabIndex = 10;
             // 
             // label2
             // 
             label2.AutoSize = false;
+            label2.Dock = DockStyle.Top;
             label2.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             label2.ForeColor = Color.FromArgb(15, 23, 42);
-            label2.Location = new Point(360, 424);
+            label2.Height = 20;
             label2.Name = "label2";
-            label2.Size = new Size(90, 22);
             label2.TabIndex = 17;
             label2.Text = "接收日期";
             label2.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // dtpToDate
             // 
-            dtpToDate.Location = new Point(360, 452);
+            dtpToDate.Dock = DockStyle.Fill;
             dtpToDate.Name = "dtpToDate";
-            dtpToDate.Size = new Size(260, 30);
             dtpToDate.TabIndex = 15;
             // 
             // btnSubmit
@@ -377,6 +368,93 @@
             btnCancel.UseVisualStyleBackColor = true;
             btnCancel.Click += btnCancel_Click;
             // 
+            // 字段单元格（标签在上、输入在下，加入表格各单元）
+            // 
+            Panel cell_swNo = new Panel();
+            cell_swNo.Dock = DockStyle.Fill;
+            cell_swNo.Margin = new Padding(0, 0, 12, 0);
+            cell_swNo.Controls.Add(txtSWNo);
+            cell_swNo.Controls.Add(lblSWNo);
+            tlpCard.Controls.Add(cell_swNo, 0, 1);
+
+            Panel cell_hostName = new Panel();
+            cell_hostName.Dock = DockStyle.Fill;
+            cell_hostName.Margin = new Padding(0);
+            cell_hostName.Controls.Add(txtHostName);
+            cell_hostName.Controls.Add(lblHostName);
+            tlpCard.Controls.Add(cell_hostName, 1, 1);
+
+            Panel cell_fromOwner = new Panel();
+            cell_fromOwner.Dock = DockStyle.Fill;
+            cell_fromOwner.Margin = new Padding(0, 0, 12, 0);
+            cell_fromOwner.Controls.Add(txtFromOwner);
+            cell_fromOwner.Controls.Add(lblFromOwner);
+            tlpCard.Controls.Add(cell_fromOwner, 0, 2);
+
+            Panel cell_fromEmpNo = new Panel();
+            cell_fromEmpNo.Dock = DockStyle.Fill;
+            cell_fromEmpNo.Margin = new Padding(0);
+            cell_fromEmpNo.Controls.Add(txtFromEmpNo);
+            cell_fromEmpNo.Controls.Add(lblFromEmpNo);
+            tlpCard.Controls.Add(cell_fromEmpNo, 1, 2);
+
+            Panel cell_fromDept = new Panel();
+            cell_fromDept.Dock = DockStyle.Fill;
+            cell_fromDept.Margin = new Padding(0, 0, 12, 0);
+            cell_fromDept.Controls.Add(txtFromDept);
+            cell_fromDept.Controls.Add(lblFromDept);
+            tlpCard.Controls.Add(cell_fromDept, 0, 3);
+
+            Panel cell_fromDate = new Panel();
+            cell_fromDate.Dock = DockStyle.Fill;
+            cell_fromDate.Margin = new Padding(0);
+            cell_fromDate.Controls.Add(dtpFromDate);
+            cell_fromDate.Controls.Add(label1);
+            tlpCard.Controls.Add(cell_fromDate, 1, 3);
+
+            Panel cell_toOwner = new Panel();
+            cell_toOwner.Dock = DockStyle.Fill;
+            cell_toOwner.Margin = new Padding(0, 0, 12, 0);
+            cell_toOwner.Controls.Add(txtToOwner);
+            cell_toOwner.Controls.Add(lblToOwner);
+            tlpCard.Controls.Add(cell_toOwner, 0, 5);
+
+            Panel cell_toEmpNo = new Panel();
+            cell_toEmpNo.Dock = DockStyle.Fill;
+            cell_toEmpNo.Margin = new Padding(0);
+            cell_toEmpNo.Controls.Add(txtToEmpNo);
+            cell_toEmpNo.Controls.Add(lblToEmpNo);
+            tlpCard.Controls.Add(cell_toEmpNo, 1, 5);
+
+            Panel cell_toTitle = new Panel();
+            cell_toTitle.Dock = DockStyle.Fill;
+            cell_toTitle.Margin = new Padding(0, 0, 12, 0);
+            cell_toTitle.Controls.Add(txtToTitle);
+            cell_toTitle.Controls.Add(lblToTitle);
+            tlpCard.Controls.Add(cell_toTitle, 0, 6);
+
+            Panel cell_toDept = new Panel();
+            cell_toDept.Dock = DockStyle.Fill;
+            cell_toDept.Margin = new Padding(0);
+            cell_toDept.Controls.Add(cmbToDept);
+            cell_toDept.Controls.Add(lblToDept);
+            tlpCard.Controls.Add(cell_toDept, 1, 6);
+
+            Panel cell_remark = new Panel();
+            cell_remark.Dock = DockStyle.Fill;
+            cell_remark.Margin = new Padding(0);
+            cell_remark.Controls.Add(txtRemark);
+            cell_remark.Controls.Add(lblRemark);
+            tlpCard.Controls.Add(cell_remark, 0, 7);
+            tlpCard.SetColumnSpan(cell_remark, 2);
+
+            Panel cell_toDate = new Panel();
+            cell_toDate.Dock = DockStyle.Fill;
+            cell_toDate.Margin = new Padding(0);
+            cell_toDate.Controls.Add(dtpToDate);
+            cell_toDate.Controls.Add(label2);
+            tlpCard.Controls.Add(cell_toDate, 0, 8);
+            // 
             // FormTransfer
             // 
             AutoScaleMode = AutoScaleMode.None;
@@ -390,6 +468,7 @@
             ZoomScaleRect = new Rectangle(15, 15, 700, 640);
             Load += FormTransfer_Load;
             pnlCard.ResumeLayout(false);
+            tlpCard.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
@@ -414,6 +493,7 @@
         private Label label2;
         private Label lblPageTitle;
         private Panel pnlCard;
+        private TableLayoutPanel tlpCard;
         private Label lblSectionFrom;
         private Label lblSectionTo;
         private Label lblSWNo;
