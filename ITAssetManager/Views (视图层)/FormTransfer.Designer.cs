@@ -67,7 +67,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 18;
@@ -78,7 +78,7 @@
             // 
             pnlCard.BackColor = Color.White;
             pnlCard.Controls.Add(tlpCard);
-            pnlCard.Location = new Point(16, 52);
+            pnlCard.Location = new Point(16, 78);
             pnlCard.Name = "pnlCard";
             pnlCard.Size = new Size(668, 520);
             pnlCard.TabIndex = 19;
@@ -350,7 +350,7 @@
             // 
             // btnSubmit
             // 
-            btnSubmit.Location = new Point(245, 584);
+            btnSubmit.Location = new Point(245, 610);
             btnSubmit.Name = "btnSubmit";
             btnSubmit.Size = new Size(100, 40);
             btnSubmit.TabIndex = 12;
@@ -360,7 +360,7 @@
             // 
             // btnCancel
             // 
-            btnCancel.Location = new Point(365, 584);
+            btnCancel.Location = new Point(365, 610);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(90, 40);
             btnCancel.TabIndex = 13;
@@ -458,14 +458,14 @@
             // FormTransfer
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(700, 640);
+            ClientSize = new Size(700, 666);
             Controls.Add(btnCancel);
             Controls.Add(btnSubmit);
             Controls.Add(pnlCard);
             Controls.Add(lblPageTitle);
             Name = "FormTransfer";
             Text = "设备转移";
-            ZoomScaleRect = new Rectangle(15, 15, 700, 640);
+            ZoomScaleRect = new Rectangle(15, 15, 700, 666);
             Load += FormTransfer_Load;
             pnlCard.ResumeLayout(false);
             tlpCard.ResumeLayout(false);

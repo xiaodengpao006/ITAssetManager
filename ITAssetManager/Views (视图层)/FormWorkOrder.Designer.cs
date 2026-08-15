@@ -54,7 +54,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 13;
@@ -65,7 +65,7 @@
             // 
             pnlCard.BackColor = Color.White;
             pnlCard.Controls.Add(tlpCard);
-            pnlCard.Location = new Point(16, 52);
+            pnlCard.Location = new Point(16, 78);
             pnlCard.Name = "pnlCard";
             pnlCard.Size = new Size(728, 460);
             pnlCard.TabIndex = 14;
@@ -235,7 +235,7 @@
             // 
             // btnSave
             // 
-            btnSave.Location = new Point(330, 536);
+            btnSave.Location = new Point(330, 562);
             btnSave.Name = "btnSave";
             btnSave.Size = new Size(100, 40);
             btnSave.TabIndex = 7;
@@ -276,13 +276,13 @@
             // FormWorkOrder
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(760, 600);
+            ClientSize = new Size(760, 626);
             Controls.Add(btnSave);
             Controls.Add(pnlCard);
             Controls.Add(lblPageTitle);
             Name = "FormWorkOrder";
             Text = "维修工单";
-            ZoomScaleRect = new Rectangle(15, 15, 760, 600);
+            ZoomScaleRect = new Rectangle(15, 15, 760, 626);
             Load += FormWorkOrder_Load;
             pnlCard.ResumeLayout(false);
             tlpCard.ResumeLayout(false);

@@ -44,7 +44,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 6;
@@ -55,7 +55,7 @@
             // 
             lblSectionFile.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSectionFile.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSectionFile.Location = new Point(16, 52);
+            lblSectionFile.Location = new Point(16, 78);
             lblSectionFile.Name = "lblSectionFile";
             lblSectionFile.Size = new Size(200, 24);
             lblSectionFile.TabIndex = 7;
@@ -64,7 +64,7 @@
             // 
             // btnSelectFile
             // 
-            btnSelectFile.Location = new Point(16, 84);
+            btnSelectFile.Location = new Point(16, 110);
             btnSelectFile.Name = "btnSelectFile";
             btnSelectFile.Size = new Size(150, 36);
             btnSelectFile.TabIndex = 1;
@@ -74,7 +74,7 @@
             // 
             // btnDownloadTemplate
             // 
-            btnDownloadTemplate.Location = new Point(178, 84);
+            btnDownloadTemplate.Location = new Point(178, 110);
             btnDownloadTemplate.Name = "btnDownloadTemplate";
             btnDownloadTemplate.Size = new Size(120, 36);
             btnDownloadTemplate.TabIndex = 2;
@@ -87,7 +87,7 @@
             lblFilePath.AutoSize = false;
             lblFilePath.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblFilePath.ForeColor = Color.FromArgb(71, 85, 105);
-            lblFilePath.Location = new Point(310, 92);
+            lblFilePath.Location = new Point(310, 118);
             lblFilePath.Name = "lblFilePath";
             lblFilePath.Size = new Size(534, 20);
             lblFilePath.TabIndex = 4;
@@ -98,7 +98,7 @@
             // 
             lblSectionPreview.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSectionPreview.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSectionPreview.Location = new Point(16, 140);
+            lblSectionPreview.Location = new Point(16, 166);
             lblSectionPreview.Name = "lblSectionPreview";
             lblSectionPreview.Size = new Size(200, 24);
             lblSectionPreview.TabIndex = 8;
@@ -109,7 +109,7 @@
             // 
             dgvPreview.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvPreview.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvPreview.Location = new Point(16, 172);
+            dgvPreview.Location = new Point(16, 198);
             dgvPreview.Name = "dgvPreview";
             dgvPreview.Size = new Size(828, 300);
             dgvPreview.TabIndex = 5;
@@ -121,7 +121,7 @@
             lblResult.AutoSize = false;
             lblResult.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblResult.ForeColor = Color.FromArgb(71, 85, 105);
-            lblResult.Location = new Point(16, 490);
+            lblResult.Location = new Point(16, 516);
             lblResult.Name = "lblResult";
             lblResult.Size = new Size(600, 20);
             lblResult.TabIndex = 9;
@@ -132,7 +132,7 @@
             // 
             btnImport.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnImport.Enabled = false;
-            btnImport.Location = new Point(700, 492);
+            btnImport.Location = new Point(700, 518);
             btnImport.Name = "btnImport";
             btnImport.Size = new Size(144, 40);
             btnImport.TabIndex = 3;
@@ -143,7 +143,7 @@
             // FormImport
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(860, 560);
+            ClientSize = new Size(860, 586);
             Controls.Add(btnImport);
             Controls.Add(lblResult);
             Controls.Add(dgvPreview);
@@ -155,7 +155,7 @@
             Controls.Add(lblPageTitle);
             Name = "FormImport";
             Text = "批量导入";
-            ZoomScaleRect = new Rectangle(15, 15, 860, 560);
+            ZoomScaleRect = new Rectangle(15, 15, 860, 586);
             ((System.ComponentModel.ISupportInitialize)dgvPreview).EndInit();
             ResumeLayout(false);
             PerformLayout();

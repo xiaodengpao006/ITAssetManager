@@ -55,7 +55,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 16;
@@ -67,7 +67,7 @@
             lblScanTitle.AutoSize = false;
             lblScanTitle.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblScanTitle.ForeColor = Color.FromArgb(100, 116, 139);
-            lblScanTitle.Location = new Point(16, 48);
+            lblScanTitle.Location = new Point(16, 74);
             lblScanTitle.Name = "lblScanTitle";
             lblScanTitle.Size = new Size(200, 22);
             lblScanTitle.TabIndex = 17;
@@ -78,7 +78,7 @@
             // 
             txtScanInput.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             txtScanInput.Font = new Font("Microsoft YaHei UI", 14.25F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            txtScanInput.Location = new Point(16, 76);
+            txtScanInput.Location = new Point(16, 102);
             txtScanInput.Name = "txtScanInput";
             txtScanInput.PlaceholderText = "请对准二维码扫码或输入资产编号后按回车";
             txtScanInput.Size = new Size(560, 44);
@@ -90,7 +90,7 @@
             lblTaskSection.AutoSize = false;
             lblTaskSection.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblTaskSection.ForeColor = Color.FromArgb(100, 116, 139);
-            lblTaskSection.Location = new Point(700, 48);
+            lblTaskSection.Location = new Point(700, 74);
             lblTaskSection.Name = "lblTaskSection";
             lblTaskSection.Size = new Size(200, 22);
             lblTaskSection.TabIndex = 18;
@@ -101,7 +101,7 @@
             // 
             cmbTasks.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbTasks.FormattingEnabled = true;
-            cmbTasks.Location = new Point(700, 76);
+            cmbTasks.Location = new Point(700, 102);
             cmbTasks.Name = "cmbTasks";
             cmbTasks.Size = new Size(260, 30);
             cmbTasks.TabIndex = 0;
@@ -110,7 +110,7 @@
             // btnCreateTask
             // 
             btnCreateTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnCreateTask.Location = new Point(970, 76);
+            btnCreateTask.Location = new Point(970, 102);
             btnCreateTask.Name = "btnCreateTask";
             btnCreateTask.Size = new Size(114, 40);
             btnCreateTask.TabIndex = 1;
@@ -121,7 +121,7 @@
             // btnDeleteTask
             // 
             btnDeleteTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnDeleteTask.Location = new Point(970, 122);
+            btnDeleteTask.Location = new Point(970, 148);
             btnDeleteTask.Name = "btnDeleteTask";
             btnDeleteTask.Size = new Size(114, 40);
             btnDeleteTask.TabIndex = 15;
@@ -135,7 +135,7 @@
             lblTaskTotal.BorderStyle = BorderStyle.None;
             lblTaskTotal.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblTaskTotal.ForeColor = Color.FromArgb(79, 70, 229);
-            lblTaskTotal.Location = new Point(16, 132);
+            lblTaskTotal.Location = new Point(16, 158);
             lblTaskTotal.Name = "lblTaskTotal";
             lblTaskTotal.ReadOnly = true;
             lblTaskTotal.Size = new Size(160, 26);
@@ -148,7 +148,7 @@
             lblInventoried.BorderStyle = BorderStyle.None;
             lblInventoried.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblInventoried.ForeColor = Color.FromArgb(4, 120, 87);
-            lblInventoried.Location = new Point(186, 132);
+            lblInventoried.Location = new Point(186, 158);
             lblInventoried.Name = "lblInventoried";
             lblInventoried.ReadOnly = true;
             lblInventoried.Size = new Size(160, 26);
@@ -161,7 +161,7 @@
             lblPending.BorderStyle = BorderStyle.None;
             lblPending.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPending.ForeColor = Color.FromArgb(180, 83, 9);
-            lblPending.Location = new Point(356, 132);
+            lblPending.Location = new Point(356, 158);
             lblPending.Name = "lblPending";
             lblPending.ReadOnly = true;
             lblPending.Size = new Size(160, 26);
@@ -173,7 +173,7 @@
             dgvInventory.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvInventory.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvInventory.ContextMenuStrip = contextMenuStrip1;
-            dgvInventory.Location = new Point(16, 164);
+            dgvInventory.Location = new Point(16, 190);
             dgvInventory.Name = "dgvInventory";
             dgvInventory.Size = new Size(1068, 420);
             dgvInventory.TabIndex = 13;
@@ -217,7 +217,7 @@
             // btnFinishTask
             // 
             btnFinishTask.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnFinishTask.Location = new Point(860, 596);
+            btnFinishTask.Location = new Point(860, 622);
             btnFinishTask.Name = "btnFinishTask";
             btnFinishTask.Size = new Size(120, 40);
             btnFinishTask.TabIndex = 2;
@@ -228,7 +228,7 @@
             // btnExportReport
             // 
             btnExportReport.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnExportReport.Location = new Point(16, 596);
+            btnExportReport.Location = new Point(16, 622);
             btnExportReport.Name = "btnExportReport";
             btnExportReport.Size = new Size(160, 40);
             btnExportReport.TabIndex = 11;
@@ -239,7 +239,7 @@
             // FormInventory
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(1100, 648);
+            ClientSize = new Size(1100, 674);
             Controls.Add(btnDeleteTask);
             Controls.Add(txtScanInput);
             Controls.Add(dgvInventory);
@@ -255,7 +255,7 @@
             Controls.Add(lblPageTitle);
             Name = "FormInventory";
             Text = "IT 资产盘点管理中心";
-            ZoomScaleRect = new Rectangle(15, 15, 1100, 648);
+            ZoomScaleRect = new Rectangle(15, 15, 1100, 674);
             Load += FormInventory_Load;
             KeyDown += txtScanInput_KeyDown;
             ((System.ComponentModel.ISupportInitialize)dgvInventory).EndInit();

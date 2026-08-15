@@ -53,7 +53,7 @@ namespace ITAssetManager
 
         // ===== 母版布局度量（全系统单一来源：改间距/高度只改这里） =====
         public const int Margin = 16;              // 窗体内容外边距
-        public const int PageTitleTop = 12;        // 页标题顶距
+        public const int PageTitleTop = 40;        // 页标题顶距（SunnyUI 标题栏高 35，内容须从 40 起）
         public const int PageTitleHeight = 32;     // 页标题高度
         public const int CardPadding = 40;         // 卡片内边距
         public const int FieldLabelHeight = 20;    // 字段标签高度
@@ -71,13 +71,17 @@ namespace ITAssetManager
             form.BackColor = SurfaceBackground;
 
             // 母版规范：页标题统一左上角（单一来源，覆盖各窗体手写坐标）
-            foreach (Control c in form.Controls)
+            // 仅针对 SunnyUI 窗体（自带 35px 标题栏，内容须从 40 起）；普通 Form 有系统标题栏，标题位置照 Designer 布局
+            if (form is Sunny.UI.UIForm)
             {
-                if (c is Label title && title.Name == "lblPageTitle")
+                foreach (Control c in form.Controls)
                 {
-                    title.Location = new Point(Margin, PageTitleTop);
-                    title.Size = new Size(Math.Max(title.Size.Width, 400), PageTitleHeight);
-                    StylePageTitle(title);
+                    if (c is Label title && title.Name == "lblPageTitle")
+                    {
+                        title.Location = new Point(Margin, PageTitleTop);
+                        title.Size = new Size(Math.Max(title.Size.Width, 400), PageTitleHeight);
+                        StylePageTitle(title);
+                    }
                 }
             }
 

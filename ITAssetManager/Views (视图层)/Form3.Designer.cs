@@ -77,7 +77,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 76;
@@ -88,7 +88,7 @@
             // 
             pnlCard.BackColor = Color.White;
             pnlCard.Controls.Add(tlpCard);
-            pnlCard.Location = new Point(16, 52);
+            pnlCard.Location = new Point(16, 78);
             pnlCard.Name = "pnlCard";
             pnlCard.Size = new Size(828, 460);
             pnlCard.TabIndex = 77;
@@ -467,7 +467,7 @@
             // 
             // button1
             // 
-            button1.Location = new Point(370, 532);
+            button1.Location = new Point(370, 558);
             button1.Name = "button1";
             button1.Size = new Size(120, 40);
             button1.TabIndex = 45;
@@ -606,13 +606,13 @@
             // Form3
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(860, 590);
+            ClientSize = new Size(860, 616);
             Controls.Add(button1);
             Controls.Add(pnlCard);
             Controls.Add(lblPageTitle);
             Name = "Form3";
             Text = "编辑设备";
-            ZoomScaleRect = new Rectangle(15, 15, 860, 590);
+            ZoomScaleRect = new Rectangle(15, 15, 860, 616);
             Load += Form3_Load;
             pnlCard.ResumeLayout(false);
             tlpCard.ResumeLayout(false);

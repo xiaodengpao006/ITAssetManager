@@ -49,7 +49,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 8;
@@ -59,7 +59,7 @@
             // txtSearchKey
             // 
             txtSearchKey.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            txtSearchKey.Location = new Point(16, 52);
+            txtSearchKey.Location = new Point(16, 78);
             txtSearchKey.Multiline = true;
             txtSearchKey.Name = "txtSearchKey";
             txtSearchKey.PlaceholderText = "输入关键字、现象或解决方案，如：蓝屏 AHCI";
@@ -70,7 +70,7 @@
             // btnSearch
             // 
             btnSearch.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnSearch.Location = new Point(692, 52);
+            btnSearch.Location = new Point(692, 78);
             btnSearch.Name = "btnSearch";
             btnSearch.Size = new Size(90, 32);
             btnSearch.TabIndex = 1;
@@ -81,7 +81,7 @@
             // btnAddWorkOrder
             // 
             btnAddWorkOrder.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnAddWorkOrder.Location = new Point(988, 52);
+            btnAddWorkOrder.Location = new Point(988, 78);
             btnAddWorkOrder.Name = "btnAddWorkOrder";
             btnAddWorkOrder.Size = new Size(90, 32);
             btnAddWorkOrder.TabIndex = 2;
@@ -94,7 +94,7 @@
             dgvKnowledge.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             dgvKnowledge.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvKnowledge.ContextMenuStrip = contextMenuStrip1;
-            dgvKnowledge.Location = new Point(16, 96);
+            dgvKnowledge.Location = new Point(16, 122);
             dgvKnowledge.Name = "dgvKnowledge";
             dgvKnowledge.Size = new Size(1062, 180);
             dgvKnowledge.TabIndex = 3;
@@ -125,7 +125,7 @@
             // 
             label1.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             label1.ForeColor = Color.FromArgb(15, 23, 42);
-            label1.Location = new Point(16, 288);
+            label1.Location = new Point(16, 314);
             label1.Name = "label1";
             label1.Size = new Size(160, 24);
             label1.TabIndex = 6;
@@ -135,7 +135,7 @@
             // txtDetailSymptom
             // 
             txtDetailSymptom.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtDetailSymptom.Location = new Point(16, 318);
+            txtDetailSymptom.Location = new Point(16, 344);
             txtDetailSymptom.Multiline = true;
             txtDetailSymptom.Name = "txtDetailSymptom";
             txtDetailSymptom.ReadOnly = true;
@@ -146,7 +146,7 @@
             // 
             label2.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             label2.ForeColor = Color.FromArgb(15, 23, 42);
-            label2.Location = new Point(16, 420);
+            label2.Location = new Point(16, 446);
             label2.Name = "label2";
             label2.Size = new Size(160, 24);
             label2.TabIndex = 7;
@@ -156,7 +156,7 @@
             // txtDetailSolution
             // 
             txtDetailSolution.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
-            txtDetailSolution.Location = new Point(16, 450);
+            txtDetailSolution.Location = new Point(16, 476);
             txtDetailSolution.Multiline = true;
             txtDetailSolution.Name = "txtDetailSolution";
             txtDetailSolution.ReadOnly = true;
@@ -166,7 +166,7 @@
             // FormKnowledgeBase
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(1094, 600);
+            ClientSize = new Size(1094, 626);
             Controls.Add(lblPageTitle);
             Controls.Add(label2);
             Controls.Add(label1);
@@ -178,7 +178,7 @@
             Controls.Add(txtSearchKey);
             Name = "FormKnowledgeBase";
             Text = "IT 运维故障与解决方案知识库";
-            ZoomScaleRect = new Rectangle(15, 15, 1094, 600);
+            ZoomScaleRect = new Rectangle(15, 15, 1094, 626);
             Load += FormKnowledgeBase_Load;
             ((System.ComponentModel.ISupportInitialize)dgvKnowledge).EndInit();
             contextMenuStrip1.ResumeLayout(false);

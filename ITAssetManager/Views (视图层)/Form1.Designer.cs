@@ -81,7 +81,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(320, 32);
             lblPageTitle.TabIndex = 31;
@@ -91,7 +91,7 @@
             // button1
             // 
             button1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            button1.Location = new Point(1006, 130);
+            button1.Location = new Point(1006, 156);
             button1.Name = "button1";
             button1.Size = new Size(161, 32);
             button1.TabIndex = 0;
@@ -104,7 +104,7 @@
             dataGridView1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dataGridView1.ContextMenuStrip = contextMenuStrip1;
-            dataGridView1.Location = new Point(16, 172);
+            dataGridView1.Location = new Point(16, 198);
             dataGridView1.Name = "dataGridView1";
             dataGridView1.Size = new Size(970, 310);
             dataGridView1.TabIndex = 1;
@@ -179,7 +179,7 @@
             // textBox1
             // 
             textBox1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            textBox1.Location = new Point(756, 130);
+            textBox1.Location = new Point(756, 156);
             textBox1.Name = "textBox1";
             textBox1.Size = new Size(150, 32);
             textBox1.TabIndex = 2;
@@ -187,7 +187,7 @@
             // button2
             // 
             button2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            button2.Location = new Point(916, 130);
+            button2.Location = new Point(916, 156);
             button2.Name = "button2";
             button2.Size = new Size(80, 32);
             button2.TabIndex = 4;
@@ -198,7 +198,7 @@
             // button3
             // 
             button3.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            button3.Location = new Point(830, 490);
+            button3.Location = new Point(830, 516);
             button3.Name = "button3";
             button3.Size = new Size(150, 38);
             button3.TabIndex = 5;
@@ -209,7 +209,7 @@
             // button4
             // 
             button4.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            button4.Location = new Point(660, 490);
+            button4.Location = new Point(660, 516);
             button4.Name = "button4";
             button4.Size = new Size(110, 38);
             button4.TabIndex = 6;
@@ -221,7 +221,7 @@
             // 
             chkShowRetired.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             chkShowRetired.AutoSize = true;
-            chkShowRetired.Location = new Point(16, 500);
+            chkShowRetired.Location = new Point(16, 526);
             chkShowRetired.Name = "chkShowRetired";
             chkShowRetired.Size = new Size(138, 20);
             chkShowRetired.TabIndex = 7;
@@ -288,7 +288,7 @@
             // btnBatchImport
             // 
             btnBatchImport.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnBatchImport.Location = new Point(500, 490);
+            btnBatchImport.Location = new Point(500, 516);
             btnBatchImport.Name = "btnBatchImport";
             btnBatchImport.Size = new Size(100, 38);
             btnBatchImport.TabIndex = 12;
@@ -300,7 +300,7 @@
             // 
             cmbSiteFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbSiteFilter.FormattingEnabled = true;
-            cmbSiteFilter.Location = new Point(16, 130);
+            cmbSiteFilter.Location = new Point(16, 156);
             cmbSiteFilter.Name = "cmbSiteFilter";
             cmbSiteFilter.Size = new Size(140, 32);
             cmbSiteFilter.TabIndex = 13;
@@ -310,7 +310,7 @@
             // 
             cmbDeptFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbDeptFilter.FormattingEnabled = true;
-            cmbDeptFilter.Location = new Point(172, 130);
+            cmbDeptFilter.Location = new Point(172, 156);
             cmbDeptFilter.Name = "cmbDeptFilter";
             cmbDeptFilter.Size = new Size(140, 32);
             cmbDeptFilter.TabIndex = 14;
@@ -320,7 +320,7 @@
             // 
             cmbTypeFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbTypeFilter.FormattingEnabled = true;
-            cmbTypeFilter.Location = new Point(328, 130);
+            cmbTypeFilter.Location = new Point(328, 156);
             cmbTypeFilter.Name = "cmbTypeFilter";
             cmbTypeFilter.Size = new Size(140, 32);
             cmbTypeFilter.TabIndex = 15;
@@ -330,7 +330,7 @@
             // 
             cmbStatusFilter.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbStatusFilter.FormattingEnabled = true;
-            cmbStatusFilter.Location = new Point(484, 130);
+            cmbStatusFilter.Location = new Point(484, 156);
             cmbStatusFilter.Name = "cmbStatusFilter";
             cmbStatusFilter.Size = new Size(140, 32);
             cmbStatusFilter.TabIndex = 16;
@@ -338,7 +338,7 @@
             // 
             // btnResetFilter
             // 
-            btnResetFilter.Location = new Point(640, 130);
+            btnResetFilter.Location = new Point(640, 156);
             btnResetFilter.Name = "btnResetFilter";
             btnResetFilter.Size = new Size(100, 32);
             btnResetFilter.TabIndex = 17;
@@ -349,7 +349,7 @@
             // btnChangePwd
             // 
             btnChangePwd.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnChangePwd.Location = new Point(1010, 470);
+            btnChangePwd.Location = new Point(1010, 496);
             btnChangePwd.Name = "btnChangePwd";
             btnChangePwd.Size = new Size(157, 38);
             btnChangePwd.TabIndex = 18;
@@ -360,7 +360,7 @@
             // btnUserMgmt
             // 
             btnUserMgmt.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnUserMgmt.Location = new Point(1010, 378);
+            btnUserMgmt.Location = new Point(1010, 404);
             btnUserMgmt.Name = "btnUserMgmt";
             btnUserMgmt.Size = new Size(157, 38);
             btnUserMgmt.TabIndex = 19;
@@ -371,7 +371,7 @@
             // btnKnowledgeBase
             // 
             btnKnowledgeBase.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnKnowledgeBase.Location = new Point(1010, 424);
+            btnKnowledgeBase.Location = new Point(1010, 450);
             btnKnowledgeBase.Name = "btnKnowledgeBase";
             btnKnowledgeBase.Size = new Size(157, 38);
             btnKnowledgeBase.TabIndex = 20;
@@ -382,7 +382,7 @@
             // btnInventoryMgmt
             // 
             btnInventoryMgmt.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnInventoryMgmt.Location = new Point(1010, 202);
+            btnInventoryMgmt.Location = new Point(1010, 228);
             btnInventoryMgmt.Name = "btnInventoryMgmt";
             btnInventoryMgmt.Size = new Size(157, 38);
             btnInventoryMgmt.TabIndex = 21;
@@ -407,7 +407,7 @@
             // pnlCardTotal
             // 
             pnlCardTotal.BackColor = Color.FromArgb(238, 242, 255);
-            pnlCardTotal.Location = new Point(16, 54);
+            pnlCardTotal.Location = new Point(16, 80);
             pnlCardTotal.Name = "pnlCardTotal";
             pnlCardTotal.Size = new Size(200, 66);
             pnlCardTotal.TabIndex = 26;
@@ -415,7 +415,7 @@
             // pnlCardInUse
             // 
             pnlCardInUse.BackColor = Color.FromArgb(236, 253, 245);
-            pnlCardInUse.Location = new Point(232, 54);
+            pnlCardInUse.Location = new Point(232, 80);
             pnlCardInUse.Name = "pnlCardInUse";
             pnlCardInUse.Size = new Size(200, 66);
             pnlCardInUse.TabIndex = 27;
@@ -423,7 +423,7 @@
             // pnlCardInStock
             // 
             pnlCardInStock.BackColor = Color.FromArgb(254, 243, 199);
-            pnlCardInStock.Location = new Point(448, 54);
+            pnlCardInStock.Location = new Point(448, 80);
             pnlCardInStock.Name = "pnlCardInStock";
             pnlCardInStock.Size = new Size(200, 66);
             pnlCardInStock.TabIndex = 28;
@@ -431,7 +431,7 @@
             // pnlCardSpare
             // 
             pnlCardSpare.BackColor = Color.FromArgb(239, 246, 255);
-            pnlCardSpare.Location = new Point(664, 54);
+            pnlCardSpare.Location = new Point(664, 80);
             pnlCardSpare.Name = "pnlCardSpare";
             pnlCardSpare.Size = new Size(200, 66);
             pnlCardSpare.TabIndex = 29;
@@ -439,7 +439,7 @@
             // pnlCardRetired
             // 
             pnlCardRetired.BackColor = Color.FromArgb(255, 228, 230);
-            pnlCardRetired.Location = new Point(880, 54);
+            pnlCardRetired.Location = new Point(880, 80);
             pnlCardRetired.Name = "pnlCardRetired";
             pnlCardRetired.Size = new Size(200, 66);
             pnlCardRetired.TabIndex = 30;
@@ -449,7 +449,7 @@
             statusStrip1.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             statusStrip1.BackColor = Color.FromArgb(248, 250, 252);
             statusStrip1.Items.AddRange(new ToolStripItem[] { lblStatusInfo });
-            statusStrip1.Location = new Point(0, 526);
+            statusStrip1.Location = new Point(0, 558);
             statusStrip1.Name = "statusStrip1";
             statusStrip1.Size = new Size(1183, 22);
             statusStrip1.TabIndex = 23;
@@ -465,7 +465,7 @@
             // btnDashboard
             // 
             btnDashboard.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnDashboard.Location = new Point(1010, 294);
+            btnDashboard.Location = new Point(1010, 320);
             btnDashboard.Name = "btnDashboard";
             btnDashboard.Size = new Size(157, 38);
             btnDashboard.TabIndex = 24;
@@ -476,7 +476,7 @@
             // btnRecycleBin
             // 
             btnRecycleBin.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnRecycleBin.Location = new Point(1010, 248);
+            btnRecycleBin.Location = new Point(1010, 274);
             btnRecycleBin.Name = "btnRecycleBin";
             btnRecycleBin.Size = new Size(157, 38);
             btnRecycleBin.TabIndex = 25;
@@ -488,7 +488,7 @@
             // 
             lblSecData.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSecData.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSecData.Location = new Point(1010, 172);
+            lblSecData.Location = new Point(1010, 198);
             lblSecData.Name = "lblSecData";
             lblSecData.Size = new Size(157, 24);
             lblSecData.TabIndex = 32;
@@ -499,7 +499,7 @@
             // 
             lblSecSys.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblSecSys.ForeColor = Color.FromArgb(15, 23, 42);
-            lblSecSys.Location = new Point(1010, 348);
+            lblSecSys.Location = new Point(1010, 374);
             lblSecSys.Name = "lblSecSys";
             lblSecSys.Size = new Size(157, 24);
             lblSecSys.TabIndex = 33;
@@ -509,8 +509,8 @@
             // Form1
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(1183, 548);
-            MinimumSize = new Size(1000, 500);
+            ClientSize = new Size(1183, 580);
+            MinimumSize = new Size(1000, 520);
             pnlCardTotal.Controls.Add(lblTotal);
             pnlCardInUse.Controls.Add(lblInUse);
             pnlCardInStock.Controls.Add(lblInStock);
@@ -546,7 +546,7 @@
             Controls.Add(button1);
             Name = "Form1";
             Text = "IT资产管理中心";
-            ZoomScaleRect = new Rectangle(15, 15, 1183, 548);
+            ZoomScaleRect = new Rectangle(15, 15, 1183, 580);
             Load += Form1_Load;
             FormClosing += Form1_FormClosing;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();

@@ -36,7 +36,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(20, 12);
+            lblPageTitle.Location = new Point(20, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 11;
@@ -46,7 +46,7 @@
             // chartStatus
             // 
             chartStatus.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            chartStatus.Location = new Point(20, 136);
+            chartStatus.Location = new Point(20, 162);
             chartStatus.Name = "chartStatus";
             chartStatus.Size = new Size(880, 376);
             chartStatus.TabIndex = 0;
@@ -57,7 +57,7 @@
             lblCardTotal.BackColor = Color.FromArgb(238, 242, 255);
             lblCardTotal.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblCardTotal.ForeColor = Color.FromArgb(79, 70, 229);
-            lblCardTotal.Location = new Point(20, 52);
+            lblCardTotal.Location = new Point(20, 78);
             lblCardTotal.Name = "lblCardTotal";
             lblCardTotal.Size = new Size(180, 48);
             lblCardTotal.TabIndex = 1;
@@ -69,7 +69,7 @@
             lblCardInUse.BackColor = Color.FromArgb(236, 253, 245);
             lblCardInUse.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblCardInUse.ForeColor = Color.FromArgb(4, 120, 87);
-            lblCardInUse.Location = new Point(215, 52);
+            lblCardInUse.Location = new Point(215, 78);
             lblCardInUse.Name = "lblCardInUse";
             lblCardInUse.Size = new Size(180, 48);
             lblCardInUse.TabIndex = 2;
@@ -81,7 +81,7 @@
             lblCardInStock.BackColor = Color.FromArgb(254, 243, 199);
             lblCardInStock.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblCardInStock.ForeColor = Color.FromArgb(180, 83, 9);
-            lblCardInStock.Location = new Point(410, 52);
+            lblCardInStock.Location = new Point(410, 78);
             lblCardInStock.Name = "lblCardInStock";
             lblCardInStock.Size = new Size(180, 48);
             lblCardInStock.TabIndex = 3;
@@ -93,7 +93,7 @@
             lblCardRetired.BackColor = Color.FromArgb(255, 228, 230);
             lblCardRetired.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblCardRetired.ForeColor = Color.FromArgb(190, 18, 60);
-            lblCardRetired.Location = new Point(605, 52);
+            lblCardRetired.Location = new Point(605, 78);
             lblCardRetired.Name = "lblCardRetired";
             lblCardRetired.Size = new Size(180, 48);
             lblCardRetired.TabIndex = 4;
@@ -105,7 +105,7 @@
             lblAnalyze.AutoSize = false;
             lblAnalyze.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblAnalyze.ForeColor = Color.FromArgb(100, 116, 139);
-            lblAnalyze.Location = new Point(20, 106);
+            lblAnalyze.Location = new Point(20, 132);
             lblAnalyze.Name = "lblAnalyze";
             lblAnalyze.Size = new Size(74, 22);
             lblAnalyze.TabIndex = 5;
@@ -117,7 +117,7 @@
             cmbAnalyze.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbAnalyze.FormattingEnabled = true;
             cmbAnalyze.Items.AddRange(new object[] { "状态", "部门", "类型", "厂区" });
-            cmbAnalyze.Location = new Point(95, 104);
+            cmbAnalyze.Location = new Point(95, 130);
             cmbAnalyze.Name = "cmbAnalyze";
             cmbAnalyze.Size = new Size(95, 30);
             cmbAnalyze.TabIndex = 6;
@@ -128,7 +128,7 @@
             lblChartType.AutoSize = false;
             lblChartType.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblChartType.ForeColor = Color.FromArgb(100, 116, 139);
-            lblChartType.Location = new Point(205, 106);
+            lblChartType.Location = new Point(205, 132);
             lblChartType.Name = "lblChartType";
             lblChartType.Size = new Size(74, 22);
             lblChartType.TabIndex = 7;
@@ -140,7 +140,7 @@
             cmbChartType.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbChartType.FormattingEnabled = true;
             cmbChartType.Items.AddRange(new object[] { "饼图", "柱状图" });
-            cmbChartType.Location = new Point(280, 104);
+            cmbChartType.Location = new Point(280, 130);
             cmbChartType.Name = "cmbChartType";
             cmbChartType.Size = new Size(95, 30);
             cmbChartType.TabIndex = 8;
@@ -149,7 +149,7 @@
             // btnRefresh
             // 
             btnRefresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnRefresh.Location = new Point(700, 528);
+            btnRefresh.Location = new Point(700, 554);
             btnRefresh.Name = "btnRefresh";
             btnRefresh.Size = new Size(100, 40);
             btnRefresh.TabIndex = 9;
@@ -160,7 +160,7 @@
             // btnClose
             // 
             btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnClose.Location = new Point(814, 528);
+            btnClose.Location = new Point(814, 554);
             btnClose.Name = "btnClose";
             btnClose.Size = new Size(90, 40);
             btnClose.TabIndex = 10;
@@ -171,7 +171,7 @@
             // FormDashboard
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(920, 580);
+            ClientSize = new Size(920, 606);
             Controls.Add(btnClose);
             Controls.Add(btnRefresh);
             Controls.Add(cmbChartType);
@@ -186,7 +186,7 @@
             Controls.Add(lblPageTitle);
             Name = "FormDashboard";
             Text = "BGX 资产数据分析";
-            ZoomScaleRect = new Rectangle(15, 15, 920, 580);
+            ZoomScaleRect = new Rectangle(15, 15, 920, 606);
             Load += FormDashboard_Load;
             ((System.ComponentModel.ISupportInitialize)chartStatus).EndInit();
             ResumeLayout(false);

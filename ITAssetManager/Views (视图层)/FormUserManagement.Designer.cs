@@ -52,7 +52,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 14;
@@ -63,7 +63,7 @@
             // 
             dgvUsers.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             dgvUsers.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvUsers.Location = new Point(16, 52);
+            dgvUsers.Location = new Point(16, 78);
             dgvUsers.Name = "dgvUsers";
             dgvUsers.Size = new Size(540, 456);
             dgvUsers.TabIndex = 0;
@@ -73,7 +73,7 @@
             pnlCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             pnlCard.BackColor = Color.White;
             pnlCard.Controls.Add(tlpCard);
-            pnlCard.Location = new Point(572, 52);
+            pnlCard.Location = new Point(572, 78);
             pnlCard.Name = "pnlCard";
             pnlCard.Size = new Size(212, 476);
             pnlCard.TabIndex = 15;
@@ -238,13 +238,13 @@
             // FormUserManagement
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(800, 544);
+            ClientSize = new Size(800, 570);
             Controls.Add(pnlCard);
             Controls.Add(lblPageTitle);
             Controls.Add(dgvUsers);
             Name = "FormUserManagement";
             Text = "系统用户与权限管理中心 (Admin 专属)";
-            ZoomScaleRect = new Rectangle(15, 15, 800, 544);
+            ZoomScaleRect = new Rectangle(15, 15, 800, 570);
             Load += FormUserManagement_Load;
             ((System.ComponentModel.ISupportInitialize)dgvUsers).EndInit();
             pnlCard.ResumeLayout(false);

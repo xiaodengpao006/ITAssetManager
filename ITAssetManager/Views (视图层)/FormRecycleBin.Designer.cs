@@ -31,7 +31,7 @@ namespace ITAssetManager
             // 
             dataGridView1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView1.Location = new Point(16, 52);
+            dataGridView1.Location = new Point(16, 78);
             dataGridView1.Name = "dataGridView1";
             dataGridView1.Size = new Size(728, 340);
             dataGridView1.TabIndex = 0;
@@ -39,7 +39,7 @@ namespace ITAssetManager
             // btnRestore
             // 
             btnRestore.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnRestore.Location = new Point(414, 416);
+            btnRestore.Location = new Point(414, 442);
             btnRestore.Name = "btnRestore";
             btnRestore.Size = new Size(110, 40);
             btnRestore.TabIndex = 3;
@@ -50,7 +50,7 @@ namespace ITAssetManager
             // btnPurge
             // 
             btnPurge.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnPurge.Location = new Point(534, 416);
+            btnPurge.Location = new Point(534, 442);
             btnPurge.Name = "btnPurge";
             btnPurge.Size = new Size(110, 40);
             btnPurge.TabIndex = 4;
@@ -61,7 +61,7 @@ namespace ITAssetManager
             // btnRefresh
             // 
             btnRefresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnRefresh.Location = new Point(24, 416);
+            btnRefresh.Location = new Point(24, 442);
             btnRefresh.Name = "btnRefresh";
             btnRefresh.Size = new Size(100, 40);
             btnRefresh.TabIndex = 2;
@@ -72,7 +72,7 @@ namespace ITAssetManager
             // btnClose
             // 
             btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnClose.Location = new Point(654, 416);
+            btnClose.Location = new Point(654, 442);
             btnClose.Name = "btnClose";
             btnClose.Size = new Size(90, 40);
             btnClose.TabIndex = 5;
@@ -84,7 +84,7 @@ namespace ITAssetManager
             // 
             lblTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblTitle.Location = new Point(16, 12);
+            lblTitle.Location = new Point(16, 40);
             lblTitle.Name = "lblTitle";
             lblTitle.Size = new Size(300, 32);
             lblTitle.TabIndex = 1;
@@ -97,7 +97,7 @@ namespace ITAssetManager
             lblHint.AutoSize = false;
             lblHint.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblHint.ForeColor = Color.FromArgb(100, 116, 139);
-            lblHint.Location = new Point(140, 424);
+            lblHint.Location = new Point(140, 450);
             lblHint.Name = "lblHint";
             lblHint.Size = new Size(240, 20);
             lblHint.TabIndex = 6;
@@ -107,7 +107,7 @@ namespace ITAssetManager
             // FormRecycleBin
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(760, 470);
+            ClientSize = new Size(760, 496);
             Controls.Add(lblHint);
             Controls.Add(btnClose);
             Controls.Add(btnPurge);
@@ -117,7 +117,7 @@ namespace ITAssetManager
             Controls.Add(dataGridView1);
             Name = "FormRecycleBin";
             Text = "回收站";
-            ZoomScaleRect = new Rectangle(15, 15, 760, 470);
+            ZoomScaleRect = new Rectangle(15, 15, 760, 496);
             Load += FormRecycleBin_Load;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             ResumeLayout(false);

@@ -76,7 +76,7 @@
             // 
             lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Location = new Point(16, 40);
             lblPageTitle.Name = "lblPageTitle";
             lblPageTitle.Size = new Size(300, 32);
             lblPageTitle.TabIndex = 34;
@@ -87,7 +87,7 @@
             // 
             pnlCard.BackColor = Color.White;
             pnlCard.Controls.Add(tlpCard);
-            pnlCard.Location = new Point(16, 52);
+            pnlCard.Location = new Point(16, 78);
             pnlCard.Name = "pnlCard";
             pnlCard.Size = new Size(668, 520);
             pnlCard.TabIndex = 35;
@@ -573,7 +573,7 @@
             // 
             // button1
             // 
-            button1.Location = new Point(290, 607);
+            button1.Location = new Point(290, 633);
             button1.Name = "button1";
             button1.Size = new Size(120, 40);
             button1.TabIndex = 32;
@@ -586,7 +586,7 @@
             lblTip.AutoSize = true;
             lblTip.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 134);
             lblTip.ForeColor = Color.FromArgb(100, 116, 139);
-            lblTip.Location = new Point(40, 580);
+            lblTip.Location = new Point(40, 606);
             lblTip.Name = "lblTip";
             lblTip.Size = new Size(220, 17);
             lblTip.TabIndex = 33;
@@ -595,7 +595,7 @@
             // Form2
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(700, 664);
+            ClientSize = new Size(700, 690);
             Controls.Add(button1);
             Controls.Add(lblTip);
             Controls.Add(pnlCard);
@@ -603,7 +603,7 @@
             Name = "Form2";
             StartPosition = FormStartPosition.CenterParent;
             Text = "新增设备";
-            ZoomScaleRect = new Rectangle(15, 15, 700, 664);
+            ZoomScaleRect = new Rectangle(15, 15, 700, 690);
             Load += Form2_Load;
             pnlCard.ResumeLayout(false);
             tlpCard.ResumeLayout(false);
