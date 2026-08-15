@@ -10,7 +10,7 @@ namespace ITAssetManager
     public partial class FormQrCode : Form
     {
         private string swNo;
-        private Bitmap generatedLabelBitmap; // 存储合成好的标签图片
+        private Bitmap? generatedLabelBitmap; // 存储合成好的标签图片
 
         private readonly AssetRepository _assetRepository = new AssetRepository();
 
@@ -54,7 +54,7 @@ namespace ITAssetManager
                 generatedLabelBitmap = null;
             }
 
-            Bitmap qrBitmap = null;
+            Bitmap? qrBitmap = null;
             using (QRCodeGenerator qrGenerator = new QRCodeGenerator())
             using (QRCodeData qrCodeData = qrGenerator.CreateQrCode($"资产编号:{swNo}\n序列号:{sn}\n姓名:{owner}\n部门:{dept}", QRCodeGenerator.ECCLevel.Q))
             using (QRCode qrCode = new QRCode(qrCodeData))
@@ -131,6 +131,7 @@ namespace ITAssetManager
         private void btnPrint_Click(object sender, EventArgs e)
         {
             if (generatedLabelBitmap == null) return;
+            Bitmap label = generatedLabelBitmap;
 
             PrintDocument pd = new PrintDocument();
             pd.OriginAtMargins = false;
@@ -140,14 +141,14 @@ namespace ITAssetManager
             {
                 // 自动适应纸张边界大小并居中打印
                 Rectangle bounds = ev.MarginBounds;
-                float scale = Math.Min((float)bounds.Width / generatedLabelBitmap.Width, (float)bounds.Height / generatedLabelBitmap.Height);
-                int printWidth = (int)(generatedLabelBitmap.Width * scale);
-                int printHeight = (int)(generatedLabelBitmap.Height * scale);
+                float scale = Math.Min((float)bounds.Width / label.Width, (float)bounds.Height / label.Height);
+                int printWidth = (int)(label.Width * scale);
+                int printHeight = (int)(label.Height * scale);
 
                 int x = bounds.Left + (bounds.Width - printWidth) / 2;
                 int y = bounds.Top + (bounds.Height - printHeight) / 2;
 
-                ev.Graphics.DrawImage(generatedLabelBitmap, x, y, printWidth, printHeight);
+                ev.Graphics!.DrawImage(label, x, y, printWidth, printHeight);
             };
 
             // 🌟 弹出打印机选择框
@@ -172,11 +173,12 @@ namespace ITAssetManager
         private void btnPreview_Click(object sender, EventArgs e)
         {
             if (generatedLabelBitmap == null) return;
+            Bitmap label = generatedLabelBitmap;
 
             PrintDocument pd = new PrintDocument();
             pd.PrintPage += (s, ev) =>
             {
-                ev.Graphics.DrawImage(generatedLabelBitmap, 20, 20, 560, 300);
+                ev.Graphics!.DrawImage(label, 20, 20, 560, 300);
             };
 
             PrintPreviewDialog previewDialog = new PrintPreviewDialog();

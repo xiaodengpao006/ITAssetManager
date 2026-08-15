@@ -36,7 +36,7 @@ namespace ITAssetManager
             // 自动调整列宽，让变动详情列占满剩余空间
             if (dgvLogs.Columns.Count > 0)
             {
-                dgvLogs.Columns["详细变更内容"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                dgvLogs.Columns["详细变更内容"]!.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             }
         }
     }

@@ -40,7 +40,7 @@ namespace ITAssetManager
 
                 if (dgvUsers.Columns.Count > 0 && dgvUsers.Columns.Contains("RealName"))
                 {
-                    dgvUsers.Columns["RealName"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                    dgvUsers.Columns["RealName"]!.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
                 }
             }
             catch (Exception ex)
@@ -109,8 +109,8 @@ namespace ITAssetManager
                 return;
             }
 
-            string targetUser = dgvUsers.CurrentRow.Cells["登录账号"].Value.ToString();
-            string realName = dgvUsers.CurrentRow.Cells["真实姓名"].Value.ToString();
+            string targetUser = dgvUsers.CurrentRow.Cells["登录账号"].Value?.ToString() ?? "";
+            string realName = dgvUsers.CurrentRow.Cells["真实姓名"].Value?.ToString() ?? "";
 
             DialogResult result = MessageBox.Show($"确定要将用户【{realName} ({targetUser})】的密码重置为 123456 吗？", "确认重置", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
@@ -139,7 +139,7 @@ namespace ITAssetManager
                 return;
             }
 
-            string targetUser = dgvUsers.CurrentRow.Cells["登录账号"].Value.ToString();
+            string targetUser = dgvUsers.CurrentRow.Cells["登录账号"].Value?.ToString() ?? "";
 
             if (targetUser.Equals(CurrentUser.Username, StringComparison.OrdinalIgnoreCase))
             {

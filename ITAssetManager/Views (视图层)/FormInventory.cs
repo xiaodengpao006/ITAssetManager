@@ -65,7 +65,7 @@ namespace ITAssetManager
         {
             if (cmbTasks.SelectedItem == null) return;
 
-            string selectedText = cmbTasks.SelectedItem.ToString();
+            string selectedText = cmbTasks.SelectedItem.ToString() ?? "";
             currentTaskId = Convert.ToInt32(selectedText.Split('-')[0].Trim());
 
             // 判断任务是否已归档
@@ -139,7 +139,7 @@ namespace ITAssetManager
         }
 
         // 🌟 4. 核心：扫码/回车录入 (含盘盈自动补录逻辑)
-        private async void txtScanInput_KeyDown(object sender, KeyEventArgs e)
+        private async void txtScanInput_KeyDown(object? sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Enter)
             {
@@ -198,7 +198,7 @@ namespace ITAssetManager
             var statusValue = dgvInventory.Rows[e.RowIndex].Cells["盘点状态"].Value;
             if (statusValue != null)
             {
-                string status = statusValue.ToString();
+                string status = statusValue.ToString() ?? "";
                 if (status == "已盘点")
                 {
                     dgvInventory.Rows[e.RowIndex].DefaultCellStyle.BackColor = Color.FromArgb(230, 245, 230);
@@ -220,7 +220,7 @@ namespace ITAssetManager
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
-            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             bool success = await _inventoryRepository.ResetToPendingAsync(currentTaskId, swNo);
             if (success)
@@ -234,7 +234,7 @@ namespace ITAssetManager
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
-            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             if (UIMessageBox.ShowAsk($"确定要将设备【{swNo}】从本次盘点清单中彻底剔除吗？"))
             {
@@ -268,7 +268,7 @@ namespace ITAssetManager
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
-            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
             string oldOwner = dgvInventory.CurrentRow.Cells["姓名"].Value?.ToString() ?? "";
 
             string newOwner = Microsoft.VisualBasic.Interaction.InputBox($"正在为设备【{swNo}】修正责任人：", "修正资产归属", oldOwner);
@@ -295,7 +295,7 @@ namespace ITAssetManager
         {
             if (dgvInventory.CurrentRow == null || isCurrentTaskFinished) return;
 
-            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dgvInventory.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             if (UIMessageBox.ShowAsk($"确定要将设备【{swNo}】标记为【疑丢失/异常】吗？"))
             {

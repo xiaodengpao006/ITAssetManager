@@ -91,11 +91,11 @@ namespace ITAssetManager
         }
 
         // 🌟 改造2：原生高性能事件，只给屏幕能看到的行染色
-        private void dataGridView1_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        private void dataGridView1_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
             if (dataGridView1.Columns[e.ColumnIndex].Name == "状态" && e.Value != null)
             {
-                string status = e.Value.ToString();
+                string status = e.Value.ToString() ?? "";
                 DataGridViewCellStyle style = e.CellStyle;
 
                 if (status == "Retired" || status == "报废")
@@ -136,7 +136,7 @@ namespace ITAssetManager
             }
 
             string targetSwNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
-            DataGridViewColumn sortedColumn = dataGridView1.SortedColumn;
+            DataGridViewColumn? sortedColumn = dataGridView1.SortedColumn;
             System.Windows.Forms.SortOrder sortOrder = dataGridView1.SortOrder;
 
             await LoadDataAsync();
@@ -147,7 +147,7 @@ namespace ITAssetManager
                     ? System.ComponentModel.ListSortDirection.Ascending
                     : System.ComponentModel.ListSortDirection.Descending;
 
-                dataGridView1.Sort(dataGridView1.Columns[sortedColumn.Name], direction);
+                dataGridView1.Sort(dataGridView1.Columns[sortedColumn.Name]!, direction);
             }
 
             if (!string.IsNullOrEmpty(targetSwNo))
@@ -179,7 +179,7 @@ namespace ITAssetManager
         {
         }
 
-        private async void textBox1_KeyDown(object sender, KeyEventArgs e)
+        private async void textBox1_KeyDown(object? sender, KeyEventArgs e)
         {
             // 监听回车键
             if (e.KeyCode == Keys.Enter)
@@ -232,7 +232,7 @@ namespace ITAssetManager
         {
             if (dataGridView1.CurrentRow == null) return;
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
             Form3 editForm = new Form3(swNo);
             editForm.ShowDialog();
 
@@ -243,7 +243,7 @@ namespace ITAssetManager
         {
             if (e.RowIndex < 0) return;
 
-            string swNo = dataGridView1.Rows[e.RowIndex].Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.Rows[e.RowIndex].Cells["资产编号"].Value?.ToString() ?? "";
             Form3 editForm = new Form3(swNo);
             editForm.ShowDialog();
 
@@ -258,8 +258,8 @@ namespace ITAssetManager
                 return;
             }
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
-            string owner = dataGridView1.CurrentRow.Cells["姓名"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
+            string owner = dataGridView1.CurrentRow.Cells["姓名"].Value?.ToString() ?? "";
 
             DialogResult result = MessageBox.Show($"你确定要将【{owner}】名下的设备【{swNo}】作废吗？",
                                                   "报废确认",
@@ -432,7 +432,7 @@ namespace ITAssetManager
             await LoadDataAsync();
         }
 
-        private void Form1_KeyDown(object sender, KeyEventArgs e)
+        private void Form1_KeyDown(object? sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.F5)
             {
@@ -497,7 +497,7 @@ namespace ITAssetManager
                 return;
             }
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
             FormLogHistory logForm = new FormLogHistory(swNo);
             logForm.ShowDialog();
         }
@@ -510,7 +510,7 @@ namespace ITAssetManager
                 return;
             }
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             FormTransfer transferForm = new FormTransfer(swNo);
             if (transferForm.ShowDialog() == DialogResult.OK)
@@ -592,7 +592,7 @@ namespace ITAssetManager
             await LoadDataAsync();
         }
 
-        private async void btnResetFilter_Click(object sender, EventArgs e)
+        private async void btnResetFilter_Click(object? sender, EventArgs e)
         {
             cmbSiteFilter.SelectedIndex = 0;
             cmbDeptFilter.SelectedIndex = 0;
@@ -623,7 +623,7 @@ namespace ITAssetManager
                 return;
             }
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             FormQrCode qrForm = new FormQrCode(swNo);
             qrForm.ShowDialog();
@@ -638,7 +638,7 @@ namespace ITAssetManager
         private void 登记设备报修ToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (dataGridView1.CurrentRow == null) return;
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             FormWorkOrder orderForm = new FormWorkOrder(swNo);
             orderForm.ShowDialog();
@@ -750,8 +750,8 @@ namespace ITAssetManager
                 return;
             }
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
-            string owner = dataGridView1.CurrentRow.Cells["姓名"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
+            string owner = dataGridView1.CurrentRow.Cells["姓名"].Value?.ToString() ?? "";
 
             DialogResult result = MessageBox.Show($"确定要将【{owner}】的设备【{swNo}】移入回收站吗？\n" +
                                                   "移入回收站后设备将不再显示在资产列表中，可在回收站中恢复或彻底删除。",
@@ -840,8 +840,8 @@ namespace ITAssetManager
                 {
                     if (dataGridView1.Columns.Contains(col.Name))
                     {
-                        dataGridView1.Columns[col.Name].Width = Math.Max(30, col.Width);
-                        dataGridView1.Columns[col.Name].Visible = col.Visible;
+                        dataGridView1.Columns[col.Name]!.Width = Math.Max(30, col.Width);
+                        dataGridView1.Columns[col.Name]!.Visible = col.Visible;
                     }
                 }
 
@@ -852,7 +852,7 @@ namespace ITAssetManager
                             ? System.ComponentModel.ListSortDirection.Descending
                             : System.ComponentModel.ListSortDirection.Ascending;
 
-                    dataGridView1.Sort(dataGridView1.Columns[gs.SortColumn], dir);
+                    dataGridView1.Sort(dataGridView1.Columns[gs.SortColumn]!, dir);
                 }
 
                 return true;

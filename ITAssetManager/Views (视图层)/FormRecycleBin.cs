@@ -50,7 +50,7 @@ namespace ITAssetManager
                 return;
             }
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             if (MessageBox.Show($"确定要恢复设备【{swNo}】吗？", "恢复确认",
                                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
@@ -80,7 +80,7 @@ namespace ITAssetManager
                 return;
             }
 
-            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value.ToString();
+            string swNo = dataGridView1.CurrentRow.Cells["资产编号"].Value?.ToString() ?? "";
 
             DialogResult result = MessageBox.Show(
                 $"确定要彻底删除设备【{swNo}】吗？\n此操作不可恢复，将同时清除该设备的历史日志！",

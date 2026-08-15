@@ -40,8 +40,8 @@ namespace ITAssetManager
 
                 if (dgvKnowledge.Columns.Count > 0)
                 {
-                    if (dgvKnowledge.Columns.Contains("故障现象")) dgvKnowledge.Columns["故障现象"].Width = 200;
-                    if (dgvKnowledge.Columns.Contains("解决方案")) dgvKnowledge.Columns["解决方案"].Width = 250;
+                    if (dgvKnowledge.Columns.Contains("故障现象")) dgvKnowledge.Columns["故障现象"]!.Width = 200;
+                    if (dgvKnowledge.Columns.Contains("解决方案")) dgvKnowledge.Columns["解决方案"]!.Width = 250;
                 }
             }
             catch (Exception ex)
@@ -96,8 +96,8 @@ namespace ITAssetManager
         {
             if (dgvKnowledge.CurrentRow == null) return;
 
-            string ticketId = dgvKnowledge.CurrentRow.Cells["工单号"].Value.ToString();
-            string symptom = dgvKnowledge.CurrentRow.Cells["故障现象"].Value.ToString();
+            string ticketId = dgvKnowledge.CurrentRow.Cells["工单号"].Value?.ToString() ?? "";
+            string symptom = dgvKnowledge.CurrentRow.Cells["故障现象"].Value?.ToString() ?? "";
 
             DialogResult result = MessageBox.Show($"确定要删除工单号【{ticketId}】的维修记录吗？\n现象：{symptom}",
                                                   "删除确认",

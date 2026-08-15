@@ -10,7 +10,7 @@ namespace ITAssetManager
 {
     public partial class FormImport : UIForm
     {
-        private DataTable importTable;
+        private DataTable? importTable;
         private readonly AssetRepository _assetRepository = new AssetRepository();
 
         public FormImport()
@@ -118,26 +118,26 @@ namespace ITAssetManager
             List<Asset> assets = new List<Asset>();
             foreach (DataRow row in importTable.Rows)
             {
-                string swNo = row["资产编号"]?.ToString().Trim() ?? "";
+                string swNo = row["资产编号"]?.ToString()?.Trim() ?? "";
                 if (string.IsNullOrEmpty(swNo)) continue;
 
                 assets.Add(new Asset
                 {
                     SwNo = swNo,
-                    Site = row["厂区"]?.ToString().Trim() ?? "",
-                    Department = row["使用部门"]?.ToString().Trim() ?? "",
-                    DeviceType = row["设备类型"]?.ToString().Trim() ?? "",
-                    Brand = row["品牌"]?.ToString().Trim() ?? "",
-                    Model = row["型号"]?.ToString().Trim() ?? "",
-                    HostSN = row["序列号"]?.ToString().Trim() ?? "",
-                    HostName = row["主机名"]?.ToString().Trim() ?? "",
-                    Processor = row["处理器"]?.ToString().Trim() ?? "",
-                    RAM = row["内存"]?.ToString().Trim() ?? "",
-                    HardDisk = row["硬盘"]?.ToString().Trim() ?? "",
-                    OS = row["操作系统"]?.ToString().Trim() ?? "",
-                    Antivirus = row["防毒软件"]?.ToString().Trim() ?? "",
-                    OwnerName = row["姓名"]?.ToString().Trim() ?? "",
-                    Status = row["状态"]?.ToString().Trim() ?? ""
+                    Site = row["厂区"]?.ToString()?.Trim() ?? "",
+                    Department = row["使用部门"]?.ToString()?.Trim() ?? "",
+                    DeviceType = row["设备类型"]?.ToString()?.Trim() ?? "",
+                    Brand = row["品牌"]?.ToString()?.Trim() ?? "",
+                    Model = row["型号"]?.ToString()?.Trim() ?? "",
+                    HostSN = row["序列号"]?.ToString()?.Trim() ?? "",
+                    HostName = row["主机名"]?.ToString()?.Trim() ?? "",
+                    Processor = row["处理器"]?.ToString()?.Trim() ?? "",
+                    RAM = row["内存"]?.ToString()?.Trim() ?? "",
+                    HardDisk = row["硬盘"]?.ToString()?.Trim() ?? "",
+                    OS = row["操作系统"]?.ToString()?.Trim() ?? "",
+                    Antivirus = row["防毒软件"]?.ToString()?.Trim() ?? "",
+                    OwnerName = row["姓名"]?.ToString()?.Trim() ?? "",
+                    Status = row["状态"]?.ToString()?.Trim() ?? ""
                 });
             }
 
