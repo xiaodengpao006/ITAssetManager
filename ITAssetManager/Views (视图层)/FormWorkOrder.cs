@@ -14,6 +14,7 @@ namespace ITAssetManager
         {
             InitializeComponent();
             UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 11]
+            UITheme.StyleCard(pnlCard); // 白色圆角卡片
 
             this.defaultSwNo = swNo;
             this.Text = "IT 维修工单登记";

@@ -1,7 +1,5 @@
-﻿using Microsoft.Data.SqlClient;
-using Sunny.UI;
+﻿using Sunny.UI;
 using System;
-using System.Data;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -15,6 +13,7 @@ namespace ITAssetManager
         {
             InitializeComponent();
             UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 16]
+            UITheme.StyleCard(pnlCard); // 白色圆角卡片
 
             this.swNo = targetSwNo;
             this.Text = $"设备转移办理 - [{swNo}]";
@@ -25,16 +24,13 @@ namespace ITAssetManager
         {
             try
             {
-                string sql = "SELECT SW_No, Host_Name, Owner_Chinese_Name, Department FROM Assets_Master WHERE SW_No = @swNo";
-                DataTable dt = await Task.Run(() => SqlHelper.ExecuteTable(sql, new SqlParameter("@swNo", swNo)));
-
-                if (dt != null && dt.Rows.Count > 0)
+                Asset? asset = await _assetRepository.GetAssetBySwNoAsync(swNo);
+                if (asset != null)
                 {
-                    DataRow row = dt.Rows[0];
-                    txtSWNo.Text = row["SW_No"]?.ToString();
-                    txtHostName.Text = row["Host_Name"]?.ToString();
-                    txtFromOwner.Text = row["Owner_Chinese_Name"]?.ToString();
-                    txtFromDept.Text = row["Department"]?.ToString();
+                    txtSWNo.Text = asset.SwNo;
+                    txtHostName.Text = asset.HostName;
+                    txtFromOwner.Text = asset.OwnerName;
+                    txtFromDept.Text = asset.Department;
                 }
             }
             catch (Exception ex)

@@ -32,24 +32,48 @@
             btnSaveImage = new Button();
             btnPrint = new Button();
             btnCopy = new Button();
+            lblPageTitle = new Label();
+            pnlCard = new Panel();
             ((System.ComponentModel.ISupportInitialize)picLabelPreview).BeginInit();
+            pnlCard.SuspendLayout();
             SuspendLayout();
+            // 
+            // lblPageTitle
+            // 
+            lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Name = "lblPageTitle";
+            lblPageTitle.Size = new Size(300, 32);
+            lblPageTitle.TabIndex = 4;
+            lblPageTitle.Text = "资产标签预览";
+            lblPageTitle.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // pnlCard
+            // 
+            pnlCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            pnlCard.BackColor = Color.White;
+            pnlCard.Controls.Add(picLabelPreview);
+            pnlCard.Location = new Point(16, 52);
+            pnlCard.Name = "pnlCard";
+            pnlCard.Size = new Size(648, 376);
+            pnlCard.TabIndex = 5;
             // 
             // picLabelPreview
             // 
-            picLabelPreview.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            picLabelPreview.Location = new Point(150, 77);
+            picLabelPreview.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            picLabelPreview.Location = new Point(24, 24);
             picLabelPreview.Name = "picLabelPreview";
-            picLabelPreview.Size = new Size(510, 261);
+            picLabelPreview.Size = new Size(600, 328);
             picLabelPreview.TabIndex = 0;
             picLabelPreview.TabStop = false;
             // 
             // btnSaveImage
             // 
-            btnSaveImage.Anchor = AnchorStyles.Bottom;
-            btnSaveImage.Location = new Point(150, 369);
+            btnSaveImage.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnSaveImage.Location = new Point(24, 440);
             btnSaveImage.Name = "btnSaveImage";
-            btnSaveImage.Size = new Size(172, 31);
+            btnSaveImage.Size = new Size(160, 40);
             btnSaveImage.TabIndex = 1;
             btnSaveImage.Text = "保存为图片 (PNG)";
             btnSaveImage.UseVisualStyleBackColor = true;
@@ -57,10 +81,10 @@
             // 
             // btnPrint
             // 
-            btnPrint.Anchor = AnchorStyles.Bottom;
-            btnPrint.Location = new Point(540, 369);
+            btnPrint.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnPrint.Location = new Point(534, 440);
             btnPrint.Name = "btnPrint";
-            btnPrint.Size = new Size(120, 31);
+            btnPrint.Size = new Size(130, 40);
             btnPrint.TabIndex = 2;
             btnPrint.Text = "打印标签";
             btnPrint.UseVisualStyleBackColor = true;
@@ -68,9 +92,10 @@
             // 
             // btnCopy
             // 
-            btnCopy.Location = new Point(382, 369);
+            btnCopy.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnCopy.Location = new Point(196, 440);
             btnCopy.Name = "btnCopy";
-            btnCopy.Size = new Size(100, 31);
+            btnCopy.Size = new Size(110, 40);
             btnCopy.TabIndex = 3;
             btnCopy.Text = "复制图片";
             btnCopy.UseVisualStyleBackColor = true;
@@ -79,16 +104,19 @@
             // FormQrCode
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(680, 500);
             Controls.Add(btnCopy);
             Controls.Add(btnPrint);
             Controls.Add(btnSaveImage);
-            Controls.Add(picLabelPreview);
+            Controls.Add(pnlCard);
+            Controls.Add(lblPageTitle);
             Name = "FormQrCode";
-            Text = "FormQrCode";
+            Text = "资产标签预览";
             Load += FormQrCode_Load;
             ((System.ComponentModel.ISupportInitialize)picLabelPreview).EndInit();
+            pnlCard.ResumeLayout(false);
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
@@ -97,5 +125,7 @@
         private Button btnSaveImage;
         private Button btnPrint;
         private Button btnCopy;
+        private Label lblPageTitle;
+        private Panel pnlCard;
     }
 }

@@ -13,11 +13,10 @@ namespace ITAssetManager
         {
             InitializeComponent();
             UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 15]
+            UITheme.StyleCard(pnlCard); // 白色圆角卡片
 
             this.Text = "系统用户与权限管理中心 (Admin 专属)";
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Width = 850;
-            this.Height = 500;
         }
 
         private readonly UserRepository _userRepository = new UserRepository();

@@ -19,8 +19,6 @@ namespace ITAssetManager
             InitializeComponent();
             this.Text = "IT 资产盘点管理中心";
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Width = 1100;
-            this.Height = 700;
         }
 
         private async void FormInventory_Load(object sender, EventArgs e)
@@ -134,9 +132,9 @@ namespace ITAssetManager
                 int inventoried = dt.Select("盘点状态 = '已盘点'").Length;
                 int pending = total - inventoried;
 
-                lblTaskTotal.Text = $"💻 应盘总量：{total}";
-                lblInventoried.Text = $"✅ 已盘点：{inventoried}";
-                lblPending.Text = $"⏳ 待盘点：{pending}";
+                lblTaskTotal.Text = $"应盘总量：{total}";
+                lblInventoried.Text = $"已盘点：{inventoried}";
+                lblPending.Text = $"待盘点：{pending}";
             }
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Data;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -41,17 +41,17 @@ namespace ITAssetManager
             try
             {
                 btnRefresh.Enabled = false;
-                lblCardTotal.Text = "💻 总资产：加载中...";
+                lblCardTotal.Text = "总资产：加载中...";
 
                 DataTable kpi = await Task.Run(() => _assetRepository.GetKpiStatistics());
 
                 if (kpi.Rows.Count > 0)
                 {
                     DataRow row = kpi.Rows[0];
-                    lblCardTotal.Text = $"💻 总资产：{row["Total"]} 台";
-                    lblCardInUse.Text = $"✅ 在用：{row["InUseCount"]} 台";
-                    lblCardInStock.Text = $"📦 闲置：{row["InStockCount"]} 台";
-                    lblCardRetired.Text = $"❌ 报废：{row["RetiredCount"]} 台";
+                    lblCardTotal.Text = $"总资产：{row["Total"]} 台";
+                    lblCardInUse.Text = $"在用：{row["InUseCount"]} 台";
+                    lblCardInStock.Text = $"闲置：{row["InStockCount"]} 台";
+                    lblCardRetired.Text = $"报废：{row["RetiredCount"]} 台";
                 }
 
                 RenderChart();
@@ -107,14 +107,14 @@ namespace ITAssetManager
                 {
                     chartStatus.Legends.Add(new Legend("legend") { Docking = Docking.Bottom });
                     series.Legend = "legend";
-                    series.Font = new System.Drawing.Font("微软雅黑", 9F);
+                    series.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
                     series.LabelForeColor = System.Drawing.Color.FromArgb(51, 51, 51);
                 }
                 else
                 {
-                    chartStatus.ChartAreas["main"].AxisX.LabelStyle.Font = new System.Drawing.Font("微软雅黑", 9F);
+                    chartStatus.ChartAreas["main"].AxisX.LabelStyle.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
                     chartStatus.ChartAreas["main"].AxisX.IsLabelAutoFit = true;
-                    series.Font = new System.Drawing.Font("微软雅黑", 9F);
+                    series.Font = new System.Drawing.Font("Microsoft YaHei UI", 9F);
                     series.LabelForeColor = System.Drawing.Color.FromArgb(67, 56, 202);
                 }
 

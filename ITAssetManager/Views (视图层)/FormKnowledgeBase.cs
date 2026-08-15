@@ -14,8 +14,6 @@ namespace ITAssetManager
             InitializeComponent();
             this.Text = "IT 运维故障与解决方案知识库";
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Width = 1000;
-            this.Height = 650;
         }
 
         private readonly KnowledgeBaseRepository _kbRepository = new KnowledgeBaseRepository();

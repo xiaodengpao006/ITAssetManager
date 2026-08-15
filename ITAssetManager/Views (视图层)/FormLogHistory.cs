@@ -1,5 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
-using Sunny.UI;
+﻿using Sunny.UI;
 using System;
 using System.Data;
 using System.Windows.Forms;
@@ -9,6 +8,7 @@ namespace ITAssetManager
     public partial class FormLogHistory : UIForm
     {
         private string currentSwNo = "";
+        private readonly AssetRepository _assetRepository = new AssetRepository();
 
         // 构造函数：接收 Form1 传过来的资产编号
         public FormLogHistory(string swNo)
@@ -19,8 +19,6 @@ namespace ITAssetManager
             this.currentSwNo = swNo;
             this.Text = $"资产 [{swNo}] 的历史变更履历";
             this.StartPosition = FormStartPosition.CenterParent; // 居中弹出
-            this.Width = 800; // 窗口宽一点，方便看清变动文字
-            this.Height = 400;
         }
 
         private void FormLogHistory_Load(object sender, EventArgs e)
@@ -30,18 +28,8 @@ namespace ITAssetManager
 
         private void LoadLogs()
         {
-            // 🌟 使用 SqlHelper 按时间倒序查出这台设备的所有日志
-            string sql = @"
-                SELECT 
-                    Log_Time AS '操作时间', 
-                    Action_Type AS '操作类型', 
-                    Operator AS '操作人', 
-                    Change_Details AS '详细变更内容'
-                FROM Asset_Logs 
-                WHERE SW_No = @swNo 
-                ORDER BY Log_Time DESC";
-
-            DataTable dt = SqlHelper.ExecuteTable(sql, new SqlParameter("@swNo", currentSwNo));
+            // 🌟 使用仓储层按时间倒序查出这台设备的所有日志
+            DataTable dt = _assetRepository.GetAssetLogs(currentSwNo);
 
             dgvLogs.DataSource = dt;
 

@@ -1,6 +1,6 @@
-﻿using Microsoft.Data.SqlClient;
-using Sunny.UI;
+﻿using Sunny.UI;
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using System.Text;
@@ -11,6 +11,7 @@ namespace ITAssetManager
     public partial class FormImport : UIForm
     {
         private DataTable importTable;
+        private readonly AssetRepository _assetRepository = new AssetRepository();
 
         public FormImport()
         {
@@ -19,8 +20,6 @@ namespace ITAssetManager
 
             this.Text = "批量资产数据导入";
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Width = 900;
-            this.Height = 500;
         }
 
         // 🌟 1. 下载标准的导入 CSV 模板
@@ -78,7 +77,7 @@ namespace ITAssetManager
                 }
 
                 // 创建表头
-                string[] headers = lines[0].Split(',');
+                string[] headers = ParseCsvLine(lines[0]);
                 foreach (string header in headers)
                 {
                     importTable.Columns.Add(header.Trim());
@@ -88,7 +87,7 @@ namespace ITAssetManager
                 for (int i = 1; i < lines.Length; i++)
                 {
                     if (string.IsNullOrWhiteSpace(lines[i])) continue;
-                    string[] fields = lines[i].Split(',');
+                    string[] fields = ParseCsvLine(lines[i]);
 
                     // 补齐或截断，确保数组长度与列数一致，防止溢出崩溃
                     string[] rowData = new string[importTable.Columns.Count];
@@ -101,6 +100,7 @@ namespace ITAssetManager
 
                 dgvPreview.DataSource = importTable;
                 btnImport.Enabled = importTable.Rows.Count > 0;
+                lblResult.Text = $"成功读取 {importTable.Rows.Count} 条记录，请核对预览无误后点击【确认批量导入】";
                 MessageBox.Show($"成功读取 {importTable.Rows.Count} 条记录，请核对预览无误后点击【确认批量导入】！", "读取成功");
             }
             catch (Exception ex)
@@ -110,69 +110,38 @@ namespace ITAssetManager
         }
 
         // 🌟 4. 确认批量导入数据库
-        private void btnImport_Click(object sender, EventArgs e)
+        private async void btnImport_Click(object sender, EventArgs e)
         {
             if (importTable == null || importTable.Rows.Count == 0) return;
 
-            int successCount = 0;
-            int skipCount = 0;
-
+            // 把预览表格的行转换为强类型 Asset 集合
+            List<Asset> assets = new List<Asset>();
             foreach (DataRow row in importTable.Rows)
             {
-                string swNo = row["资产编号"]?.ToString().Trim();
+                string swNo = row["资产编号"]?.ToString().Trim() ?? "";
                 if (string.IsNullOrEmpty(swNo)) continue;
 
-                // 检查资产编号是否在数据库中已存在（重复校验）
-                string checkSql = "SELECT COUNT(*) FROM Assets_Master WHERE SW_No = @swNo";
-                DataTable dtCheck = SqlHelper.ExecuteTable(checkSql, new SqlParameter("@swNo", swNo));
-
-                if (Convert.ToInt32(dtCheck.Rows[0][0]) > 0)
+                assets.Add(new Asset
                 {
-                    skipCount++; // 已存在则跳过，防止主键冲突
-                    continue;
-                }
-
-                // 插入新记录
-                string insertSql = @"
-                    INSERT INTO Assets_Master 
-                    (SW_No, Site, Department, Device_Type, Brand, Model, [Host_SN], Host_Name, Processor, RAM, Hard_disk, OS, Antivirus, Owner_Chinese_Name, STATUS, UpdatedAt)
-                    VALUES 
-                    (@swNo, @site, @dept, @deviceType, @brand, @model, @hostSN, @hostName, @cpu, @ram, @disk, @os, @antivirus, @owner, @status, GETDATE())";
-
-                SqlParameter[] parameters = new SqlParameter[]
-                {
-                    new SqlParameter("@swNo", swNo),
-                    new SqlParameter("@site", row["厂区"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@dept", row["使用部门"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@deviceType", row["设备类型"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@brand", row["品牌"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@model", row["型号"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@hostSN", row["序列号"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@hostName", row["主机名"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@cpu", row["处理器"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@ram", row["内存"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@disk", row["硬盘"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@os", row["操作系统"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@antivirus", row["防毒软件"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@owner", row["姓名"]?.ToString().Trim() ?? ""),
-                    new SqlParameter("@status", string.IsNullOrEmpty(row["状态"]?.ToString()) ? "In Stock" : row["状态"].ToString().Trim())
-                };
-
-                try
-                {
-                    int rows = SqlHelper.ExecuteNonQuery(insertSql, parameters);
-                    if (rows > 0)
-                    {
-                        successCount++;
-                        // 写入审计日志
-                        SqlHelper.WriteLog(swNo, "批量导入", $"Excel 批量入库新资产，姓名:[{row["姓名"]}]", CurrentUser.RealName ?? "Admin");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"资产 {swNo} 导入失败：" + ex.Message);
-                }
+                    SwNo = swNo,
+                    Site = row["厂区"]?.ToString().Trim() ?? "",
+                    Department = row["使用部门"]?.ToString().Trim() ?? "",
+                    DeviceType = row["设备类型"]?.ToString().Trim() ?? "",
+                    Brand = row["品牌"]?.ToString().Trim() ?? "",
+                    Model = row["型号"]?.ToString().Trim() ?? "",
+                    HostSN = row["序列号"]?.ToString().Trim() ?? "",
+                    HostName = row["主机名"]?.ToString().Trim() ?? "",
+                    Processor = row["处理器"]?.ToString().Trim() ?? "",
+                    RAM = row["内存"]?.ToString().Trim() ?? "",
+                    HardDisk = row["硬盘"]?.ToString().Trim() ?? "",
+                    OS = row["操作系统"]?.ToString().Trim() ?? "",
+                    Antivirus = row["防毒软件"]?.ToString().Trim() ?? "",
+                    OwnerName = row["姓名"]?.ToString().Trim() ?? "",
+                    Status = row["状态"]?.ToString().Trim() ?? ""
+                });
             }
+
+            var (successCount, skipCount) = await _assetRepository.BatchImportAssetsAsync(assets, CurrentUser.RealName ?? "Admin");
 
             MessageBox.Show($"批量导入完成！\n成功导入：{successCount} 条\n重复跳过：{skipCount} 条", "导入结果");
             this.DialogResult = DialogResult.OK;
@@ -182,6 +151,64 @@ namespace ITAssetManager
         private void dgvPreview_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
 
+        }
+
+        /// <summary>
+        /// RFC4180 兼容的 CSV 单行解析：正确处理引号包裹、引号转义（""）以及字段内逗号。
+        /// 与导出时的 CsvEscape 转义逻辑对称。
+        /// </summary>
+        private static string[] ParseCsvLine(string line)
+        {
+            List<string> fields = new List<string>();
+            if (string.IsNullOrEmpty(line)) return fields.ToArray();
+
+            StringBuilder field = new StringBuilder();
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+
+                if (inQuotes)
+                {
+                    if (c == '"')
+                    {
+                        // 连续两个引号表示转义的引号
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            field.Append('"');
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        field.Append(c);
+                    }
+                }
+                else
+                {
+                    if (c == '"' && field.Length == 0)
+                    {
+                        inQuotes = true; // 字段以引号开始
+                    }
+                    else if (c == ',')
+                    {
+                        fields.Add(field.ToString());
+                        field.Clear();
+                    }
+                    else
+                    {
+                        field.Append(c);
+                    }
+                }
+            }
+
+            fields.Add(field.ToString()); // 最后一个字段
+            return fields.ToArray();
         }
     }
 }

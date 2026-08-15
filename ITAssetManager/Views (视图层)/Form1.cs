@@ -55,7 +55,7 @@ namespace ITAssetManager
                 {
                     if (!ApplySavedGridSettings())
                     {
-                        dataGridView1.AutoResizeColumns(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+                        ConfigureGridColumns();
                     }
                     _gridSettingsApplied = true;
                 }
@@ -270,13 +270,9 @@ namespace ITAssetManager
             {
                 try
                 {
-                    string sql = "UPDATE Assets_Master SET STATUS = 'Retired' WHERE SW_No = @swNo";
-                    SqlParameter param = new SqlParameter("@swNo", swNo);
-
-                    int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, param));
-                    if (rows > 0)
+                    bool success = await _assetRepository.RetireAssetAsync(swNo, CurrentUser.RealName ?? "IT管理员");
+                    if (success)
                     {
-                        await Task.Run(() => SqlHelper.WriteLog(swNo, "设备报废", "管理员办理设备报废操作", CurrentUser.RealName ?? "IT管理员"));
                         MessageBox.Show("操作成功！该设备已标记为报废。", "成功");
                         await LoadDataAsync();
                     }
@@ -459,21 +455,21 @@ namespace ITAssetManager
                     DataRow row = dt.Rows[0];
 
                     // 强化关键数据数字，提升一眼可读性
-                    lblTotal.Text = $"💻 总资产：{row["Total"]} 台";
+                    lblTotal.Text = $"总资产：{row["Total"]} 台";
                     lblInUse.ForeColor = Color.FromArgb(0, 150, 136); // 深翡翠绿
-                    lblInUse.Text = $"✅ 在用：{row["InUseCount"]} 台";
+                    lblInUse.Text = $"在用：{row["InUseCount"]} 台";
 
                     lblInStock.ForeColor = Color.FromArgb(230, 140, 0); // 深暖黄
-                    lblInStock.Text = $"📦 闲置：{row["InStockCount"]} 台";
+                    lblInStock.Text = $"闲置：{row["InStockCount"]} 台";
 
                     if (lblSpare != null)
                     {
                         lblSpare.ForeColor = Color.FromArgb(0, 120, 215); // 主科技蓝
-                        lblSpare.Text = $"🛠️ 备用：{row["SpareCount"]} 台";
+                        lblSpare.Text = $"备用：{row["SpareCount"]} 台";
                     }
 
                     lblRetired.ForeColor = Color.FromArgb(180, 50, 50); // 警示红
-                    lblRetired.Text = $"❌ 报废：{row["RetiredCount"]} 台";
+                    lblRetired.Text = $"报废：{row["RetiredCount"]} 台";
                 }
             }
             catch (Exception ex)
@@ -667,42 +663,62 @@ namespace ITAssetManager
 
         private async void lblInUse_Click(object? sender, EventArgs e)
         {
-            if (cmbStatusFilter.SelectedItem as string == "In Use")
-            {
-                await LoadDataAsync();
-                return;
-            }
-            cmbStatusFilter.SelectedItem = "In Use";
+            if (IsStatusSelected("In Use")) { await LoadDataAsync(); return; }
+            SetStatusFilter("In Use", "在使用");
         }
 
         private async void lblInStock_Click(object? sender, EventArgs e)
         {
-            if (cmbStatusFilter.SelectedItem as string == "In Stock")
-            {
-                await LoadDataAsync();
-                return;
-            }
-            cmbStatusFilter.SelectedItem = "In Stock";
+            if (IsStatusSelected("In Stock")) { await LoadDataAsync(); return; }
+            SetStatusFilter("In Stock", "库存", "闲置");
         }
 
         private async void lblSpare_Click(object? sender, EventArgs e)
         {
-            if (cmbStatusFilter.SelectedItem as string == "Spare")
-            {
-                await LoadDataAsync();
-                return;
-            }
-            cmbStatusFilter.SelectedItem = "Spare";
+            if (IsStatusSelected("Spare")) { await LoadDataAsync(); return; }
+            SetStatusFilter("Spare", "备用");
         }
 
         private async void lblRetired_Click(object? sender, EventArgs e)
         {
-            if (cmbStatusFilter.SelectedItem as string == "Retired")
+            if (IsStatusSelected("Retired")) { await LoadDataAsync(); return; }
+            SetStatusFilter("Retired", "报废");
+        }
+
+        /// <summary>
+        /// 判断当前状态下拉框是否已选中给定的状态值（英文或中文别名均算命中）
+        /// </summary>
+        private bool IsStatusSelected(params string[] aliases)
+        {
+            string current = cmbStatusFilter.SelectedItem as string ?? "";
+            foreach (string alias in aliases)
             {
-                await LoadDataAsync();
-                return;
+                if (string.Equals(current.Trim(), alias.Trim(), StringComparison.OrdinalIgnoreCase)) return true;
             }
-            cmbStatusFilter.SelectedItem = "Retired";
+            return false;
+        }
+
+        /// <summary>
+        /// 按下拉框中实际存在的项设置状态筛选；找不到匹配项则回退到"全部状态"，
+        /// 避免 SelectedItem 赋一个不在 Items 列表中的值而抛出 ArgumentException。
+        /// </summary>
+        private void SetStatusFilter(params string[] aliases)
+        {
+            foreach (object item in cmbStatusFilter.Items)
+            {
+                string text = item.ToString()?.Trim() ?? "";
+                foreach (string alias in aliases)
+                {
+                    if (string.Equals(text, alias.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        cmbStatusFilter.SelectedItem = item; // 赋值会触发下拉框事件自动加载
+                        return;
+                    }
+                }
+            }
+
+            // 未找到匹配项：回退到全部状态
+            cmbStatusFilter.SelectedIndex = 0;
         }
 
         // 🌟 右键菜单：复制选中设备信息到剪贴板
@@ -845,6 +861,69 @@ namespace ITAssetManager
             {
                 // 还原失败不阻断
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// 首次加载（无已保存的列设置）时的默认列布局：
+        /// 给核心列分配合适宽度并自动铺满剩余空间，次要技术列默认隐藏，让界面更清爽。
+        /// </summary>
+        private void ConfigureGridColumns()
+        {
+            if (dataGridView1.Columns.Count == 0) return;
+
+            // 核心常驻列的默认宽度
+            var widths = new Dictionary<string, int>
+            {
+                { "资产编号", 120 },
+                { "姓名", 80 },
+                { "使用部门", 100 },
+                { "主机名", 110 },
+                { "状态", 90 },
+                { "设备类型", 90 },
+                { "厂区", 70 },
+                { "品牌", 90 },
+                { "型号", 120 },
+                { "购买日期", 95 }
+            };
+
+            // 次要技术细节列默认隐藏，需要时可在表头右键（AutoResize）或编辑界面查看
+            var hiddenByDefault = new HashSet<string>
+            {
+                "序列号", "处理器", "内存", "硬盘", "操作系统", "防毒软件", "最后修改时间"
+            };
+
+            foreach (DataGridViewColumn col in dataGridView1.Columns)
+            {
+                if (hiddenByDefault.Contains(col.Name))
+                {
+                    col.Visible = false;
+                    continue;
+                }
+
+                if (widths.TryGetValue(col.Name, out int w))
+                {
+                    col.Width = w;
+                }
+                else
+                {
+                    col.MinimumWidth = 40;
+                }
+            }
+
+            // 让最后一列铺满剩余宽度，避免右侧留大片空白
+            foreach (DataGridViewColumn col in dataGridView1.Columns)
+            {
+                if (col.Visible)
+                {
+                    col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                }
+            }
+
+            if (dataGridView1.Columns.Count > 0)
+            {
+                dataGridView1.Columns[dataGridView1.Columns.Count - 1].AutoSizeMode =
+                    DataGridViewAutoSizeColumnMode.Fill;
             }
         }
 

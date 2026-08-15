@@ -1,5 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
-using Sunny.UI;
+﻿using Sunny.UI;
 using System;
 using System.Data;
 using System.Threading.Tasks;
@@ -9,6 +8,8 @@ namespace ITAssetManager
 {
     public partial class FormLogin : UIForm
     {
+        private readonly UserRepository _userRepository = new UserRepository();
+
         public FormLogin()
         {
             InitializeComponent();
@@ -41,22 +42,10 @@ namespace ITAssetManager
 
             try
             {
-                DataTable dt = await Task.Run(() =>
+                DataRow? row = await _userRepository.GetUserByCredentialsAsync(username, password);
+
+                if (row != null)
                 {
-                    string sql = "SELECT * FROM Users WHERE Username = @user AND Password = @pwd";
-                    SqlParameter[] parameters = new SqlParameter[]
-                    {
-                        new SqlParameter("@user", username),
-                        new SqlParameter("@pwd", password)
-                    };
-
-                    return SqlHelper.ExecuteTable(sql, parameters);
-                });
-
-                if (dt != null && dt.Rows.Count > 0)
-                {
-                    DataRow row = dt.Rows[0];
-
                     CurrentUser.Username = row["Username"].ToString()!;
                     CurrentUser.RealName = row["Real_Name"]?.ToString() ?? username;
                     CurrentUser.Role = row["Role"]?.ToString() ?? "User";
@@ -76,7 +65,7 @@ namespace ITAssetManager
             finally
             {
                 btnLogin.Enabled = true;
-                btnLogin.Text = "🔐 登录";
+                btnLogin.Text = "登录";
             }
         }
 

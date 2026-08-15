@@ -23,6 +23,12 @@ namespace ITAssetManager
         public static readonly Color TextMuted = Color.FromArgb(100, 116, 139);          // Slate-500 次要灰字
         public static readonly Color BorderLight = Color.FromArgb(226, 232, 240);       // Slate-200 柔和微边框
 
+        // 状态语义色
+        public static readonly Color Success = Color.FromArgb(22, 163, 74);              // Green-600 成功绿
+        public static readonly Color Warning = Color.FromArgb(245, 158, 11);             // Amber-500 警告黄
+        public static readonly Color Danger = Color.FromArgb(220, 38, 38);               // Red-600 危险红
+        public static readonly Color Info = Color.FromArgb(37, 99, 235);                 // Blue-600 信息蓝
+
         // 表格配色
         public static readonly Color TableHeaderBg = Color.FromArgb(241, 245, 249);     // Slate-100 表头背景
         public static readonly Color TableRowAlt = Color.FromArgb(250, 250, 250);       // 隔行浅灰
@@ -72,8 +78,7 @@ namespace ITAssetManager
                 }
                 else if (ctrl is TextBox || ctrl is ComboBox || ctrl is DateTimePicker)
                 {
-                    ctrl.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular);
-                    ctrl.BackColor = CardBackground;
+                    StyleInput(ctrl);
                 }
                 else if (ctrl is Label lbl)
                 {
@@ -98,6 +103,10 @@ namespace ITAssetManager
                 {
                     StyleStatusStrip(status);
                 }
+                else if (ctrl is MenuStrip menuStrip)
+                {
+                    StyleToolStrip(menuStrip); // 菜单栏与工具栏同风格
+                }
                 else if (ctrl is ContextMenuStrip menu)
                 {
                     StyleContextMenu(menu);
@@ -105,6 +114,47 @@ namespace ITAssetManager
                 else if (ctrl is ToolStrip strip)
                 {
                     StyleToolStrip(strip);
+                }
+                else if (ctrl is GroupBox group)
+                {
+                    // 分组框：标题字统一，正文底色统一
+                    NormalizeFont(group);
+                    group.ForeColor = TextMain;
+                    group.BackColor = CardBackground;
+                }
+                else if (ctrl is TabControl tab)
+                {
+                    tab.BackColor = CardBackground;
+                    tab.ForeColor = TextMain;
+                }
+                else if (ctrl is TabPage tabPage)
+                {
+                    tabPage.BackColor = CardBackground;
+                    tabPage.ForeColor = TextMain;
+                    tabPage.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
+                }
+                else if (ctrl is NumericUpDown numeric)
+                {
+                    numeric.BackColor = CardBackground;
+                    numeric.ForeColor = TextMain;
+                    numeric.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular);
+                }
+                else if (ctrl is ListView listView)
+                {
+                    StyleListView(listView);
+                }
+                else if (ctrl is ListBox listBox)
+                {
+                    listBox.BackColor = CardBackground;
+                    listBox.ForeColor = TextMain;
+                    listBox.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular);
+                }
+                else if (ctrl is TreeView tree)
+                {
+                    tree.BackColor = CardBackground;
+                    tree.ForeColor = TextMain;
+                    tree.LineColor = BorderLight;
+                    tree.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
                 }
 
                 if (ctrl.HasChildren)
@@ -217,7 +267,106 @@ namespace ITAssetManager
             };
         }
 
+/// <summary>
+        /// 打造白色圆角卡片（用于表单卡片、详情卡片等），带 1px 细边框
+        /// </summary>
+        public static void StyleCard(Panel card, int radius = 10)
+        {
+            if (card == null) return;
+
+            card.BackColor = CardBackground;
+            card.Padding = new Padding(0);
+
+            RoundedCorners(card, radius);
+
+            // 细边框（Region 圆角会被 Paint 覆盖，边框用画线实现）
+            card.Paint += (s, e) =>
+            {
+                using (Pen pen = new Pen(BorderLight))
+                {
+                    Rectangle rect = new Rectangle(0, 0, card.Width - 1, card.Height - 1);
+                    using (GraphicsPath path = RoundedPath(rect, radius))
+                    {
+                        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                        e.Graphics.DrawPath(pen, path);
+                    }
+                }
+            };
+        }
+
         /// <summary>
+        /// 统一页面标题（Level 1）：16~20px Bold 深色
+        /// </summary>
+        public static void StylePageTitle(Label lbl)
+        {
+            if (lbl == null) return;
+            lbl.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold);
+            lbl.ForeColor = TextMain;
+            lbl.TextAlign = ContentAlignment.MiddleLeft;
+        }
+
+        /// <summary>
+        /// 统一功能区标题（Level 2）：12~13px Bold 深色
+        /// </summary>
+        public static void StyleSectionLabel(Label lbl)
+        {
+            if (lbl == null) return;
+            lbl.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
+            lbl.ForeColor = TextMain;
+            lbl.TextAlign = ContentAlignment.MiddleLeft;
+        }
+
+        /// <summary>
+        /// 统一字段标签（Level 3）：9.5px 次要文字
+        /// </summary>
+        public static void StyleFieldLabel(Label lbl)
+        {
+            if (lbl == null) return;
+            lbl.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular);
+            lbl.ForeColor = TextMain;
+            lbl.AutoSize = true;
+        }
+
+        /// <summary>
+        /// 统一输入控件（TextBox/ComboBox/DateTimePicker）高度与字体
+        /// </summary>
+        public static void StyleInput(Control ctrl)
+        {
+            if (ctrl == null) return;
+
+            ctrl.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Regular);
+            ctrl.BackColor = CardBackground;
+            ctrl.ForeColor = TextMain;
+
+            // ComboBox / DateTimePicker 可显式指定高度；单行 TextBox 高度由字体决定（统一字号后自然一致）
+            if (ctrl is ComboBox combo)
+            {
+                combo.FlatStyle = FlatStyle.Flat;
+                combo.Height = 32;
+            }
+            else if (ctrl is DateTimePicker dtp)
+            {
+                dtp.CalendarMonthBackground = CardBackground;
+                dtp.Height = 32;
+            }
+        }
+
+        /// <summary>
+        /// 生成圆角矩形路径（供画边框复用）
+        /// </summary>
+        private static GraphicsPath RoundedPath(Rectangle rect, int radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            int d = radius * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+/// <summary>
         /// 打造现代 Web 级 DataGridView（轻阴影、高间距、柔和选中）
         /// </summary>
         public static void StyleDataGridView(DataGridView dgv)
@@ -273,6 +422,22 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 打造与 DataGridView 一致观感的 ListView（用于知识库等明细列表）
+        /// </summary>
+        public static void StyleListView(ListView listView)
+        {
+            if (listView == null) return;
+
+            listView.BackColor = CardBackground;
+            listView.ForeColor = TextMain;
+            listView.BorderStyle = BorderStyle.None;
+            listView.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
+            listView.FullRowSelect = true;
+            listView.GridLines = true;
+            listView.HeaderStyle = ColumnHeaderStyle.Nonclickable;
+        }
+
+        /// <summary>
         /// 动态交互按钮美化（包含 Hover 悬停微渐变动画效果）
         /// </summary>
         public static void StyleButton(Button btn)
@@ -282,6 +447,9 @@ namespace ITAssetManager
             btn.FlatStyle = FlatStyle.Flat;
             btn.Cursor = Cursors.Hand;
             string text = btn.Text.Trim();
+
+            // 圆角：半径随按钮高度自适应，避免小按钮文字被裁切
+            MakeRounded(btn, Math.Min(18, Math.Max(8, btn.Height / 2)));
 
             // 主逻辑按钮：Indigo 优雅亮色
             if (text.Contains("查询") || text.Contains("搜索") || text.Contains("保存") ||
@@ -296,8 +464,19 @@ namespace ITAssetManager
                 btn.MouseEnter += (s, e) => btn.BackColor = PrimaryHover;
                 btn.MouseLeave += (s, e) => btn.BackColor = Primary;
             }
-            // 危险/删除/报废按钮：Soft Rose 柔红警示
-            else if (text.Contains("删除") || text.Contains("报废") || text.Contains("取消"))
+            // 成功/正向操作按钮：Green 柔和绿
+            else if (text.Contains("恢复") || text.Contains("完成"))
+            {
+                btn.FlatAppearance.BorderSize = 0;
+                btn.BackColor = Success;
+                btn.ForeColor = Color.White;
+                btn.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold);
+
+                btn.MouseEnter += (s, e) => btn.BackColor = Color.FromArgb(21, 128, 61);
+                btn.MouseLeave += (s, e) => btn.BackColor = Success;
+            }
+            // 危险/删除/报废按钮：Rose 柔红警示
+            else if (text.Contains("删除") || text.Contains("报废"))
             {
                 btn.FlatAppearance.BorderColor = Color.FromArgb(254, 205, 211); // Rose-200
                 btn.FlatAppearance.BorderSize = 1;
@@ -308,7 +487,7 @@ namespace ITAssetManager
                 btn.MouseEnter += (s, e) => btn.BackColor = Color.FromArgb(254, 226, 226);
                 btn.MouseLeave += (s, e) => btn.BackColor = Color.FromArgb(255, 241, 242);
             }
-            // 通用辅助按钮：纯白卡片 + 微边框
+            // 通用辅助按钮：纯白卡片 + 微边框（含取消/关闭/刷新）
             else
             {
                 btn.FlatAppearance.BorderColor = BorderLight;
@@ -319,6 +498,24 @@ namespace ITAssetManager
 
                 btn.MouseEnter += (s, e) => btn.BackColor = TableHeaderBg;
                 btn.MouseLeave += (s, e) => btn.BackColor = CardBackground;
+            }
+        }
+
+        /// <summary>
+        /// 为按钮设置圆角矩形 Region（相对小半径，保持现代感且不影响文字排版）
+        /// </summary>
+        private static void MakeRounded(Control ctrl, int radius)
+        {
+            if (ctrl == null || ctrl.Width <= 0 || ctrl.Height <= 0) return;
+            using (System.Drawing.Drawing2D.GraphicsPath path = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                int d = radius * 2;
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(ctrl.Width - d, 0, d, d, 270, 90);
+                path.AddArc(ctrl.Width - d, ctrl.Height - d, d, d, 0, 90);
+                path.AddArc(0, ctrl.Height - d, d, d, 90, 90);
+                path.CloseFigure();
+                ctrl.Region = new Region(path);
             }
         }
     }

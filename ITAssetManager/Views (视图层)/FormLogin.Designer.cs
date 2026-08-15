@@ -78,13 +78,13 @@
             // 
             // lblLogo
             // 
-            lblLogo.Font = new Font("Segoe UI Emoji", 60F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            lblLogo.Font = new Font("Microsoft YaHei UI", 32F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblLogo.ForeColor = Color.White;
             lblLogo.Location = new Point(190, 130);
             lblLogo.Name = "lblLogo";
             lblLogo.Size = new Size(140, 110);
             lblLogo.TabIndex = 0;
-            lblLogo.Text = "💻";
+            lblLogo.Text = "BGX";
             lblLogo.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // lblWelcome
@@ -114,19 +114,19 @@
             lblAccount.AutoSize = true;
             lblAccount.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblAccount.ForeColor = Color.FromArgb(15, 23, 42);
-            lblAccount.Location = new Point(590, 230);
+            lblAccount.Location = new Point(590, 222);
             lblAccount.Name = "lblAccount";
             lblAccount.Size = new Size(61, 19);
             lblAccount.TabIndex = 6;
-            lblAccount.Text = "👤 账号";
+            lblAccount.Text = "账号";
             // 
             // txtUsername
             // 
             txtUsername.BorderStyle = BorderStyle.FixedSingle;
             txtUsername.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            txtUsername.Location = new Point(590, 258);
+            txtUsername.Location = new Point(590, 248);
             txtUsername.Name = "txtUsername";
-            txtUsername.Size = new Size(340, 26);
+            txtUsername.Size = new Size(340, 38);
             txtUsername.TabIndex = 7;
             // 
             // lblPwd
@@ -134,20 +134,20 @@
             lblPwd.AutoSize = true;
             lblPwd.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Bold, GraphicsUnit.Point, 134);
             lblPwd.ForeColor = Color.FromArgb(15, 23, 42);
-            lblPwd.Location = new Point(590, 322);
+            lblPwd.Location = new Point(590, 306);
             lblPwd.Name = "lblPwd";
             lblPwd.Size = new Size(61, 19);
             lblPwd.TabIndex = 8;
-            lblPwd.Text = "🔒 密码";
+            lblPwd.Text = "密码";
             // 
             // txtPassword
             // 
             txtPassword.BorderStyle = BorderStyle.FixedSingle;
             txtPassword.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            txtPassword.Location = new Point(590, 350);
+            txtPassword.Location = new Point(590, 332);
             txtPassword.Name = "txtPassword";
             txtPassword.PasswordChar = '*';
-            txtPassword.Size = new Size(340, 26);
+            txtPassword.Size = new Size(340, 38);
             txtPassword.TabIndex = 9;
             // 
             // btnLogin
@@ -156,11 +156,11 @@
             btnLogin.FlatStyle = FlatStyle.Flat;
             btnLogin.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 134);
             btnLogin.ForeColor = Color.White;
-            btnLogin.Location = new Point(590, 420);
+            btnLogin.Location = new Point(590, 404);
             btnLogin.Name = "btnLogin";
             btnLogin.Size = new Size(340, 44);
             btnLogin.TabIndex = 10;
-            btnLogin.Text = "🔐 登录";
+            btnLogin.Text = "登录";
             btnLogin.UseVisualStyleBackColor = false;
             btnLogin.Click += btnLogin_Click;
             // 
@@ -171,7 +171,7 @@
             btnCancel.FlatStyle = FlatStyle.Flat;
             btnCancel.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
             btnCancel.ForeColor = Color.FromArgb(15, 23, 42);
-            btnCancel.Location = new Point(590, 478);
+            btnCancel.Location = new Point(590, 462);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(340, 42);
             btnCancel.TabIndex = 11;

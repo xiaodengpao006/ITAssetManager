@@ -12,6 +12,7 @@ namespace ITAssetManager
         {
             InitializeComponent();
             UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 9]
+            UITheme.StyleCard(pnlCard); // 白色圆角卡片
 
             this.Text = "修改个人登录密码";
             this.StartPosition = FormStartPosition.CenterParent;

@@ -44,89 +44,141 @@
             从本次盘点中剔除ToolStripMenuItem = new ToolStripMenuItem();
             txtScanInput = new TextBox();
             btnDeleteTask = new Button();
+            lblPageTitle = new Label();
+            lblScanTitle = new Label();
+            lblTaskSection = new Label();
             ((System.ComponentModel.ISupportInitialize)dgvInventory).BeginInit();
             contextMenuStrip1.SuspendLayout();
             SuspendLayout();
+            // 
+            // lblPageTitle
+            // 
+            lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Name = "lblPageTitle";
+            lblPageTitle.Size = new Size(300, 32);
+            lblPageTitle.TabIndex = 16;
+            lblPageTitle.Text = "盘点管理";
+            lblPageTitle.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // lblScanTitle
+            // 
+            lblScanTitle.AutoSize = false;
+            lblScanTitle.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            lblScanTitle.ForeColor = Color.FromArgb(100, 116, 139);
+            lblScanTitle.Location = new Point(16, 48);
+            lblScanTitle.Name = "lblScanTitle";
+            lblScanTitle.Size = new Size(200, 22);
+            lblScanTitle.TabIndex = 17;
+            lblScanTitle.Text = "扫码盘点（回车确认）";
+            lblScanTitle.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // txtScanInput
+            // 
+            txtScanInput.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            txtScanInput.Font = new Font("Microsoft YaHei UI", 14.25F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            txtScanInput.Location = new Point(16, 76);
+            txtScanInput.Name = "txtScanInput";
+            txtScanInput.PlaceholderText = "请对准二维码扫码或输入资产编号后按回车";
+            txtScanInput.Size = new Size(560, 44);
+            txtScanInput.TabIndex = 14;
+            // 
+            // lblTaskSection
+            // 
+            lblTaskSection.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lblTaskSection.AutoSize = false;
+            lblTaskSection.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 134);
+            lblTaskSection.ForeColor = Color.FromArgb(100, 116, 139);
+            lblTaskSection.Location = new Point(700, 48);
+            lblTaskSection.Name = "lblTaskSection";
+            lblTaskSection.Size = new Size(200, 22);
+            lblTaskSection.TabIndex = 18;
+            lblTaskSection.Text = "当前盘点批次";
+            lblTaskSection.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // cmbTasks
             // 
             cmbTasks.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             cmbTasks.FormattingEnabled = true;
-            cmbTasks.Location = new Point(648, 38);
+            cmbTasks.Location = new Point(700, 76);
             cmbTasks.Name = "cmbTasks";
-            cmbTasks.Size = new Size(250, 24);
+            cmbTasks.Size = new Size(260, 30);
             cmbTasks.TabIndex = 0;
-            cmbTasks.Click += cmbTasks_SelectedIndexChanged;
+            cmbTasks.SelectedIndexChanged += cmbTasks_SelectedIndexChanged;
             // 
             // btnCreateTask
             // 
             btnCreateTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnCreateTask.Location = new Point(921, 38);
+            btnCreateTask.Location = new Point(970, 76);
             btnCreateTask.Name = "btnCreateTask";
-            btnCreateTask.Size = new Size(133, 33);
+            btnCreateTask.Size = new Size(114, 40);
             btnCreateTask.TabIndex = 1;
-            btnCreateTask.Text = "+ 发起新盘点批次";
+            btnCreateTask.Text = "发起新批次";
             btnCreateTask.UseVisualStyleBackColor = true;
             btnCreateTask.Click += btnCreateTask_Click;
             // 
-            // btnFinishTask
+            // btnDeleteTask
             // 
-            btnFinishTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnFinishTask.Location = new Point(939, 462);
-            btnFinishTask.Name = "btnFinishTask";
-            btnFinishTask.Size = new Size(105, 32);
-            btnFinishTask.TabIndex = 2;
-            btnFinishTask.Text = "结束当前盘点";
-            btnFinishTask.UseVisualStyleBackColor = true;
-            btnFinishTask.Click += btnFinishTask_Click;
-            // 
-            // lblInventoried
-            // 
-            lblInventoried.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            lblInventoried.Location = new Point(455, 95);
-            lblInventoried.Name = "lblInventoried";
-            lblInventoried.Size = new Size(133, 26);
-            lblInventoried.TabIndex = 7;
-            lblInventoried.Text = "已盘点：0";
+            btnDeleteTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnDeleteTask.Location = new Point(970, 122);
+            btnDeleteTask.Name = "btnDeleteTask";
+            btnDeleteTask.Size = new Size(114, 40);
+            btnDeleteTask.TabIndex = 15;
+            btnDeleteTask.Text = "删除整个批次";
+            btnDeleteTask.UseVisualStyleBackColor = true;
+            btnDeleteTask.Click += btnDeleteTask_Click;
             // 
             // lblTaskTotal
             // 
-            lblTaskTotal.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            lblTaskTotal.Location = new Point(233, 95);
+            lblTaskTotal.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            lblTaskTotal.BorderStyle = BorderStyle.None;
+            lblTaskTotal.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblTaskTotal.ForeColor = Color.FromArgb(79, 70, 229);
+            lblTaskTotal.Location = new Point(16, 132);
             lblTaskTotal.Name = "lblTaskTotal";
-            lblTaskTotal.Size = new Size(143, 26);
+            lblTaskTotal.ReadOnly = true;
+            lblTaskTotal.Size = new Size(160, 26);
             lblTaskTotal.TabIndex = 8;
             lblTaskTotal.Text = "应盘总量：0";
             // 
+            // lblInventoried
+            // 
+            lblInventoried.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            lblInventoried.BorderStyle = BorderStyle.None;
+            lblInventoried.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblInventoried.ForeColor = Color.FromArgb(4, 120, 87);
+            lblInventoried.Location = new Point(186, 132);
+            lblInventoried.Name = "lblInventoried";
+            lblInventoried.ReadOnly = true;
+            lblInventoried.Size = new Size(160, 26);
+            lblInventoried.TabIndex = 7;
+            lblInventoried.Text = "已盘点：0";
+            // 
             // lblPending
             // 
-            lblPending.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            lblPending.Location = new Point(648, 95);
+            lblPending.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            lblPending.BorderStyle = BorderStyle.None;
+            lblPending.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblPending.ForeColor = Color.FromArgb(180, 83, 9);
+            lblPending.Location = new Point(356, 132);
             lblPending.Name = "lblPending";
-            lblPending.Size = new Size(144, 26);
+            lblPending.ReadOnly = true;
+            lblPending.Size = new Size(160, 26);
             lblPending.TabIndex = 9;
             lblPending.Text = "待盘点：0";
             // 
-            // btnExportReport
-            // 
-            btnExportReport.Anchor = AnchorStyles.Bottom;
-            btnExportReport.Location = new Point(469, 462);
-            btnExportReport.Name = "btnExportReport";
-            btnExportReport.Size = new Size(153, 32);
-            btnExportReport.TabIndex = 11;
-            btnExportReport.Text = "导出盘点分析报告";
-            btnExportReport.UseVisualStyleBackColor = true;
-            btnExportReport.Click += btnExportReport_Click;
-            // 
             // dgvInventory
             // 
-            dgvInventory.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            dgvInventory.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvInventory.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvInventory.ContextMenuStrip = contextMenuStrip1;
-            dgvInventory.Location = new Point(2, 124);
+            dgvInventory.Location = new Point(16, 164);
             dgvInventory.Name = "dgvInventory";
-            dgvInventory.Size = new Size(1064, 332);
+            dgvInventory.Size = new Size(1068, 420);
             dgvInventory.TabIndex = 13;
+            dgvInventory.CellFormatting += dgvInventory_CellFormatting;
+            dgvInventory.CellMouseDown += dgvInventory_CellMouseDown;
             // 
             // contextMenuStrip1
             // 
@@ -162,31 +214,32 @@
             从本次盘点中剔除ToolStripMenuItem.Text = "从本次盘点中剔除";
             从本次盘点中剔除ToolStripMenuItem.Click += 从本次盘点剔除ToolStripMenuItem_Click;
             // 
-            // txtScanInput
+            // btnFinishTask
             // 
-            txtScanInput.Anchor = AnchorStyles.Left;
-            txtScanInput.Font = new Font("Microsoft YaHei UI", 14.25F, FontStyle.Regular, GraphicsUnit.Point, 134);
-            txtScanInput.Location = new Point(14, 57);
-            txtScanInput.Name = "txtScanInput";
-            txtScanInput.Size = new Size(461, 32);
-            txtScanInput.TabIndex = 14;
-            txtScanInput.Text = "提示: 请对准二维码扫码或输入资产编号后按回车";
+            btnFinishTask.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnFinishTask.Location = new Point(860, 596);
+            btnFinishTask.Name = "btnFinishTask";
+            btnFinishTask.Size = new Size(120, 40);
+            btnFinishTask.TabIndex = 2;
+            btnFinishTask.Text = "结束当前盘点";
+            btnFinishTask.UseVisualStyleBackColor = true;
+            btnFinishTask.Click += btnFinishTask_Click;
             // 
-            // btnDeleteTask
+            // btnExportReport
             // 
-            btnDeleteTask.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnDeleteTask.Location = new Point(921, 77);
-            btnDeleteTask.Name = "btnDeleteTask";
-            btnDeleteTask.Size = new Size(133, 31);
-            btnDeleteTask.TabIndex = 15;
-            btnDeleteTask.Text = "删除整个盘点批次";
-            btnDeleteTask.UseVisualStyleBackColor = true;
-            btnDeleteTask.Click += btnDeleteTask_Click;
+            btnExportReport.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnExportReport.Location = new Point(16, 596);
+            btnExportReport.Name = "btnExportReport";
+            btnExportReport.Size = new Size(160, 40);
+            btnExportReport.TabIndex = 11;
+            btnExportReport.Text = "导出盘点分析报告";
+            btnExportReport.UseVisualStyleBackColor = true;
+            btnExportReport.Click += btnExportReport_Click;
             // 
             // FormInventory
             // 
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(1066, 509);
+            ClientSize = new Size(1100, 648);
             Controls.Add(btnDeleteTask);
             Controls.Add(txtScanInput);
             Controls.Add(dgvInventory);
@@ -197,9 +250,12 @@
             Controls.Add(btnFinishTask);
             Controls.Add(btnCreateTask);
             Controls.Add(cmbTasks);
+            Controls.Add(lblTaskSection);
+            Controls.Add(lblScanTitle);
+            Controls.Add(lblPageTitle);
             Name = "FormInventory";
-            Text = "FormInventory";
-            ZoomScaleRect = new Rectangle(15, 15, 1066, 509);
+            Text = "IT 资产盘点管理中心";
+            ZoomScaleRect = new Rectangle(15, 15, 1100, 648);
             Load += FormInventory_Load;
             KeyDown += txtScanInput_KeyDown;
             ((System.ComponentModel.ISupportInitialize)dgvInventory).EndInit();
@@ -213,13 +269,9 @@
         private ComboBox cmbTasks;
         private Button btnCreateTask;
         private Button btnFinishTask;
-        private Label label1;
-        private Label label2;
-        private Label label3;
         private TextBox lblInventoried;
         private TextBox lblTaskTotal;
         private TextBox lblPending;
-        private DataGridView dataGridView1;
         private Button btnExportReport;
         private DataGridView dgvInventory;
         private TextBox txtScanInput;
@@ -229,5 +281,8 @@
         private Button btnDeleteTask;
         private ToolStripMenuItem 重置为待盘点ToolStripMenuItem;
         private ToolStripMenuItem 从本次盘点中剔除ToolStripMenuItem;
+        private Label lblPageTitle;
+        private Label lblScanTitle;
+        private Label lblTaskSection;
     }
 }

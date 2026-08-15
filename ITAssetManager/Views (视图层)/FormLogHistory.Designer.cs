@@ -29,34 +29,48 @@
         private void InitializeComponent()
         {
             dgvLogs = new DataGridView();
+            lblPageTitle = new Label();
             ((System.ComponentModel.ISupportInitialize)dgvLogs).BeginInit();
             SuspendLayout();
             // 
+            // lblPageTitle
+            // 
+            lblPageTitle.Font = new Font("Microsoft YaHei UI", 16F, FontStyle.Bold, GraphicsUnit.Point, 134);
+            lblPageTitle.ForeColor = Color.FromArgb(15, 23, 42);
+            lblPageTitle.Location = new Point(16, 12);
+            lblPageTitle.Name = "lblPageTitle";
+            lblPageTitle.Size = new Size(400, 32);
+            lblPageTitle.TabIndex = 1;
+            lblPageTitle.Text = "变更日志";
+            lblPageTitle.TextAlign = ContentAlignment.MiddleLeft;
+            // 
             // dgvLogs
             // 
+            dgvLogs.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvLogs.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvLogs.Dock = DockStyle.Fill;
-            dgvLogs.Location = new Point(0, 0);
+            dgvLogs.Location = new Point(16, 52);
             dgvLogs.Name = "dgvLogs";
-            dgvLogs.Size = new Size(800, 450);
+            dgvLogs.Size = new Size(768, 476);
             dgvLogs.TabIndex = 0;
             // 
             // FormLogHistory
             // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            AutoScaleMode = AutoScaleMode.None;
+            ClientSize = new Size(800, 544);
+            Controls.Add(lblPageTitle);
             Controls.Add(dgvLogs);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Name = "FormLogHistory";
-            Text = "FormLogHistory";
+            Text = "资产变更履历";
+            ZoomScaleRect = new Rectangle(15, 15, 800, 544);
             Load += FormLogHistory_Load;
             ((System.ComponentModel.ISupportInitialize)dgvLogs).EndInit();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
 
         private DataGridView dgvLogs;
+        private Label lblPageTitle;
     }
 }

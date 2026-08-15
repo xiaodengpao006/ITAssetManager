@@ -16,12 +16,20 @@ namespace ITAssetManager
         {
             InitializeComponent();
             UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 8]
+            UITheme.StyleCard(pnlCard); // 白色圆角表单卡片
             editSwNo = swNo;
         }
 
         // 🌟 1. 窗口加载时，直接调用写好的 LoadAssetData 方法！
-        private void Form3_Load(object sender, EventArgs e)
+        private async void Form3_Load(object sender, EventArgs e)
         {
+            // 所有下拉框统一从数据库加载真实选项（与主界面筛选口径一致），失败时兜底常用选项
+            await ComboHelper.LoadOptionsAsync(cmbSite, "Site", new[] { "BGX", "TRP", "BPS" });
+            await ComboHelper.LoadOptionsAsync(cmbDepartment, "Department", new[] { "ADM", "ICT", "ME", "PROD", "QA", "WH" });
+            await ComboHelper.LoadOptionsAsync(cmbDeviceType, "Device_Type", new[] { "Desktop", "Laptop", "Monitor", "Server" });
+            await ComboHelper.LoadOptionsAsync(cmbAntivirus, "Antivirus", new[] { "ESET", "CheckPoint" });
+            await ComboHelper.LoadOptionsAsync(cmbStatus, "STATUS", new[] { "In Use", "In Stock", "Spare", "In Repair", "Borrowed", "Retired" });
+
             if (!string.IsNullOrEmpty(editSwNo))
             {
                 LoadAssetData(editSwNo);

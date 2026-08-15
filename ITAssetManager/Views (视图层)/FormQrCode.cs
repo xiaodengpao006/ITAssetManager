@@ -1,5 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
-using QRCoder;
+﻿using QRCoder;
 using System;
 using System.Data;
 using System.Drawing;
@@ -13,37 +12,36 @@ namespace ITAssetManager
         private string swNo;
         private Bitmap generatedLabelBitmap; // 存储合成好的标签图片
 
+        private readonly AssetRepository _assetRepository = new AssetRepository();
+
         public FormQrCode(string targetSwNo)
         {
             InitializeComponent();
             this.swNo = targetSwNo;
             this.Text = $"资产标签卡片 - [{swNo}]";
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Width = 680;
-            this.Height = 480;
 
             // 🌟 与全应用统一主题（此前该窗体未应用）
             UITheme.ApplyTheme(this);
+            UITheme.StyleCard(pnlCard); // 白色圆角卡片
         }
 
-        private void FormQrCode_Load(object sender, EventArgs e)
+        private async void FormQrCode_Load(object sender, EventArgs e)
         {
-            GenerateAssetLabel();
+            await GenerateAssetLabel();
         }
 
         // 🌟 1. 生成二维码并合成“IT 资产标签卡片”
-        private void GenerateAssetLabel()
+        private async Task GenerateAssetLabel()
         {
-            string sql = "SELECT SW_No, Model, [Host_SN], Owner_Chinese_Name, Department FROM Assets_Master WHERE SW_No = @swNo";
-            DataTable dt = SqlHelper.ExecuteTable(sql, new SqlParameter("@swNo", swNo));
+            DataRow? row = await _assetRepository.GetAssetLabelAsync(swNo);
 
-            if (dt == null || dt.Rows.Count == 0)
+            if (row == null)
             {
                 MessageBox.Show("未找到该设备的数据，无法生成标签！", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
-            DataRow row = dt.Rows[0];
             string model = row["Model"]?.ToString() ?? "未填写";
             string sn = row["Host_SN"]?.ToString() ?? "未填写";
             string owner = row["Owner_Chinese_Name"]?.ToString() ?? "未指定";
@@ -67,9 +65,9 @@ namespace ITAssetManager
             Bitmap canvas = new Bitmap(600, 320);
             using (Graphics g = Graphics.FromImage(canvas))
             using (Pen borderPen = new Pen(Color.Navy, 4))
-            using (Font headerFont = new Font("Microsoft YaHei", 16, FontStyle.Bold))
-            using (Font labelFont = new Font("Microsoft YaHei", 12, FontStyle.Regular))
-            using (Font boldFont = new Font("Microsoft YaHei", 12, FontStyle.Bold))
+            using (Font headerFont = new Font("Microsoft YaHei UI", 16, FontStyle.Bold))
+            using (Font labelFont = new Font("Microsoft YaHei UI", 12, FontStyle.Regular))
+            using (Font boldFont = new Font("Microsoft YaHei UI", 12, FontStyle.Bold))
             {
                 g.Clear(Color.White);
                 g.DrawRectangle(borderPen, 10, 10, 580, 300);

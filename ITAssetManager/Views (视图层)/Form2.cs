@@ -12,6 +12,7 @@ namespace ITAssetManager
         {
             InitializeComponent();
             UITheme.ApplyTheme(this); // 🌟 加在这一行！[cite: 7]
+            UITheme.StyleCard(pnlCard); // 白色圆角表单卡片
             this.StartPosition = FormStartPosition.CenterParent;
         }
 
@@ -21,7 +22,10 @@ namespace ITAssetManager
         {
             string swNo = txtSWNo.Text.Trim();
             string site = cmbSite.Text;
+            string dept = cmbDept.Text.Trim();
             string deviceType = cmbDeviceType.Text;
+            string brand = txtBrand.Text.Trim();
+            string model = txtModel.Text.Trim();
             string ownerCN = txtOwnerCN.Text.Trim();
             string hostSN = txtHostSN.Text.Trim();
             string hostName = txtHostName.Text.Trim();
@@ -29,6 +33,7 @@ namespace ITAssetManager
             string ram = txtRAM.Text.Trim();
             string disk = txtDisk.Text.Trim();
             string os = txtOS.Text.Trim();
+            string antivirus = cmbAntivirus.Text;
             string buyDate = dateTimePicker1.Value.ToString("yyyy-MM-dd");
             string status = cmbStatus.Text;
 
@@ -38,13 +43,19 @@ namespace ITAssetManager
                 return;
             }
 
+            if (string.IsNullOrEmpty(ownerCN))
+            {
+                MessageBox.Show("请输入姓名！", "提示");
+                return;
+            }
+
             button1.Enabled = false;
 
             try
             {
                 bool success = await _assetRepository.AddAssetAsync(
-                    swNo, site, deviceType, ownerCN, hostSN, hostName,
-                    cpu, ram, disk, os, buyDate, status,
+                    swNo, site, dept, deviceType, brand, model, ownerCN, hostSN, hostName,
+                    cpu, ram, disk, os, antivirus, buyDate, status,
                     CurrentUser.RealName ?? "IT管理员"
                 );
 
@@ -65,9 +76,35 @@ namespace ITAssetManager
             }
         }
 
-        private void Form2_Load(object sender, EventArgs e)
+        private async void Form2_Load(object sender, EventArgs e)
         {
+            // 所有下拉框统一从数据库加载真实选项（与主界面筛选口径一致），失败时兜底常用选项
+            await ComboHelper.LoadOptionsAsync(cmbSite, "Site", new[] { "BGX", "TRP", "BPS" });
+            await ComboHelper.LoadOptionsAsync(cmbDept, "Department", new[] { "ADM", "ICT", "ME", "PROD", "QA", "WH" });
+            await ComboHelper.LoadOptionsAsync(cmbDeviceType, "Device_Type", new[] { "Desktop", "Laptop", "Monitor", "Server" });
+            await ComboHelper.LoadOptionsAsync(cmbAntivirus, "Antivirus", new[] { "ESET", "CheckPoint" });
+            await ComboHelper.LoadOptionsAsync(cmbStatus, "STATUS", new[] { "In Use", "In Stock", "Spare", "In Repair", "Borrowed", "Retired" });
 
+            if (cmbDept.Items.Count > 0 && cmbDept.SelectedIndex < 0)
+            {
+                cmbDept.SelectedIndex = 0;
+            }
+            if (cmbSite.Items.Count > 0 && cmbSite.SelectedIndex < 0)
+            {
+                cmbSite.SelectedIndex = 0;
+            }
+            if (cmbDeviceType.Items.Count > 0 && cmbDeviceType.SelectedIndex < 0)
+            {
+                cmbDeviceType.SelectedIndex = 0;
+            }
+            if (cmbAntivirus.Items.Count > 0 && cmbAntivirus.SelectedIndex < 0)
+            {
+                cmbAntivirus.SelectedIndex = 0;
+            }
+            if (cmbStatus.Items.Count > 0 && cmbStatus.SelectedIndex < 0)
+            {
+                cmbStatus.SelectedIndex = 0;
+            }
         }
     }
 }
