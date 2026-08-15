@@ -477,7 +477,8 @@ namespace ITAssetManager
 
             // 主逻辑按钮：Indigo 优雅亮色
             if (text.Contains("查询") || text.Contains("搜索") || text.Contains("保存") ||
-                text.Contains("新增") || text.Contains("登录") || text.Contains("提交") || text.Contains("确认"))
+                text.Contains("新增") || text.Contains("登录") || text.Contains("提交") || text.Contains("确认") ||
+                text.Contains("打印"))
             {
                 btn.FlatAppearance.BorderSize = 0;
                 btn.BackColor = Primary;

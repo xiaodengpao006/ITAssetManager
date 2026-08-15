@@ -422,7 +422,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<DataRow?> GetAssetLabelAsync(string swNo)
         {
-            string sql = "SELECT SW_No, Model, [Host_SN], Owner_Chinese_Name, Department FROM Assets_Master WHERE SW_No = @swNo";
+            string sql = "SELECT SW_No, Model, Brand, [Host_SN], Host_Name, Owner_Chinese_Name, Department, Site, STATUS FROM Assets_Master WHERE SW_No = @swNo";
             DataTable dt = await Task.Run(() => SqlHelper.ExecuteTable(sql, new SqlParameter("@swNo", swNo)));
 
             if (dt == null || dt.Rows.Count == 0) return null;
