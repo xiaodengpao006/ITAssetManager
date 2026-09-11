@@ -182,8 +182,8 @@ namespace ITAssetManager.Wpf
 
         private async void BtnDhcpImport_Click(object sender, RoutedEventArgs e)
         {
-            DhcpLeaseWindow dlg = new DhcpLeaseWindow { Owner = this };
-            if (dlg.ShowDialog() == true && dlg.SelectedLeases.Count > 0)
+            DhcpLeaseWindow dlg = new DhcpLeaseWindow();
+            if (dlg.ShowDialogCentered(this) == true && dlg.SelectedLeases.Count > 0)
             {
                 txtLog.Clear();
                 _results.Clear();

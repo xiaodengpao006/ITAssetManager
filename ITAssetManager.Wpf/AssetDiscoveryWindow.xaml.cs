@@ -1627,7 +1627,7 @@ namespace ITAssetManager.Wpf
         private void BtnWmiScriptAudit_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            new WmiScriptAuditWindow() { Owner = this }.ShowDialog();
+            new WmiScriptAuditWindow().ShowDialogCentered(this);
         }
 
         // ==================== AD 域同步 ====================

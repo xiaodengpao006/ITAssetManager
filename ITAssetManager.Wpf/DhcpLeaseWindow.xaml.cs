@@ -191,10 +191,9 @@ namespace ITAssetManager.Wpf
                 Title = "粘贴或加载 DHCP 租约文本 / CSV",
                 Width = 600,
                 Height = 420,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this.IsLoaded && this.IsVisible ? this : (Application.Current.MainWindow ?? this),
                 Background = (System.Windows.Media.Brush)FindResource("WindowBgBrush")
             };
+            pasteWin.SetSafeOwner(this);
 
             Grid grid = new Grid { Margin = new Thickness(14) };
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

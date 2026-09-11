@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using ITAssetManager.Wpf.Utils;
 
 namespace ITAssetManager.Wpf
 {
@@ -25,10 +26,17 @@ namespace ITAssetManager.Wpf
         }
 
         /// <summary>显示输入框；用户点确定且输入非空时返回内容，取消/为空返回 null</summary>
-        public static string? Show(Window owner, string prompt, string defaultValue = "")
+        public static string? Show(Window? owner, string prompt, string defaultValue = "")
         {
-            InputDialog dlg = new InputDialog(prompt, defaultValue) { Owner = owner };
+            InputDialog dlg = new InputDialog(prompt, defaultValue);
+            dlg.SetSafeOwner(owner);
             return dlg.ShowDialog() == true ? dlg.ResultValue : null;
+        }
+
+        /// <summary>快捷显示输入框（自动居中主窗口或屏幕）</summary>
+        public static string? Show(string prompt, string defaultValue = "")
+        {
+            return Show(null, prompt, defaultValue);
         }
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)

@@ -694,7 +694,7 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             List<string> list = MultiSelectedAssets.Select(a => a.SwNo).Distinct().ToList();
             if (list.Count == 0) return;
-            new QrCodeWindow(list) { Owner = Application.Current.MainWindow }.ShowDialog();
+            new QrCodeWindow(list).ShowDialogCentered();
         }
 
         /// <summary>批量导出选中：仅导出 MultiSelectedAssets 集合内的资产明细，复用 CSV 转义逻辑</summary>
@@ -965,7 +965,7 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand]
         private void ShowDuplicateSerials()
         {
-            new DuplicateSerialsWindow() { Owner = Application.Current.MainWindow }.ShowDialog();
+            new DuplicateSerialsWindow().ShowDialogCentered();
         }
 
         /// <summary>导出报表：按当前筛选条件导出全量 CSV（与 WinForms 版口径一致）</summary>
@@ -1013,7 +1013,7 @@ namespace ITAssetManager.Wpf.ViewModels
         private void ReportWorkOrder(Asset? asset)
         {
             if (asset == null) return;
-            new WorkOrderWindow(asset.SwNo) { Owner = Application.Current.MainWindow }.ShowDialog();
+            new WorkOrderWindow(asset.SwNo).ShowDialogCentered();
         }
 
         [RelayCommand]
@@ -1101,7 +1101,7 @@ namespace ITAssetManager.Wpf.ViewModels
         private void ShowLogHistory(Asset? asset)
         {
             if (asset == null) return;
-            new LogHistoryWindow(asset.SwNo) { Owner = Application.Current.MainWindow }.ShowDialog();
+            new LogHistoryWindow(asset.SwNo).ShowDialogCentered();
         }
 
         [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
@@ -1118,7 +1118,7 @@ namespace ITAssetManager.Wpf.ViewModels
             }
 
             TransferWindow transferWin = new(asset.SwNo);
-            if (transferWin.ShowDialog() == true)
+            if (transferWin.ShowDialogCentered() == true)
             {
                 await ReloadAsync();
             }
@@ -1130,12 +1130,11 @@ namespace ITAssetManager.Wpf.ViewModels
             if (asset == null) return;
             if (MultiSelectedAssets.Count > 1)
             {
-                new QrCodeWindow(MultiSelectedAssets.Select(a => a.SwNo).Distinct().ToList())
-                    { Owner = Application.Current.MainWindow }.ShowDialog();
+                new QrCodeWindow(MultiSelectedAssets.Select(a => a.SwNo).Distinct().ToList()).ShowDialogCentered();
             }
             else
             {
-                new QrCodeWindow(asset.SwNo) { Owner = Application.Current.MainWindow }.ShowDialog();
+                new QrCodeWindow(asset.SwNo).ShowDialogCentered();
             }
         }
 

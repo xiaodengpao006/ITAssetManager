@@ -462,8 +462,8 @@ namespace ITAssetManager.Wpf
 
         private void BtnAdd_Click(object sender, RoutedEventArgs e)
         {
-            OpsNavEditWindow win = new OpsNavEditWindow { Owner = this };
-            if (win.ShowDialog() == true)
+            OpsNavEditWindow win = new OpsNavEditWindow();
+            if (win.ShowDialogCentered(this) == true)
             {
                 _ = LoadDataAsync();
             }
@@ -473,8 +473,8 @@ namespace ITAssetManager.Wpf
         {
             if (sender is Button btn && btn.Tag is OpsNavigationItem item)
             {
-                OpsNavEditWindow win = new OpsNavEditWindow(item) { Owner = this };
-                if (win.ShowDialog() == true)
+                OpsNavEditWindow win = new OpsNavEditWindow(item);
+                if (win.ShowDialogCentered(this) == true)
                 {
                     _ = LoadDataAsync();
                 }
@@ -600,16 +600,16 @@ namespace ITAssetManager.Wpf
 
         private void BtnShowOutageHistory_Click(object sender, RoutedEventArgs e)
         {
-            OpsNavOutageHistoryWindow win = new OpsNavOutageHistoryWindow { Owner = this };
-            win.ShowDialog();
+            OpsNavOutageHistoryWindow win = new OpsNavOutageHistoryWindow();
+            win.ShowDialogCentered(this);
         }
 
         private void BtnCardHistory_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is OpsNavigationItem item)
             {
-                OpsNavOutageHistoryWindow win = new OpsNavOutageHistoryWindow(item.NavId, item.Title) { Owner = this };
-                win.ShowDialog();
+                OpsNavOutageHistoryWindow win = new OpsNavOutageHistoryWindow(item.NavId, item.Title);
+                win.ShowDialogCentered(this);
             }
         }
 

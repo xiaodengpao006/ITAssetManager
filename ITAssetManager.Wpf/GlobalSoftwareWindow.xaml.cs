@@ -270,7 +270,7 @@ namespace ITAssetManager.Wpf
         {
             if (dgvMachines.SelectedItem is SoftwareInstalledAsset asset && !string.IsNullOrWhiteSpace(asset.SwNo))
             {
-                new AssetEditWindow(asset.SwNo) { Owner = this }.ShowDialogCentered();
+                new AssetEditWindow(asset.SwNo).ShowDialogCentered(this);
             }
         }
 
@@ -453,7 +453,7 @@ namespace ITAssetManager.Wpf
         {
             if (dgvRiskAssets.SelectedItem is RiskSoftwareAssetItem item && !string.IsNullOrWhiteSpace(item.SwNo))
             {
-                new AssetEditWindow(item.SwNo) { Owner = this }.ShowDialogCentered();
+                new AssetEditWindow(item.SwNo).ShowDialogCentered(this);
             }
         }
 

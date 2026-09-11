@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using ITAssetManager;
+using ITAssetManager.Wpf.Utils;
 
 namespace ITAssetManager.Wpf
 {
@@ -95,7 +96,7 @@ namespace ITAssetManager.Wpf
 
         private void BtnSoftware_Click(object sender, RoutedEventArgs e)
         {
-            new SoftwareListWindow(_result.SwNo, _result.Software) { Owner = this }.ShowDialog();
+            new SoftwareListWindow(_result.SwNo, _result.Software).ShowDialogCentered(this);
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)

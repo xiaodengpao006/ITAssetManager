@@ -354,7 +354,7 @@ namespace ITAssetManager.Wpf
         {
             if (dgvInventory.SelectedItem is not InventoryDetailItem row) return;
             if (string.IsNullOrEmpty(row.SwNo)) return;
-            new AssetEditWindow(row.SwNo) { Owner = this }.ShowDialogCentered();
+            new AssetEditWindow(row.SwNo).ShowDialogCentered(this);
         }
 
         private async void MiMarkInventoried_Click(object sender, RoutedEventArgs e)

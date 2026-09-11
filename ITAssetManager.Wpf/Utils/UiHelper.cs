@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace ITAssetManager.Wpf.Utils
@@ -13,14 +14,68 @@ namespace ITAssetManager.Wpf.Utils
     /// </summary>
     public static class UiHelper
     {
-        public static bool? ShowDialogCentered(this Window window)
+        /// <summary>
+        /// 安全设置窗口 Owner。
+        /// 针对 SPA 工作台容器架构中，子窗口由 WorkbenchHost 仅提取 Content 而未真正 Show()，
+        /// 若将此类未显示的窗口直接设为其他窗口的 Owner，WPF 会抛出 InvalidOperationException:
+        /// "无法将 Owner 属性设置为之前未显示的 Window"。
+        /// 本方法自动安全检测并回退到主窗口或置空，并确保居中显示，彻底杜绝崩溃。
+        /// </summary>
+        public static void SetSafeOwner(this Window window, Window? preferredOwner = null)
         {
-            if (window.Owner is null
-                && Application.Current.MainWindow is { } main
-                && !ReferenceEquals(window, main))
+            if (window == null) return;
+
+            // 1. 优先尝试指定的 preferredOwner
+            if (preferredOwner != null && !ReferenceEquals(window, preferredOwner))
             {
-                window.Owner = main;
+                try
+                {
+                    var helper = new WindowInteropHelper(preferredOwner);
+                    if (helper.Handle != IntPtr.Zero && preferredOwner.IsVisible)
+                    {
+                        window.Owner = preferredOwner;
+                        window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                        return;
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    // 忽略“无法将 Owner 属性设置为之前未显示的 Window”
+                }
             }
+
+            // 2. 回退到全局主窗口 Application.Current.MainWindow
+            if (Application.Current?.MainWindow is { } main && !ReferenceEquals(window, main))
+            {
+                try
+                {
+                    var helper = new WindowInteropHelper(main);
+                    if (helper.Handle != IntPtr.Zero && main.IsVisible)
+                    {
+                        window.Owner = main;
+                        window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                        return;
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+
+            // 3. 兜底策略：Owner 置空，居中屏幕显示
+            try
+            {
+                window.Owner = null;
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        public static bool? ShowDialogCentered(this Window window, Window? preferredOwner = null)
+        {
+            window.SetSafeOwner(preferredOwner ?? window.Owner);
             return window.ShowDialog();
         }
 
