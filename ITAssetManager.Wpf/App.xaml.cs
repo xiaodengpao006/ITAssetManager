@@ -45,9 +45,10 @@ namespace ITAssetManager.Wpf
             EventManager.RegisterClassHandler(typeof(Window), Keyboard.PreviewKeyDownEvent,
                 new KeyEventHandler(OnWindowEscToClose), true);
 
-            // 未捕获异常兜底
+            // 未捕获异常兜底（UI 调度器 + 应用程序域 + 异步任务调度器）
             DispatcherUnhandledException += App_DispatcherUnhandledException;
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
+            TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
 
             // 命令行模式：仅初始化数据库后退出（部署脚本用）
             if (e.Args.Length > 0 && string.Equals(e.Args[0], "--init-db", StringComparison.OrdinalIgnoreCase))
@@ -123,6 +124,12 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show($"发生严重的底层异常：\n{ex.Message}\n（错误详情已记录到 Logs\\error.log）", "致命报错",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void TaskScheduler_UnobservedTaskException(object? sender, System.Threading.Tasks.UnobservedTaskExceptionEventArgs e)
+        {
+            AppLogger.Error("后台任务未捕获异常", e.Exception);
+            e.SetObserved(); // 标记为已观察，阻断 GC 回收 Task 终结器导致的进程崩溃
         }
     }
 }

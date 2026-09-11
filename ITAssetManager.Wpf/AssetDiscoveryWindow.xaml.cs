@@ -832,15 +832,12 @@ namespace ITAssetManager.Wpf
                                 result.HostName = lease.HostName;
                         }
 
-                        // 流式实时上屏：每完成一台立即追加到表格（不再等全部完成才一次性显示）
-                        Dispatcher.Invoke(() =>
-                        {
-                            collected.Add(result);
-                            _results.Add(result);
-                        });
+                        // 流式实时上屏：每完成一台立即追加到表格（非阻塞派发，防 UI 拖拽时工作线程同步死锁）
                         int number = Interlocked.Increment(ref completed);
                         _ = Dispatcher.BeginInvoke(new Action(() =>
                         {
+                            collected.Add(result);
+                            _results.Add(result);
                             pgProgress.Value = number;
                             lblProgressText.Text = number + " / " + hosts.Count;
                             UpdateStatBadges();

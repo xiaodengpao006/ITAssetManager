@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -125,11 +125,11 @@ namespace ITAssetManager.Wpf
                                 IsSelected = true
                             };
 
-                            Dispatcher.Invoke(() =>
+                            _ = Dispatcher.BeginInvoke(new Action(() =>
                             {
                                 _results.Add(item);
                                 lblResultCount.Text = $"（共找到 {_results.Count} 台网络设备/打印机）";
-                            });
+                            }));
                         }
                         catch
                         {
@@ -231,11 +231,11 @@ namespace ITAssetManager.Wpf
                                 IsSelected = true
                             };
 
-                            Dispatcher.Invoke(() =>
+                            _ = Dispatcher.BeginInvoke(new Action(() =>
                             {
                                 _results.Add(item);
                                 lblResultCount.Text = $"（共找到 {_results.Count} 台网络设备/打印机）";
-                            });
+                            }));
                         }
                         catch { }
                         finally { gate.Release(); }
@@ -342,11 +342,14 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                Dispatcher.Invoke(() =>
+                if (!Dispatcher.CheckAccess())
                 {
-                    txtLog.AppendText(line + Environment.NewLine);
-                    txtLog.ScrollToEnd();
-                });
+                    Dispatcher.BeginInvoke(new Action(() => AppendLog(line)));
+                    return;
+                }
+                if (txtLog.Text.Length > 20000) txtLog.Clear();
+                txtLog.AppendText(line + Environment.NewLine);
+                txtLog.ScrollToEnd();
             }
             catch
             {

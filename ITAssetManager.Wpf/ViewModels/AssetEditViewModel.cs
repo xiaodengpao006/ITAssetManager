@@ -341,16 +341,29 @@ namespace ITAssetManager.Wpf.ViewModels
                         : $"{oldAsset.DeviceTag} 未修改任何内容";
 
                     newAsset.SwNo = _editSwNo;
-                    success = await _assetRepository.UpdateAssetAsync(newAsset, logDetails, CurrentUser.RealName ?? "IT管理员");
+                    success = await _assetRepository.UpdateAssetAsync(newAsset, logDetails, CurrentUser.RealName ?? "IT管理员", oldAsset.UpdatedAt);
                     if (success)
                     {
                         MessageBox.Show("所有设备信息修改成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
                     }
                     else
                     {
-                        // 0 行 = 资产已被删除，或命中状态机守卫（报废不能改状态）
-                        MessageBox.Show("保存失败：该设备可能已被删除，或已【报废】不能修改状态，本次修改未生效。", "提示",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                        Asset? latest = await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
+                        if (latest == null)
+                        {
+                            MessageBox.Show("保存失败：该设备可能已被删除，本次修改未生效。", "提示",
+                                MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
+                        else if (latest.Status == AssetStatus.Retired && newAsset.Status != AssetStatus.Retired)
+                        {
+                            MessageBox.Show("保存失败：该设备已【报废】不能修改状态，本次修改未生效。", "状态机限制",
+                                MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
+                        else
+                        {
+                            MessageBox.Show("保存失败：该设备已被其他管理员或后台任务并发修改，请重新打开确认最新数据后再保存，避免覆盖他人更改。", "并发冲突提示",
+                                MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
                     }
                 }
 

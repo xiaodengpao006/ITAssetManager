@@ -563,11 +563,11 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 try
                 {
-                    using var sw = new System.IO.StreamWriter(dialog.FileName, false, System.Text.Encoding.UTF8);
+                    using var sw = new System.IO.StreamWriter(dialog.FileName, false, CsvUtils.Utf8Bom);
                     sw.WriteLine("资产编号,设备名称,使用人,软件名称,版本,发布商,安装日期,安装路径,采集时间");
                     foreach (var s in SelectedSoftwareRaw)
                     {
-                        sw.WriteLine($"\"{SelectedAsset.SwNo}\",\"{SelectedAsset.AssetName}\",\"{SelectedAsset.OwnerName}\",\"{EscapeCsv(s.DisplayName)}\",\"{EscapeCsv(s.DisplayVersion)}\",\"{EscapeCsv(s.Publisher)}\",\"{EscapeCsv(s.InstallDate)}\",\"{EscapeCsv(s.InstallLocation)}\",\"{EscapeCsv(s.CollectedAt)}\"");
+                        sw.WriteLine($"{CsvUtils.Escape(SelectedAsset.SwNo)},{CsvUtils.Escape(SelectedAsset.AssetName)},{CsvUtils.Escape(SelectedAsset.OwnerName)},{CsvUtils.Escape(s.DisplayName)},{CsvUtils.Escape(s.DisplayVersion)},{CsvUtils.Escape(s.Publisher)},{CsvUtils.Escape(s.InstallDate)},{CsvUtils.Escape(s.InstallLocation)},{CsvUtils.Escape(s.CollectedAt)}");
                     }
                     MessageBox.Show($"已成功导出 {SelectedSoftwareRaw.Count} 条软件记录！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
@@ -577,8 +577,6 @@ namespace ITAssetManager.Wpf.ViewModels
                 }
             }
         }
-
-        private static string EscapeCsv(string? val) => (val ?? string.Empty).Replace("\"", "\"\"");
 
         /// <summary>加载选中资产的关联资产（抽屉「关联资产」段）</summary>
         private async Task LoadRelationsAsync(string swNo)

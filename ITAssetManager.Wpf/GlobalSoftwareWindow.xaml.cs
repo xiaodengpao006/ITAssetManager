@@ -35,6 +35,7 @@ namespace ITAssetManager.Wpf
 
         private int _editingPolicyId = 0;
         private bool _isFilterInitialized = false;
+        private int _selectionVersion = 0;
 
         public GlobalSoftwareWindow()
         {
@@ -183,6 +184,7 @@ namespace ITAssetManager.Wpf
             if (dgvSummary == null || lblSelectedInstallCount == null) return;
             if (dgvSummary.SelectedItem is GlobalSoftwareSummary summary)
             {
+                int currentVersion = ++_selectionVersion;
                 _selectedSummary = summary;
                 lblSelectedInstallCount.Text = summary.InstallCount.ToString("N0");
                 lblBreakdownSoftwareName.Text = $"【{summary.DisplayName}】";
@@ -191,15 +193,16 @@ namespace ITAssetManager.Wpf
                 string? site = cmbFilterSite.SelectedItem?.ToString();
                 string? dept = cmbFilterDept.SelectedItem?.ToString();
 
-                await LoadBreakdownAndMachinesAsync(summary.DisplayName, site, dept);
+                await LoadBreakdownAndMachinesAsync(summary.DisplayName, site, dept, currentVersion);
             }
             else
             {
+                _selectionVersion++;
                 ClearSelectionDetail();
             }
         }
 
-        private async Task LoadBreakdownAndMachinesAsync(string softwareName, string? site, string? dept)
+        private async Task LoadBreakdownAndMachinesAsync(string softwareName, string? site, string? dept, int requestVersion)
         {
             try
             {
@@ -209,6 +212,9 @@ namespace ITAssetManager.Wpf
                 var machineTask = _softwareRepository.GetAssetsBySoftwareNameAsync(softwareName, site, dept);
 
                 await Task.WhenAll(versionTask, machineTask);
+
+                // 异步竞态守卫：若用户已点击其他软件（版本号已变更），丢弃当前慢查询结果
+                if (requestVersion != _selectionVersion) return;
 
                 _currentVersionDistributions = await versionTask;
                 icVersionDistribution.ItemsSource = _currentVersionDistributions;
@@ -220,7 +226,10 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
-                lblStatus.Text = "拉取终端明细失败：" + ex.Message;
+                if (requestVersion == _selectionVersion)
+                {
+                    lblStatus.Text = "拉取终端明细失败：" + ex.Message;
+                }
             }
         }
 

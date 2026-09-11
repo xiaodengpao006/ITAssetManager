@@ -1189,7 +1189,7 @@ namespace ITAssetManager
         /// <summary>
         /// 接收强类型 Asset 实体进行更新
         /// </summary>
-        public async Task<bool> UpdateAssetAsync(Asset asset, string logDetails, string operatorName)
+        public async Task<bool> UpdateAssetAsync(Asset asset, string logDetails, string operatorName, DateTime? expectedUpdatedAt = null)
         {
             string sql = @"
                 UPDATE Assets_Master 
@@ -1214,29 +1214,32 @@ namespace ITAssetManager
                     UpdatedAt = GETDATE()
                 WHERE SW_No = @swNo
                   -- 状态机守卫：报废为终态，禁止从报废改回其他状态（仓储层兜底，防绕过 UI 校验）
-                  AND NOT (STATUS IN (N'报废', N'Retired') AND @status NOT IN (N'报废', N'Retired'))";
+                  AND NOT (STATUS IN (N'报废', N'Retired') AND @status NOT IN (N'报废', N'Retired'))
+                  -- 乐观并发防护：若传入预期时间戳，冲突时拒绝写入（防覆盖他人修改）
+                  AND (@expectedUpdatedAt IS NULL OR UpdatedAt = @expectedUpdatedAt OR DATEDIFF(SECOND, UpdatedAt, @expectedUpdatedAt) = 0)";
 
             SqlParameter[] parameters = new SqlParameter[]
             {
-                new SqlParameter("@swNo", asset.SwNo),
-                new SqlParameter("@site", asset.Site),
-                new SqlParameter("@department", asset.Department),
-                new SqlParameter("@deviceType", asset.DeviceType),
-                new SqlParameter("@brand", asset.Brand),
-                new SqlParameter("@model", asset.Model),
-                new SqlParameter("@ownerCN", asset.OwnerName),
-                new SqlParameter("@hostSN", asset.HostSN),
-                new SqlParameter("@hostName", asset.HostName),
-                new SqlParameter("@cpu", asset.Processor),
-                new SqlParameter("@ram", asset.RAM),
-                new SqlParameter("@disk", asset.HardDisk),
-                new SqlParameter("@os", asset.OS),
-                new SqlParameter("@antivirus", asset.Antivirus),
-                new SqlParameter("@status", asset.Status),
-                new SqlParameter("@assetName", asset.AssetName),
-                new SqlParameter("@ipAddress", asset.IPAddress),
-                new SqlParameter("@floor", asset.Floor),
-                new SqlParameter("@buyDate", string.IsNullOrWhiteSpace(Asset.NormalizeDate(asset.BuyDate)) ? (object)DBNull.Value : Asset.NormalizeDate(asset.BuyDate))
+                new SqlParameter("@swNo", SafeTruncate(asset.SwNo, 20)),
+                new SqlParameter("@site", SafeTruncate(asset.Site, 50)),
+                new SqlParameter("@department", SafeTruncate(asset.Department, 100)),
+                new SqlParameter("@deviceType", SafeTruncate(asset.DeviceType, 50)),
+                new SqlParameter("@brand", SafeTruncate(asset.Brand, 100)),
+                new SqlParameter("@model", SafeTruncate(asset.Model, 100)),
+                new SqlParameter("@ownerCN", SafeTruncate(asset.OwnerName, 100)),
+                new SqlParameter("@hostSN", SafeTruncate(asset.HostSN, 100)),
+                new SqlParameter("@hostName", SafeTruncate(asset.HostName, 100)),
+                new SqlParameter("@cpu", SafeTruncate(asset.Processor, 500)),
+                new SqlParameter("@ram", SafeTruncate(asset.RAM, 200)),
+                new SqlParameter("@disk", SafeTruncate(asset.HardDisk, 500)),
+                new SqlParameter("@os", SafeTruncate(asset.OS, 300)),
+                new SqlParameter("@antivirus", SafeTruncate(asset.Antivirus, 500)),
+                new SqlParameter("@status", SafeTruncate(asset.Status, 30)),
+                new SqlParameter("@assetName", SafeTruncate(asset.AssetName, 200)),
+                new SqlParameter("@ipAddress", SafeTruncate(asset.IPAddress, 255)),
+                new SqlParameter("@floor", SafeTruncate(asset.Floor, 50)),
+                new SqlParameter("@buyDate", string.IsNullOrWhiteSpace(Asset.NormalizeDate(asset.BuyDate)) ? (object)DBNull.Value : Asset.NormalizeDate(asset.BuyDate)),
+                new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value)
             };
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
@@ -1422,30 +1425,30 @@ namespace ITAssetManager
 
             SqlParameter[] parameters = new SqlParameter[]
             {
-                new SqlParameter("@swNo", asset.SwNo),
-                new SqlParameter("@site", asset.Site),
-                new SqlParameter("@department", asset.Department),
-                new SqlParameter("@deviceType", asset.DeviceType),
-                new SqlParameter("@brand", asset.Brand),
-                new SqlParameter("@model", asset.Model),
-                new SqlParameter("@ownerCN", asset.OwnerName),
-                new SqlParameter("@hostSN", asset.HostSN),
-                new SqlParameter("@hostName", asset.HostName),
+                new SqlParameter("@swNo", SafeTruncate(asset.SwNo, 20)),
+                new SqlParameter("@site", SafeTruncate(asset.Site, 50)),
+                new SqlParameter("@department", SafeTruncate(asset.Department, 100)),
+                new SqlParameter("@deviceType", SafeTruncate(asset.DeviceType, 50)),
+                new SqlParameter("@brand", SafeTruncate(asset.Brand, 100)),
+                new SqlParameter("@model", SafeTruncate(asset.Model, 100)),
+                new SqlParameter("@ownerCN", SafeTruncate(asset.OwnerName, 100)),
+                new SqlParameter("@hostSN", SafeTruncate(asset.HostSN, 100)),
+                new SqlParameter("@hostName", SafeTruncate(asset.HostName, 100)),
                 new SqlParameter("@cpu", SafeTruncate(asset.Processor, 500)),
                 new SqlParameter("@ram", SafeTruncate(asset.RAM, 200)),
                 new SqlParameter("@disk", SafeTruncate(asset.HardDisk, 500)),
                 new SqlParameter("@os", SafeTruncate(asset.OS, 300)),
                 new SqlParameter("@antivirus", SafeTruncate(asset.Antivirus, 500)),
                 new SqlParameter("@buyDate", string.IsNullOrWhiteSpace(Asset.NormalizeDate(asset.BuyDate)) ? (object)DBNull.Value : Asset.NormalizeDate(asset.BuyDate)),
-                new SqlParameter("@status", string.IsNullOrEmpty(asset.Status) ? AssetStatus.InStock : asset.Status),
-                new SqlParameter("@assetName", asset.AssetName),
-                new SqlParameter("@ipAddress", asset.IPAddress),
-                new SqlParameter("@macAddress", asset.MacAddress),
-                new SqlParameter("@diskType", asset.DiskType),
+                new SqlParameter("@status", string.IsNullOrEmpty(asset.Status) ? AssetStatus.InStock : SafeTruncate(asset.Status, 30)),
+                new SqlParameter("@assetName", SafeTruncate(asset.AssetName, 200)),
+                new SqlParameter("@ipAddress", SafeTruncate(asset.IPAddress, 255)),
+                new SqlParameter("@macAddress", SafeTruncate(asset.MacAddress, 100)),
+                new SqlParameter("@diskType", SafeTruncate(asset.DiskType, 50)),
                 new SqlParameter("@monitor", SafeTruncate(asset.Monitor, 500)),
-                new SqlParameter("@battery", asset.Battery),
-                new SqlParameter("@lastBoot", asset.LastBoot),
-                new SqlParameter("@floor", asset.Floor),
+                new SqlParameter("@battery", SafeTruncate(asset.Battery, 50)),
+                new SqlParameter("@lastBoot", SafeTruncate(asset.LastBoot, 50)),
+                new SqlParameter("@floor", SafeTruncate(asset.Floor, 50)),
                 new SqlParameter("@diskSerials", SafeTruncate(asset.DiskSerials, 500)),
                 new SqlParameter("@videoController", SafeTruncate(asset.VideoController, 500))
             };

@@ -1531,10 +1531,10 @@ namespace ITAssetManager
                 {
                     try
                     {
-                        ManagementBaseObject inParams = regClass.GetMethodParameters("EnumKey");
+                        using ManagementBaseObject inParams = regClass.GetMethodParameters("EnumKey");
                         inParams["hDefKey"] = HKLM;
                         inParams["sSubKeyName"] = path;
-                        ManagementBaseObject outParams = regClass.InvokeMethod("EnumKey", inParams, null);
+                        using ManagementBaseObject outParams = regClass.InvokeMethod("EnumKey", inParams, null);
                         if (outParams["sNames"] is string[] subKeys && subKeys != null)
                         {
                             foreach (string subKey in subKeys)
@@ -1568,11 +1568,11 @@ namespace ITAssetManager
         {
             try
             {
-                ManagementBaseObject inParams = regClass.GetMethodParameters("GetStringValue");
+                using ManagementBaseObject inParams = regClass.GetMethodParameters("GetStringValue");
                 inParams["hDefKey"] = hDefKey;
                 inParams["sSubKeyName"] = subKeyPath;
                 inParams["sValueName"] = valueName;
-                ManagementBaseObject outParams = regClass.InvokeMethod("GetStringValue", inParams, null);
+                using ManagementBaseObject outParams = regClass.InvokeMethod("GetStringValue", inParams, null);
                 return outParams["sValue"]?.ToString() ?? string.Empty;
             }
             catch
@@ -1588,6 +1588,26 @@ namespace ITAssetManager
             if (gb >= 1024) return (gb / 1024.0).ToString("0.00") + " TB";
             return gb.ToString("0") + " GB";
         }
+
+        /// <summary>
+        /// 异步探测指定主机的 TCP 端口是否开放（非阻塞连接，超时/异常均视为关闭）。
+        /// </summary>
+        public static async Task<bool> ProbeTcpPortAsync(string host, int port, int timeoutMs = 1500, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                using System.Net.Sockets.TcpClient client = new System.Net.Sockets.TcpClient();
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(timeoutMs);
+                await client.ConnectAsync(host, port, cts.Token).ConfigureAwait(false);
+                return client.Connected;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
 
         private static string StripDomain(string? user)
         {

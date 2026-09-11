@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -74,7 +74,7 @@ namespace ITAssetManager
             await Task.WhenAll(probePorts.Select(async port =>
             {
                 if (ct.IsCancellationRequested) return;
-                bool open = AssetDiscoveryService.ProbeTcpPort(ip, port, 800);
+                bool open = await AssetDiscoveryService.ProbeTcpPortAsync(ip, port, 800, ct).ConfigureAwait(false);
                 if (open)
                 {
                     lock (openPorts) { openPorts.Add(port); }

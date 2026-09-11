@@ -88,6 +88,33 @@ namespace ITAssetManager.Wpf
                     await RunHealthCheckBatchAsync();
                 }
             };
+
+            // SPA 工作台与窗口视图可见性联动：不可见时自动休眠暂停定时器与探活，切回时自动唤醒
+            if (Content is FrameworkElement rootElement)
+            {
+                rootElement.IsVisibleChanged += RootElement_IsVisibleChanged;
+            }
+        }
+
+        private void RootElement_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (e.NewValue is bool isVisible)
+            {
+                if (isVisible)
+                {
+                    _secondTicker.Start();
+                    if (chkAutoPing?.IsChecked == true)
+                    {
+                        _autoPingTimer.Start();
+                    }
+                }
+                else
+                {
+                    _autoPingTimer.Stop();
+                    _secondTicker.Stop();
+                    _pingCts?.Cancel();
+                }
+            }
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
