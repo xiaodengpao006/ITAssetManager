@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -12,16 +12,7 @@
     <PackageReference Include="System.Management" Version="10.0.11" />
   </ItemGroup>
 
-  <!-- 数据访问层：本项目作为类库供 WPF 主程序（ITAssetManager.Wpf）引用。
-       以下为遗留 WinForms UI 文件，其调用的方法已在仓储层迁移为 async 后被移除，
-       且 WPF 不再使用这些窗体，故从编译中排除（文件仍保留在磁盘）。 -->
-  <ItemGroup>
-    <Compile Remove="Models (数据模型层)\Program.cs" />
-    <Compile Remove="UITheme.cs" />
-    <Compile Remove="Utils (工具层)\ComboHelper.cs" />
-    <Compile Remove="Utils (工具层)\DialogHelper.cs" />
-    <Compile Remove="Views (视图层)\Form*.cs" />
-  </ItemGroup>
+
 
   <ItemGroup>
     <!-- 建库脚本：DatabaseInitializer 启动建库时读取 -->

@@ -372,3 +372,5 @@ tree.txt
 test_*.xlsx
 *.tmp
 *.dump
+.freebuff/
+.themetest/
