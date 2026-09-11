@@ -25,28 +25,39 @@ namespace ITAssetManager.Wpf
         /// <summary>侧边栏个人化设置（收藏 + 折叠分组，按登录用户持久化）</summary>
         private readonly SidebarSettings _sidebarSettings = SidebarSettingsStore.Load();
 
-        /// <summary>详情抽屉宽度</summary>
-        private const double DrawerWidth = 360;
+        /// <summary>详情抽屉宽度（400px 适配已装软件列表等丰富信息）</summary>
+        private const double DrawerWidth = 400;
 
         /// <summary>导航目录：tag → (显示名, 提示, 是否仅管理员, 图标资源键)，侧边栏收藏面板重建时使用</summary>
         private static readonly Dictionary<string, (string Text, string ToolTip, bool AdminOnly, string IconKey)> NavCatalog = new()
         {
-            ["ledger"] = ("资产台账", "资产台账", false, "IconLedger"),
-            ["import"] = ("批量导入", "批量导入", true, "IconImport"),
-            ["logHistory"] = ("变更履历", "需先选中一台设备", false, "IconHistory"),
-            ["recycleBin"] = ("回收站", "回收站", true, "IconTrash"),
-            ["qrCode"] = ("二维码标签", "需先选中一台设备", false, "IconQr"),
-            ["discovery"] = ("资产收集", "资产收集（远程 WMI，无 Agent 机器的兜底手段）", true, "IconScan"),
-            ["agentConsole"] = ("Agent 采集", "Agent 采集（GPO 登录脚本 + 本地采集上报）", true, "IconUpload"),
-            ["dashboard"] = ("图表分析", "图表分析", false, "IconChart"),
-            ["opsNavigation"] = ("运维导航", "IT 运维导航大厅与设备密保中心", false, "IconNetwork"),
-            ["networkDevices"] = ("网络设备", "网络设备", false, "IconNetwork"),
-            ["inventory"] = ("盘点中心", "盘点中心", false, "IconInventory"),
-            ["transfer"] = ("设备转移", "需先选中一台设备", false, "IconTransfer"),
-            ["workOrder"] = ("维修工单", "维修工单", false, "IconWorkOrder"),
-            ["knowledgeBase"] = ("知识库", "知识库", false, "IconBook"),
-            ["dictManager"] = ("字典维护", "字典维护", true, "IconDict"),
-            ["userManagement"] = ("用户管理", "用户管理", true, "IconUsers")
+            // 硬件资产
+            ["ledger"] = ("电脑台账", "电脑与服务器终端资产台账", false, "IconLedger"),
+            ["networkDevices"] = ("网络设备", "网络设备与周边外设管理", false, "IconNetwork"),
+            ["recycleBin"] = ("回收站", "已删除资产的查看与恢复", true, "IconTrash"),
+
+            // 软件与授权
+            ["globalSoftware"] = ("软件台账", "全网软件分布与合规审计", false, "IconSoftware"),
+
+            // 自动发现与清点
+            ["discovery"] = ("远程扫描", "网络资产主动扫描与发现", true, "IconScan"),
+            ["agentConsole"] = ("Agent 采集", "客户端自动采集与上报管理", true, "IconUpload"),
+            ["inventory"] = ("资产盘点", "资产盘点与账实核对", false, "IconInventory"),
+
+            // 运维与服务台
+            ["dashboard"] = ("图表分析", "多维度资产统计分析看板", false, "IconChart"),
+            ["workOrder"] = ("维修工单", "硬件故障报修与工单流转", false, "IconWorkOrder"),
+            ["opsNavigation"] = ("运维导航", "IT 运维导航与服务入口", false, "IconPortal"),
+            ["serviceMonitor"] = ("服务监控", "服务连通性与可用率监控", false, "IconPulse"),
+            ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
+
+            // 基础配置
+            ["dictManager"] = ("字典维护", "系统下拉选项与基础数据字典", true, "IconDict"),
+            ["userManagement"] = ("用户管理", "系统登录账号与角色权限管理", true, "IconUsers"),
+            ["import"] = ("批量导入", "从 Excel 批量导入资产台账", true, "IconImport"),
+            ["logHistory"] = ("变更履历", "选定资产的历史变更记录", false, "IconHistory"),
+            ["qrCode"] = ("二维码标签", "资产二维码与条码标签打印", false, "IconQr"),
+            ["transfer"] = ("设备转移", "资产领用、退库与跨部门转移", false, "IconTransfer")
         };
 
         /// <summary>侧边栏展开 / 折叠宽度</summary>
@@ -71,12 +82,17 @@ namespace ITAssetManager.Wpf
             {
                 GridLayoutStore.Save(DgvAssets, CurrentUser.Username ?? "Default");
                 _viewModel.RequestFocusSearch -= OnRequestFocusSearch;
+                _viewModel.RequestNavigateView -= OnRequestNavigateView;
                 _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                WorkbenchHost.ClearCache();
                 Application.Current.Shutdown();
             };
 
             // Ctrl+K 聚焦搜索框（聚焦是 UI 操作，View 订阅 VM 事件执行）
             _viewModel.RequestFocusSearch += OnRequestFocusSearch;
+
+            // SPA 工作台视图无缝切换
+            _viewModel.RequestNavigateView += OnRequestNavigateView;
 
             // 抽屉开合状态变化 → 宽度动画（侧滑效果）
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -86,6 +102,18 @@ namespace ITAssetManager.Wpf
             {
                 cbAppTheme.SelectedIndex = (int)Themes.ThemeManager.CurrentTheme;
             }
+        }
+
+        private void OnRequestNavigateView(string tag)
+        {
+            if (tag == "ledger")
+            {
+                workspaceHost.Content = null;
+                return;
+            }
+
+            var view = WorkbenchHost.GetOrCreateWorkbench(tag);
+            workspaceHost.Content = view;
         }
 
         private void CbAppTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -123,6 +151,7 @@ namespace ITAssetManager.Wpf
             }
             foreach (string tag in _sidebarSettings.CollapsedGroups)
             {
+                if (tag == "Assets") continue;
                 if (FindName("panel" + tag) is StackPanel panel && FindName("arrow" + tag) is TextBlock arrow)
                 {
                     panel.Visibility = Visibility.Collapsed;
@@ -145,7 +174,7 @@ namespace ITAssetManager.Wpf
             SidebarSettingsStore.Save(_sidebarSettings);
         }
 
-        /// <summary>点击分组头：折叠/展开该分组（收藏/资产数据/运维管理/系统管理），状态按用户持久化</summary>
+        /// <summary>点击分组头：折叠/展开该分组（收藏/硬件资产/软件与授权/自动发现/运维服务/基础配置），状态按用户持久化</summary>
         private void ToggleGroup_Click(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: string tag }) return;
@@ -186,7 +215,9 @@ namespace ITAssetManager.Wpf
         {
             foreach (string tag in NavCatalog.Keys)
             {
-                if (FindName("starGlyph" + tag) is TextBlock glyph)
+                string glyphName = "starGlyph" + char.ToUpper(tag[0]) + tag.Substring(1);
+                var glyph = FindName(glyphName) as TextBlock ?? FindName("starGlyph" + tag) as TextBlock;
+                if (glyph != null)
                 {
                     glyph.Text = _sidebarSettings.Favorites.Contains(tag) ? "★" : "☆";
                 }
@@ -369,15 +400,14 @@ namespace ITAssetManager.Wpf
             panelFav.Children.Remove(_dropIndicator);
         }
 
-        /// <summary>双击行 = 打开详情抽屉（编辑入口在上下文命令栏）</summary>
+        /// <summary>双击行 = 打开详情抽屉；双击列头/分割线 = 自适应列宽</summary>
         private void DgvAssets_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            // 阻止双击事件冒泡到列头触发默认的“双击自动调整列宽”计算，避免「名称」列异常扩大
-            e.Handled = true;
-            if (_viewModel.SelectedAsset != null)
+            UiHelper.HandleDataGridDoubleClick<Asset>(DgvAssets, e, asset =>
             {
+                _viewModel.SelectedAsset = asset;
                 _viewModel.OpenDrawerCommand.Execute(null);
-            }
+            });
         }
 
         /// <summary>
@@ -395,16 +425,19 @@ namespace ITAssetManager.Wpf
             _viewModel.SetSort(member);
 
             // 以 ViewModel 状态同步所有列头箭头：当前排序列显示方向，其余清空
-            foreach (DataGridColumn col in DgvAssets.Columns)
+            if (DgvAssets?.Columns != null)
             {
-                if (!string.IsNullOrEmpty(_viewModel.SortColumn)
-                    && string.Equals(col.SortMemberPath, _viewModel.SortColumn, StringComparison.OrdinalIgnoreCase))
+                foreach (DataGridColumn col in DgvAssets.Columns)
                 {
-                    col.SortDirection = _viewModel.SortAscending ? ListSortDirection.Ascending : ListSortDirection.Descending;
-                }
-                else
-                {
-                    col.SortDirection = null;
+                    if (!string.IsNullOrEmpty(_viewModel.SortColumn)
+                        && string.Equals(col.SortMemberPath, _viewModel.SortColumn, StringComparison.OrdinalIgnoreCase))
+                    {
+                        col.SortDirection = _viewModel.SortAscending ? ListSortDirection.Ascending : ListSortDirection.Descending;
+                    }
+                    else
+                    {
+                        col.SortDirection = null;
+                    }
                 }
             }
         }

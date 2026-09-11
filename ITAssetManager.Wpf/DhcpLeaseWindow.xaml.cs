@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using ITAssetManager.Wpf.Utils;
 using Microsoft.Win32;
 
 namespace ITAssetManager.Wpf
@@ -191,7 +192,7 @@ namespace ITAssetManager.Wpf
                 Width = 600,
                 Height = 420,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this,
+                Owner = this.IsLoaded && this.IsVisible ? this : (Application.Current.MainWindow ?? this),
                 Background = (System.Windows.Media.Brush)FindResource("WindowBgBrush")
             };
 

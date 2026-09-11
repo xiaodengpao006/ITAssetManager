@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -456,8 +456,8 @@ namespace ITAssetManager.Wpf
         private void BtnDhcpImport_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            DhcpLeaseWindow dlg = new DhcpLeaseWindow { Owner = this };
-            if (dlg.ShowDialog() == true && dlg.SelectedLeases.Count > 0)
+            DhcpLeaseWindow dlg = new DhcpLeaseWindow();
+            if (dlg.ShowDialogCentered() == true && dlg.SelectedLeases.Count > 0)
             {
                 // 建立 IP -> DHCP 租约 字典，供后续采集做 MAC / 主机名兜底填充
                 _dhcpByIp = dlg.SelectedLeases
@@ -981,7 +981,7 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("暂无采集结果，请先执行采集。", "统计", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            new DiscoveryStatsWindow(_results) { Owner = this }.ShowDialog();
+            new DiscoveryStatsWindow(_results).ShowDialogCentered();
         }
 
         /// <summary>采集完成后自动把完整报告写入日志目录（%LOCALAPPDATA%\ITAssetManager\reports），返回文件路径</summary>
@@ -1158,8 +1158,8 @@ namespace ITAssetManager.Wpf
         private void BtnHistory_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            DiscoveryHistoryWindow win = new DiscoveryHistoryWindow { Owner = this };
-            win.ShowDialog();
+            DiscoveryHistoryWindow win = new DiscoveryHistoryWindow();
+            win.ShowDialogCentered();
             if (win.RetryHosts != null && win.RetryHosts.Count > 0)
             {
                 AppendLog($"[历史] 已载入 {win.RetryHosts.Count} 台失败主机到列表，开始重采…");
@@ -1200,7 +1200,7 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("请先选择一条采集结果记录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            new MachineDetailWindow(result) { Owner = this }.ShowDialog();
+            new MachineDetailWindow(result).ShowDialogCentered();
         }
 
         private void BtnHardwareDiff_Click(object sender, RoutedEventArgs e) => ShowHardwareDiff();
@@ -1222,7 +1222,7 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("采集失败的记录无硬件数据可比对。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            new HardwareDiffWindow(result) { Owner = this }.ShowDialog();
+            new HardwareDiffWindow(result).ShowDialogCentered();
         }
 
         /// <summary>与台账比对：新机 / 配置变化 / 一致</summary>
@@ -1331,7 +1331,7 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("该资产暂无已入库的软件记录。", "软件清单", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            new SoftwareListWindow(result.SwNo, software) { Owner = this }.ShowDialog();
+            new SoftwareListWindow(result.SwNo, software).ShowDialogCentered();
         }
 
         // ==================== 导入台账 ====================
@@ -1639,8 +1639,8 @@ namespace ITAssetManager.Wpf
         private void BtnAdSync_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            AdOuSyncWindow win = new AdOuSyncWindow { Owner = this };
-            if (win.ShowDialog() == true && win.SelectedHosts != null && win.SelectedHosts.Count > 0)
+            AdOuSyncWindow win = new AdOuSyncWindow();
+            if (win.ShowDialogCentered() == true && win.SelectedHosts != null && win.SelectedHosts.Count > 0)
             {
                 HashSet<string> lines = new HashSet<string>(Hosts(), StringComparer.OrdinalIgnoreCase);
                 foreach (string host in win.SelectedHosts)

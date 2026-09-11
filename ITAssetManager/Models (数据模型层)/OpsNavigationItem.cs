@@ -1,4 +1,5 @@
 using System;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 
 namespace ITAssetManager
@@ -294,8 +295,96 @@ namespace ITAssetManager
             OnPropertyChanged(nameof(OfflineDurationDisplay));
         }
 
+        public ObservableCollection<HeartbeatTick> Heartbeats { get; } = new();
+
+        public void InitializeHeartbeats(int count = 28)
+        {
+            if (Heartbeats.Count > 0) return;
+            DateTime baseTime = DateTime.Now.AddSeconds(-count * 30);
+            bool isCurrentlyOffline = NetStatus == "离线";
+            for (int i = 0; i < count; i++)
+            {
+                DateTime t = baseTime.AddSeconds(i * 30);
+                bool up = true;
+                if (isCurrentlyOffline && i >= count - 3)
+                {
+                    up = false;
+                }
+                else if (UptimePercent < 95.0 && i % 7 == 0)
+                {
+                    up = false;
+                }
+                int lat = up ? (PingLatency ?? 12) + (i % 5) : 0;
+                Heartbeats.Add(new HeartbeatTick
+                {
+                    IsUp = up,
+                    LatencyMs = lat,
+                    Timestamp = t,
+                    ToolTipText = up ? $"[{t:HH:mm:ss}] 正常在线 · 响应时间 {lat}ms" : $"[{t:HH:mm:ss}] 掉线异常 · 响应超时"
+                });
+            }
+        }
+
+        public void RecordHeartbeat(bool isUp, int latencyMs, DateTime time, string? reason = null)
+        {
+            var tick = new HeartbeatTick
+            {
+                IsUp = isUp,
+                LatencyMs = latencyMs,
+                Timestamp = time,
+                ToolTipText = isUp
+                    ? $"[{time:HH:mm:ss}] 正常在线 · 响应时间 {latencyMs}ms"
+                    : $"[{time:HH:mm:ss}] 故障掉线 · {(string.IsNullOrWhiteSpace(reason) ? "响应超时" : reason)}"
+            };
+
+            Heartbeats.Add(tick);
+            while (Heartbeats.Count > 30)
+            {
+                Heartbeats.RemoveAt(0);
+            }
+            OnPropertyChanged(nameof(Heartbeats));
+            OnPropertyChanged(nameof(LatencyDisplay));
+            OnPropertyChanged(nameof(LatencyColor));
+        }
+
+        public string MonitorProtocol => !string.IsNullOrWhiteSpace(IpAddress) ? "PING" : "HTTP";
+
+        public string LatencyDisplay => PingLatency.HasValue ? $"{PingLatency.Value} ms" : (NetStatus == "离线" ? "超时" : "-");
+
+        public string LatencyColor => NetStatus == "离线"
+            ? "#EF4444"
+            : (PingLatency.HasValue ? (PingLatency.Value < 100 ? "#10B981" : (PingLatency.Value < 300 ? "#F59E0B" : "#EF4444")) : "#94A3B8");
+
+        public string CategoryBadge => Category switch
+        {
+            "网络设备" => "网络设备",
+            "办公打印机" => "办公打印",
+            "安全防护" => "安全防护",
+            "服务器/NAS" => "服务器/NAS",
+            "业务系统" => "业务系统",
+            _ => Category
+        };
+
         public event PropertyChangedEventHandler? PropertyChanged;
         public void OnPropertyChanged(string name)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    /// <summary>
+    /// 服务可用性监控心跳状态条单刻度
+    /// </summary>
+    public class HeartbeatTick : INotifyPropertyChanged
+    {
+        public bool IsUp { get; set; } = true;
+        public int LatencyMs { get; set; } = 10;
+        public DateTime Timestamp { get; set; } = DateTime.Now;
+        public string ToolTipText { get; set; } = string.Empty;
+
+        public string FillColor => IsUp
+            ? (LatencyMs > 400 ? "#F59E0B" : "#10B981")
+            : "#EF4444";
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 }

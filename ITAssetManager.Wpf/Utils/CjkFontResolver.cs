@@ -8,59 +8,82 @@ using SkiaSharp;
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 全应用中文字体解析的唯一入口（回退链单点维护）：
-    /// 图表（ScottPlot / SkiaSharp）与 WPF 控件共用同一条候选链，杜绝两套字体配置漂移。
-    ///
-    /// 背景：SkiaSharp 不做系统字体回退（不同于 WPF 的字体链接），且 ScottPlot 5.1.59 的解析门槛
-    /// 是 SKFontManager.FontFamilies 枚举——本机实测该枚举漏掉 Microsoft YaHei / SimSun 等 TTC 中文字体
-    /// （只枚举出 Microsoft YaHei UI），导致图表中文静默回退到无中文字形的默认字体出方框。
-    /// 因此内置 Noto Sans SC（SIL OFL 许可，随应用分发）作为两条路径的最终兜底：
-    ///   - ScottPlot：AddFontFile 注册 → FileFontResolver（纯文件解析，完全绕过系统枚举）
-    ///   - WPF：以「字体文件路径#族名」形式（如 C:\app\Fonts\NotoSansSC-Regular.otf#Noto Sans SC）
-    ///     参与复合 FontFamily 回退链殿后（WPF 必须带 #族名 后缀才能按文件解析）
+    /// 全局中文字体解析器（ScottPlot 5 与 WPF 深度集成）：
+    /// 解决在 Windows 纯净系统、精简系统或未预装特定中文字体时，
+    /// 现代图表（ScottPlot）与现代化工作台界面出现中文乱码、问号框（豆腐块 □）或布局撕裂的问题。
+    /// 
+    /// 本解析器实现了两套并行的字体解析与降级链路：
+    /// 1. ScottPlot 图表文字：通过 SkiaSharp 与 FileFontResolver，直接从构建自带的阿里巴巴普惠体 3.0 字体文件或系统安装字体中
+    ///    解析出首个包含完整中文字符集（含常用汉字与符号）的有效字体，提供给所有 ScottPlot 绘图对象。
+    /// 2. WPF 界面控件文字：构建复合 FontFamily，优先回退到系统最高清晰度的 ClearType 字体（Microsoft YaHei UI / Segoe UI），
+    ///    同时将自带的阿里巴巴普惠体作为终极保底字体。
     /// </summary>
     public static class CjkFontResolver
     {
-        /// <summary>内置字体文件名（随构建复制到输出目录，供 ScottPlot 文件解析）。</summary>
-        public const string BundledFontFileName = "NotoSansSC-Regular.otf";
+        public const string BundledFontFileName = "AlibabaPuHuiTi-3-55-Regular.ttf";
+        public const string BundledBoldFontFileName = "AlibabaPuHuiTi-3-85-Bold.ttf";
 
         /// <summary>内置字体族名（ScottPlot 注册名 = 字体内部族名 = WPF 文件引用“#族名”的 # 名）。</summary>
-        public const string BundledFontFamilyName = "Noto Sans SC";
+        public const string BundledFontFamilyName = "Alibaba PuHuiTi 3.0";
 
         /// <summary>
-        /// 回退链（单点维护）：西文 → 符号/Emoji → 中文字体 → 内置兜底。
-        /// WPF 复合 FontFamily 按字符沿链回退；ScottPlot 取其「中文字体段」逐个解析首个可用者。
+        /// 回退链（单点维护）：Windows 原生高清晰度 ClearType 字体（Microsoft YaHei UI / Segoe UI）优先，
+        /// 随软件内置的阿里巴巴普惠体 3.0 兜底，确保在所有 Windows 平台上获得极限清晰度的像素对齐与字形表现。
         /// </summary>
         public static readonly string[] FallbackChain =
         {
-            "Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji",
-            "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC",
-            "SimSun", "SimHei", "DengXian", "KaiTi", "宋体", "黑体", "NSimSun",
-            BundledFontFamilyName
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+            "Segoe UI",
+            BundledFontFamilyName,
+            "Alibaba PuHuiTi 3.0 65 Medium", "Alibaba PuHuiTi 3.0 55 Regular", "Alibaba PuHuiTi", "Alibaba-PuHuiTi", "阿里巴巴普惠体 3.0", "阿里巴巴普惠体",
+            "Segoe UI Symbol", "Segoe UI Emoji",
+            "PingFang SC",
+            "SimSun", "SimHei", "DengXian", "KaiTi", "宋体", "黑体", "NSimSun"
         };
 
         private static string? _chartFont;
         private static FontFamily? _wpfFamily;
 
-        /// <summary>内置字体文件绝对路径（随构建复制到输出目录，ScottPlot 与 WPF 共用同一文件）。</summary>
+        /// <summary>内置正文字体文件绝对路径（随构建复制到输出目录，ScottPlot 与 WPF 共用同一文件）。</summary>
         public static string BundledFontPath =>
             Path.Combine(AppContext.BaseDirectory, "Fonts", BundledFontFileName);
+
+        /// <summary>内置粗体字体文件绝对路径（随构建复制到输出目录）。</summary>
+        public static string BundledBoldFontPath =>
+            Path.Combine(AppContext.BaseDirectory, "Fonts", BundledBoldFontFileName);
+
+        /// <summary>内置字体目录绝对路径。</summary>
+        public static string BundledFontsDirectory =>
+            Path.Combine(AppContext.BaseDirectory, "Fonts");
 
         static CjkFontResolver()
         {
             // ScottPlot：把内置字体注册为可解析字体（FileFontResolver，不经过系统枚举）
             if (File.Exists(BundledFontPath))
             {
-                try { ScottPlot.Fonts.AddFontFile(BundledFontFamilyName, BundledFontPath); }
+                try
+                {
+                    ScottPlot.Fonts.AddFontFile(BundledFontFamilyName, BundledFontPath);
+                    ScottPlot.Fonts.AddFontFile("Alibaba PuHuiTi 3.0 65 Medium", BundledFontPath);
+                    ScottPlot.Fonts.AddFontFile("阿里巴巴普惠体 3.0", BundledFontPath);
+                }
                 catch { /* 注册失败静默：候选链仍可走系统字体 */ }
+            }
+
+            if (File.Exists(BundledBoldFontPath))
+            {
+                try
+                {
+                    ScottPlot.Fonts.AddFontFile("Alibaba PuHuiTi 3.0 85 Bold", BundledBoldFontPath);
+                }
+                catch { }
             }
         }
 
         /// <summary>
-        /// 图表字体名（ScottPlot）：候选链中首个「ScottPlot 实际能解析且含中文字形」的字体。
-        /// 系统候选必须先过 FontFamilies 枚举门槛（ScottPlot 5.1.59 的真实解析路径，不是 MatchFamily——
-        /// 两者结果可能不一致，本机实测枚举漏掉 Microsoft YaHei / SimSun 等）；“Noto Sans SC” 由
-        /// FileFontResolver 解析，不受系统枚举影响，必可命中。结果缓存；全部失败回退 Microsoft YaHei UI。
+        /// 图表字体名（ScottPlot）：优先解析已注册的“Alibaba PuHuiTi 3.0”，
+        /// 由 FileFontResolver 解析，不受系统枚举影响，确保图表无中文字形缺失。
         /// </summary>
         public static string ChartFontName
         {
@@ -68,17 +91,27 @@ namespace ITAssetManager.Wpf
             {
                 if (_chartFont != null) return _chartFont;
 
-                foreach (string name in FallbackChain)
+                string[] chartCandidates = new[]
                 {
-                    if (IsLatinOrSymbolFont(name)) continue; // 图表只需要中文字体段
+                    BundledFontFamilyName,
+                    "Alibaba PuHuiTi 3.0 65 Medium",
+                    "Alibaba PuHuiTi 3.0 55 Regular",
+                    "阿里巴巴普惠体 3.0",
+                    "Microsoft YaHei UI",
+                    "Microsoft YaHei"
+                };
+
+                foreach (string name in chartCandidates)
+                {
                     try
                     {
-                        bool bundled = string.Equals(name, BundledFontFamilyName, StringComparison.OrdinalIgnoreCase);
+                        bool bundled = string.Equals(name, BundledFontFamilyName, StringComparison.OrdinalIgnoreCase) ||
+                                       string.Equals(name, "Alibaba PuHuiTi 3.0 65 Medium", StringComparison.OrdinalIgnoreCase) ||
+                                       string.Equals(name, "Alibaba PuHuiTi 3.0 55 Regular", StringComparison.OrdinalIgnoreCase) ||
+                                       string.Equals(name, "阿里巴巴普惠体 3.0", StringComparison.OrdinalIgnoreCase);
+
                         if (!bundled && !SKFontManager.Default.FontFamilies.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
 
-                        // 注意：ScottPlot.Fonts.GetTypeface 返回的 typeface 是全局缓存的共享实例
-                        // （Fonts.TypefaceCache），绝不能 dispose——否则后续渲染命中缓存实例会因“已释放”
-                        // 而异常/花屏。只释放我们自建的 SKFont。
                         SKTypeface typeface = ScottPlot.Fonts.GetTypeface(
                             name, FontWeight.Normal, FontSlant.Upright, FontSpacing.Normal);
                         using (SKFont font = new SKFont(typeface))
@@ -97,16 +130,15 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                _chartFont = "Microsoft YaHei UI"; // 兜底：全部失败也保持可渲染行为，不抛异常
+                _chartFont = "Microsoft YaHei UI";
                 return _chartFont;
             }
         }
 
         /// <summary>
-        /// WPF 复合 FontFamily：完整回退链 + 内置 Noto Sans SC 兜底。
-        /// 内置字体以「文件路径#族名」形式殿后（WPF 按文件解析必须带 #族名，已实测），
-        /// 任何机器——哪怕未装任何中文字体——都能渲染中文；文件缺失时省略该项（仍走系统字体）。
-        /// 结果缓存。
+        /// WPF 复合 FontFamily：完整回退链 + 内置阿里巴巴普惠体 3.0 优先解析与兜底。
+        /// 内置字体以「文件路径#族名」形式注入，
+        /// 即使当前 Windows 系统未安装该字体，WPF 也可直接从软件目录加载渲染，确保跨设备零缺字。
         /// </summary>
         public static FontFamily WpfFontFamily
         {
@@ -114,23 +146,16 @@ namespace ITAssetManager.Wpf
             {
                 if (_wpfFamily != null) return _wpfFamily;
 
-                string? bundledRef = File.Exists(BundledFontPath)
-                    ? $"{BundledFontPath}#{BundledFontFamilyName}"
-                    : null;
+                string chain = string.Join(", ", FallbackChain);
+                if (File.Exists(BundledFontPath))
+                {
+                    string localEntry = BundledFontPath + "#" + BundledFontFamilyName;
+                    chain = localEntry + ", " + chain;
+                }
 
-                string composite = string.Join(", ", FallbackChain.Select(n =>
-                    string.Equals(n, BundledFontFamilyName, StringComparison.OrdinalIgnoreCase)
-                        ? (bundledRef ?? n) // 文件缺失时保留族名（若系统恰好装了 Noto 也能命中）
-                        : n));
-
-                _wpfFamily = new FontFamily(composite);
+                _wpfFamily = new FontFamily(chain);
                 return _wpfFamily;
             }
         }
-
-        private static bool IsLatinOrSymbolFont(string name) =>
-            name.Equals("Segoe UI", StringComparison.OrdinalIgnoreCase) ||
-            name.Equals("Segoe UI Symbol", StringComparison.OrdinalIgnoreCase) ||
-            name.Equals("Segoe UI Emoji", StringComparison.OrdinalIgnoreCase);
     }
 }

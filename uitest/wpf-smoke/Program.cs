@@ -125,6 +125,53 @@ namespace WpfSmoke
                 Console.WriteLine("Drawer logs FAIL: " + ex.Message);
                 failures++;
             }
+
+            // 2.5) SPA 工作台路由器与视图无缝切换校验
+            Console.WriteLine("==== 开始 SPA 工作台视图路由测试 ====");
+            var mainVm = (MainViewModel)win.DataContext;
+            string[] workbenchTags = new[]
+            {
+                "globalSoftware", "dashboard", "networkDevices", "opsNavigation",
+                "serviceMonitor", "inventory", "knowledgeBase", "recycleBin",
+                "dictManager", "userManagement", "discovery", "agentConsole"
+            };
+
+            foreach (var tag in workbenchTags)
+            {
+                try
+                {
+                    mainVm.SwitchToWorkbench(tag);
+                    var workbench = WorkbenchHost.GetOrCreateWorkbench(tag);
+                    if (workbench == null)
+                    {
+                        Console.WriteLine($"SPA Workbench {tag} FAIL: returned null");
+                        failures++;
+                    }
+                    else
+                    {
+                        Console.WriteLine($"SPA Workbench: {tag} -> OK (Title={mainVm.CurrentModuleTitle}, Icon={mainVm.CurrentModuleIcon})");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"SPA Workbench {tag} FAIL: {ex.Message}");
+                    failures++;
+                }
+            }
+
+            // 回切到电脑台账
+            mainVm.SwitchToWorkbench("ledger");
+            if (!mainVm.IsLedgerActive || mainVm.CurrentModuleTag != "ledger")
+            {
+                Console.WriteLine("SPA Workbench ledger return FAIL");
+                failures++;
+            }
+            else
+            {
+                Console.WriteLine("SPA Workbench return to ledger: OK");
+            }
+            Console.WriteLine("==== SPA 工作台测试完成 ====");
+
             // 2.6) LogHistoryWindow 分页回归（真实库 OFFSET/FETCH + DataTable 追加）
             try
             {

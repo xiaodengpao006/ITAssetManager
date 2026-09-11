@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using ITAssetManager;
+using ITAssetManager.Wpf.Utils;
 using Microsoft.Win32;
 
 namespace ITAssetManager.Wpf
@@ -194,14 +195,14 @@ namespace ITAssetManager.Wpf
 
         private void BtnDeploy_Click(object sender, RoutedEventArgs e)
         {
-            AgentDeployOptionsWindow dialog = new AgentDeployOptionsWindow { Owner = this };
-            if (dialog.ShowDialog() != true) return;
+            AgentDeployOptionsWindow dialog = new AgentDeployOptionsWindow();
+            if (dialog.ShowDialogCentered() != true) return;
 
             OpenFolderDialog folderDialog = new OpenFolderDialog
             {
                 Title = "选择部署包输出目录（生成后整体拷贝到域共享）"
             };
-            if (folderDialog.ShowDialog(this) != true) return;
+            if (folderDialog.ShowDialog() != true) return;
 
             try
             {

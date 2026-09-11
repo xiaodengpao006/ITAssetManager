@@ -37,7 +37,7 @@ namespace ITAssetManager.Wpf
         {
             if (dgv.SelectedItem is not DuplicateSerialItem row) return;
             if (string.IsNullOrEmpty(row.SwNo)) return;
-            new AssetEditWindow(row.SwNo) { Owner = this }.ShowDialogCentered();
+            new AssetEditWindow(row.SwNo).ShowDialogCentered();
         }
 
         private async System.Threading.Tasks.Task LoadDataAsync()

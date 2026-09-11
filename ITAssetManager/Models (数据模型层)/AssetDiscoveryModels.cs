@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace ITAssetManager
@@ -180,6 +180,39 @@ namespace ITAssetManager
         public string DisplayName { get; set; } = string.Empty;
         public string DisplayVersion { get; set; } = string.Empty;
         public string Publisher { get; set; } = string.Empty;
+        public string InstallDate { get; set; } = string.Empty;
+        public string InstallLocation { get; set; } = string.Empty;
+        public string CollectedAt { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 全网已装软件聚合汇总条目
+    /// </summary>
+    public class GlobalSoftwareSummary
+    {
+        public string DisplayName { get; set; } = string.Empty;
+        public string Publisher { get; set; } = string.Empty;
+        public int InstallCount { get; set; }
+        public string SampleVersion { get; set; } = string.Empty;
+        public string LatestCollectedAt { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 安装了某软件的资产设备穿透条目
+    /// </summary>
+    public class SoftwareInstalledAsset
+    {
+        public string SwNo { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
+        public string OwnerName { get; set; } = string.Empty;
+        public string Department { get; set; } = string.Empty;
+        public string Site { get; set; } = string.Empty;
+        public string IPAddress { get; set; } = string.Empty;
+        public string HostName { get; set; } = string.Empty;
+        public string DisplayVersion { get; set; } = string.Empty;
+        public string InstallDate { get; set; } = string.Empty;
+        public string InstallLocation { get; set; } = string.Empty;
+        public string CollectedAt { get; set; } = string.Empty;
     }
 
     /// <summary>

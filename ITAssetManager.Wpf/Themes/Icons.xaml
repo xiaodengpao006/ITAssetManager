@@ -75,4 +75,11 @@
     <Geometry x:Key="IconCollapse">M11,7 L6,12 L11,17 M17,7 L12,12 L17,17</Geometry>
     <Geometry x:Key="IconExpand">M7,7 L12,12 L7,17 M13,7 L18,12 L13,17</Geometry>
 
+    <!-- 服务监控：心跳脉冲波 (Uptime Kuma 风格) -->
+    <Geometry x:Key="IconPulse">M3,12 L7,12 L9,5 L12,19 L15,8 L17,14 L18.5,12 L21,12</Geometry>
+    <!-- 运维门户：外连直达 (Homepage 风格) -->
+    <Geometry x:Key="IconPortal">M4,4 L20,4 L20,20 L4,20 Z M4,9 L20,9 M9,4 L9,9</Geometry>
+    <!-- 软件台账：程序窗口与控制点 -->
+    <Geometry x:Key="IconSoftware">M4,4 L20,4 L20,20 L4,20 Z M4,9 L20,9 M7,6.5 L7,6.5 M10,6.5 L10,6.5</Geometry>
+
 </ResourceDictionary>

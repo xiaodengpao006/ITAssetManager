@@ -22,6 +22,7 @@ namespace ITAssetManager.Wpf.ViewModels
     public partial class MainViewModel : ObservableObject
     {
         private readonly AssetRepository _assetRepository = new();
+        private readonly SoftwareRepository _softwareRepository = new();
         private readonly DictRepository _dictRepository = new();
 
         /// <summary>加载版本号：防止快速切换筛选时旧查询结果覆盖新结果</summary>
@@ -29,6 +30,26 @@ namespace ITAssetManager.Wpf.ViewModels
 
         /// <summary>筛选项初始化期间抑制重复加载</summary>
         private bool _suppressFilterLoad;
+
+        // ==================== SPA 现代化工作台路由 ====================
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsLedgerActive))]
+        private string _currentModuleTag = "ledger";
+
+        [ObservableProperty]
+        private string _currentModuleTitle = "电脑终端台账";
+
+        [ObservableProperty]
+        private string _currentModuleSubtitle = "点击 KPI 卡片快速筛选 · 双击行查看详情";
+
+        [ObservableProperty]
+        private string _currentModuleIcon = "IconLedger";
+
+        public bool IsLedgerActive => CurrentModuleTag == "ledger";
+
+        /// <summary>请求切换 SPA 工作台视图事件（通知 MainWindow 挂载对应工作台）</summary>
+        public event Action<string>? RequestNavigateView;
 
         // ==================== KPI ====================
 
@@ -216,6 +237,28 @@ namespace ITAssetManager.Wpf.ViewModels
         /// <summary>抽屉内变更履历（分页加载，每页 8 条）</summary>
         public ObservableCollection<LogEntryInfo> SelectedLogs { get; } = new();
 
+        /// <summary>抽屉已装软件清单（完整集合）</summary>
+        public List<SoftwareInfo> SelectedSoftwareRaw { get; } = new();
+
+        /// <summary>抽屉过滤后的已装软件清单（绑定到抽屉列表）</summary>
+        public ObservableCollection<SoftwareInfo> FilteredSoftware { get; } = new();
+
+        /// <summary>软件抽屉过滤关键字（即时搜索）</summary>
+        [ObservableProperty]
+        private string softwareFilterText = string.Empty;
+
+        /// <summary>抽屉软件 Tab 标题（包含计数，如“软件 (18)”）</summary>
+        [ObservableProperty]
+        private string softwareTabHeader = "软件";
+
+        /// <summary>当前选中资产是否命中违规/黑名单软件</summary>
+        [ObservableProperty]
+        private bool hasRiskSoftware;
+
+        /// <summary>违规软件告警提示摘要</summary>
+        [ObservableProperty]
+        private string riskSoftwareSummary = string.Empty;
+
         /// <summary>履历分页大小</summary>
         private const int LogPageSize = 8;
 
@@ -339,6 +382,12 @@ namespace ITAssetManager.Wpf.ViewModels
                 DetailsNetwork.Clear();
                 SelectedLogs.Clear();
                 SelectedRelations.Clear();
+                SelectedSoftwareRaw.Clear();
+                FilteredSoftware.Clear();
+                SoftwareFilterText = string.Empty;
+                SoftwareTabHeader = "软件";
+                HasRiskSoftware = false;
+                RiskSoftwareSummary = string.Empty;
                 return;
             }
 
@@ -346,8 +395,15 @@ namespace ITAssetManager.Wpf.ViewModels
             _logOffset = 0;
             SelectedLogs.Clear();
             HasMoreLogs = false;
+            SelectedSoftwareRaw.Clear();
+            FilteredSoftware.Clear();
+            SoftwareFilterText = string.Empty;
+            SoftwareTabHeader = "软件";
+            HasRiskSoftware = false;
+            RiskSoftwareSummary = string.Empty;
             _ = LoadLogPageAsync(value.SwNo);
             _ = LoadRelationsAsync(value.SwNo);
+            _ = LoadSoftwareAsync(value.SwNo);
         }
 
         private void RebuildSelectedDetails(Asset a)
@@ -429,6 +485,100 @@ namespace ITAssetManager.Wpf.ViewModels
                 HasMoreLogs = false;
             }
         }
+
+        partial void OnSoftwareFilterTextChanged(string value)
+        {
+            ApplySoftwareFilter();
+        }
+
+        private void ApplySoftwareFilter()
+        {
+            FilteredSoftware.Clear();
+            string filter = (SoftwareFilterText ?? string.Empty).Trim();
+            foreach (var s in SelectedSoftwareRaw)
+            {
+                if (string.IsNullOrEmpty(filter) ||
+                    (s.DisplayName?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (s.Publisher?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (s.DisplayVersion?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false))
+                {
+                    FilteredSoftware.Add(s);
+                }
+            }
+        }
+
+        /// <summary>加载选中资产的已装软件清单（抽屉「软件」Tab）</summary>
+        private async Task LoadSoftwareAsync(string swNo)
+        {
+            try
+            {
+                var list = await _softwareRepository.GetSoftwareBySwNoAsync(swNo);
+                var risks = await _softwareRepository.CheckRiskSoftwareForAssetAsync(swNo);
+                if (SelectedAsset?.SwNo != swNo) return;
+
+                SelectedSoftwareRaw.Clear();
+                SelectedSoftwareRaw.AddRange(list);
+                ApplySoftwareFilter();
+                SoftwareTabHeader = list.Count > 0 ? $"软件 ({list.Count})" : "软件";
+
+                if (risks.Count > 0)
+                {
+                    HasRiskSoftware = true;
+                    int highCount = risks.Count(r => r.RiskLevel == RiskLevels.High);
+                    var distinctNames = risks.Select(r => r.SoftwareName).Distinct().ToList();
+                    string sampleNames = string.Join("、", distinctNames.Take(3));
+                    if (distinctNames.Count > 3) sampleNames += " 等";
+                    RiskSoftwareSummary = $"该终端检出 {risks.Count} 项违规软件（含高危 {highCount} 项：{sampleNames}）";
+                }
+                else
+                {
+                    HasRiskSoftware = false;
+                    RiskSoftwareSummary = string.Empty;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("抽屉软件加载失败：" + ex.Message);
+            }
+        }
+
+        /// <summary>导出当前选中资产的软件清单为 CSV</summary>
+        [RelayCommand]
+        private void ExportAssetSoftware()
+        {
+            if (SelectedAsset == null || SelectedSoftwareRaw.Count == 0)
+            {
+                MessageBox.Show("当前设备暂无软件清单可导出！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "导出设备软件清单",
+                FileName = $"{SelectedAsset.SwNo}_软件清单_{DateTime.Now:yyyyMMddHHmmss}.csv",
+                Filter = "CSV 文件 (*.csv)|*.csv"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    using var sw = new System.IO.StreamWriter(dialog.FileName, false, System.Text.Encoding.UTF8);
+                    sw.WriteLine("资产编号,设备名称,使用人,软件名称,版本,发布商,安装日期,安装路径,采集时间");
+                    foreach (var s in SelectedSoftwareRaw)
+                    {
+                        sw.WriteLine($"\"{SelectedAsset.SwNo}\",\"{SelectedAsset.AssetName}\",\"{SelectedAsset.OwnerName}\",\"{EscapeCsv(s.DisplayName)}\",\"{EscapeCsv(s.DisplayVersion)}\",\"{EscapeCsv(s.Publisher)}\",\"{EscapeCsv(s.InstallDate)}\",\"{EscapeCsv(s.InstallLocation)}\",\"{EscapeCsv(s.CollectedAt)}\"");
+                    }
+                    MessageBox.Show($"已成功导出 {SelectedSoftwareRaw.Count} 条软件记录！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private static string EscapeCsv(string? val) => (val ?? string.Empty).Replace("\"", "\"\"");
 
         /// <summary>加载选中资产的关联资产（抽屉「关联资产」段）</summary>
         private async Task LoadRelationsAsync(string swNo)
@@ -639,6 +789,9 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             try
             {
+                // 0. 优先确保软件表及相关字段与索引已就绪（抽屉与台账联动必需）
+                await _assetRepository.EnsureSoftwareTableAsync();
+
                 // 1. 先加载筛选项下拉框
                 await LoadFilterOptionsAsync();
 
@@ -1079,48 +1232,18 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand(CanExecute = nameof(CanNavigate))]
         private async Task NavigateAsync(string? moduleTag)
         {
+            if (string.IsNullOrWhiteSpace(moduleTag)) return;
+
+            // 1. 若为现代化工作台或电脑台账，执行 SPA 视图平滑切换
+            if (WorkbenchHost.IsWorkbench(moduleTag) || moduleTag == "ledger")
+            {
+                SwitchToWorkbench(moduleTag);
+                return;
+            }
+
+            // 2. 若为动作对话框，办理具体业务弹窗
             switch (moduleTag)
             {
-                case "ledger":
-                    return; // 本窗口
-                case "recycleBin":
-                    OpenRecycleBin();
-                    return;
-                case "dashboard":
-                    new DashboardWindow().ShowDialogCentered();
-                    return;
-                case "workOrder":
-                    new WorkOrderWindow().ShowDialogCentered();
-                    return;
-                case "knowledgeBase":
-                    new KnowledgeBaseWindow().ShowDialogCentered();
-                    return;
-                case "inventory":
-                    new InventoryWindow().ShowDialogCentered();
-                    await ReloadAsync();
-                    return;
-                case "dictManager":
-                    new DictManagerWindow().ShowDialogCentered();
-                    return;
-                case "userManagement":
-                    new UserManagementWindow().ShowDialogCentered();
-                    return;
-                case "opsNavigation":
-                    new OpsNavigationWindow().ShowDialogCentered();
-                    return;
-                case "networkDevices":
-                    new NetworkDevicesWindow().ShowDialogCentered();
-                    await ReloadAsync();
-                    return;
-                case "discovery":
-                    new AssetDiscoveryWindow().ShowDialogCentered();
-                    await ReloadAsync();
-                    return;
-                case "agentConsole":
-                    // Agent 采集控制台：GPO 登录脚本 + 本地 Agent 上报的查看/入库/部署包生成
-                    new AgentConsoleWindow().ShowDialogCentered();
-                    await ReloadAsync();
-                    return;
                 case "import":
                     // 批量导入为管理员功能（侧栏已隐藏，此处为入口二重保险）
                     if (!CurrentUser.IsAdmin)
@@ -1136,6 +1259,9 @@ namespace ITAssetManager.Wpf.ViewModels
                     return;
                 case "changePwd":
                     new ChangePasswordWindow().ShowDialogCentered();
+                    return;
+                case "workOrder":
+                    new WorkOrderWindow().ShowDialogCentered();
                     return;
                 case "transfer":
                     // 表格已选中设备 → 直接办理转移（与右键菜单一致）；否则给出指引
@@ -1168,6 +1294,85 @@ namespace ITAssetManager.Wpf.ViewModels
             MessageBox.Show("请先在资产表格中选中一台设备，再点击本入口；\n或在表格中直接右键该设备，从菜单选择对应操作。",
                 "提示", MessageBoxButton.OK, MessageBoxImage.Information);
         }
+
+        /// <summary>
+        /// 切换当前激活的工作台视图，更新顶部标题、说明及图标，并通知主窗口路由器挂载工作台
+        /// </summary>
+        public void SwitchToWorkbench(string tag)
+        {
+            CurrentModuleTag = tag;
+            switch (tag)
+            {
+                case "ledger":
+                    CurrentModuleTitle = "电脑终端台账";
+                    CurrentModuleSubtitle = "企业桌面终端与笔记本全生命周期台账 · 快速筛选与明细查阅";
+                    CurrentModuleIcon = "IconLedger";
+                    break;
+                case "globalSoftware":
+                    CurrentModuleTitle = "软件全景与合规审计";
+                    CurrentModuleSubtitle = "全网软件清点透视 · 正版商用授权席位合规 · 高危违规黑名单安全审计";
+                    CurrentModuleIcon = "IconSoftware";
+                    break;
+                case "dashboard":
+                    CurrentModuleTitle = "综合分析大盘";
+                    CurrentModuleSubtitle = "多维度资产统计分析看板 · 状态 / 部门 / 类型 / 厂区分布与趋势";
+                    CurrentModuleIcon = "IconChart";
+                    break;
+                case "networkDevices":
+                    CurrentModuleTitle = "网络设备与周边外设";
+                    CurrentModuleSubtitle = "交换机 / 路由器 / 网络打印机 / 防火墙 / AP / 存储专属台账与探活";
+                    CurrentModuleIcon = "IconNetwork";
+                    break;
+                case "opsNavigation":
+                    CurrentModuleTitle = "IT 运维门户导航";
+                    CurrentModuleSubtitle = "企业内部系统、运维控制台与服务入口集中直达";
+                    CurrentModuleIcon = "IconPortal";
+                    break;
+                case "serviceMonitor":
+                    CurrentModuleTitle = "服务连通性监控";
+                    CurrentModuleSubtitle = "核心业务系统与网络服务连通性监控 · 实时状态探测 · 延迟测量 · SLA 可用率";
+                    CurrentModuleIcon = "IconPulse";
+                    break;
+                case "inventory":
+                    CurrentModuleTitle = "周期资产盘点";
+                    CurrentModuleSubtitle = "资产盘点任务推进 · 移动扫码核对 · 账实差异与盈亏清册比对";
+                    CurrentModuleIcon = "IconInventory";
+                    break;
+                case "knowledgeBase":
+                    CurrentModuleTitle = "IT 运维知识库";
+                    CurrentModuleSubtitle = "故障排查解决方案 · 常见问题 Wiki · 运维经验沉淀";
+                    CurrentModuleIcon = "IconBook";
+                    break;
+                case "recycleBin":
+                    CurrentModuleTitle = "资产回收站";
+                    CurrentModuleSubtitle = "已删除资产安全暂存 · 支持误删一键还原与物理彻底清理";
+                    CurrentModuleIcon = "IconTrash";
+                    break;
+                case "dictManager":
+                    CurrentModuleTitle = "数据字典维护";
+                    CurrentModuleSubtitle = "厂区、部门、设备类型、状态等系统下拉选项维护";
+                    CurrentModuleIcon = "IconDict";
+                    break;
+                case "userManagement":
+                    CurrentModuleTitle = "系统用户与权限管理";
+                    CurrentModuleSubtitle = "系统操作员与管理员账号管理 · 权限角色分配与重置密码";
+                    CurrentModuleIcon = "IconUsers";
+                    break;
+                case "discovery":
+                    CurrentModuleTitle = "网络扫描探测清点";
+                    CurrentModuleSubtitle = "子网主动发现扫描 · 自动化资产凭据探测与软硬件自动收集";
+                    CurrentModuleIcon = "IconScan";
+                    break;
+                case "agentConsole":
+                    CurrentModuleTitle = "Agent 采集控制台";
+                    CurrentModuleSubtitle = "轻量化客户端采集管理 · 离线数据包导入与配置分发";
+                    CurrentModuleIcon = "IconUpload";
+                    break;
+            }
+
+            RequestNavigateView?.Invoke(tag);
+        }
+
 
         private async void OpenRecycleBin()
         {
