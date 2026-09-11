@@ -1,64 +1,136 @@
-# 界面规范（UI Style Guide）
+# 界面视觉与交互设计规范（UI Style Guide）
 
-> 适用：ITAssetManager.Wpf（WPF 版）。所有窗口的视觉规范以本文件为准，新增/修改界面时请遵守。
+> 适用范围：`ITAssetManager.Wpf`（WPF 现代企业版）。
+> 本文件为全系统界面设计、样式扩展与重构的权威准则，所有新增或改造的窗口、控件、配色及排版均须严格遵守。
 
-## 1. 按钮规范
+---
 
-### 1.1 核心原则：按钮一律纯文字，不使用图标
+## 1. 文字极致清晰度规范 (Crystal Clear Typography)
 
-- 所有按钮用 `Content="文字"` 表示，**禁止**在按钮内部放 `<Path>` 图标。
-- 文字内容必须自解释（如「开始采集」「导出 CSV」「恢复设备」），不再用图标传达含义。
-- 例外：非按钮的装饰性元素可保留小图标，包括：
-  - 品牌 Logo（`IconBox`：登录页 + 主界面侧边栏）
-  - 表头排序箭头（`IconChevronUpSmall` / `IconChevronDownSmall`）
-  - CheckBox 勾选标记（`IconCheckCircle`）
-  - 台账比对列的状态小圆标（`IconCircle` / `IconAlert` / `IconPlusCircle` / `IconXCircle`）
-  - AD 域同步树的文件夹/计算机小图标（`IconFolder` / `IconServer`）
-  - 搜索输入框左侧的放大镜标记（`IconSearch`）
+在标准 1080p（96 DPI）及各类 Windows 缩放屏幕上，小字号（12-14px）中文字体容易因反锯齿算法不当产生发虚、发灰及笔画粘连。本系统建立如下强制排版规范：
 
-### 1.2 按钮层级与默认样式（App.xaml）
+### 1.1 原生 ClearType 字体链路优先
+- **WPF 桌面控件字体链**：以带有 Windows 硬件 Delta Hinting 物理指令的原生字体为第一优选：
+  ```
+  Microsoft YaHei UI, Microsoft YaHei, Segoe UI, Alibaba PuHuiTi 3.0, SimSun, SimHei
+  ```
+- **核心原理**：`Microsoft YaHei UI` 专为 Windows 界面点阵微调设计，在 12px、13px、14px 等密集小字号下笔画间距清晰，边缘黑白分明，不会产生粗重粘连。
 
-| 样式 | 字号 | 内边距 | 用途 |
-|---|---|---|---|
-| `PrimaryButton` | FontSizeBody，SemiBold | 16,8 | 主操作（新增/确认/导入），居中 |
-| `SecondaryButton` | FontSizeBody | **12,7（样式默认）** | 次要操作；未单独指定内边距时统一用默认 |
-| `ContextBarButton` | FontSizeBody | 10,6 | 上下文命令栏 / 工具栏按钮 |
-| `ContextBarDangerButton` | FontSizeBody | 10,6 | 危险操作（报废/删除），文字红色 |
-| `SidebarButton` | FontSizeBody | 14,9 | 侧边栏导航项，左对齐 |
-| `SidebarGroupHeader` | FontSizeTiny，SemiBold | 14,7 | 侧边栏分组折叠头（▾/▸） |
-| `SidebarStarButton` | FontSizeSmall | 6,8 | 侧边栏收藏星标（☆/★） |
-| `DropMenuItem`（资产收集窗口局部） | FontSizeBody | 10,6 | 下拉菜单项，整宽左对齐 |
+### 1.2 强制 Display 模式与像素捕捉
+所有核心展示控件（包括 `DataGrid`、`DataGridCell`、`CellText`、`TextBlock`）必须统一应用以下文字渲染属性：
+```xaml
+TextOptions.TextFormattingMode="Display"
+TextOptions.TextRenderingMode="ClearType"
+RenderOptions.ClearTypeHint="Enabled"
+SnapsToDevicePixels="True"
+UseLayoutRounding="True"
+```
+- `TextFormattingMode="Display"`：强制字形度量贴合整数物理像素栅格，彻底告别 Ideal 模式在小字号下的亚像素模糊；
+- `ClearTypeHint="Enabled"`：保障子视觉树在各种嵌套容器中稳定启用 LCD RGB 亚像素渲染。
 
-### 1.3 细则
+### 1.3 消除离屏透明度动画对 ClearType 的降级
+- **禁止在 DataGridRow 上使用 Opacity 动画**：
+  - WPF 当元素正在执行 `DoubleAnimation Storyboard.TargetProperty="Opacity"` 时，系统会把视觉树渲染到一个离屏 Alpha 位图，**临时降级关闭 ClearType 亚像素渲染并回退为灰度抗锯齿**，导致鼠标选行时整行文字发虚变钝；
+  - 选中状态必须使用纯属性触发器（`Trigger Property="IsSelected"`）瞬时切换背景画刷，杜绝中间 Alpha 层。
 
-- **英雄按钮**（窗口内最核心动作，如资产收集的「开始采集」）可用更大的 `Padding 18,8` + FontSizeMedium 突出；一个窗口只允许一个英雄按钮，其余按钮一律用上表默认。
-- 按钮文字不需要图标时，直接 `Content="…"` 即可；文字继承按钮样式的字号与前景色，**不要**再单独给 TextBlock 设 FontSize/Foreground（除非有明确的强调需求）。
-- 固定宽度按钮（如 `Width="110" Height="36"`）需保证文字 + 内边距 ≤ 宽度，中文按约 13px/字（FontSizeBody）估算，例如「恢复设备」4 字 ≈ 52px，配 110px 宽安全。
-- 需要动态改文字时保留命名 TextBlock 作为 Content（如 `txtLoginLabel`、`txtCheckAll`），不要用 Content 属性绑定字符串。
+### 1.4 图表字体物理隔离体系
+- 图表引擎（ScottPlot / SkiaSharp）无法使用 Windows ClearType，必须依赖嵌入式矢量字体文件；
+- 内置的 `AlibabaPuHuiTi-3-65-Medium.ttf` 专供 `CjkFontResolver.ChartFontName` 解析，杜绝图表方块乱码；
+- 严禁将普惠体（尤其是 65-Medium 粗体）直接设置为 WPF 界面第一优选字体，避免桌面常规文本因笔画过重而模糊。
 
-## 2. 图标库（Themes/Icons.xaml）
+---
 
-- 图标库**只保留仍在使用的图标**（当前 12 个），移除后不能再在 XAML 中引用。
-- 新增按钮**禁止新增图标**；如确需新图标（如非按钮装饰），在 Icons.xaml 追加并在本文件登记用途。
-- `IconPath` 样式（Stroke 继承按钮前景色）保留，仅给非按钮装饰使用。
+## 2. 去 AI 化与工业级设计准则 (De-AI & Industrial Standards)
 
-## 3. 主界面侧边栏规范
+为消除粗糙的 AI 模板感与原型 DEMO 痕迹，树立严谨可靠的企业级生产风貌，系统执行以下原则：
 
-- 侧边栏固定宽度 220px，不提供窄栏折叠（已随去图标移除）。
-- 导航按分组收纳：**收藏 / 资产数据 / 运维管理 / 系统管理**。分组头可点击折叠（▾ 展开 / ▸ 折叠），折叠状态按登录账号持久化到
-  `%LOCALAPPDATA%\ITAssetManager\sidebar-{用户名}.json`。
-- 每个导航项右侧带星标（☆ 收藏 / ★ 已收藏），收藏项置顶到「收藏」分组；收藏顺序**按住拖动**可调整。
-- 新功能入口加入侧边栏时：
-  1. 在对应分组 `panel{组名}` 内按统一模板加一行 `<Grid>`（导航按钮 + 星标按钮）；
-  2. 在 `MainWindow.xaml.cs` 的 `NavCatalog` 登记 `tag → (显示名, 提示, 是否仅管理员)`；
-  3. 管理员功能在 Grid 上加 `Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"`。
+### 2.1 全面移除消费级 Emoji
+- **禁止堆砌 Emoji**：侧边栏导航、TabHeader、KPI 卡片、状态提示文案一律禁止使用 💻 💿 📡 🛠️ ⚙️ 🖥️ ⚖️ 🛡️ 💡 ⚠ 等消费级 emoji 图标；
+- **规范矢量图标**：统一使用 WPF 矢量 `<Path Data="{StaticResource Icon...}" />` 呈现视觉焦点，图标尺寸统一（侧边栏 16×16，工具栏 12×12）；
+- 侧边栏星标收藏仅使用标准字形 `☆`（未收藏）与 `★`（已收藏）。
 
-## 4. 表格与对齐
+### 2.2 规范企业级业务术语（去除原型与开发标注）
+- 界面提示文字严禁出现“对标 Snipe-IT / GLPI”、“Uptime Kuma 风格”、“实时心跳药丸”、“太棒了！”、“ClosedXML 导出”等原型或依赖库标注；
+- 统一采用正规工业标准术语：
+  - “电脑终端台账”
+  - “软件全景与合规审计”
+  - “服务连通性监控”
+  - “网络扫描探测清点”
+  - “支持导出专业 Excel 报表”
 
-- 结果/明细表格列宽：数据加载完成后自动按内容自适应（60~380 像素限幅，见 `AutoFitResultColumns`），用户仍可手动拖拽；长文本列加 `TextTrimming=CharacterEllipsis` + `ToolTip` 显示完整值。
-- 表单卡片内的标签统一左对齐 + 固定宽度（如 76px），使输入框左边垂直对齐。
-- 单元格文字统一左对齐（勾选列除外）；不要混合左右对齐造成视觉错乱。
+### 2.3 品牌与视觉统一
+- 软件主标题统一为 **“IT 资产管理系统”**，登录页副标题为 **“企业级 IT 资产全生命周期管理平台”**；
+- 严禁使用带有个人或实验性质的随意命名。
 
-## 5. 窗口状态记忆
+---
 
-- 资产收集等常开窗口：关闭时保存位置/大小到设置 JSON，下次打开还原；保存前做屏幕可见性校验，防止外接屏拔除后窗口"消失"。
+## 3. 颜色主题体系（企业科技蓝）
+
+系统采用 Slate / Blue 高对比企业级现代深色调，主要颜色令牌（Token）定义于 `Themes/ThemeCyberDark.xaml`：
+
+| 语义层级 | 颜色代码 | 用途说明 |
+|---|---|---|
+| **WindowBg** | `#0B0F19` | 窗口底层底色（深邃极黑） |
+| **SidebarBg** | `#070A10` | 侧边栏背景（纯黑曜石） |
+| **SurfaceCard** | `#131B2E` | 业务卡片、表格表面底色（暗夜高阶蓝灰） |
+| **SurfaceHover** | `#1E293B` | 悬停状态底色（Slate 800） |
+| **SurfaceActive** | `#334155` | 激活 / 按压强化层（Slate 700） |
+| **Border** | `#232F48` | 1px 容器边框色（深邃暗蓝） |
+| **Primary** | `#3B82F6` | **企业科技蓝主色**（Blue 500） |
+| **PrimaryHover** | `#60A5FA` | 主色悬停（Blue 400） |
+| **SelectionBg** | `#1E3A5F` | 表格选中行背景色（沉稳科技蓝底） |
+| **SelectionFg** | `#93C5FD` | 表格选中行文字高亮（Blue 300） |
+| **StatusInUse** | `#10B981` | 语义状态绿色：仅用于「在用/正常」状态胶囊 |
+| **SemanticWarning** | `#FBBF24` | 语义状态橙黄：用于「维修/预警/待处理」 |
+| **SemanticDanger** | `#F87171` | 语义状态珊瑚红：用于「超配违规/高危风险/报废」 |
+
+---
+
+## 4. 侧边栏五大业务域与收藏交互规范
+
+侧边栏采用固定宽度（220px），统一收拢为 **置顶收藏区 + 五大业务域**：
+
+```
+[常用功能] (panelFavorites，可展开折叠，支持鼠标拖拽自由排序)
+  ├── 置顶功能 1 (☆/★)
+  └── 置顶功能 2 (☆/★)
+[硬件资产] (panelHardware)
+  ├── 电脑终端台账 (ledger)
+  ├── 网络设备与外设 (networkDevices)
+  └── 资产回收站 (recycleBin - 管理员)
+[软件与授权] (panelSoftware)
+  └── 软件全景与合规审计 (globalSoftware)
+[自动发现与清点] (panelDiscovery)
+  ├── 网络扫描探测清点 (discovery)
+  ├── Agent 采集控制台 (agentConsole)
+  └── 周期资产盘点 (inventory)
+[运维服务] (panelOps)
+  ├── 综合分析大盘 (dashboard)
+  ├── 维修工单 (workOrder)
+  ├── IT 运维门户导航 (opsNavigation)
+  ├── 服务连通性监控 (serviceMonitor)
+  └── IT 运维知识库 (knowledgeBase)
+[系统管理] (panelSystem)
+  ├── 数据字典维护 (dictManager - 管理员)
+  ├── 系统用户与权限 (userManagement - 管理员)
+  ├── 批量导入 (import - 管理员)
+  ├── 变更履历 (logHistory)
+  ├── 二维码标签 (qrCode)
+  └── 设备转移 (transfer)
+```
+
+- **持久化机制**：各分组的展开/折叠状态以及置顶收藏的顺序，均独立序列化至 `%LOCALAPPDATA%\ITAssetManager\sidebar-{username}.json`；
+- **权限感知**：管理员专属模块自动绑定 `Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"`，普通用户登录时无感隐藏。
+
+---
+
+## 5. 按钮与操作组件规范
+
+1. **按钮文字自解释**：
+   - 所有按钮优先采用 `Content="功能描述"`，避免在按钮内部嵌入杂乱图标；
+   - 主操作采用 `PrimaryButton`（企业蓝高亮），辅助操作采用 `SecondaryButton`，危险操作采用 `ContextBarDangerButton`（红色边框与文字）；
+2. **状态联动控制**：
+   - 表格上方快捷操作按钮（如「编辑设备」「变更履历」「设备转移」「二维码标签」）未选中行时统一置灰禁用，选中行后瞬时点亮；
+3. **表格交互规范**：
+   - 主表格必须支持双击行穿透查看档案卡片；
+   - 表格列宽必须支持自适应与手动拖拽调节，并持久化列宽偏好至本地设置。

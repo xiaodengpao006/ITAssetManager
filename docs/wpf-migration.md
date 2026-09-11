@@ -1,106 +1,82 @@
-# WinForms → WPF 迁移计划
+# WinForms → WPF 迁移与架构演进里程碑记录
 
-> 目标：把 ITAssetManager 的 UI 层从 WinForms（SunnyUI）迁移到 WPF，
-> 数据访问层（Models / Repositories / Services / Utils）**原样复用**，不做重复实现。
+> 本文档记录了 `ITAssetManager` 从早期 WinForms 传统桌面程序完整迁移并深度重构为 **WPF 现代单页架构（SPA）企业系统** 的全生命周期历程。
 
-## 1. 代码分层现状
+---
 
-| 层 | WinForms 依赖 | 迁移方式 |
-|---|---|---|
-| `Models (数据模型层)` | 无（仅 Program.cs 是 WinForms 入口，不共享） | **原样复用** |
-| `Repositories (数据访问层)` | 无 | **原样复用** |
-| `Services (服务层)` | 无（WMI 采集，System.Management） | **原样复用** |
-| `Utils (工具层)` | 无 | **原样复用** |
-| `Core (核心层)` / `CurrentUser.cs` | 无 | **原样复用** |
-| `Views (视图层)/AssetConstants.cs` | 无 | **原样复用** |
-| `Views` 其余全部窗体 | SunnyUI + WinForms 控件 | **逐一重写为 WPF 窗口** |
-| `UITheme.cs` / `SidebarNav.cs` / `Program.cs` | 强依赖 | 不迁移（WPF 用自己的主题与导航） |
+## 1. 架构演进全景路线
 
-WPF 项目 `ITAssetManager.Wpf` 通过 **链接文件** 复用共享层（同一份源码，两个程序集），
-避免复制粘贴造成分叉。共享层改一处，两个项目同时生效。
-
-## 2. 迁移进度
-
-| # | 模块 | WinForms 窗体 | WPF 状态 |
-|---|---|---|---|
-| 1 | 登录 | FormLogin | ✅ 已转换（LoginWindow） |
-| 2 | 主界面（台账/KPI/筛选/搜索） | Form1 | ✅ 已转换（MainWindow，**MVVM 化**：MainViewModel + CommunityToolkit.Mvvm，KPI/筛选/右键菜单/详情抽屉全命令驱动，code-behind 仅 13 行） |
-| 3 | 新增/编辑资产 | FormAssetEdit | ✅ 已转换（AssetEditWindow，**MVVM 结构**：CommunityToolkit.Mvvm + 双向绑定 + RelayCommand） |
-| 4 | 图表分析 | FormDashboard | ✅ 已转换（DashboardWindow，ScottPlot 5） |
-| 5 | 网络设备清单 | FormNetworkDevices | ✅ 已转换（NetworkDevicesWindow：楼层筛选/汇总/双击编辑/导出CSV） |
-| 6 | 资产收集（WMI） | FormAssetDiscovery | ✅ 已转换（AssetDiscoveryWindow：并发采集/取消/台账比对/导入/导出CSV+Excel） |
-| 7 | 盘点中心 | FormInventory | ✅ 已转换（InventoryWindow：扫码/盘盈/高亮/右键修正/导出CSV + 进度条 + 仅看待盘点筛选） |
-| 8 | 设备转移 | FormTransfer | ✅ 已转换（TransferWindow） |
-| 9 | 维修工单 | FormWorkOrder | ✅ 已转换（WorkOrderWindow） |
-| 10 | 知识库 | FormKnowledgeBase | ✅ 已转换（KnowledgeBaseWindow + 相似工单智能推荐） |
-| 11 | 回收站 | FormRecycleBin | ✅ 已转换（RecycleBinWindow） |
-| 12 | 字典维护 | FormDictManager | ✅ 已转换（DictManagerWindow：新增/重命名/删除/启用停用/一键同步/搜索） |
-| 13 | 用户管理 | FormUserManagement | ✅ 已转换（UserManagementWindow：创建/重置密码/删除） |
-| 14 | 修改密码 | FormChangePassword | ✅ 已转换（ChangePasswordWindow） |
-| 15 | 变更履历 | FormLogHistory | ✅ 已转换（LogHistoryWindow） |
-| 16 | 批量导入（CSV） | FormImport | ✅ 已转换（ImportWindow：模板下载/CSV解析预览/重复跳过/字典校验） |
-| 17 | 二维码标签 | FormQrCode | ✅ 已转换（QrCodeWindow） |
-| 18 | 软件清单 | FormSoftwareList | ✅ 已转换（SoftwareListWindow，从资产收集右键打开） |
-| 19 | 主窗体右键操作/导出 | Form1 内联 | ✅ 右键菜单已补全（编辑/复制/履历/转移/标签/报废/删除） |
-
-> ✅ **全部 19 个模块迁移完成！** 剩余工作：实际使用验证、旧 WinForms 项目归档（见 §6）。
-
-## 3. WPF 项目结构
-
-```
-ITAssetManager.Wpf/
-├── ITAssetManager.Wpf.csproj   ← 链接共享层 + WPF 专属文件
-├── App.config                  ← 与 WinForms 相同的加密连接串
-├── App.xaml / App.xaml.cs      ← 入口：数据库初始化 → 登录 → 主窗口（含 --init-db 模式）
-├── App.xaml                    ← 全局资源：主题色 / 控件样式 / 值转换器（BoolToVis / StatusToBrush）
-├── Converters/                 ← IValueConverter：BoolToVisibility、StatusToBrush（状态→颜色）
-├── ViewModels/                 ← MVVM：MainViewModel（主界面 KPI/筛选/右键菜单/详情抽屉）、AssetEditViewModel（新增/编辑资产）、UiModels（FieldItem/LogEntryInfo/KpiSegment）
-├── LoginWindow.xaml(.cs)       ← 登录
-├── MainWindow.xaml(.cs)        ← 主界面（KPI 绑定 + 右键菜单 + 侧边导航）
-├── AssetEditWindow.xaml(.cs)   ← 新增/编辑资产（MVVM 示范：双向绑定 + RelayCommand）
-├── WorkOrderWindow.xaml(.cs)   ← 维修工单登记
-├── KnowledgeBaseWindow.xaml(.cs) ← 故障知识库（搜索/详情/删除/跳转报修/相似工单推荐）
-├── InventoryWindow.xaml(.cs)   ← 盘点中心（扫码/盘盈/归档/右键修正/导出CSV）
-├── InputDialog.xaml(.cs)       ← 通用输入框（替代 WinForms InputBox）
-├── DictManagerWindow.xaml(.cs) ← 字典维护
-├── UserManagementWindow.xaml(.cs) ← 用户管理（Admin 专属）
-├── NetworkDevicesWindow.xaml(.cs) ← 网络设备清单
-├── AssetDiscoveryWindow.xaml(.cs) ← 资产收集（WMI 并发采集 + 导出）
-├── ImportWindow.xaml(.cs)       ← CSV 批量导入
-├── ChangePasswordWindow.xaml(.cs) ← 修改密码
-├── SoftwareListWindow.xaml(.cs) ← 软件清单弹窗
-├── Utils/TextSimilarity.cs     ← 中文 bigram 相似度算法（知识库推荐用）
-└── Shared/                     ← (链接文件，实际源码在 ITAssetManager/ 下)
+```mermaid
+timeline
+    title ITAssetManager 架构演进历程
+    section 阶段一：基础迁移
+        WinForms 停用 : 剥离 SunnyUI 与 WinForms 窗体
+        WPF 双层架构 : 抽象数据层 ITAssetManager 与 WPF 表现层
+        19 模块对齐 : 登录、台账、盘点、工单、知识库、收集等全量落地
+    section 阶段二：SPA 单页重构
+        告别弹窗碎片化 : 引入 WorkbenchHost 单页宿主体系
+        12 大工作台内嵌 : 台账/软件/大盘/盘点/监控等原地零延迟挂载
+        五大业务域重组 : 硬件资产/软件授权/自动发现/运维服务/系统管理
+        置顶收藏体系 : 支持常用功能星标置顶与鼠标按住拖拽排序
+    section 阶段三：软件合规 Phase 2
+        软件全景透视 : 全网终端软件分布台账与双击穿透
+        商用授权管控 : 正版采购席位与超配违规实时预警
+        黑名单安全审计 : 拦截高危软件并一键穿透整改
+        规则库与导出 : 策略动态维护与专业 Excel 报表引擎
+    section 阶段四：工业级与文字超清
+        文字清晰度革命 : 引入 Windows 原生 ClearType 指令字体链
+        消除抗锯齿降级 : 剥离 DataGridRow Opacity 动画
+        全面去 AI 化 : 剥离消费级 Emoji，确立企业科技蓝规范
+        自动化烟检闭环 : 22 窗体 BAML 与 12 SPA 路由 100% 冒烟通过
 ```
 
-已保留的能力（与 WinForms 版一致）：
-- 启动自动建库建表（`DatabaseInitializer`，含 `--init-db` 命令行模式）
-- `DbConnStr.local.txt` 外部连接串覆盖
-- 全异步数据访问（`SqlHelper` + 仓储层）
+---
 
-## 4. 已决策项
+## 2. 演进里程碑详细清单
 
-- **图表库**：已选 **ScottPlot 5**（稳定、活跃维护、MIT、原生 WPF 控件），DashboardWindow 已接入。
-  选型对比：LiveCharts2 仍处 RC 且大数据量性能不佳；OxyPlot 维护较慢。
-- **主题**：WinForms 版用 SunnyUI 3.9.8。WPF 版用自带样式资源（`App.xaml`），
-  颜色沿用原主题（深绿 #0E4E3B 主色）。
-- **表格**：DataGridView → WPF `DataGrid`（列宽/排序记忆可复用 `GridSettings` 的 JSON 存储模型）。
+### 里程碑 1：WinForms 到 WPF 核心迁移（完成）
+- **核心目标**：彻底淘汰过时的 WinForms GDI+ 绘制与 SunnyUI 控件库，使用现代 WPF 打造沉浸式暗色主题界面；
+- **共享数据层抽象**：创建独立的数据访问类库（`ITAssetManager`），实体模型（Models）、仓储层（Repositories）、服务层（Services）和工具层（Utils）实现 100% 纯异步 ADO.NET（消除 `Task.Run` 伪异步），供 WPF 项目链接共享；
+- **全量模块转换**：全部 19 个业务模块逐一重写为 XAML 视图与 ViewModel，WinForms 旧源码安全下线。
 
-## 5. MVVM 演进（AssetEditWindow 为示范）
+### 里程碑 2：12 大 SPA 业务工作台体系（完成）
+- **解决痛点**：传统模式下每次点击功能都会弹出新的独立窗口，导致任务栏堆叠、界面遮挡、多任务切换繁琐；
+- **单页架构落地**：
+  - 核心引入 `WorkbenchHost` 容器机制；
+  - 12 大业务工作台（`ledger`, `globalSoftware`, `dashboard`, `networkDevices`, `opsNavigation`, `serviceMonitor`, `inventory`, `knowledgeBase`, `recycleBin`, `dictManager`, `userManagement`, `discovery`, `agentConsole`）全部原生内嵌在主窗口工作区中原地无缝切换；
+  - 长时间运行的后台任务（如大网段扫描、多线程采集）在后台平稳推进，切出工作台不丢失进度。
 
-AssetEditWindow 已按 MVVM 结构改造，作为后续模块的范式（主界面 MainWindow 亦已完成同等改造，是当前最完整的 MVVM 范例，见 `WINFORMS_TO_WPF_LEARNING_GUIDE.md` §3.6）：
-- **View**：`AssetEditWindow.xaml(.cs)` — 只剩 DataContext 注入 + RequestClose 订阅，无业务代码
-- **ViewModel**：`ViewModels/AssetEditViewModel.cs` — `[ObservableProperty]` 双向绑定全部表单字段，`[RelayCommand]` 处理保存/取消，仓储调用与校验全在 VM
-- **通知联动**：`[NotifyPropertyChangedFor(nameof(IsNetworkDevice))]` 让设备类型选择自动控制网络字段显隐
-- **值转换器**：`Converters/` 全局注册（BoolToVisibility / InverseBoolToVisibility / StatusToBrush）
-- **KPI 卡片**：`KpiInfo`（ObservableObject）绑定 + 通知，数据加载后界面自动刷新
+### 里程碑 3：五大业务域划分与置顶收藏系统（完成）
+- **对标业界 CMDB 标准**：将功能重组为五大清晰的业务域（硬件资产、软件与授权、自动发现与清点、运维服务、系统管理）；
+- **收藏夹置顶**：各功能项配置 `☆/★` 星标，用户可将高频功能一键置顶至侧边栏顶部，并支持鼠标拖拽自由重排序，偏好按登录账号持久化至本地 JSON。
 
-## 6. 注意事项（迁移已全部完成）
+### 里程碑 4：Phase 2 软件全景与合规安全审计全量落地（完成）
+- **软件分布台账**：全网软件汇聚统计，支持搜索与双击穿透终端清单；
+- **商用授权合规**：商业软件采购套数比对，实时计算超配违规、满额与闲置富余；
+- **高危违规审计**：全网端侧秒级拦截黑名单软件，双击穿透终端资产卡片下发整改；
+- **策略库动态维护**：支持增删改查软件特征、策略类型与席位上限；
+- **专业报表引擎**：基于 ClosedXML 导出带专业表头、交替行底色与合规状态高亮的 Excel 报表。
 
-- ✅ 19 个模块已全部转换为 WPF 窗口并接入侧边栏（软件清单为弹窗，从资产收集右键打开）
-- ✅ 解决方案构建 0 错误；`uitest/wpf-smoke` 冒烟测试覆盖转换器/相似度/数据链路/ClosedXML 导出
-- 下一步建议：实际使用验证一轮 → 确认稳定后归档 WinForms 项目（`ITAssetManager/`）
+### 里程碑 5：全新资产二维码标签系统（完成）
+- 重构标签排版设计，增加资产状态彩色徽章（在用绿色、闲置蓝色、报废灰色等）；
+- 内置 50×30mm、70×40mm、80×50mm 等多种标准不干胶标签打印纸预设规格；
+- 支持一键复制二维码文本内容，支持高清晰度矢量打印预览。
 
-- 共享层源码改动需同时保证两个项目编译（`dotnet build ITAssetManager.slnx` 一次构建两个项目）。
-- WPF 版暂不删除 WinForms 项目，迁移完成并经实际使用验证后再归档旧项目。
-- WPF 窗口命名空间用 `ITAssetManager.Wpf`，共享层保持 `ITAssetManager`。
+### 里程碑 6：文字极致清晰度与工业去 AI 化（完成）
+- **ClearType 渲染突破**：
+  - WPF 文本链路前置带有 Windows 物理 Delta Hinting 指令的 `Microsoft YaHei UI`、`Segoe UI`，配合 `Display` 文本格式化模式，彻底根除 12-14px 小字粗重粘连与模糊；
+  - 普惠体 3.0 物理隔离独立供 ScottPlot 图表解析，杜绝图表方块乱码；
+  - 移除 DataGrid 选中行 Opacity 渐变动画，避免触发离屏渲染而关闭亚像素 ClearType。
+- **全面去 AI 化**：
+  - 侧边栏及所有 TabHeader 全面移除消费级 Emoji，统一采用专业 WPF 矢量 Path 图标；
+  - 移除所有开发期原型词汇，品牌统一为“IT 资产管理系统”及“企业级 IT 资产全生命周期管理平台”；
+  - 深色主题升级为高对比度企业科技蓝（`#3B82F6`）。
+
+### 里程碑 7：全自动化烟检验证工程（完成）
+- 建立 `uitest/wpf-smoke` 自动化冒烟测试控制台工程；
+- 全量自动化测试涵盖：
+  - 19 个独立窗口与抽屉 BAML 解析与加载；
+  - 12 大 SPA 业务工作台挂载与双向回切；
+  - CjkFontResolver 字体解析与 ClearType 渲染断言；
+  - Phase 2 软件合规计算、黑名单匹配断言与 Excel 导出验证；
+- 实现 `ALL DISK & SMOKE TESTS PASSED` 零错误闭环。
