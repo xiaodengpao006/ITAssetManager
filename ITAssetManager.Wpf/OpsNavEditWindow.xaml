@@ -1,0 +1,97 @@
+﻿<Window x:Class="ITAssetManager.Wpf.OpsNavEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="编辑运维导航项与访问凭据" Width="540" Height="580"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题 -->
+        <TextBlock Grid.Row="0" x:Name="lblHeader" Text="新增运维系统 / 快速直达项" FontWeight="Bold"
+                   FontSize="{StaticResource FontSizeTitle}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,16" />
+
+        <!-- 表单 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="系统 / 设备名称 *" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
+                <TextBox x:Name="txtTitle" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}"
+                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}"
+                         ToolTip="例如：出口主路由器 (华为)、财务科网络打印机、深信服防火墙" />
+
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                        <TextBlock Text="所属分类 *" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
+                        <ComboBox x:Name="cmbCategory" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}">
+                            <ComboBoxItem Content="网络设备" IsSelected="True" />
+                            <ComboBoxItem Content="办公打印机" />
+                            <ComboBoxItem Content="安全防护" />
+                            <ComboBoxItem Content="服务器/NAS" />
+                            <ComboBoxItem Content="业务系统" />
+                            <ComboBoxItem Content="监控安防" />
+                            <ComboBoxItem Content="其他" />
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                        <TextBlock Text="IP 地址 (用于在线探测)" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
+                        <TextBox x:Name="txtIp" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}"
+                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}"
+                                 ToolTip="例如：192.168.1.1（可自动进行 Ping 状态检测）" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Web 访问网址 / 管理后台 URL *" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,12,0,4" />
+                <TextBox x:Name="txtUrl" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}"
+                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}"
+                         ToolTip="例如：http://192.168.1.1 或 https://oa.company.com" />
+
+                <!-- 账号密码凭据安全区 -->
+                <Border Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="管理账号与密码凭据" FontWeight="Bold"
+                                   Foreground="{DynamicResource BrushPrimary}" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,8" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                <TextBlock Text="管理账号" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,3" />
+                                <TextBox x:Name="txtUsername" Height="30" Padding="6,3" FontSize="{StaticResource FontSizeBody}"
+                                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                <TextBlock Text="管理密码" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,3" />
+                                <TextBox x:Name="txtPassword" Height="30" Padding="6,3" FontSize="{StaticResource FontSizeBody}"
+                                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="用途与功能备注" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,14,0,4" />
+                <TextBox x:Name="txtDesc" Height="65" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                         Padding="6,4" FontSize="{StaticResource FontSizeBody}"
+                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}" />
+
+                <CheckBox x:Name="chkPinned" Content="设为常用置顶" Margin="0,14,0,0"
+                          FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 底部按钮 -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="btnSave" Content="保存" Style="{StaticResource PrimaryButton}" Padding="18,7" Margin="0,0,10,0" Click="BtnSave_Click" />
+            <Button x:Name="btnCancel" Content="取消" Style="{StaticResource SecondaryButton}" Padding="14,7" Click="BtnCancel_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

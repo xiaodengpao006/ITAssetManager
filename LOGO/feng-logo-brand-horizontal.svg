@@ -1,0 +1,29 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" fill="none">
+  <defs>
+    <linearGradient id="brandHexGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <filter id="brandGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="12" flood-color="#10B981" flood-opacity="0.3" />
+    </filter>
+  </defs>
+
+  <!-- Left Icon Mark -->
+  <g transform="translate(40, 20)">
+    <!-- Hexagon -->
+    <path d="M140,24 L245,85 L245,195 L140,256 L35,195 L35,85 Z"
+          stroke="url(#brandHexGrad)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"
+          filter="url(#brandGlow)" />
+    <!-- F -->
+    <path d="M99,88 L99,192 M99,88 L181,88 M99,140 L157,140"
+          stroke="#10B981" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M99,88 L99,192 M99,88 L181,88 M99,140 L157,140"
+          stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Right Typography -->
+  <text x="360" y="145" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="64" font-weight="700" fill="#0F172A" letter-spacing="1">Feng</text>
+  <text x="530" y="145" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="64" font-weight="600" fill="#10B981" letter-spacing="1">IT</text>
+  <text x="360" y="210" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="28" font-weight="500" fill="#64748B" letter-spacing="2">ASSET MANAGEMENT SYSTEM</text>
+</svg>

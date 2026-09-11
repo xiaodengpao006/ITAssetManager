@@ -1,0 +1,16 @@
+DHCP 服务器内容	状态	描述	故障转移关系
+作用域 [10.190.48.0] CNBYG_NetworkDevice	** 活动 **	CNBYG_NetworkDevice	
+作用域 [10.190.50.0] CNBYG_Vocie_Vlan50	** 活动 **	CNBYG_VoIP	
+作用域 [10.190.51.0] CNBYG_Server	** 活动 **	CNBYG_Server	
+作用域 [10.190.52.0] CNBYG_Office_2F_Vlan52	** 活动 **	CNBYG_User_2F	
+作用域 [10.190.53.0] CNBYG_Office_3F_Vlan53	** 活动 **	CNBYG_User_3F	
+作用域 [10.190.54.0] CNBYG_Office_4F_Vlan54	** 活动 **	CNBYG_User_4F	
+作用域 [10.190.55.0] CNBYG_Office_5F_Vlan55	** 活动 **	CNBYG_User_5F	
+作用域 [10.190.56.0] CNBYG_Office_1F_Vlan56	** 活动 **	CNBYG_User_1F	
+作用域 [10.190.58.0] CNBYG_Office_WiFi_Vlan58	** 活动 **	CNBYG_WiFi	
+作用域 [10.190.59.0] CNBYG_Office_WiFi_Vlan59	** 活动 **		
+作用域 [10.190.60.0] CNBYG_Office_WiFi_Vlan60	** 活动 **		
+作用域 [192.168.252.0] CNBYG_Office_WiFi_Gust_Vlan252	** 活动 **		
+服务器选项			
+策略			
+筛选器			

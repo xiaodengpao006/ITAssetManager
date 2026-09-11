@@ -1,0 +1,40 @@
+客户端 IP 地址	名称	租用截止日期	类型	唯一 ID	描述	网络访问保护	试用到期	筛选器配置文件	策略
+10.190.53.11	HP401dn_SMT	保留(活动的)	DHCP	a0d3c1e73028		完全访问	暂缺	无	
+10.190.53.12		2026/9/6 12:39:26	DHCP	b827ebcfe83e		完全访问	暂缺	无	
+10.190.53.13	CNBYG00207.belf.com	2026/9/4 8:28:16	DHCP	e8cf83397c19		完全访问	暂缺	无	
+10.190.53.14	EPSON ME 650FN	保留(活动的)	DHCP	0000487d895a	EPSON ME 650FN	完全访问	暂缺	无	
+10.190.53.15	CNBYG00021.belf.com	保留(活动的)	DHCP	f48e38abdca6	CNBYG,SMT,Cheng.Shao	完全访问	暂缺	无	
+10.190.53.16	15WM0112.belf.com	保留(活动的)	DHCP	b083fe9d3c25	CNBYG,SMT,CNBYG,Kunrong.Huang	完全访问	暂缺	无	
+10.190.53.17	CNBYG00180.belf.com	保留(活动的)	DHCP	d0460ca32612		完全访问	暂缺	无	
+10.190.53.18	CNBYG00011.belf.com	保留(活动的)	DHCP	b083fe9e87a8		完全访问	暂缺	无	
+10.190.53.19	15WM0110.belf.com	保留(活动的)	DHCP	b083fe8c4d5c		完全访问	暂缺	无	
+10.190.53.20	CNBYG00012.belf.com	保留(活动的)	DHCP	b083fe9db92f	CNBYG,SMT,CNBYG,Liping.Qin	完全访问	暂缺	无	
+10.190.53.21	DESKTOP-N5BQP1A	保留(活动的)	DHCP	782bcbe075c7	CNBYG,SMT,CNBYG,SMT,Changzhong Xu	完全访问	暂缺	无	
+10.190.53.22	CNBYG00157.belf.com	保留(活动的)	DHCP	d0460c8580e6		完全访问	暂缺	无	
+10.190.53.23	CNBYG00054.belf.com	保留(活动的)	DHCP	b083fe9db66b		完全访问	暂缺	无	
+10.190.53.24	CNBYG00010.belf.com	保留(活动的)	DHCP	cc96e50380a4	CNBYG,SMT,Changzhong.Xu	完全访问	暂缺	无	
+10.190.53.25	XG	2026/9/6 20:23:23	DHCP	f8bc12774357		完全访问	暂缺	无	
+10.190.53.26	IQC1110.belf.com	保留(活动的)	DHCP	001676469164	CNBYG,IQC,CNBYG,Wei Li	完全访问	暂缺	无	
+10.190.53.28	CNBYG00172.belf.com	保留(活动的)	DHCP	d0460c98fcf9		完全访问	暂缺	无	
+10.190.53.29	CNBYG00166.belf.com	保留(活动的)	DHCP	d0460c8b6617		完全访问	暂缺	无	
+10.190.53.30	CNBYG00175.belf.com	保留(活动的)	DHCP	d0460c98fb69		完全访问	暂缺	无	
+10.190.53.31	15WM0087.belf.com	保留(活动的)	DHCP	b083fe9d7a0a	CNBYG,SMT,CNBYG,Lili Liao	完全访问	暂缺	无	
+10.190.53.32	OfflineEditor	保留(活动的)	DHCP	cc96e50378a4	CNBYG,SMT,JiJian Zhu	完全访问	暂缺	无	
+10.190.53.33	CNBYG00176.belf.com	保留(活动的)	DHCP	d0460c994f7b		完全访问	暂缺	无	
+10.190.53.34	CNBYG00043.belf.com	保留(活动的)	DHCP	b083fe9de60e	CNBYG,SMT,CNBYG,ZuPing Liu	完全访问	暂缺	无	
+10.190.53.35	15WM0121-HDD.belf.com	保留(活动的)	DHCP	b083fe9d3764	CNBYG,IQC,CNBYG,Huahua Liao	完全访问	暂缺	无	
+10.190.53.36	CNBYG00177.belf.com	保留(活动的)	DHCP	d0460c98fb64		完全访问	暂缺	无	
+10.190.53.37	CNBYG00219.belf.com	2026/9/7 7:50:11	DHCP	e8cf8348e625		完全访问	暂缺	无	
+10.190.53.38	CNBYG00196.belf.com	2026/9/4 4:50:28	DHCP	e8cf83350332		完全访问	暂缺	无	
+10.190.53.39	CNBYG00017.belf.com	2026/9/7 13:26:48	DHCP	70b5e826e9b9		完全访问	暂缺	无	
+10.190.53.40	CNBYG00216.belf.com	2026/9/1 13:51:26	DHCP	e8cf83397be9		完全访问	暂缺	无	
+10.190.53.41	15WM0080-HDD.belf.com	2026/9/6 1:04:11	DHCP	b083fe8c483d		完全访问	暂缺	无	
+10.190.53.42	CNBYG00189.belf.com	2026/9/6 12:25:19	DHCP	e8cf833503b5		完全访问	暂缺	无	
+10.190.53.43	CNBYG00220.belf.com	2026/9/7 8:21:02	DHCP	e8cf8348e789		完全访问	暂缺	无	
+10.190.53.44	CNBYG00037.belf.com	2026/9/6 22:06:02	DHCP	b083fe8c4b69		完全访问	暂缺	无	
+10.190.53.45	CNBYG00038.belf.com	2026/9/6 20:16:47	DHCP	b083fe8c487d		完全访问	暂缺	无	
+10.190.53.46	15WM0173-HDD.belf.com	2026/9/5 4:44:27	DHCP	b083fe9d7a82		完全访问	暂缺	无	
+10.190.53.47	15WM0101-HDD.belf.com	2026/9/5 22:01:08	DHCP	b083fe9db66c		完全访问	暂缺	无	
+10.190.53.48	ME-Test-02	2026/9/7 8:22:03	DHCP	f48e38729515		完全访问	暂缺	无	
+10.190.53.49	HP61B268	保留(活动的)	DHCP	644ed761b268		完全访问	暂缺	无	
+10.190.53.50	CNBYG00021.belf.com	2026/9/4 9:41:45	DHCP	b083fe9de91e		完全访问	暂缺	无	

@@ -1,0 +1,211 @@
+// MainWindow MVVM 运行时验证：
+// 1) 真实构造 MainWindow（XAML 资源解析 + DataContext 注入）
+// 2) 执行 MainViewModel.InitializeAsync（连接真实库）
+// 3) 验证 KPI / 筛选选项 / 资产加载 / 状态文本
+// 4) 回归验证转换器与工具
+using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using ITAssetManager;
+using ITAssetManager.Wpf;
+using ITAssetManager.Wpf.Converters;
+using ITAssetManager.Wpf.Utils;
+using ITAssetManager.Wpf.ViewModels;
+
+namespace WpfSmoke
+{
+    internal static class Program
+    {
+        [STAThread]
+        private static int Main()
+        {
+            int failures = 0;
+
+            // 0) 建立真实 App（加载 App.xaml 全局资源：主题令牌 / 图标 / 样式 / 转换器）
+            //    不调用 Run()，仅让 MainWindow 能解析全部 StaticResource。
+            var app = new App();
+            app.InitializeComponent();
+
+            // 1) 构造 MainWindow（XAML 资源解析，失败会在此抛出）
+            MainWindow win;
+            try
+            {
+                win = new MainWindow();
+                Console.WriteLine("MainWindow constructed: OK (DataContext=" + win.DataContext?.GetType().Name + ")");
+                if (win.DataContext is not MainViewModel) failures++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("MainWindow construction FAIL: " + ex);
+                return 1;
+            }
+
+            // 1.5) 全量 Window BAML 资源解析校验（自动排查所有窗口静态资源缺失）
+            try
+            {
+                var qrWin = new QrCodeWindow(new System.Collections.Generic.List<string> { "SW001" });
+                Console.WriteLine("QrCodeWindow BAML Check: OK");
+                qrWin.Close();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("QrCodeWindow BAML Check FAIL: " + ex);
+                failures++;
+            }
+
+            var windowTypes = typeof(MainWindow).Assembly.GetTypes()
+                .Where(t => typeof(Window).IsAssignableFrom(t) && !t.IsAbstract && t.GetConstructor(Type.EmptyTypes) != null);
+            foreach (var wt in windowTypes)
+            {
+                if (wt == typeof(MainWindow)) continue;
+                try
+                {
+                    var w = (Window)Activator.CreateInstance(wt)!;
+                    Console.WriteLine($"Window BAML Check: {wt.Name} -> OK");
+                    w.Close();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Window BAML Check FAIL: {wt.Name} -> {ex.InnerException?.Message ?? ex.Message}");
+                    failures++;
+                }
+            }
+
+            // 2) ViewModel 初始化（真实数据库）
+            try
+            {
+                var vm = (MainViewModel)win.DataContext;
+                vm.InitializeAsync().GetAwaiter().GetResult();
+                Console.WriteLine($"KPI: total={vm.Total} inUse={vm.InUseCount} retired={vm.RetiredCount}");
+                Console.WriteLine($"Filter options: site={vm.SiteOptions.Length} dept={vm.DeptOptions.Length} type={vm.TypeOptions.Length} status={vm.StatusOptions.Length}");
+                Console.WriteLine($"Assets loaded: {vm.Assets.Count}");
+                Console.WriteLine($"StatusText: {vm.StatusText}");
+                Console.WriteLine($"IsAdmin: {vm.IsAdmin}");
+
+                if (!string.IsNullOrEmpty(SqlHelper.ConnectionString) && (vm.Assets.Count == 0 || vm.Total == "-" || vm.SiteOptions.Length == 0)) failures++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("MainViewModel init FAIL: " + ex.Message);
+                failures++;
+            }
+
+            // 2.5) 抽屉履历分页回归（真实库 OFFSET/FETCH + 加载更多）
+            try
+            {
+                var vm = (MainViewModel)win.DataContext;
+                bool sawLogs = false;
+                bool verified = false;
+                foreach (var asset in vm.Assets.Where(a => !string.IsNullOrEmpty(a.SwNo)).Take(30))
+                {
+                    vm.SelectedAsset = asset;
+                    Thread.Sleep(400); // 等待异步履历加载
+                    if (vm.SelectedLogs.Count == 0 && !vm.HasMoreLogs) continue;
+
+                    sawLogs = true;
+                    if (vm.HasMoreLogs)
+                    {
+                        // 该资产履历超过一页 → 回归“加载更多”
+                        int before = vm.SelectedLogs.Count;
+                        vm.LoadMoreLogsCommand.Execute(null);
+                        Thread.Sleep(400);
+                        Console.WriteLine($"LoadMore OK: {before} -> {vm.SelectedLogs.Count} (hasMore={vm.HasMoreLogs})");
+                        if (vm.SelectedLogs.Count <= before) failures++;
+                        verified = true;
+                        break;
+                    }
+                    // 有履历但不足一页：继续找能触发分页的资产
+                }
+                Console.WriteLine(verified ? "Drawer pagination verified" :
+                    (sawLogs ? "Drawer logs OK（无超过一页履历的资产，分页逻辑未触发）" : "Drawer logs: 所选资产均无履历，跳过（SKIP）"));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Drawer logs FAIL: " + ex.Message);
+                failures++;
+            }
+            // 2.6) LogHistoryWindow 分页回归（真实库 OFFSET/FETCH + DataTable 追加）
+            try
+            {
+                var vm2 = (MainViewModel)win.DataContext;
+                var first = vm2.Assets.FirstOrDefault(a => !string.IsNullOrEmpty(a.SwNo));
+                if (first != null)
+                {
+                    var lh = new LogHistoryWindow(first.SwNo);
+                    var loadPage = typeof(LogHistoryWindow).GetMethod("LoadPageAsync",
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                    // 让 await 续体回到 UI 线程（冒烟测试无 Application.Run，需手动装 SynchronizationContext 并泵起 Dispatcher）
+                    System.Threading.SynchronizationContext.SetSynchronizationContext(
+                        new System.Windows.Threading.DispatcherSynchronizationContext(
+                            System.Windows.Threading.Dispatcher.CurrentDispatcher));
+                    var task = (System.Threading.Tasks.Task)loadPage.Invoke(lh, new object[] { true });
+                    var frame = new System.Windows.Threading.DispatcherFrame();
+                    task.ContinueWith(_ => frame.Continue = false, System.Threading.Tasks.TaskScheduler.Default);
+                    System.Windows.Threading.Dispatcher.PushFrame(frame);
+                    task.GetAwaiter().GetResult();
+                    var dgv = (System.Windows.Controls.DataGrid)lh.FindName("dgvLogs");
+                    var countLbl = (System.Windows.Controls.TextBlock)lh.FindName("lblLogCount");
+                    Console.WriteLine($"LogHistoryWindow: {dgv.Items.Count} rows, {countLbl.Text}");
+                    if (dgv.Items.Count == 0) failures++;
+                    lh.Close();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("LogHistoryWindow FAIL: " + ex.Message);
+                failures++;
+            }
+            win.Close();
+
+            // 3) 回归：相似度 / ClosedXML / 日期规整 / 管理员防御
+            double similar = TextSimilarity.BigramSimilarity("电脑开机蓝屏无法进入系统", "电脑开机蓝屏反复重启");
+            if (similar <= 0.1) failures++;
+            Console.WriteLine($"TextSimilarity: {similar:F2} OK");
+
+            // 3.1) 日期规整断言
+            bool dateOk = (Asset.NormalizeDate("2026/8/31") == "2026-08-31") &&
+                          (Asset.NormalizeDate("2026.08.31") == "2026-08-31") &&
+                          (Asset.NormalizeDate("20260831") == "2026-08-31") &&
+                          (Asset.NormalizeDate("2026-8-31") == "2026-08-31") &&
+                          string.IsNullOrEmpty(Asset.NormalizeDate("")) &&
+                          string.IsNullOrEmpty(Asset.NormalizeDate(null));
+            if (!dateOk) { Console.WriteLine("NormalizeDate FAIL"); failures++; }
+            else { Console.WriteLine("NormalizeDate: OK"); }
+
+            // 3.2) CurrentUser.EnsureAdmin 权限防御断言
+            CurrentUser.Role = "User";
+            bool caught = false;
+            try { CurrentUser.EnsureAdmin("彻底删除资产"); }
+            catch (UnauthorizedAccessException) { caught = true; }
+            if (!caught) { Console.WriteLine("EnsureAdmin NonAdmin FAIL"); failures++; }
+            CurrentUser.Role = "Admin";
+            try { CurrentUser.EnsureAdmin("彻底删除资产"); Console.WriteLine("EnsureAdmin: OK"); }
+            catch (Exception ex) { Console.WriteLine("EnsureAdmin Admin FAIL: " + ex.Message); failures++; }
+
+            // 3.3) 端口探测短路预检
+            var probeResult = AssetDiscoveryService.TestConnectionWithTimeoutAsync("192.0.2.1", new DiscoveryCredentials()).GetAwaiter().GetResult();
+            if (probeResult.Success) { Console.WriteLine("ProbeHost InvalidHost FAIL"); failures++; }
+            else { Console.WriteLine("ProbeHost InvalidHost ShortCircuit: OK"); }
+
+            try
+            {
+                string tmp = Path.Combine(Path.GetTempPath(), "smoke-export.xlsx");
+                using (var wb = new ClosedXML.Excel.XLWorkbook())
+                {
+                    var ws = wb.Worksheets.Add("Discovery");
+                    ws.Cell(1, 1).Value = "主机";
+                    wb.SaveAs(tmp);
+                }
+                bool ok = File.Exists(tmp);
+                File.Delete(tmp);
+                Console.WriteLine($"ClosedXML: {(ok ? "OK" : "FAIL")}");
+                if (!ok) failures++;
+            }
+            catch (Exception ex) { Console.WriteLine("ClosedXML FAIL: " + ex.Message); failures++; }
+
+            Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
+            return failures == 0 ? 0 : 1;
+        }
+    }
+}

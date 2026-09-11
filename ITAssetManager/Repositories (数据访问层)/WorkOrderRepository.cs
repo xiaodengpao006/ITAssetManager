@@ -1,23 +1,29 @@
 ﻿using Microsoft.Data.SqlClient;
 using System;
+using System.Data;
 using System.Threading.Tasks;
 
 namespace ITAssetManager
 {
     public class WorkOrderRepository
     {
+        /// <summary>
+        /// 登记维修工单（事务）：工单入库 + 资产日志写入在同一个事务内完成。
+        /// 工单联动：登记【未解决】工单且资产处于 在用/闲置/备用/借出 时，自动置为「维修中」并写入日志；
+        /// 报废/维修中资产不重复改动。任一步失败整体回滚，不会出现"工单已建但状态/日志缺失"。
+        /// </summary>
         public async Task<bool> AddWorkOrderAsync(
             string swNo, string requester, string category,
             string symptom, bool isResolved, string solution,
             string keywords, string handler)
         {
-            string sql = @"
+            string insertSql = @"
                 INSERT INTO IT_Troubleshooting_Logs 
-                (SW_No, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
+                (SW_No, Repair_Date, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
                 VALUES 
-                (@swNo, @requester, @category, @symptom, @isResolved, @solution, @keywords, @handler)";
+                (@swNo, GETDATE(), @requester, @category, @symptom, @isResolved, @solution, @keywords, @handler)";
 
-            SqlParameter[] parameters = new SqlParameter[]
+            SqlParameter[] insertParams = new SqlParameter[]
             {
                 new SqlParameter("@swNo", string.IsNullOrEmpty(swNo) ? (object)DBNull.Value : swNo),
                 new SqlParameter("@requester", requester),
@@ -29,17 +35,96 @@ namespace ITAssetManager
                 new SqlParameter("@handler", handler)
             };
 
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
-            if (rows > 0)
+            string updateStatusSql = @"
+                UPDATE Assets_Master 
+                SET STATUS = @inRepair, UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo 
+                  AND (IsDeleted IS NULL OR IsDeleted = 0)
+                  AND STATUS IN (@inUse, @inStock, @spare, @borrowed)";
+
+            SqlParameter[] updateStatusParams = new SqlParameter[]
             {
-                if (!string.IsNullOrEmpty(swNo))
+                new SqlParameter("@swNo", swNo),
+                new SqlParameter("@inRepair", AssetStatus.InRepair),
+                new SqlParameter("@inUse", AssetStatus.InUse),
+                new SqlParameter("@inStock", AssetStatus.InStock),
+                new SqlParameter("@spare", AssetStatus.Spare),
+                new SqlParameter("@borrowed", AssetStatus.Borrowed)
+            };
+
+            try
+            {
+                int total = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
                 {
-                    string logText = $"报修人:[{requester}]，现象:[{symptom}]，解决状态:[{(isResolved ? "已解决" : "待跟进")}]";
-                    await Task.Run(() => SqlHelper.WriteLog(swNo, "设备维修", logText, handler));
-                }
-                return true;
+                    int count = 0;
+
+                    using (SqlCommand cmd = new SqlCommand(insertSql, conn, tx))
+                    {
+                        cmd.Parameters.AddRange(insertParams);
+                        count += await cmd.ExecuteNonQueryAsync();
+                    }
+
+                    // 工单联动：未解决工单 → 在用/闲置/备用/借出 资产自动置「维修中」（报废/维修中不重复改动）
+                    int statusChanged = 0;
+                    if (!isResolved && !string.IsNullOrEmpty(swNo))
+                    {
+                        using (SqlCommand cmd = new SqlCommand(updateStatusSql, conn, tx))
+                        {
+                            cmd.Parameters.AddRange(updateStatusParams);
+                            statusChanged = await cmd.ExecuteNonQueryAsync();
+                        }
+                    }
+
+                    // 资产日志与工单同事务（状态自动变更时在日志中注明）
+                    if (!string.IsNullOrEmpty(swNo))
+                    {
+                        string logText = $"报修人:[{requester}]，现象:[{symptom}]，解决状态:[{(isResolved ? "已解决" : "待跟进")}]"
+                            + (statusChanged > 0 ? "，资产状态已自动置为维修中" : "");
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "设备维修", logText, handler);
+                        using (SqlCommand logCmd = new SqlCommand(logSql, conn, tx))
+                        {
+                            if (logParams != null && logParams.Length > 0)
+                            {
+                                logCmd.Parameters.AddRange(logParams);
+                            }
+                            count += await logCmd.ExecuteNonQueryAsync();
+                        }
+                    }
+
+                    return count;
+                }, IsolationLevel.ReadCommitted);
+
+                return total > 0;
             }
-            return false;
+            catch (Exception ex)
+            {
+                // 事务整体回滚，工单不落库；日志仅输出到控制台，不向上抛原始 SQL 给用户
+                Console.WriteLine("维修工单登记失败（事务已回滚）：" + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 某资产的维修工单历史（按时间倒序，列名带中文别名，供详情页 DataGrid 直接绑定）。
+        /// </summary>
+        public async Task<DataTable> GetWorkOrdersAsync(string swNo, int limit = 50)
+        {
+            string sql = @"
+                SELECT TOP (@limit)
+                    Repair_Date AS '报修时间',
+                    Requester AS '报修人',
+                    Issue_Category AS '问题分类',
+                    Symptom AS '故障现象',
+                    CASE WHEN Is_Resolved = 1 THEN N'已解决' ELSE N'待跟进' END AS '解决状态',
+                    Solution AS '解决方案',
+                    Handler AS '处理人'
+                FROM IT_Troubleshooting_Logs
+                WHERE SW_No = @swNo
+                ORDER BY Repair_Date DESC";
+
+            return await SqlHelper.ExecuteTableAsync(sql,
+                new SqlParameter("@swNo", swNo),
+                new SqlParameter("@limit", limit));
         }
     }
 }

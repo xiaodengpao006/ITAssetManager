@@ -1,0 +1,641 @@
+<Window x:Class="ITAssetManager.Wpf.AssetDiscoveryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="资产自动收集" Width="1360" Height="820" MinWidth="1100"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
+        Background="{DynamicResource WindowBgBrush}">
+    <Window.Resources>
+        <!-- 工具栏下拉菜单（Popup 容器） -->
+        <Style x:Key="DropMenuPopup" TargetType="Popup">
+            <Setter Property="AllowsTransparency" Value="True" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Placement" Value="Bottom" />
+            <Setter Property="VerticalOffset" Value="4" />
+            <Setter Property="StaysOpen" Value="False" />
+        </Style>
+        <!-- 下拉菜单项：整宽左对齐，hover 高亮 -->
+        <Style x:Key="DropMenuItem" TargetType="Button" BasedOn="{StaticResource ContextBarButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Margin" Value="2,1" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+        </Style>
+        <!-- 统计徽章（结果状态分布）：圆角胶囊 -->
+        <Style x:Key="StatBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+        </Style>
+        <Style x:Key="StatBadgeText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeTiny}" />
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- 卡片标题 -->
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeMedium}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="CardSubtitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeTiny}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <!-- 表单标签：固定宽度、右对齐 -->
+        <Style x:Key="FormLabel" TargetType="TextBlock">
+            <Setter Property="Width" Value="78" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+        <!-- 右上角「?」说明图标 -->
+        <Style x:Key="HelpIcon" TargetType="TextBlock">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Help" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextLow}" />
+            <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- 工具栏竖向分隔 -->
+        <Style x:Key="ToolSep" TargetType="Separator">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Margin" Value="6,0,10,0" />
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />  <!-- 扫描目标（左）+ 凭据配置（右）双卡片 -->
+            <RowDefinition Height="Auto" />  <!-- 操作工具栏（分组 + 下拉菜单 + 定时巡检） -->
+            <RowDefinition Height="*" />     <!-- 结果表格 -->
+            <RowDefinition Height="Auto" />  <!-- 状态栏：徽章 + 进度条 -->
+            <RowDefinition Height="Auto" />  <!-- 日志（可折叠） -->
+        </Grid.RowDefinitions>
+
+        <!-- ==================== 顶部：双卡片 ==================== -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="3*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左卡片【采集目标】 -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,8,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <!-- 标题栏 -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="目标主机 / IP" />
+                            <TextBlock Style="{StaticResource CardSubtitle}" Text="支持单行输入，多台并发采集；本机已默认包含" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Style="{StaticResource HelpIcon}" Text="?">
+                            <TextBlock.ToolTip>
+                                <ToolTip>每行一个主机名或 IP，可同时采集多台。&#10;Ctrl+Enter 快捷开始采集。&#10;右侧「凭据与参数配置」可保存常用凭据模板；&#10;「更多 ▾ → 从 DHCP 租约导入」可批量拉取在线目标。</ToolTip>
+                            </TextBlock.ToolTip>
+                        </TextBlock>
+                    </Grid>
+                    <!-- 主体：多行输入 -->
+                    <TextBox x:Name="txtHosts" Grid.Row="1" Height="150" AcceptsReturn="True"
+                             TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
+                             FontSize="{StaticResource FontSizeSmall}" Padding="6,4"
+                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                             VerticalContentAlignment="Top"
+                             KeyDown="TxtHosts_KeyDown" TextChanged="TxtHosts_TextChanged" />
+                    <!-- 底部：快捷键提示 + 目标计数 -->
+                    <Grid Grid.Row="2" Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Ctrl+Enter 开始采集" FontSize="{StaticResource FontSizeTiny}"
+                                   Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="lblHostCount" Grid.Column="1" Text="目标：0 台"
+                                   FontSize="{StaticResource FontSizeTiny}"
+                                   Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- 右卡片【凭据与参数配置】 -->
+            <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="8,0,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <!-- 标题栏 -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="凭据与参数配置" />
+                            <TextBlock Style="{StaticResource CardSubtitle}" Text="保存模板可一键复用账号组合；凭据类型决定本地/域采集权限" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Style="{StaticResource HelpIcon}" Text="?">
+                            <TextBlock.ToolTip>
+                                <ToolTip>凭据模板：保存常用账号组合（域管 / LAPS 本地管理员 / 访客网段）。&#10;厂区：资产归属厂区，用于入库分类。&#10;凭据类型：当前用户（用登录账号采集）/ 指定账号（域\账号）。&#10;扫描网段：跨 VLAN 的 CIDR，逗号分隔，留空仅扫本机网段。&#10;采集模式：快速 / 标准 / 完整 / 自定义；并发：同时采集主机数（1~32）。</ToolTip>
+                            </TextBlock.ToolTip>
+                        </TextBlock>
+                    </Grid>
+                    <!-- 表单体：标签固定宽右对齐，控件左对齐填充 -->
+                    <Grid Grid.Row="1" Margin="0,2,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />  <!-- 标签 -->
+                            <ColumnDefinition Width="*" />    <!-- 控件 -->
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- 行1：凭据模板 -->
+                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FormLabel}" Text="凭据模板" />
+                        <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="cmbCredTemplate" Grid.Column="0" Height="30"
+                                      FontSize="{StaticResource FontSizeSmall}" Padding="6,3"
+                                      SelectionChanged="CmbCredTemplate_SelectionChanged"
+                                      ToolTip="保存常用账号组合（如 域管凭据 / LAPS 本地管理员 / 访客网段），选择后自动填充下方账号；先填好账号再点「存为模板」" />
+                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Padding="10,5"
+                                    Height="30" Margin="8,0,0,0" Click="BtnSaveTemplate_Click" Content="存为模板" />
+                        </Grid>
+
+                        <!-- 行2：厂区 + 凭据类型 -->
+                        <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FormLabel}" Text="厂区" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBox x:Name="txtSite" Width="90" Height="30" VerticalContentAlignment="Center"
+                                     FontSize="{StaticResource FontSizeSmall}" Padding="6,3"
+                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" />
+                            <TextBlock Text="凭据类型" Margin="14,0,6,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <RadioButton x:Name="rbCurrentUser" Content="当前用户" FontSize="{StaticResource FontSizeSmall}"
+                                         VerticalAlignment="Center" Checked="RbCurrentUser_CheckedChanged" />
+                            <RadioButton x:Name="rbSpecified" Content="指定账号" FontSize="{StaticResource FontSizeSmall}"
+                                         VerticalAlignment="Center" Margin="10,0,0,0"
+                                         Checked="RbCurrentUser_CheckedChanged" />
+                        </StackPanel>
+
+                        <!-- 行3：域账号 + 密码 -->
+                        <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FormLabel}" Text="账号" />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBox x:Name="txtAccount" Width="220" Height="30" VerticalContentAlignment="Center"
+                                     FontSize="{StaticResource FontSizeSmall}" Padding="6,3" IsEnabled="False"
+                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                     ToolTip="Windows 登录格式：域\账号 或 账号@域（如 BELF\feng.huang）；不带域=本地账号" />
+                            <PasswordBox x:Name="txtPassword" Width="120" Height="30" Margin="8,0,0,0"
+                                         VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Padding="6,3"
+                                         IsEnabled="False" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                         ToolTip="密码" />
+                            <TextBlock Text="如 BELF\feng.huang" Margin="8,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeTiny}" />
+                        </StackPanel>
+
+                        <!-- 行4：扫描网段 + 采集模式 + 并发数 -->
+                        <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FormLabel}" Text="扫描网段" />
+                        <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBox x:Name="txtExtraSubnets" Width="170" Height="30" VerticalContentAlignment="Center"
+                                     FontSize="{StaticResource FontSizeTiny}" Padding="6,3"
+                                     ToolTip="跨 VLAN 扫描网段（CIDR，逗号分隔）。留空则仅扫描本机网卡所在网段。"
+                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" />
+                            <TextBlock Text="模式" Margin="10,0,4,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <ComboBox x:Name="cmbMode" Width="76" Height="30" SelectedIndex="1"
+                                      SelectionChanged="CmbMode_SelectionChanged"
+                                      ToolTip="快速：核心硬件；标准：全部硬件（跳过软件清单）；完整：全部 + 软件清单（最慢）；自定义：按右侧勾选精确控制">
+                                <ComboBoxItem Content="快速" />
+                                <ComboBoxItem Content="标准" />
+                                <ComboBoxItem Content="完整" />
+                                <ComboBoxItem Content="自定义" />
+                            </ComboBox>
+                            <TextBlock Text="并发" Margin="10,0,4,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <ComboBox x:Name="cmbConcurrency" Width="60" Height="30" SelectedIndex="2"
+                                      SelectionChanged="CmbConcurrency_SelectionChanged"
+                                      ToolTip="同时采集的主机数（1~32）。局域网内建议 4~8，跨网段/低带宽适当调低">
+                                <ComboBoxItem Content="1" />
+                                <ComboBoxItem Content="2" />
+                                <ComboBoxItem Content="4" />
+                                <ComboBoxItem Content="8" />
+                                <ComboBoxItem Content="16" />
+                                <ComboBoxItem Content="24" />
+                                <ComboBoxItem Content="32" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <!-- 行5：自定义采集项 -->
+                        <TextBlock Grid.Row="4" Grid.Column="0" x:Name="lblCustomItems" Style="{StaticResource FormLabel}"
+                                   Text="自定义项" Visibility="Collapsed" />
+                        <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,2">
+                            <CheckBox x:Name="chkItemSoftware" Content="软件清单" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      FontSize="{StaticResource FontSizeSmall}" Visibility="Collapsed"
+                                      ToolTip="远程注册表枚举已安装软件（最慢，完整模式默认采集）" />
+                            <CheckBox x:Name="chkItemAntivirus" Content="防毒软件" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      FontSize="{StaticResource FontSizeSmall}" Visibility="Collapsed" />
+                            <CheckBox x:Name="chkItemMonitor" Content="显示器" Margin="0,0,12,0" VerticalAlignment="Center"
+                                      FontSize="{StaticResource FontSizeSmall}" Visibility="Collapsed" />
+                            <CheckBox x:Name="chkItemBattery" Content="电池健康" VerticalAlignment="Center"
+                                      FontSize="{StaticResource FontSizeSmall}" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ==================== 操作工具栏：分组 + 下拉菜单 + 定时巡检 ==================== -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,0,10">
+            <DockPanel LastChildFill="False" VerticalAlignment="Center">
+                <!-- 主操作区 -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnCollect" Style="{StaticResource PrimaryButton}"
+                            Padding="20,9" Margin="0,0,8,0" Click="BtnCollect_Click"
+                            Content="开始采集" FontSize="{StaticResource FontSizeMedium}" />
+                    <Button x:Name="btnCancel" Style="{StaticResource ContextBarDangerButton}"
+                            Padding="12,7" Margin="0,0,8,0" IsEnabled="False" Click="BtnCancel_Click"
+                            Content="停止" />
+                    <Button x:Name="btnRetryFailed" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" IsEnabled="False" Click="BtnRetryFailed_Click"
+                            Content="重采失败" />
+                </StackPanel>
+
+                <Separator DockPanel.Dock="Left" Style="{StaticResource ToolSep}" />
+
+                <!-- 工具下拉区 -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnNetDiag" Style="{StaticResource SecondaryButton}" Padding="12,7"
+                            Margin="0,0,8,0" Click="BtnNetDiag_Click" Content="网络诊断 ▾" />
+                    <Popup x:Name="popNetDiag" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnNetDiag}">
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="220">
+                            <StackPanel>
+                                <Button x:Name="btnTest" Style="{StaticResource DropMenuItem}" Click="BtnTest_Click"
+                                        Content="测试连接（首台）" />
+                                <Button x:Name="btnPreCheck" Style="{StaticResource DropMenuItem}" Click="BtnPreCheck_Click"
+                                        Content="连通性预检（Ping/135/WMI/权限）" />
+                                <Button x:Name="btnScanLan" Style="{StaticResource DropMenuItem}" Click="BtnScanLan_Click"
+                                        Content="扫描局域网" />
+                                <CheckBox x:Name="chkArpOnlineOnly" Content="ARP 跳过缓存残留" IsChecked="True"
+                                          FontSize="{StaticResource FontSizeSmall}" Margin="10,5,0,5"
+                                          ToolTip="勾选后 ARP 补充仅采纳活跃邻居（Reachable/Delay/Probe/Permanent），跳过 Stale/Unreachable/Incomplete 缓存残留，减少幽灵主机；取消勾选可纳入静默但在线的设备（Stale 条目）。" />
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
+                                <Button x:Name="btnWmiScript" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnWmiScript_Click"
+                                        Content="WMI 放行脚本（失败主机）" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnWmiScriptAudit_Click"
+                                        Content="脚本审计" />
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnAdSync_Click"
+                                        Content="从 AD 域同步（按 OU 勾选）" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+
+                    <Button x:Name="btnIo" Style="{StaticResource SecondaryButton}" Padding="12,7"
+                            Margin="0,0,8,0" Click="BtnIo_Click" Content="数据导入/导出 ▾" />
+                    <Popup x:Name="popIo" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnIo}">
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="190">
+                            <StackPanel>
+                                <Button x:Name="btnImport" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnImport_Click"
+                                        Content="导入台账（勾选行入库）" />
+                                <Button x:Name="btnExportCsv" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnExportCsv_Click"
+                                        Content="导出 CSV" />
+                                <Button x:Name="btnExportExcel" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnExportExcel_Click"
+                                        Content="导出 Excel" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnExportReport_Click"
+                                        Content="导出报告（含失败原因）" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+
+                    <Button x:Name="btnMore" Style="{StaticResource SecondaryButton}" Padding="12,7"
+                            Click="BtnMore_Click" Content="更多 ▾" />
+                    <Popup x:Name="popMore" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnMore}">
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="180">
+                            <StackPanel>
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnStats_Click"
+                                        Content="采集统计" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnHistory_Click"
+                                        Content="采集历史" />
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnSaveHosts_Click"
+                                        Content="保存主机列表" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnLoadHosts_Click"
+                                        Content="载入主机列表" />
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnDhcpImport_Click"
+                                        Content="从 DHCP 租约导入在线目标" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </StackPanel>
+
+                <Separator DockPanel.Dock="Left" Style="{StaticResource ToolSep}" />
+
+                <!-- 表格操作区 -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnSelectAll" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnSelectAll_Click" Content="全选" />
+                    <Button x:Name="btnClearAll" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnClearAll_Click" Content="清空" />
+                    <Button x:Name="btnBatchImport" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnImport_Click" Content="批量入库" />
+                    <Button x:Name="btnDetail" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnDetail_Click" Content="详情" />
+                    <Button x:Name="btnHardwareDiff" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" Click="BtnHardwareDiff_Click"
+                            ToolTip="硬件变更明细：台账历史值 vs 本次采集值 逐字段对比（内存/硬盘序列号/显卡/CPU/OS）"
+                            Content="变更明细" />
+                </StackPanel>
+
+                <!-- 定时巡检：右侧紧凑附加组件 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <TextBlock Text="定时巡检" Margin="0,0,8,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
+                               ToolTip="按固定周期自动采集主机列表并比对台账：匹配资产自动写变更履历与回填硬件信息，新设备仅记录不自动入库" />
+                    <ComboBox x:Name="cmbPatrolInterval" Width="84" Height="30" Margin="0,0,8,0"
+                              FontSize="{StaticResource FontSizeSmall}" SelectedIndex="1">
+                        <ComboBoxItem Content="30 分钟" />
+                        <ComboBoxItem Content="1 小时" />
+                        <ComboBoxItem Content="3 小时" />
+                        <ComboBoxItem Content="6 小时" />
+                        <ComboBoxItem Content="12 小时" />
+                        <ComboBoxItem Content="每天" />
+                    </ComboBox>
+                    <Button x:Name="btnPatrol" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" Click="BtnPatrol_Click">
+                        <TextBlock x:Name="txtPatrol" Text="开始巡检" />
+                    </Button>
+                    <TextBlock x:Name="lblNextRun" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
+                               Foreground="{DynamicResource MutedTextBrush}" Margin="8,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ==================== 结果表格 ==================== -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="10">
+            <Grid>
+                <DataGrid x:Name="dgvResults" AutoGenerateColumns="False" IsReadOnly="False"
+                          SelectionMode="Single" SelectionUnit="FullRow"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                          BorderThickness="0" Background="{DynamicResource CardBrush}"
+                          CanUserSortColumns="True" EnableRowVirtualization="True"
+                          MouseDoubleClick="DgvResults_MouseDoubleClick">
+                    <DataGrid.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="查看详情" Click="BtnShowDetail_Click" />
+                            <MenuItem Header="查看软件清单" Click="BtnShowSoftware_Click" />
+                            <MenuItem Header="硬件变更明细" Click="BtnShowHardwareDiff_Click"
+                                      ToolTip="台账历史值 vs 本次采集值 逐字段对比（内存/硬盘序列号/显卡/CPU/OS）" />
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
+                    <!-- 整行着色：按「失败分类」+ 硬件变更 + 磁盘爆满 -->
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding FailureCategory}" Value="RPC不可达">
+                                    <Setter Property="Background" Value="{StaticResource FailureRpcBgBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource FailureRpcFgBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding FailureCategory}" Value="离线/网络">
+                                    <Setter Property="Background" Value="{StaticResource FailureOfflineBgBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource FailureOfflineFgBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding FailureCategory}" Value="权限不足">
+                                    <Setter Property="Background" Value="{StaticResource FailureAccessBgBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource FailureAccessFgBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding FailureCategory}" Value="超时">
+                                    <Setter Property="Background" Value="{StaticResource FailureTimeoutBgBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource FailureTimeoutFgBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding FailureCategory}" Value="其他">
+                                    <Setter Property="Background" Value="{StaticResource FailureOtherBgBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource FailureOtherFgBrush}" />
+                                </DataTrigger>
+                                <!-- 磁盘爆满预警（琥珀淡底） -->
+                                <DataTrigger Binding="{Binding DiskFull}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource BrushSemanticWarningDim}" />
+                                </DataTrigger>
+                                <!-- 硬件发生变更（红底标红，资产防盗/盘点） -->
+                                <DataTrigger Binding="{Binding HasHardwareChange}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource BrushSemanticDangerDim}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushSemanticDangerFg}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Resources>
+                            <!-- 默认所有文本列只读；仅「资产编号」「厂区」在下方显式放开为可编辑，支持入库前微调 -->
+                            <Style TargetType="DataGridTextColumn">
+                                <Setter Property="IsReadOnly" Value="True" />
+                            </Style>
+                        </DataGrid.Resources>
+                        <DataGrid.Columns>
+                        <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected}" Width="45" IsReadOnly="False" />
+                        <DataGridTextColumn Header="主机" Binding="{Binding Host}" Width="110" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="120" IsReadOnly="False" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                        <DataGridTextColumn Header="厂区" Binding="{Binding Site}" Width="85" IsReadOnly="False" />
+                        <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceType}" Width="90" />
+                        <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="80" />
+                        <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="100" />
+                        <DataGridTextColumn Header="序列号" Binding="{Binding HostSN}" Width="110" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="100" />
+                        <DataGridTextColumn Header="IP 地址" Binding="{Binding IPAddress}" Width="120" FontFamily="Consolas" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="MAC 地址" Binding="{Binding MacAddress}" Width="120" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="CPU" Binding="{Binding Processor}" Width="180" />
+                        <DataGridTextColumn Header="内存" Binding="{Binding RAM}" Width="70" />
+                        <DataGridTextColumn Header="硬盘" Binding="{Binding HardDisk}" Width="160" />
+                        <DataGridTextColumn Header="硬盘类型" Binding="{Binding DiskInterfaceType}" Width="80" />
+                        <DataGridTextColumn Header="操作系统" Binding="{Binding OS}" Width="160" />
+                        <DataGridTextColumn Header="上次开机" Binding="{Binding LastBootTime}" Width="120" />
+                        <DataGridTextColumn Header="防毒软件" Binding="{Binding Antivirus}" Width="110" />
+                        <DataGridTextColumn Header="安全基线" Binding="{Binding SecurityBaseline}" Width="200" />
+                        <DataGridTextColumn Header="电池" Binding="{Binding BatteryHealth}" Width="110" />
+                        <DataGridTextColumn Header="显示器" Binding="{Binding Monitor}" Width="130" />
+                        <DataGridTextColumn Header="负责人" Binding="{Binding OwnerName}" Width="90" />
+                        <DataGridTextColumn Header="当前登录人" Binding="{Binding AdLoginDisplay}" Width="150" />
+                        <DataGridTextColumn Header="AD 部门" Binding="{Binding AdDepartment}" Width="110" />
+                        <DataGridTextColumn Header="OU 路径" Binding="{Binding AdOuPath}" Width="200" />
+                        <DataGridTextColumn Header="域状态" Binding="{Binding AdDomainStatus}" Width="90" />
+                        <DataGridTextColumn Header="软件数" Binding="{Binding SoftwareCount}" Width="60" />
+                        <DataGridTemplateColumn Header="硬件变更" Width="180" IsReadOnly="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding HardwareChange}" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding HardwareChange}" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasHardwareChange}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource BrushSemanticDangerFg}" />
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 采集状态 (现代半圆胶囊徽章) -->
+                        <DataGridTemplateColumn Header="采集状态" Width="120" IsReadOnly="True" SortMemberPath="StatusText">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Badge" CornerRadius="10" Padding="8,3" Background="{DynamicResource BrushStatusDefaultBg}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushStatusDefaultDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                            <TextBlock x:Name="Txt" Text="{Binding StatusText}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushStatusDefaultFg}" VerticalAlignment="Center" ToolTip="{Binding ErrorToolTip}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding StatusText}" Value="成功">
+                                            <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                                            <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                                            <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusText}" Value="在线">
+                                            <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                                            <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                                            <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusText}" Value="离线">
+                                            <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                                            <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                                            <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusText}" Value="失败">
+                                            <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                                            <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                                            <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTextColumn Header="失败分类" Binding="{Binding FailureCategory}" Width="85" />
+                        <DataGridTextColumn Header="台账比对" Binding="{Binding CompareResult}" Width="220">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding CompareResult}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Style="{StaticResource EmptyHint}" Text="尚未采集，点击「开始采集」查看结果"
+                           Visibility="{Binding Items.Count, ElementName=dgvResults, Converter={StaticResource CountToVis}}" />
+            </Grid>
+        </Border>
+
+        <!-- ==================== 状态栏：统计徽章 + 进度条 ==================== -->
+        <StackPanel Grid.Row="3" Margin="4,8,4,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="lblStatus" Text="就绪" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                <Border Style="{StaticResource StatBadge}" Margin="12,0,6,0">
+                    <TextBlock x:Name="lblBadgeTotal" Style="{StaticResource StatBadgeText}" Text="总计 0" />
+                </Border>
+                <Border Style="{StaticResource StatBadge}" Background="{DynamicResource BrushStatusInUseBg}">
+                    <TextBlock x:Name="lblBadgeOk" Style="{StaticResource StatBadgeText}"
+                               Foreground="{DynamicResource BrushStatusInUseFg}" Text="成功 0" />
+                </Border>
+                <Border Style="{StaticResource StatBadge}" Background="{StaticResource FailureRpcBgBrush}">
+                    <TextBlock x:Name="lblBadgeRpc" Style="{StaticResource StatBadgeText}"
+                               Foreground="{StaticResource FailureRpcFgBrush}" Text="RPC不可达 0" />
+                </Border>
+                <Border Style="{StaticResource StatBadge}" Background="{StaticResource FailureAccessBgBrush}">
+                    <TextBlock x:Name="lblBadgeDenied" Style="{StaticResource StatBadgeText}"
+                               Foreground="{StaticResource FailureAccessFgBrush}" Text="权限不足 0" />
+                </Border>
+                <Border Style="{StaticResource StatBadge}" Background="{StaticResource FailureTimeoutBgBrush}">
+                    <TextBlock x:Name="lblBadgeTimeout" Style="{StaticResource StatBadgeText}"
+                               Foreground="{StaticResource FailureTimeoutFgBrush}" Text="超时 0" />
+                </Border>
+                <Border Style="{StaticResource StatBadge}">
+                    <TextBlock x:Name="lblBadgeOther" Style="{StaticResource StatBadgeText}" Text="其他 0" />
+                </Border>
+                <Border x:Name="bdOfflineBadge" Style="{StaticResource StatBadge}" Visibility="Collapsed">
+                    <TextBlock x:Name="lblBadgeOffline" Style="{StaticResource StatBadgeText}"
+                               Foreground="{StaticResource FailureOfflineFgBrush}" Text="离线 0" />
+                </Border>
+                <ProgressBar x:Name="pgProgress" Width="200" Height="8" Minimum="0"
+                             VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed"
+                             ToolTip="采集进度：已完成 / 总数" />
+                <TextBlock x:Name="lblProgressText" FontSize="{StaticResource FontSizeTiny}"
+                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"
+                           VerticalAlignment="Center" Visibility="Collapsed" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ==================== 日志（可折叠） ==================== -->
+        <Border Grid.Row="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="10" Padding="0" Margin="0,10,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />   <!-- 标题条 -->
+                    <RowDefinition Height="Auto" />   <!-- 日志内容 -->
+                </Grid.RowDefinitions>
+                <!-- 标题条 -->
+                <Grid Grid.Row="0" Background="{DynamicResource BrushSurfaceHover}" Margin="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="采集日志" VerticalAlignment="Center" Margin="12,6"
+                               FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,8,0">
+                        <Button x:Name="btnToggleLog" Style="{StaticResource SecondaryButton}"
+                                Padding="10,4" Margin="0,0,6,0" Click="BtnToggleLog_Click"
+                                Content="展开日志 ▲" FontSize="{StaticResource FontSizeTiny}" />
+                        <Button x:Name="btnClearLog" Style="{StaticResource SecondaryButton}"
+                                Padding="10,4" Click="BtnClearLog_Click"
+                                Content="清空日志" FontSize="{StaticResource FontSizeTiny}" />
+                    </StackPanel>
+                </Grid>
+                <!-- 日志内容：默认单行，展开 120px -->
+                <TextBox x:Name="txtLog" Grid.Row="1" Height="28" IsReadOnly="True" FontFamily="Consolas"
+                         FontSize="{StaticResource FontSizeTiny}" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         BorderThickness="0" Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}"
+                         Margin="8,4" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

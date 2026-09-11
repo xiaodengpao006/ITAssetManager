@@ -34,13 +34,13 @@ namespace ITAssetManager
 
             sql += " ORDER BY Ticket_ID DESC";
 
-            return await Task.Run(() => SqlHelper.ExecuteTable(sql, paramList.ToArray()));
+            return await SqlHelper.ExecuteTableAsync(sql, paramList.ToArray());
         }
 
         public async Task<bool> DeleteKnowledgeAsync(string ticketId)
         {
             string deleteSql = "DELETE FROM IT_Troubleshooting_Logs WHERE Ticket_ID = @id";
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(deleteSql, new SqlParameter("@id", ticketId)));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(deleteSql, new SqlParameter("@id", ticketId));
             return rows > 0;
         }
     }

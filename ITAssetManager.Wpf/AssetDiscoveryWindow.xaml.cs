@@ -1,0 +1,1764 @@
+﻿using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using ClosedXML.Excel;
+using ITAssetManager;
+using ITAssetManager.Wpf.Utils;
+using Microsoft.Win32;
+
+namespace ITAssetManager.Wpf
+{
+    /// <summary>
+    /// 资产自动收集（迁移自 FormAssetDiscovery）：
+    /// WMI 远程采集（并发 4、可取消）→ 与台账比对 → 勾选导入台账 / 导出 CSV/Excel / 查看软件清单。
+    /// </summary>
+    public partial class AssetDiscoveryWindow : Window
+    {
+        private readonly AssetRepository _assetRepository = new();
+        private readonly SoftwareRepository _softwareRepository = new();
+        private readonly ObservableCollection<MachineDiscoveryResult> _results = new();
+        /// <summary>DHCP 租约兜底字典：IP -> 租约信息。采集时若 WMI 取不到 MAC/主机名，回退填充，确保入库 MAC 非空。</summary>
+        private Dictionary<string, DhcpLeaseItem> _dhcpByIp = new Dictionary<string, DhcpLeaseItem>(StringComparer.OrdinalIgnoreCase);
+        private CancellationTokenSource? _cts;
+        private CancellationTokenSource? _scanCts; // 局域网扫描取消令牌
+
+        // P2-B2 并发与模式（设置持久化，LoadSettings 时从 UI 同步）
+        private int _maxConcurrency = 4;
+        private string _collectMode = AssetDiscoveryService.CollectModeStandard;
+
+        // P3 定时巡检：DispatcherTimer 驱动，防重入 + 关窗取消
+        private readonly System.Windows.Threading.DispatcherTimer _patrolTimer = new();
+        private CancellationTokenSource? _patrolCts;
+        private bool _patrolRunning;
+        private bool _patrolStarted;
+
+        // 凭据模板：占位项 + 用户保存的模板（选择即自动填充 域/账号/密码）
+        private readonly CredentialTemplate _placeholderTemplate = new() { Name = "（选择凭据模板…）" };
+        private readonly List<CredentialTemplate> _credTemplates = new();
+        private bool _applyingTemplate;
+
+        public AssetDiscoveryWindow()
+        {
+            InitializeComponent();
+            dgvResults.ItemsSource = _results;
+            _patrolTimer.Tick += PatrolTimer_Tick;
+            RestoreWindowGeometry();
+        }
+
+        /// <summary>还原上次保存的窗口大小与位置（无记录或已不在屏幕内时保持默认居中）</summary>
+        private void RestoreWindowGeometry()
+        {
+            DiscoverySettings s = DiscoverySettingsStore.Load();
+            if (s.WindowWidth is double w && w >= 800 && s.WindowHeight is double h && h >= 500)
+            {
+                Width = w;
+                Height = h;
+            }
+            if (s.WindowLeft is double l && s.WindowTop is double t && IsOnScreen(l, t, Width, Height))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = l;
+                Top = t;
+            }
+        }
+
+        /// <summary>窗口至少要有 40px 与某个显示器可视区相交，避免拔掉外接屏后窗口“消失”</summary>
+        private static bool IsOnScreen(double left, double top, double width, double height)
+        {
+            double vLeft = SystemParameters.VirtualScreenLeft;
+            double vTop = SystemParameters.VirtualScreenTop;
+            double vRight = vLeft + SystemParameters.VirtualScreenWidth;
+            double vBottom = vTop + SystemParameters.VirtualScreenHeight;
+            double r = left + width, b = top + height;
+            return left < vRight - 40 && r > vLeft + 40 && top < vBottom - 40 && b > vTop + 40;
+        }
+
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            // 恢复上次保存的结果表格列布局（列宽/列序/冻结列）
+            GridLayoutStore.Apply(GridLayoutStore.DiscoveryResultsGrid, dgvResults);
+
+            DiscoverySettings settings = DiscoverySettingsStore.Load();
+            LoadSettings(settings);
+            // 预填实际使用的网段（本机网卡 CIDR）。仅当未保存过自定义值时填充，
+            // 扫描时本机网段与自定义网段会自动合并去重，因此此值始终与实际扫描范围一致。
+            if (string.IsNullOrWhiteSpace(txtExtraSubnets.Text))
+            {
+                var localCidrs = LanScanner.GetLocalNetworks()
+                    .Select(n => ToCidr(n.Ip, n.Prefix));
+                if (localCidrs.Any())
+                {
+                    txtExtraSubnets.Text = string.Join(",", localCidrs);
+                }
+            }
+            LoadCredentialTemplates(settings);
+            UpdateStatBadges();
+            EnsureLocalHostInList();
+            if (!await _assetRepository.EnsureSoftwareTableAsync())
+            {
+                MessageBox.Show("软件清单表不可用。", "警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            // 定时巡检：停表 + 取消在途巡检（防后台线程经 CTS 残留引用本窗口）
+            _patrolTimer.Stop();
+            _patrolStarted = false;
+            _patrolCts?.Cancel();
+            _patrolCts?.Dispose();
+            _patrolCts = null;
+
+            _cts?.Cancel();
+            _scanCts?.Cancel();
+            // 保存结果表格列布局（列宽/列序/冻结列）
+            GridLayoutStore.Save(GridLayoutStore.DiscoveryResultsGrid, dgvResults);
+            SaveSettings();
+            // 取消后释放令牌源，避免在途异步任务续体经 CTS 残留引用本窗口
+            _cts?.Dispose();
+            _scanCts?.Dispose();
+            _cts = null;
+            _scanCts = null;
+        }
+
+        // ==================== 凭据与设置 ====================
+
+        /// <summary>构建采集凭据：账号框按 Windows 11 登录格式解析（域\账号 / 账号@域 / 纯账号）</summary>
+        private DiscoveryCredentials BuildCredentials()
+        {
+            (string domain, string username) = AssetDiscoveryService.SplitAccount(txtAccount.Text);
+            return new DiscoveryCredentials
+            {
+                UseCurrentUser = rbCurrentUser.IsChecked == true,
+                Domain = domain,
+                Username = username,
+                Password = txtPassword.Password
+            };
+        }
+
+        private void LoadSettings(DiscoverySettings settings)
+        {
+            txtSite.Text = settings.Site;
+            rbCurrentUser.IsChecked = settings.UseCurrentUser;
+            rbSpecified.IsChecked = !settings.UseCurrentUser;
+            txtAccount.Text = AssetDiscoveryService.CombineAccount(settings.Domain, settings.Username);
+            txtPassword.Clear();
+            if (!string.IsNullOrWhiteSpace(settings.ExtraSubnets))
+            {
+                txtExtraSubnets.Text = settings.ExtraSubnets;
+            }
+
+            // P2-B2：采集模式与并发（非法值回退默认；ComboBoxItem 按 Content 匹配）
+            _collectMode = AssetDiscoveryService.CollectModes.Contains(settings.CollectMode)
+                ? settings.CollectMode
+                : AssetDiscoveryService.CollectModeStandard;
+            SelectComboByContent(cmbMode, _collectMode);
+
+            _maxConcurrency = Math.Clamp(settings.Concurrency, 1, 32);
+            SelectComboByContent(cmbConcurrency, _maxConcurrency.ToString());
+
+            // ARP 补充缓存残留过滤开关
+            chkArpOnlineOnly.IsChecked = settings.ArpOnlineOnly;
+
+            // P3-1 自定义采集项勾选状态（仅自定义模式生效）
+            chkItemSoftware.IsChecked = settings.CustomSoftware;
+            chkItemAntivirus.IsChecked = settings.CustomAntivirus;
+            chkItemMonitor.IsChecked = settings.CustomMonitor;
+            chkItemBattery.IsChecked = settings.CustomBattery;
+
+            // P3 定时巡检周期（分钟；非法值回退 60）
+            SelectComboByContent(cmbPatrolInterval, MinutesToLabel(Math.Max(settings.PatrolIntervalMinutes, 30)));
+            UpdateCredentialState();
+            UpdateItemCheckboxVisibility();
+        }
+
+        /// <summary>加载凭据模板下拉（占位项 + 已保存模板）；选择后自动填充 域/账号/密码</summary>
+        private void LoadCredentialTemplates(DiscoverySettings settings)
+        {
+            _credTemplates.Clear();
+            _credTemplates.Add(_placeholderTemplate);
+            _credTemplates.AddRange(settings.CredentialTemplates ?? new List<CredentialTemplate>());
+            _applyingTemplate = true;
+            try
+            {
+                cmbCredTemplate.ItemsSource = null;
+                cmbCredTemplate.ItemsSource = _credTemplates;
+                cmbCredTemplate.DisplayMemberPath = "Name";
+                cmbCredTemplate.SelectedIndex = 0;
+            }
+            finally { _applyingTemplate = false; }
+        }
+
+        private void CmbCredTemplate_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (_applyingTemplate || cmbCredTemplate.SelectedItem is not CredentialTemplate t || ReferenceEquals(t, _placeholderTemplate))
+            {
+                return;
+            }
+
+            _applyingTemplate = true;
+            try
+            {
+                rbSpecified.IsChecked = true;
+                txtAccount.Text = AssetDiscoveryService.CombineAccount(t.Domain, t.Username);
+                txtPassword.Password = t.Password;
+                UpdateCredentialState();
+                AppendLog($"已应用凭据模板：{t.Name}");
+            }
+            finally { _applyingTemplate = false; }
+        }
+
+        /// <summary>把当前 域/账号/密码 保存为凭据模板（持久化到设置 JSON）</summary>
+        private void BtnSaveTemplate_Click(object sender, RoutedEventArgs e)
+        {
+            if (rbCurrentUser.IsChecked == true)
+            {
+                MessageBox.Show("当前为「当前用户」凭据，无需保存模板；如需保存请先切换到「指定账号」。",
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(txtAccount.Text))
+            {
+                MessageBox.Show("请先填写 账号（如 BELF\\feng.huang）与密码后再保存为模板。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            string? name = InputDialog.Show(this, "模板名称（如：域管凭据 / LAPS 本地管理员 / 访客网段）");
+            if (name == null) return;
+
+            (string tplDomain, string tplUser) = AssetDiscoveryService.SplitAccount(txtAccount.Text);
+            CredentialTemplate t = new CredentialTemplate
+            {
+                Name = name,
+                Domain = tplDomain,
+                Username = tplUser,
+                Password = txtPassword.Password
+            };
+            _credTemplates.RemoveAll(x => !ReferenceEquals(x, _placeholderTemplate) &&
+                                          string.Equals(x.Name, name, StringComparison.Ordinal));
+            _credTemplates.Add(t);
+            _applyingTemplate = true;
+            try { cmbCredTemplate.SelectedItem = t; }
+            finally { _applyingTemplate = false; }
+            SaveSettings();
+            AppendLog($"凭据模板已保存：{name}（下次启动仍可用）");
+        }
+
+        private static string MinutesToLabel(int minutes) => minutes switch
+        {
+            60 => "1 小时",
+            180 => "3 小时",
+            360 => "6 小时",
+            720 => "12 小时",
+            1440 => "每天",
+            _ => "30 分钟"
+        };
+
+        private static int LabelToMinutes(string label) => label switch
+        {
+            "1 小时" => 60,
+            "3 小时" => 180,
+            "6 小时" => 360,
+            "12 小时" => 720,
+            "每天" => 1440,
+            _ => 30
+        };
+
+        private static void SelectComboByContent(ComboBox combo, string content)
+        {
+            foreach (object item in combo.Items)
+            {
+                if (item is ComboBoxItem cbi && string.Equals(cbi.Content?.ToString(), content, StringComparison.Ordinal))
+                {
+                    combo.SelectedItem = cbi;
+                    return;
+                }
+            }
+        }
+
+        private static string ComboText(ComboBox combo)
+            => (combo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? string.Empty;
+
+        private void SaveSettings()
+        {
+            (string savedDomain, string savedUser) = AssetDiscoveryService.SplitAccount(txtAccount.Text);
+            // 窗口大小/位置：最大化时保存还原前的几何，避免下次打开变成最大化尺寸
+            (double winLeft, double winTop, double winWidth, double winHeight) = WindowState == WindowState.Maximized
+                ? (RestoreBounds.Left, RestoreBounds.Top, RestoreBounds.Width, RestoreBounds.Height)
+                : (Left, Top, ActualWidth, ActualHeight);
+            DiscoverySettingsStore.Save(new DiscoverySettings
+            {
+                WindowLeft = winLeft,
+                WindowTop = winTop,
+                WindowWidth = winWidth,
+                WindowHeight = winHeight,
+
+                Site = txtSite.Text.Trim(),
+                UseCurrentUser = rbCurrentUser.IsChecked == true,
+                Domain = savedDomain,
+                Username = savedUser,
+                ExtraSubnets = txtExtraSubnets.Text.Trim(),
+                CollectMode = ComboText(cmbMode) is { Length: > 0 } mode ? mode : AssetDiscoveryService.CollectModeStandard,
+                Concurrency = int.TryParse(ComboText(cmbConcurrency), out int c) ? Math.Clamp(c, 1, 32) : 4,
+                CustomSoftware = chkItemSoftware.IsChecked == true,
+                CustomAntivirus = chkItemAntivirus.IsChecked == true,
+                CustomMonitor = chkItemMonitor.IsChecked == true,
+                CustomBattery = chkItemBattery.IsChecked == true,
+                PatrolIntervalMinutes = LabelToMinutes(ComboText(cmbPatrolInterval)),
+                ArpOnlineOnly = chkArpOnlineOnly.IsChecked != false,
+                CredentialTemplates = _credTemplates.Where(t => !ReferenceEquals(t, _placeholderTemplate)).ToList()
+            });
+        }
+
+        // ==================== 工具栏下拉菜单 ====================
+
+        private void BtnNetDiag_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            popNetDiag.IsOpen = !popNetDiag.IsOpen;
+        }
+
+        private void BtnIo_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            popIo.IsOpen = !popIo.IsOpen;
+        }
+
+        private void BtnMore_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            popMore.IsOpen = !popMore.IsOpen;
+        }
+
+        /// <summary>关闭全部下拉菜单（点菜单项执行操作前调用，避免弹层残留）</summary>
+        private void ClosePopups()
+        {
+            popNetDiag.IsOpen = false;
+            popIo.IsOpen = false;
+            popMore.IsOpen = false;
+        }
+
+        private void CmbMode_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            _collectMode = ComboText(cmbMode) is { Length: > 0 } mode ? mode : AssetDiscoveryService.CollectModeStandard;
+            // XAML 加载期间（InitializeComponent）SelectedIndex 会提前触发一次 SelectionChanged，
+            // 此时 chkItemSoftware 等命名元素尚未赋值，直接更新可见性会 NullReferenceException；
+            // 加载后的正确可见性由 LoadSettings 末尾的 UpdateItemCheckboxVisibility() 兜底。
+            if (IsLoaded) UpdateItemCheckboxVisibility();
+        }
+
+        /// <summary>自定义模式下显示可选慢项勾选；预设模式隐藏（由 CollectOptions.FromMode 决定）</summary>
+        private void UpdateItemCheckboxVisibility()
+        {
+            bool custom = _collectMode == AssetDiscoveryService.CollectModeCustom;
+            lblCustomItems.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+            chkItemSoftware.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+            chkItemAntivirus.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+            chkItemMonitor.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+            chkItemBattery.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// 构建本次采集的采集项选项：预设模式由 FromMode 生成；自定义模式用勾选框覆盖。
+        /// 核心硬件始终采集（见 CollectOptions 注释）。
+        /// </summary>
+        private CollectOptions BuildCollectOptions()
+        {
+            CollectOptions o = CollectOptions.FromMode(_collectMode);
+            if (_collectMode == AssetDiscoveryService.CollectModeCustom)
+            {
+                o.Software = chkItemSoftware.IsChecked == true;
+                o.Antivirus = chkItemAntivirus.IsChecked == true;
+                o.Monitor = chkItemMonitor.IsChecked == true;
+                o.Battery = chkItemBattery.IsChecked == true;
+            }
+            return o;
+        }
+
+        private void CmbConcurrency_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (int.TryParse(ComboText(cmbConcurrency), out int c))
+            {
+                _maxConcurrency = Math.Clamp(c, 1, 32);
+            }
+        }
+
+        private void RbCurrentUser_CheckedChanged(object sender, RoutedEventArgs e)
+        {
+            UpdateCredentialState();
+        }
+
+        private void UpdateCredentialState()
+        {
+            bool specified = rbSpecified.IsChecked == true;
+            txtAccount.IsEnabled = specified;
+            txtPassword.IsEnabled = specified;
+        }
+
+        // ==================== 主机列表工具 ====================
+
+        private List<string> Hosts()
+            => txtHosts.Text.Split('\n')
+                .Select(LanScanner.CleanHostLine)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+        /// <summary>主机框内 Ctrl+Enter 快速开始采集（普通 Enter 仍用于换行；采集中/扫描中不响应）</summary>
+        private void TxtHosts_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                if (_cts == null && _scanCts == null)
+                {
+                    BtnCollect_Click(sender, e);
+                }
+            }
+        }
+
+        /// <summary>主机列表变化时实时刷新目标计数（右下角）。</summary>
+        private void TxtHosts_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (lblHostCount != null)
+                lblHostCount.Text = $"目标：{Hosts().Count} 台";
+        }
+
+        private void BtnSaveHosts_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            SaveFileDialog dialog = new SaveFileDialog { Filter = "文本文件 (*.txt)|*.txt", FileName = "hosts.txt" };
+            if (dialog.ShowDialog() != true) return;
+            File.WriteAllLines(dialog.FileName, Hosts(), CsvUtils.Utf8Bom);
+        }
+
+        private void BtnLoadHosts_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            OpenFileDialog dialog = new OpenFileDialog { Filter = "文本文件 (*.txt)|*.txt" };
+            if (dialog.ShowDialog() != true) return;
+            txtHosts.Text = string.Join("\n",
+                CsvUtils.ReadAllLinesSmart(dialog.FileName)
+                    .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()));
+        }
+
+        /// <summary>
+        /// 从 DHCP 租约导入在线目标：弹出对话框读取 DHCP 服务器活跃租约 IP，勾选后回填到主机列表文本框。
+        /// </summary>
+        private void BtnDhcpImport_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            DhcpLeaseWindow dlg = new DhcpLeaseWindow { Owner = this };
+            if (dlg.ShowDialog() == true && dlg.SelectedLeases.Count > 0)
+            {
+                // 建立 IP -> DHCP 租约 字典，供后续采集做 MAC / 主机名兜底填充
+                _dhcpByIp = dlg.SelectedLeases
+                    .Where(l => !string.IsNullOrWhiteSpace(l.IpAddress))
+                    .GroupBy(l => NormalizeDhcpIp(l.IpAddress), StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                // 与现有主机列表合并（去重，保留顺序）；文本框按 “IP (DHCP主机名)” 格式（CleanHostLine 会自动剥离备注）
+                List<string> existing = Hosts();
+                HashSet<string> seen = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
+                List<string> merged = new List<string>(existing);
+                foreach (DhcpLeaseItem lease in dlg.SelectedLeases)
+                {
+                    string line = string.IsNullOrWhiteSpace(lease.HostName)
+                        ? lease.IpAddress
+                        : $"{lease.IpAddress} ({lease.HostName})";
+                    if (seen.Add(lease.IpAddress)) merged.Add(line);
+                }
+                txtHosts.Text = string.Join("\n", merged);
+                AppendLog($"[主机] 已从 DHCP 租约导入 {dlg.SelectedLeases.Count} 个在线目标（合并后共 {merged.Count} 个）；已建立 {_dhcpByIp.Count} 条 IP→MAC 兜底。");
+            }
+        }
+
+        /// <summary>从可能含多 IP（分号分隔）的字段中取首个 IP，作为 DHCP 字典的归一化键。</summary>
+        private static string NormalizeDhcpIp(string ipField)
+        {
+            if (string.IsNullOrWhiteSpace(ipField)) return string.Empty;
+            return ipField.Split(';')[0].Trim();
+        }
+
+        // ==================== 本机 / 局域网扫描 ====================
+
+        /// <summary>
+        /// 窗口打开时把本机默认加入主机列表（本机采集走本地 WMI/注册表，无需远程凭据）。
+        /// 已存在本机（主机名 / 本机 IP / localhost）时不重复添加。
+        /// </summary>
+        /// <summary>把 (本机IP, 前缀) 转成 CIDR 网络地址，如 192.168.5.10/24 → 192.168.5.0/24</summary>
+        private static string ToCidr(System.Net.IPAddress ip, int prefix)
+        {
+            byte[] b = ip.GetAddressBytes();
+            uint v = (uint)((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]);
+            uint mask = prefix <= 0 ? 0u : 0xFFFFFFFFu << (32 - prefix);
+            uint net = v & mask;
+            return $"{net >> 24}.{(net >> 16) & 0xFF}.{(net >> 8) & 0xFF}.{net & 0xFF}/{prefix}";
+        }
+
+        private void EnsureLocalHostInList()
+        {
+            if (Hosts().Any(h => AssetDiscoveryService.IsLocalHost(h))) return;
+
+            string local = Environment.MachineName;
+            string line = local + " (本机)";
+            txtHosts.Text = string.IsNullOrWhiteSpace(txtHosts.Text)
+                ? line
+                : txtHosts.Text.TrimEnd() + "\n" + line;
+            AppendLog($"已默认加入本机：{local}（采集将使用本地 WMI，不经过网络）");
+        }
+
+        private async void BtnScanLan_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            List<(System.Net.IPAddress Ip, int Prefix)> networks = LanScanner.GetLocalNetworks();
+            List<string> subnetErrors = new();
+            if (!string.IsNullOrWhiteSpace(txtExtraSubnets.Text))
+            {
+                networks.AddRange(LanScanner.ParseSubnets(txtExtraSubnets.Text.Trim(), out subnetErrors));
+            }
+            // 按网络地址（CIDR）归一化去重：同一子网的不同写法（本机 IP 与网络地址）只扫一遍
+            networks = networks
+                .GroupBy(n => ToCidr(n.Ip, n.Prefix))
+                .Select(g => g.First())
+                .ToList();
+            if (subnetErrors.Count > 0)
+            {
+                AppendLog("自定义网段解析错误：" + string.Join("；", subnetErrors));
+            }
+            if (networks.Count == 0)
+            {
+                MessageBox.Show("未检测到有效的 IPv4 网段（本机网卡与自定义网段均为空），请确认已联网或检查自定义网段格式。",
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnScanLan.IsEnabled = false;
+            btnTest.IsEnabled = false;
+            btnPreCheck.IsEnabled = false;
+            btnCollect.IsEnabled = false;
+            btnCancel.IsEnabled = true;
+            txtLog.Clear();
+            _scanCts?.Dispose();
+            _scanCts = new CancellationTokenSource();
+
+            List<LanScanEntry> found = new();
+            int existingCount = 0, arpOnlyCount = 0, mergedCount = 0;
+            try
+            {
+                AppendLog("开始局域网扫描：" + string.Join(", ", networks.Select(n => n.Ip + "/" + n.Prefix)) + "（扫描结果默认包含本机）");
+                // 默认包含本机：本机是资产台账的常驻成员，扫描结果与主机列表均不再排除/手动添加
+                found = await LanScanner.ScanSubnetsAsync(networks, AppendLog, _scanCts.Token,
+                    excludeSelf: false, arpOnlineOnly: chkArpOnlineOnly.IsChecked != false);
+
+                // 按网段（VLAN）分组：日志逐段展示，主机列表按网段+IP 排序填充，便于巡检定位
+                List<(string Subnet, List<LanScanEntry> Hosts)> groups = LanScanner.GroupBySubnet(found, networks);
+                foreach (var group in groups)
+                {
+                    AppendLog("── " + group.Subnet + " ──");
+                    foreach (LanScanEntry entry in group.Hosts)
+                    {
+                        AppendLog("  OK " + entry.DisplayLine);
+                    }
+                }
+
+                // 合并进主机列表：保留原有行（原顺序），新增行按网段+IP 排序追加，去重；
+                // 带 DNS 名显示为 “IP (名称)” 便于辨认，采集时自动剥离注释。
+                // 默认排除仅 ARP 缓存判定的主机（可能为已关机残留，误采会拖慢采集并污染台账）
+                existingCount = Hosts().Count;
+                arpOnlyCount = found.Count(x => x.IsArpOnly);
+                List<string> merged = LanScanner.MergeHostLines(Hosts(), groups, includeArpOnly: false);
+                mergedCount = merged.Count;
+                txtHosts.Text = string.Join("\n", merged);
+                if (arpOnlyCount > 0)
+                {
+                    AppendLog($"已跳过 {arpOnlyCount} 台 ARP 缓存补充主机（未回应 Ping，可能为离线残留，未加入采集队列）。");
+                }
+
+                string arpNote = arpOnlyCount > 0 ? $"（其中 {arpOnlyCount} 台 ARP 缓存补充未加入）" : string.Empty;
+                lblStatus.Text = $"扫描完成：{groups.Count} 个网段，发现 {found.Count} 台在线主机{arpNote}，主机列表已更新（共 {mergedCount} 行）";
+            }
+            catch (OperationCanceledException)
+            {
+                AppendLog("扫描已取消。");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("扫描失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnScanLan.IsEnabled = true;
+                btnTest.IsEnabled = true;
+                btnPreCheck.IsEnabled = true;
+                btnCollect.IsEnabled = true;
+                btnCancel.IsEnabled = false;
+                _scanCts?.Dispose();
+                _scanCts = null;
+            }
+
+            int newlyAdded = mergedCount - existingCount;
+            if (newlyAdded > 0 &&
+                MessageBox.Show($"扫描到 {newlyAdded} 台在线主机，已填入主机列表。\n是否立即对全部主机执行「资产采集」？\n（WMI 逐台采集并填入下方结果表格，失败的会提示原因）",
+                    "扫描完成", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                BtnCollect_Click(sender, e);
+            }
+        }
+
+        // ==================== 测试 / 预检 ====================
+
+        private async void BtnTest_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            string? host = Hosts().FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                MessageBox.Show("请先输入主机或 IP 地址！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnTest.IsEnabled = false;
+            try
+            {
+                MachineDiscoveryResult result = await AssetDiscoveryService.TestConnectionWithTimeoutAsync(host, BuildCredentials());
+                MessageBox.Show(result.Success ? "连接成功！" : "连接失败：" + result.ErrorMessage,
+                    "连接测试", MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "连接测试", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnTest.IsEnabled = true;
+            }
+        }
+
+        private async void BtnPreCheck_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            List<string> hosts = Hosts();
+            if (hosts.Count == 0)
+            {
+                MessageBox.Show("请先输入至少一个主机或 IP 地址！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnPreCheck.IsEnabled = false;
+            btnCollect.IsEnabled = false;
+            btnTest.IsEnabled = false;
+            txtLog.Clear();
+
+            try
+            {
+                // P2-B3 四探针分离预检：Ping / TCP 135 / WMI 连接 / WMI 查询权限 各自独立判定
+                List<HostProbeResult> results = new();
+                using (SemaphoreSlim semaphore = new SemaphoreSlim(_maxConcurrency))
+                {
+                    List<Task> tasks = hosts.Select(host => Task.Run(async () =>
+                    {
+                        await semaphore.WaitAsync();
+                        try
+                        {
+                            HostProbeResult probe = await AssetDiscoveryService.ProbeHostAsync(host, BuildCredentials());
+                            lock (results) results.Add(probe);
+                        }
+                        finally { semaphore.Release(); }
+                    })).ToList();
+                    await Task.WhenAll(tasks);
+                }
+
+                foreach (HostProbeResult p in results.OrderBy(x => x.Host, StringComparer.OrdinalIgnoreCase))
+                {
+                    AppendLog(AssetDiscoveryService.BuildProbeLine(p));
+                }
+                int healthy = results.Count(x => x.IsHealthy);
+                lblStatus.Text = $"预检完成：{healthy} 台正常，{results.Count - healthy} 台异常（Ping / TCP 135 / WMI / 权限 四探针）";
+            }
+            catch (Exception ex)
+            {
+                lblStatus.Text = "预检异常：" + ex.Message;
+            }
+            finally
+            {
+                btnPreCheck.IsEnabled = true;
+                btnCollect.IsEnabled = true;
+                btnTest.IsEnabled = true;
+            }
+        }
+
+
+
+        // ==================== 采集 ====================
+
+        private async void BtnCollect_Click(object sender, RoutedEventArgs e)
+        {
+            List<string> hosts = Hosts();
+            if (hosts.Count == 0)
+            {
+                MessageBox.Show("请先输入至少一个主机或 IP 地址！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            SetCollectingState(true);
+            _results.Clear();
+            txtLog.Clear();
+            _cts?.Dispose();
+            _cts = new CancellationTokenSource();
+            CancellationToken token = _cts.Token;
+            DiscoveryCredentials credentials = BuildCredentials();
+
+            // P1-4 采集任务摘要：开始前落一条「进行中」，完成后回填结果（创建失败仅记录日志，不影响采集）
+            int taskId = 0;
+            try
+            {
+                taskId = await _assetRepository.CreateDiscoveryTaskAsync(
+                    $"资产采集 {DateTime.Now:yyyy-MM-dd HH:mm}（{hosts.Count} 台）", hosts.Count,
+                    string.Join(", ", hosts), CurrentUser.RealName ?? "Admin");
+            }
+            catch (Exception ex)
+            {
+                AppendLog("采集任务记录创建失败（不影响采集）: " + ex.Message);
+            }
+
+            try
+            {
+                List<MachineDiscoveryResult> collected = await CollectRangeAsync(hosts, credentials, token, BuildCollectOptions());
+                // 结果已在 CollectRangeAsync 内流式追加到 _results，无需再次批量添加（避免重复行）
+
+                await CompareAllAsync();
+                UpdateStatBadges();
+                AutoFitResultColumns();
+                int ok = _results.Count(x => x.Success);
+                var failures = AssetDiscoveryService.CountFailures(_results);
+
+                // P1-4 回填任务摘要（已完成/已取消 + 成功/失败计数 + 分类明细）；失败不影响采集主流程
+                if (taskId > 0)
+                {
+                    try
+                    {
+                        string summary = $"成功 {ok} 台，失败 {_results.Count - ok} 台（RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}）";
+                        string failedHosts = string.Join(", ", _results.Where(x => !x.Success)
+                            .Select(x => x.Host).Distinct(StringComparer.OrdinalIgnoreCase));
+                        await _assetRepository.CompleteDiscoveryTaskAsync(taskId, ok, _results.Count - ok,
+                            token.IsCancellationRequested ? "已取消" : "已完成", summary, failedHosts);
+                    }
+                    catch (Exception ex)
+                    {
+                        AppendLog("采集任务记录回填失败（不影响采集）: " + ex.Message);
+                    }
+                }
+
+                string? reportPath = null;
+                try { reportPath = AutoSaveReport(); } catch (Exception ex) { AppendLog("报告自动保存失败: " + ex.Message); }
+                string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
+                lblStatus.Text = $"采集完成：{ok} 台成功，{_results.Count - ok} 台失败（{stats}）" +
+                    (reportPath != null ? $"｜报告已保存：{reportPath}" : string.Empty);
+                btnWmiScript.IsEnabled = failures.Rpc > 0;
+                SaveSessionLog("collect");
+            }
+            catch (Exception ex)
+            {
+                // 未预期异常：记录并继续，保证 finally 恢复 UI 状态（按钮不会永久禁用）
+                AppendLog("采集流程异常: " + ex.Message);
+                lblStatus.Text = "采集异常：" + ex.Message;
+            }
+            finally
+            {
+                // 兜底恢复：SetCollectingState 会把结果相关按钮统一禁用，
+                // 这里按结果重新启用（导出 CSV/Excel 此前在任何路径都未启用过，属遗留缺陷一并修复）
+                SetCollectingState(false);
+                btnImport.IsEnabled = _results.Any(x => x.IsSelected && x.Success);
+                btnExportCsv.IsEnabled = _results.Any(x => x.Success);
+                btnExportExcel.IsEnabled = _results.Any(x => x.Success);
+                _cts?.Dispose();
+                _cts = null;
+            }
+        }
+
+        /// <summary>
+        /// 并发采集指定主机列表（共用并发上限/采集模式/取消令牌/日志，供「开始采集」与「重采失败」复用）。
+        /// 返回按完成顺序的结果集合；内部已处理取消与单项隔离，不抛异常（采集失败体现在结果里）。
+        /// </summary>
+        private async Task<List<MachineDiscoveryResult>> CollectRangeAsync(
+            List<string> hosts, DiscoveryCredentials credentials, CancellationToken token, CollectOptions options)
+        {
+            List<MachineDiscoveryResult> collected = new();
+
+            // P3 #2 实时进度条：采集/重采/巡检共用（首次进入时显示并设定总量）
+            _ = Dispatcher.BeginInvoke(new Action(() =>
+            {
+                pgProgress.Visibility = Visibility.Visible;
+                pgProgress.Maximum = Math.Max(hosts.Count, 1);
+                pgProgress.Value = 0;
+                lblProgressText.Text = "0 / " + hosts.Count;
+                lblProgressText.Visibility = Visibility.Visible;
+            }));
+
+            using (SemaphoreSlim semaphore = new SemaphoreSlim(_maxConcurrency))
+            {
+                int completed = 0;
+                List<Task> tasks = hosts.Select(host => Task.Run(async () =>
+                {
+                    bool entered = false;
+                    try
+                    {
+                        await semaphore.WaitAsync(token);
+                        entered = true;
+                        MachineDiscoveryResult result = await AssetDiscoveryService.CollectWithRetryAsync(
+                            host, credentials, AppendLog, cancellationToken: token, options: options);
+                        // AD 域反查：仅对采集成功且有登录账号的主机发起，离线/失败主机跳过，
+                        // 避免为每台不通的主机额外发起 LDAP 查询拖慢批量采集
+                        if (result.Success && !string.IsNullOrWhiteSpace(result.OwnerName))
+                            await AdDirectoryService.EnrichAsync(result);
+
+                        // DHCP 兜底：WMI 未取到 MAC / 主机名（离线或采集失败）时，回退使用 DHCP 租约中的
+                        // MAC 与主机名，确保入库时 MAC 地址不为空，便于资产唯一键与盘点
+                        if (_dhcpByIp.Count > 0 && !string.IsNullOrWhiteSpace(result.IPAddress)
+                            && _dhcpByIp.TryGetValue(NormalizeDhcpIp(result.IPAddress), out DhcpLeaseItem? lease) && lease != null)
+                        {
+                            if (string.IsNullOrWhiteSpace(result.MacAddress) && !string.IsNullOrWhiteSpace(lease.MacAddress))
+                                result.MacAddress = lease.MacAddress;
+                            if (string.IsNullOrWhiteSpace(result.HostName) && !string.IsNullOrWhiteSpace(lease.HostName))
+                                result.HostName = lease.HostName;
+                        }
+
+                        // 流式实时上屏：每完成一台立即追加到表格（不再等全部完成才一次性显示）
+                        Dispatcher.Invoke(() =>
+                        {
+                            collected.Add(result);
+                            _results.Add(result);
+                        });
+                        int number = Interlocked.Increment(ref completed);
+                        _ = Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            pgProgress.Value = number;
+                            lblProgressText.Text = number + " / " + hosts.Count;
+                            UpdateStatBadges();
+                        }));
+                        AppendLog((result.Success ? "OK " : "FAIL ") + host + " [" + number + "/" + hosts.Count + "]");
+                    }
+                    catch (OperationCanceledException) { AppendLog("已取消: " + host); }
+                    catch (Exception ex) { AppendLog("失败: " + host + " - " + ex.Message); }
+                    finally { if (entered) semaphore.Release(); }
+                }, token)).ToList();
+
+                try { await Task.WhenAll(tasks); }
+                catch (OperationCanceledException) { AppendLog("采集已取消。"); }
+            }
+
+            // 全部结束（含取消）后收起进度条
+            _ = Dispatcher.BeginInvoke(new Action(() =>
+            {
+                pgProgress.Visibility = Visibility.Collapsed;
+                lblProgressText.Visibility = Visibility.Collapsed;
+                UpdateStatBadges();
+            }));
+            return collected;
+        }
+
+        /// <summary>P2-A1 失败批量重采：只对失败设备重新采集，成功后替换对应结果行</summary>
+        private async void BtnRetryFailed_Click(object sender, RoutedEventArgs e)
+        {
+            List<MachineDiscoveryResult> failed = _results.Where(x => !x.Success).ToList();
+            if (failed.Count == 0)
+            {
+                MessageBox.Show("没有失败设备需要重采。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            SetCollectingState(true);
+            _cts?.Dispose();
+            _cts = new CancellationTokenSource();
+            CancellationToken token = _cts.Token;
+            DiscoveryCredentials credentials = BuildCredentials();
+            try
+            {
+                List<string> hosts = failed.Select(x => x.Host)
+                    .Where(h => !string.IsNullOrWhiteSpace(h))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                AppendLog($"开始重采失败设备：{hosts.Count} 台（并发 {_maxConcurrency}，模式 {_collectMode}）");
+                // 重采前先移除被重采主机的旧行，流式上屏时追加全新结果，避免重复行
+                var retryHosts = new HashSet<string>(hosts, StringComparer.OrdinalIgnoreCase);
+                for (int i = _results.Count - 1; i >= 0; i--)
+                {
+                    if (retryHosts.Contains(_results[i].Host)) _results.RemoveAt(i);
+                }
+
+                List<MachineDiscoveryResult> collected = await CollectRangeAsync(hosts, credentials, token, BuildCollectOptions());
+                // 结果已通过流式追加到 _results，无需再合并
+
+                await CompareAllAsync();
+                UpdateStatBadges();
+                AutoFitResultColumns();
+                int ok = _results.Count(x => x.Success);
+                var failures = AssetDiscoveryService.CountFailures(_results);
+                string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
+                lblStatus.Text = $"重采完成：共 {_results.Count} 台，成功 {ok} 台（{stats}）";
+                btnWmiScript.IsEnabled = failures.Rpc > 0;
+                SaveSessionLog("retry");
+            }
+            catch (Exception ex)
+            {
+                AppendLog("重采流程异常: " + ex.Message);
+                lblStatus.Text = "重采异常：" + ex.Message;
+            }
+            finally
+            {
+                SetCollectingState(false);
+                btnImport.IsEnabled = _results.Any(x => x.IsSelected && x.Success);
+                btnExportCsv.IsEnabled = _results.Any(x => x.Success);
+                btnExportExcel.IsEnabled = _results.Any(x => x.Success);
+                btnRetryFailed.IsEnabled = _results.Any(x => !x.Success);
+                _cts?.Dispose();
+                _cts = null;
+            }
+        }
+
+        /// <summary>结果表格列宽自适应：按当前数据最宽内容自动调整（60~380 限幅），用户仍可拖拽列头手动微调</summary>
+        private void AutoFitResultColumns()
+        {
+            if (_results.Count == 0) return;
+
+            // 临时关闭行虚拟化让全部行参与测量，测完恢复；采集结果通常几十~几百行，代价可接受
+            bool wasVirtual = dgvResults.EnableRowVirtualization;
+            dgvResults.EnableRowVirtualization = false;
+            try
+            {
+                dgvResults.UpdateLayout();
+                foreach (DataGridColumn col in dgvResults.Columns)
+                {
+                    if (col is DataGridCheckBoxColumn)
+                    {
+                        col.Width = new DataGridLength(45);
+                        continue;
+                    }
+                    col.Width = DataGridLength.Auto;
+                    dgvResults.UpdateLayout();
+                    double desired = Math.Ceiling(col.ActualWidth) + 12;
+                    col.Width = new DataGridLength(Math.Clamp(desired, 60, 380));
+                }
+            }
+            finally
+            {
+                dgvResults.EnableRowVirtualization = wasVirtual;
+                dgvResults.Items.Refresh();
+            }
+        }
+
+        /// <summary>刷新状态栏统计徽章：总计 / 成功 / RPC不可达 / 离线 / 权限不足 / 超时 / 其他（失败分类计数与报告口径一致）</summary>
+        private void UpdateStatBadges()
+        {
+            int total = _results.Count;
+            int ok = _results.Count(x => x.Success);
+            var f = AssetDiscoveryService.CountFailures(_results);
+            lblBadgeTotal.Text = "总计 " + total;
+            lblBadgeOk.Text = "成功 " + ok;
+            lblBadgeRpc.Text = "RPC不可达 " + f.Rpc;
+            lblBadgeDenied.Text = "权限不足 " + f.AccessDenied;
+            lblBadgeTimeout.Text = "超时 " + f.Timeout;
+            lblBadgeOther.Text = "其他 " + f.Other;
+            lblBadgeOffline.Text = "离线 " + f.Offline;
+            bdOfflineBadge.Visibility = f.Offline > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>打开采集结果统计图表（硬盘类型/显示器品牌/设备类型/操作系统/电池健康）</summary>
+        private void BtnStats_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            if (_results.Count == 0)
+            {
+                MessageBox.Show("暂无采集结果，请先执行采集。", "统计", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            new DiscoveryStatsWindow(_results) { Owner = this }.ShowDialog();
+        }
+
+        /// <summary>采集完成后自动把完整报告写入日志目录（%LOCALAPPDATA%\ITAssetManager\reports），返回文件路径</summary>
+        private string? AutoSaveReport()
+        {
+            if (_results.Count == 0) return null;
+            string dir = DiscoverySettingsStore.ReportsDirectory;
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, $"asset-report-{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+            File.WriteAllText(path, AssetDiscoveryService.BuildReportCsv(_results), CsvUtils.Utf8Bom);
+            AppendLog("采集报告已自动保存: " + path);
+            return path;
+        }
+
+        private void BtnCancel_Click(object sender, RoutedEventArgs e)
+        {
+            _cts?.Cancel();
+            _scanCts?.Cancel();
+            btnCancel.IsEnabled = false;
+            AppendLog("已请求取消采集…");
+        }
+
+        private void SetCollectingState(bool collecting)
+        {
+            btnCollect.IsEnabled = !collecting;
+            btnCancel.IsEnabled = collecting;
+            btnImport.IsEnabled = false;
+            btnExportCsv.IsEnabled = false;
+            btnExportExcel.IsEnabled = false;
+            btnTest.IsEnabled = !collecting;
+            btnPreCheck.IsEnabled = !collecting;
+            btnScanLan.IsEnabled = !collecting;
+            btnRetryFailed.IsEnabled = !collecting && _results.Any(x => !x.Success);
+            btnDetail.IsEnabled = !collecting;
+            btnHardwareDiff.IsEnabled = !collecting;
+        }
+
+        // ==================== 定时巡检 ====================
+
+        private void BtnPatrol_Click(object sender, RoutedEventArgs e)
+        {
+            if (_patrolStarted)
+            {
+                StopPatrol();
+                return;
+            }
+
+            List<string> hosts = Hosts();
+            if (hosts.Count == 0)
+            {
+                MessageBox.Show("主机列表为空，无法启动定时巡检。请先填写目标主机或扫描局域网。",
+                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            int intervalMinutes = LabelToMinutes(ComboText(cmbPatrolInterval));
+            _patrolTimer.Interval = TimeSpan.FromMinutes(intervalMinutes);
+            _patrolStarted = true;
+            btnPatrol.IsEnabled = true;
+            txtPatrol.Text = "停止巡检";
+            cmbPatrolInterval.IsEnabled = false;
+            lblNextRun.Text = "下次巡检：" + DateTime.Now.Add(_patrolTimer.Interval).ToString("HH:mm");
+            AppendLog($"[巡检] 定时巡检已启动：每 {intervalMinutes} 分钟巡检 {hosts.Count} 台主机（并发 {_maxConcurrency}，模式 {_collectMode}）。");
+            _patrolTimer.Start();
+
+            // 启动后立即执行首次巡检（及时反馈，而非空等一个周期）
+            _ = RunPatrolAsync(hosts);
+        }
+
+        private void StopPatrol()
+        {
+            _patrolTimer.Stop();
+            _patrolStarted = false;
+            _patrolCts?.Cancel();
+            txtPatrol.Text = "开始巡检";
+            cmbPatrolInterval.IsEnabled = true;
+            lblNextRun.Text = string.Empty;
+            AppendLog("[巡检] 定时巡检已停止。");
+        }
+
+        private void PatrolTimer_Tick(object? sender, EventArgs e)
+        {
+            // 防重入：上一次巡检未结束则跳过本次；手动采集/扫描进行中也跳过，避免并发 WMI 压力
+            if (_patrolRunning || _cts != null || _scanCts != null) return;
+            _ = RunPatrolAsync(Hosts());
+        }
+
+        /// <summary>
+        /// 执行一轮定时巡检：采集主机列表 → 与台账自动比对 → 匹配成功写比对结果与变更履历、
+        /// 回填硬件信息；未匹配的新设备只记录不自动入库（避免幽灵资产）；整轮写入 Discovery_Tasks。
+        /// 全程 try/catch 兜底，异常不影响后续轮次。
+        /// </summary>
+        private async Task RunPatrolAsync(List<string> hosts)
+        {
+            if (hosts.Count == 0 || _patrolRunning) return;
+            _patrolRunning = true;
+            _patrolCts?.Dispose();
+            _patrolCts = new CancellationTokenSource();
+            CancellationToken token = _patrolCts.Token;
+            int taskId = 0;
+            try
+            {
+                string operatorName = CurrentUser.RealName ?? "Admin";
+                taskId = await _assetRepository.CreateDiscoveryTaskAsync(
+                    $"定时巡检 {DateTime.Now:yyyy-MM-dd HH:mm}（{hosts.Count} 台）", hosts.Count,
+                    string.Join(", ", hosts), operatorName);
+                AppendLog($"[巡检] 开始巡检 {hosts.Count} 台（并发 {_maxConcurrency}，模式 {_collectMode}）…");
+                List<MachineDiscoveryResult> collected = await CollectRangeAsync(hosts, BuildCredentials(), token, BuildCollectOptions());
+
+                int matched = 0, unmatched = 0, failed = 0;
+                foreach (MachineDiscoveryResult r in collected)
+                {
+                    if (!r.Success) { failed++; continue; }
+
+                    r.CompareResult = await CompareWithLedgerAsync(r);
+                    if (r.CompareResult == "新资产" || r.CompareResult.StartsWith("比对失败", StringComparison.Ordinal))
+                    {
+                        unmatched++;
+                        AppendLog($"[巡检] 未匹配台账（新设备候选，不自动入库）: {r.Host}（{r.SwNo}）");
+                        continue;
+                    }
+
+                    Asset? existing = await _assetRepository.GetAssetByHostKeyAsync(r.HostName, r.HostSN, r.MacAddress)
+                        ?? await _assetRepository.GetAssetBySwNoAsync(r.SwNo);
+                    if (existing == null) { unmatched++; continue; }
+
+                    matched++;
+                    await _assetRepository.ApplyCompareResultAsync(existing.SwNo, r.CompareResult, operatorName);
+                    // 新信息替换旧信息：用本次巡检结果更新已有资产（保留人工管理字段），变更明细写入履历
+                    await _assetRepository.UpdateAssetFromDiscoveryAsync(existing.SwNo, r, operatorName);
+                }
+
+                if (taskId > 0)
+                {
+                    int ok = collected.Count(x => x.Success);
+                    var failures = AssetDiscoveryService.CountFailures(collected);
+                    string summary = $"匹配 {matched} 台 · 未匹配 {unmatched} 台 · 失败 {failed} 台（RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}）";
+                    string failedHosts = string.Join(", ", collected.Where(x => !x.Success)
+                        .Select(x => x.Host).Distinct(StringComparer.OrdinalIgnoreCase));
+                    await _assetRepository.CompleteDiscoveryTaskAsync(taskId, ok, failed,
+                        token.IsCancellationRequested ? "已取消" : "已完成", summary, failedHosts);
+                }
+                AppendLog($"[巡检] 完成：匹配 {matched} 台 · 未匹配 {unmatched} 台 · 失败 {failed} 台。");
+                SaveSessionLog("patrol");
+            }
+            catch (Exception ex)
+            {
+                AppendLog("[巡检] 异常: " + ex.Message);
+            }
+            finally
+            {
+                _patrolRunning = false;
+                _patrolCts?.Dispose();
+                _patrolCts = null;
+                UpdateNextRun();
+            }
+        }
+
+        private void UpdateNextRun()
+        {
+            if (!_patrolStarted) return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_patrolTimer.IsEnabled)
+                {
+                    lblNextRun.Text = "下次巡检：" + DateTime.Now.Add(_patrolTimer.Interval).ToString("HH:mm");
+                }
+            }));
+        }
+
+        // ==================== 采集历史 ====================
+
+        /// <summary>打开采集历史窗口；若用户选择重采某次任务的失败主机，载入列表并立即启动采集</summary>
+        private void BtnHistory_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            DiscoveryHistoryWindow win = new DiscoveryHistoryWindow { Owner = this };
+            win.ShowDialog();
+            if (win.RetryHosts != null && win.RetryHosts.Count > 0)
+            {
+                AppendLog($"[历史] 已载入 {win.RetryHosts.Count} 台失败主机到列表，开始重采…");
+                txtHosts.Text = string.Join("\n", win.RetryHosts);
+                BtnCollect_Click(sender, e);
+            }
+        }
+
+        // ==================== 单台详情 ====================
+
+        private void BtnDetail_Click(object sender, RoutedEventArgs e) => ShowDetail();
+
+        private void DgvResults_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // 双击勾选列（多选用）不应弹出详情：沿可视树向上确认是否命中 CheckBox
+            if (e.OriginalSource is DependencyObject src && FindVisualParent<CheckBox>(src) != null) return;
+            ShowDetail();
+        }
+
+        /// <summary>沿可视树向上查找指定类型的祖先元素（null 表示未找到）</summary>
+        private static T? FindVisualParent<T>(DependencyObject? node) where T : DependencyObject
+        {
+            while (node != null)
+            {
+                if (node is T t) return t;
+                node = VisualTreeHelper.GetParent(node);
+            }
+            return null;
+        }
+
+        private void BtnShowDetail_Click(object sender, RoutedEventArgs e) => ShowDetail();
+
+        /// <summary>打开当前选中行的单台采集详情（全字段 + 失败原因 + 台账比对 + 软件清单）</summary>
+        private void ShowDetail()
+        {
+            if (dgvResults.SelectedItem is not MachineDiscoveryResult result)
+            {
+                MessageBox.Show("请先选择一条采集结果记录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            new MachineDetailWindow(result) { Owner = this }.ShowDialog();
+        }
+
+        private void BtnHardwareDiff_Click(object sender, RoutedEventArgs e) => ShowHardwareDiff();
+        private void BtnShowHardwareDiff_Click(object sender, RoutedEventArgs e) => ShowHardwareDiff();
+
+        /// <summary>
+        /// 打开「硬件变更明细」：台账历史值 vs 本次采集值 逐字段对比（内存/硬盘序列号/显卡/CPU/OS），
+        /// 类似 Git diff 旧值→新值视图。仅采集成功的记录有意义（失败行无硬件数据）。
+        /// </summary>
+        private void ShowHardwareDiff()
+        {
+            if (dgvResults.SelectedItem is not MachineDiscoveryResult result)
+            {
+                MessageBox.Show("请先选择一条采集结果记录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (!result.Success)
+            {
+                MessageBox.Show("采集失败的记录无硬件数据可比对。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            new HardwareDiffWindow(result) { Owner = this }.ShowDialog();
+        }
+
+        /// <summary>与台账比对：新机 / 配置变化 / 一致</summary>
+        private async Task CompareAllAsync()
+        {
+            foreach (MachineDiscoveryResult result in _results.Where(x => x.Success))
+            {
+                result.CompareResult = await CompareWithLedgerAsync(result);
+            }
+            dgvResults.Items.Refresh();
+        }
+
+        private async Task<string> CompareWithLedgerAsync(MachineDiscoveryResult result)
+        {
+            try
+            {
+                // 优先按机器身份（序列号→主机名）匹配存量资产：同一台机器可能已在台账中但资产编号不同，
+                // 若只按 SW_No（默认=主机名）查会误报“新资产”；未命中再回退按资产编号查。
+                // 与导入去重（GetAssetByHostKeyAsync）口径一致，比对结果直接对应用户最终操作的那条存量记录。
+                Asset? old = await _assetRepository.GetAssetByHostKeyAsync(result.HostName, result.HostSN, result.MacAddress)
+                    ?? await _assetRepository.GetAssetBySwNoAsync(result.SwNo);
+                if (old == null)
+                {
+                    result.HardwareChange = string.Empty;
+                    return "新资产";
+                }
+                result.SwNo = old.SwNo; // 动态回填真实资产编号
+
+                List<string> changes = new();
+                AddChange(changes, "序列号", old.HostSN, result.HostSN);
+                AddChange(changes, "品牌", old.Brand, result.Brand);
+                AddChange(changes, "型号", old.Model, result.Model);
+                AddChange(changes, "CPU", old.Processor, result.Processor);
+                AddChange(changes, "内存", old.RAM, result.RAM);
+                AddChange(changes, "硬盘", old.HardDisk, result.HardDisk);
+                AddChange(changes, "操作系统", old.OS, result.OS);
+                AddChange(changes, "负责人", old.OwnerName, result.OwnerName);
+
+                // —— 硬件变更比对（资产防盗/盘点）：内存减少 / 硬盘序列号变更 / 显卡被拔除 ——
+                List<string> hardwareChanges = AssetDiscoveryService.BuildHardwareDiff(
+                    old.RAM, result.RAM,
+                    old.DiskSerials, result.DiskSerials,
+                    old.VideoController, result.VideoController);
+                result.HardwareChange = hardwareChanges.Count > 0
+                    ? "🚨 " + string.Join("；", hardwareChanges)
+                    : string.Empty;
+                if (hardwareChanges.Count > 0)
+                {
+                    changes.Add("硬件变更(" + string.Join("; ", hardwareChanges) + ")");
+                }
+
+                // 纯逻辑摘要（可单测）：序列号变更→疑似换机，其余→配置变化，无差异→与台账一致
+                return AssetDiscoveryService.BuildCompareSummary(changes);
+            }
+            catch (Exception ex)
+            {
+                result.HardwareChange = string.Empty;
+                return "比对失败: " + ex.Message;
+            }
+        }
+
+        private static void AddChange(List<string> changes, string name, string? oldValue, string? newValue)
+        {
+            string o = (oldValue ?? "").Trim();
+            string n = (newValue ?? "").Trim();
+            if (string.Equals(o, n, StringComparison.OrdinalIgnoreCase)) return;
+
+            // 负责人智能归一化：忽略点号/空格/大小写差异（如 Jiashu.Wu vs Jiashu Wu，防格式误报）
+            if (name == "负责人" && IsEquivalentOwner(o, n)) return;
+
+            changes.Add(name + " [" + oldValue + " -> " + newValue + "]");
+        }
+
+        private static bool IsEquivalentOwner(string? a, string? b)
+        {
+            if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b)) return false;
+            string s1 = a.Trim().ToLowerInvariant().Replace(".", "").Replace(" ", "").Replace("-", "").Replace("_", "");
+            string s2 = b.Trim().ToLowerInvariant().Replace(".", "").Replace(" ", "").Replace("-", "").Replace("_", "");
+            return string.Equals(s1, s2, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // ==================== 选择 / 软件清单 ====================
+
+        private void BtnSelectAll_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (MachineDiscoveryResult r in _results) r.IsSelected = true;
+            dgvResults.Items.Refresh();
+        }
+
+        private void BtnClearAll_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (MachineDiscoveryResult r in _results) r.IsSelected = false;
+            dgvResults.Items.Refresh();
+        }
+
+        private async void BtnShowSoftware_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgvResults.SelectedItem is not MachineDiscoveryResult result) return;
+
+            // 优先展示本次采集到的软件；已入库资产回退查库
+            List<SoftwareInfo> software = result.Software.Count > 0
+                ? result.Software
+                : await _softwareRepository.GetSoftwareBySwNoAsync(result.SwNo);
+            if (software.Count == 0)
+            {
+                MessageBox.Show("该资产暂无已入库的软件记录。", "软件清单", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            new SoftwareListWindow(result.SwNo, software) { Owner = this }.ShowDialog();
+        }
+
+        // ==================== 导入台账 ====================
+
+        private async void BtnImport_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            List<MachineDiscoveryResult> selected = _results.Where(x => x.IsSelected && x.Success).ToList();
+            if (selected.Count == 0)
+            {
+                MessageBox.Show("请至少勾选一条采集成功的记录！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 同批结果按机器身份（序列号→主机名→IP）归一化去重：同一台机器多 IP 只入库一次
+            List<MachineDiscoveryResult> distinct = selected
+                .GroupBy(x => x.MachineKey, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .ToList();
+            if (distinct.Count < selected.Count)
+            {
+                AppendLog($"检测到 {selected.Count - distinct.Count} 条重复机器记录（同一台机器多个 IP），已自动去重，实际入库 {distinct.Count} 台。");
+            }
+
+            btnImport.IsEnabled = false;
+            int added = 0, updated = 0, failed = 0;
+            try
+            {
+                foreach (MachineDiscoveryResult result in distinct)
+                {
+                    // 逐台隔离：单台失败（如 IP 超长截断、网络中断）只记日志并继续下一台，不卡死整批
+                    try
+                    {
+                        // 优先按实际匹配到的台账资产更新
+                        Asset? existing = await _assetRepository.GetAssetByHostKeyAsync(result.HostName, result.HostSN, result.MacAddress)
+                            ?? (await _assetRepository.IsSwNoExistsAsync(result.SwNo) ? await _assetRepository.GetAssetBySwNoAsync(result.SwNo) : null);
+
+                        if (existing != null)
+                        {
+                            string targetSwNo = existing.SwNo;
+                            result.SwNo = targetSwNo;
+
+                            // 台账已有同编号或同物理身份资产：用本次采集结果更新（更新负责人、IP、硬件配置等）
+                            string? changeSummary = await _assetRepository.UpdateAssetFromDiscoveryAsync(targetSwNo, result, CurrentUser.RealName ?? "Admin");
+                            // 入库成功后，比对状态重置为“与台账一致”（消警闭环）
+                            await _assetRepository.ApplyCompareResultAsync(targetSwNo, "与台账一致", CurrentUser.RealName ?? "Admin");
+                            result.CompareResult = "与台账一致";
+                            result.HardwareChange = string.Empty;
+
+                            if (changeSummary != null) { updated++; }
+                            else { AppendLog($"跳过 {result.Host}（{targetSwNo}）：台账记录不存在或已删除"); }
+                            continue;
+                        }
+
+                        // 资产主表 + 软件清单在同一事务内入库，任一步失败整体回滚
+                        bool ok = await _assetRepository.AddAssetWithSoftwareAsync(new Asset
+                        {
+                            SwNo = result.SwNo,
+                            // 入库前可在表格直接微调：用户编辑过的「厂区」单元格优先；
+                            // 其次 AD 反查出的厂区；最后回退到顶部手动厂区输入
+                            Site = !string.IsNullOrEmpty(result.Site) ? result.Site.Trim()
+                                : (!string.IsNullOrEmpty(result.AdSite) ? result.AdSite : txtSite.Text.Trim()),
+                            Department = result.AdDepartment,
+                            DeviceType = result.DeviceType,
+                            Brand = result.Brand,
+                            Model = result.Model,
+                            OwnerName = !string.IsNullOrEmpty(result.AdDisplayName) ? result.AdDisplayName : result.OwnerName,
+                            HostSN = result.HostSN,
+                            HostName = result.HostName,
+                            Processor = result.Processor,
+                            RAM = result.RAM,
+                            HardDisk = result.HardDisk,
+                            OS = result.OS,
+                            Antivirus = result.Antivirus,
+                            IPAddress = result.IPAddress,
+                            MacAddress = result.MacAddress,
+                            DiskType = result.DiskInterfaceType,
+                            Monitor = result.Monitor,
+                            Battery = result.BatteryHealth,
+                            LastBoot = result.LastBootTime,
+                            DiskSerials = result.DiskSerials,
+                            VideoController = result.VideoController,
+                            BuyDate = string.Empty,
+                            // 新采集设备默认「闲置」：未分配负责人/部门，规避“在用必填人/部门”不变量；与网络扫描入库默认口径一致
+                            Status = AssetStatus.InStock
+                        }, result.Software, CurrentUser.RealName ?? "Admin");
+
+                        if (!ok) { failed++; continue; }
+                        added++;
+                        // 新资产：比对结果为“新资产”，ApplyCompareResultAsync 不会写变更履历（入库日志由 AddAssetWithSoftwareAsync 写）
+                        await _assetRepository.ApplyCompareResultAsync(result.SwNo, result.CompareResult, CurrentUser.RealName ?? "Admin");
+                    }
+                    catch (Exception ex)
+                    {
+                        failed++;
+                        AppendLog($"入库失败 {result.Host}（{result.SwNo}）：{ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "导入失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnImport.IsEnabled = _results.Any(x => x.IsSelected && x.Success);
+                lblStatus.Text = $"导入结果：新增 {added} · 更新 {updated} · 失败 {failed}";
+                UpdateStatBadges();
+            }
+        }
+
+        // ==================== 导出 ====================
+
+        private List<MachineDiscoveryResult> ExportRows()
+        {
+            List<MachineDiscoveryResult> rows = _results.Where(x => x.Success).ToList();
+            if (rows.Count == 0)
+            {
+                MessageBox.Show("没有可导出的成功结果。", "导出", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            return rows;
+        }
+
+        private static readonly string[] ExportHeaders =
+        {
+            "主机", "资产编号", "设备类型", "品牌", "型号", "序列号", "主机名",
+            "CPU", "内存", "硬盘", "操作系统", "防毒软件", "负责人", "软件数"
+        };
+
+        private static readonly (string Header, Func<MachineDiscoveryResult, string> Get)[] ExportColumns =
+        {
+            ("主机", r => r.Host), ("资产编号", r => r.SwNo), ("设备类型", r => r.DeviceType),
+            ("品牌", r => r.Brand), ("型号", r => r.Model), ("序列号", r => r.HostSN),
+            ("主机名", r => r.HostName), ("IP 地址", r => r.IPAddress), ("MAC 地址", r => r.MacAddress),
+            ("CPU", r => r.Processor), ("内存", r => r.RAM), ("硬盘", r => r.HardDisk),
+            ("硬盘类型", r => r.DiskInterfaceType), ("操作系统", r => r.OS), ("上次开机", r => r.LastBootTime),
+            ("防毒软件", r => r.Antivirus), ("安全基线", r => r.SecurityBaseline), ("电池", r => r.BatteryHealth), ("显示器", r => r.Monitor),
+            ("硬件变更", r => r.HardwareChange), ("负责人", r => r.OwnerName), ("软件数", r => r.SoftwareCount.ToString())
+        };
+
+        private void BtnExportCsv_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            List<MachineDiscoveryResult> rows = ExportRows();
+            if (rows.Count == 0) return;
+
+            SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"asset-discovery-{DateTime.Now:yyyyMMdd_HHmmss}.csv"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                // 流式逐行写出（带 UTF-8 BOM，Excel 完美兼容中文）
+                using (StreamWriter sw = new StreamWriter(dialog.FileName, false, CsvUtils.Utf8Bom))
+                {
+                    sw.WriteLine(string.Join(",", ExportColumns.Select(c => CsvEscape(c.Header))));
+                    foreach (MachineDiscoveryResult row in rows)
+                    {
+                        sw.WriteLine(string.Join(",", ExportColumns.Select(c => CsvEscape(c.Get(row)))));
+                    }
+                }
+                MessageBox.Show("CSV 导出成功。", "导出", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnExportExcel_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            List<MachineDiscoveryResult> rows = ExportRows();
+            if (rows.Count == 0) return;
+
+            SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = "Excel 文件 (*.xlsx)|*.xlsx",
+                FileName = $"asset-discovery-{DateTime.Now:yyyyMMdd_HHmmss}.xlsx"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                using XLWorkbook workbook = new XLWorkbook();
+                IXLWorksheet sheet = workbook.Worksheets.Add("Discovery");
+                for (int c = 0; c < ExportColumns.Length; c++)
+                {
+                    sheet.Cell(1, c + 1).Value = ExportColumns[c].Header;
+                    sheet.Cell(1, c + 1).Style.Font.Bold = true;
+                }
+                for (int r = 0; r < rows.Count; r++)
+                {
+                    for (int c = 0; c < ExportColumns.Length; c++)
+                    {
+                        sheet.Cell(r + 2, c + 1).Value = ExportColumns[c].Get(rows[r]);
+                    }
+                }
+                sheet.SheetView.FreezeRows(1);
+                sheet.Columns().AdjustToContents();
+                workbook.SaveAs(dialog.FileName);
+                MessageBox.Show("Excel 导出成功。", "导出", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>导出完整报告：包含全部主机（成功+失败），列有主机/主机名/在线状态/比对结果/失败原因。</summary>
+        private void BtnExportReport_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            if (_results.Count == 0)
+            {
+                MessageBox.Show("暂无采集结果，请先执行采集。", "导出报告", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"asset-report-{DateTime.Now:yyyyMMdd_HHmmss}.csv"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                // 流式逐行写出（带 UTF-8 BOM，Excel 完美兼容中文）
+                using (StreamWriter sw = new StreamWriter(dialog.FileName, false, CsvUtils.Utf8Bom))
+                {
+                    sw.WriteLine(string.Join(",", AssetDiscoveryService.ReportHeaders.Select(CsvEscape)));
+                    foreach (MachineDiscoveryResult row in _results.OrderBy(x => x.Host))
+                    {
+                        sw.WriteLine(string.Join(",", AssetDiscoveryService.BuildReportRow(row).Select(CsvEscape)));
+                    }
+                }
+                MessageBox.Show("报告已导出（含失败主机与原因）。", "导出报告", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>生成「目标机 WMI 放行」批处理脚本：筛选 RPC 不可达主机，可下发到目标机执行</summary>
+        private async void BtnWmiScript_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            string script = AssetDiscoveryService.BuildWmiEnableScript(_results);
+            if (script.Length == 0)
+            {
+                MessageBox.Show("当前结果中没有 RPC 不可达（需放行 WMI）的主机。", "生成 WMI 放行脚本",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = "批处理脚本 (*.bat)|*.bat",
+                FileName = $"wmi-enable-{DateTime.Now:yyyyMMdd_HHmmss}.bat"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                File.WriteAllText(dialog.FileName, script, AssetDiscoveryService.WmiScriptEncoding);
+                AppendLog("WMI 放行脚本已生成: " + dialog.FileName);
+
+                // P3-2 WMI 脚本执行审计：记录谁/何时/对哪些主机生成了脚本及保存路径（失败仅记日志，不影响主流程）
+                try
+                {
+                    List<string> hosts = AssetDiscoveryService.GetRpcFailedHosts(_results);
+                    await _assetRepository.CreateWmiScriptLogAsync("导出", hosts.Count, string.Join(", ", hosts),
+                        dialog.FileName, CurrentUser.RealName ?? "Admin");
+                    AppendLog($"已记录脚本审计：{hosts.Count} 台主机（可在「脚本审计」窗口查看/标记已执行）");
+                }
+                catch (Exception logEx)
+                {
+                    AppendLog("脚本审计记录写入失败（不影响生成）: " + logEx.Message);
+                }
+
+                MessageBox.Show("WMI 放行脚本已生成。\n方式一：把脚本复制到目标机右键以管理员身份运行；\n方式二：本机安装 PsExec 后取消脚本内注释批量下发。\n\n生成记录已写入审计，在目标机执行后请到「脚本审计」窗口标记已执行。",
+                    "生成 WMI 放行脚本", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "生成失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>P3-2 打开 WMI 脚本审计记录窗口（生成/导出/执行回填）</summary>
+        private void BtnWmiScriptAudit_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            new WmiScriptAuditWindow() { Owner = this }.ShowDialog();
+        }
+
+        // ==================== AD 域同步 ====================
+
+        /// <summary>从 AD 域同步：按厂区 OU 树形勾选计算机，确定后合并进主机列表</summary>
+        private void BtnAdSync_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            AdOuSyncWindow win = new AdOuSyncWindow { Owner = this };
+            if (win.ShowDialog() == true && win.SelectedHosts != null && win.SelectedHosts.Count > 0)
+            {
+                HashSet<string> lines = new HashSet<string>(Hosts(), StringComparer.OrdinalIgnoreCase);
+                foreach (string host in win.SelectedHosts)
+                {
+                    if (!string.IsNullOrWhiteSpace(host)) lines.Add(host.Trim());
+                }
+                txtHosts.Text = string.Join("\n", lines);
+                AppendLog($"已从 AD 域同步 {win.SelectedHosts.Count} 台计算机到主机列表（按 OU 勾选）。");
+                lblStatus.Text = $"AD 同步完成：主机列表共 {lines.Count} 台。";
+            }
+        }
+
+        /// <summary>RFC4180 转义 + Excel 公式注入防护（统一走 CsvUtils，可单元测试）</summary>
+        private static string CsvEscape(string value) => CsvUtils.Escape(value);
+
+        // ==================== 日志 ====================
+
+        /// <summary>
+        /// 采集会话日志落盘（P3 #26）：每次采集/重采/巡检结束，把窗口日志全量写入 Logs\目录一份独立文件，
+        /// 供事后追溯逐台成败/重试/比对明细（error.log 只记异常，本文件记过程）。落盘失败不影响主流程。
+        /// </summary>
+        private void SaveSessionLog(string kind)
+        {
+            try
+            {
+                string header = $"会话时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}｜采集模式：{_collectMode}｜并发：{_maxConcurrency}\n";
+                string? path = AppLogger.WriteSessionLog(kind, header + txtLog.Text);
+                if (path != null)
+                {
+                    AppendLog($"[日志] 采集会话日志已保存：{path}");
+                }
+            }
+            catch { /* 日志落盘失败不影响主流程 */ }
+        }
+
+        private void AppendLog(string line)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => AppendLog(line)));
+                return;
+            }
+            if (txtLog.Text.Length > 20000) txtLog.Clear();
+            txtLog.AppendText(DateTime.Now.ToString("HH:mm:ss ") + line + Environment.NewLine);
+            txtLog.ScrollToEnd();
+        }
+
+        /// <summary>日志栏抽屉式展开/收起：默认单行（28px），展开 120px。</summary>
+        private void BtnToggleLog_Click(object sender, RoutedEventArgs e)
+        {
+            bool expanded = txtLog.Height > 40;
+            if (expanded)
+            {
+                txtLog.Height = 28;
+                btnToggleLog.Content = "展开日志 ▲";
+            }
+            else
+            {
+                txtLog.Height = 120;
+                btnToggleLog.Content = "收起日志 ▼";
+            }
+            txtLog.ScrollToEnd();
+        }
+
+        /// <summary>清空当前窗口采集日志（不影响已落盘的会话日志文件）。</summary>
+        private void BtnClearLog_Click(object sender, RoutedEventArgs e)
+        {
+            txtLog.Clear();
+        }
+        private void MiCopyIp_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgvResults.SelectedItem is MachineDiscoveryResult r && !string.IsNullOrEmpty(r.IPAddress))
+            {
+                Clipboard.SetText(r.IPAddress);
+            }
+        }
+
+        private void MiCopyMac_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgvResults.SelectedItem is MachineDiscoveryResult r && !string.IsNullOrEmpty(r.MacAddress))
+            {
+                Clipboard.SetText(r.MacAddress);
+            }
+        }
+
+        private void MiCopySn_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgvResults.SelectedItem is MachineDiscoveryResult r)
+            {
+                string text = !string.IsNullOrEmpty(r.HostSN) ? r.HostSN : r.HostName;
+                if (!string.IsNullOrEmpty(text)) Clipboard.SetText(text);
+            }
+        }
+
+        private async void MiTransferToNetworkDevice_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgvResults.SelectedItem is not MachineDiscoveryResult r) return;
+            string ip = !string.IsNullOrEmpty(r.IPAddress) ? r.IPAddress.Split(';')[0].Trim() : r.Host;
+            string name = !string.IsNullOrEmpty(r.HostName) ? r.HostName : "未命名网络设备";
+            string mac = r.MacAddress ?? "";
+
+            MessageBoxResult ask = MessageBox.Show(
+                $"确定要将目标【{name} ({ip})】作为网络设备/打印机直接建档入库吗？",
+                "转入网络设备台账", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (ask != MessageBoxResult.Yes) return;
+
+            var (ok, swNo, reason) = await _assetRepository.AddDiscoveredNetworkDeviceAsync(
+                ip, name, mac, CurrentUser.RealName ?? "Admin", "网络设备", r.Brand, r.Model);
+
+            if (ok)
+            {
+                MessageBox.Show($"✓ 已成功转入网络设备台账！生成编号：【{swNo}】", "入库成功",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show($"转入失败：{reason}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+    }
+}

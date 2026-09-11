@@ -1,0 +1,244 @@
+﻿using System;
+using System.Collections.Generic;
+
+namespace ITAssetManager
+{
+    /// <summary>
+    /// 远程连接凭据：默认使用当前 Windows 登录凭据；也可指定域账号
+    /// </summary>
+    public class DiscoveryCredentials
+    {
+        public bool UseCurrentUser { get; set; } = true;
+        public string Domain { get; set; } = string.Empty;
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 单台机器的采集结果（Success=false 时为失败原因；字段与 Assets_Master 对齐，便于一键入库）
+    /// </summary>
+    public class MachineDiscoveryResult
+    {
+        public string Host { get; set; } = string.Empty;          // 用户输入的主机名/IP
+        public bool Success { get; set; }
+        public string ErrorMessage { get; set; } = string.Empty;  // 失败原因（离线/权限不足/超时等）
+        public bool IsSelected { get; set; } = true;              // 结果表格勾选列（入库用）
+
+        // —— 资产字段（映射 Assets_Master）——
+        public string SwNo { get; set; } = string.Empty;          // 资产编号（采集后自动生成）
+        public string Site { get; set; } = string.Empty;          // 厂区（入库前可填）
+        public string DeviceType { get; set; } = string.Empty;    // 台式机/笔记本/服务器
+        public string Brand { get; set; } = string.Empty;
+        public string Model { get; set; } = string.Empty;
+        public string HostSN { get; set; } = string.Empty;        // BIOS 序列号
+        public string HostName { get; set; } = string.Empty;
+        public string Processor { get; set; } = string.Empty;
+        public string RAM { get; set; } = string.Empty;
+        public string HardDisk { get; set; } = string.Empty;
+        public string OS { get; set; } = string.Empty;
+        public string Antivirus { get; set; } = string.Empty;
+        public string OwnerName { get; set; } = string.Empty;     // 当前登录用户（AD 反查前为域账号/本地账号；反查后为真实姓名）
+
+        // —— AD 域反查（采集流程中由 AdDirectoryService 填充；非域/本地账户时为空）——
+        /// <summary>采集到的原始登录账号（DOMAIN\user 或 本地主机\user），供 AD 反查使用</summary>
+        public string RawLogonAccount { get; set; } = string.Empty;
+        /// <summary>是否已成功从 AD 反查出人员/组织信息（导入台账时据此覆盖负责人/部门/厂区）</summary>
+        public bool AdEnriched { get; set; }
+        public string AdDisplayName { get; set; } = string.Empty;   // displayName：真实姓名（张三）
+        public string AdSamAccountName { get; set; } = string.Empty; // sAMAccountName：登录名（zhangsan）
+        public string AdDepartment { get; set; } = string.Empty;   // AD department -> 使用部门
+        public string AdEmail { get; set; } = string.Empty;        // mail
+        public string AdPhone { get; set; } = string.Empty;        // telephoneNumber / mobile
+        public string AdOuPath { get; set; } = string.Empty;        // 计算机对象 distinguishedName（OU 路径）
+        public string AdSite { get; set; } = string.Empty;         // 由 OU 链解析的厂区
+        public string AdLastLogonText { get; set; } = string.Empty;// 域控最后活跃时间（yyyy-MM-dd 或 未知）
+        /// <summary>域活跃状态：在线 / 30天未登录 / 未加域 / 本地账户</summary>
+        public string AdDomainStatus { get; set; } = string.Empty;
+
+        /// <summary>当前登录人展示：AD 反查成功显示“张三 (zhangsan)”，否则回退原始账号</summary>
+        public string AdLoginDisplay
+            => AdEnriched && !string.IsNullOrEmpty(AdDisplayName)
+                ? $"{AdDisplayName} ({AdSamAccountName})"
+                : (AdDomainStatus == "本地账户" && !string.IsNullOrEmpty(RawLogonAccount)
+                    ? RawLogonAccount + " (本地)"
+                    : (string.IsNullOrEmpty(RawLogonAccount) ? OwnerName : RawLogonAccount));
+
+        public List<SoftwareInfo> Software { get; set; } = new List<SoftwareInfo>();
+
+        // —— 网络 / 电池 / 硬盘 / 开机 / 显示器（新增采集）——
+        public string IPAddress { get; set; } = string.Empty;      // 本机 IPv4 列表（分号分隔，过滤虚拟网卡）
+        public string MacAddress { get; set; } = string.Empty;     // 本机 MAC 列表（分号分隔，过滤虚拟网卡）
+        public string BatteryHealth { get; set; } = string.Empty;  // 电池健康度（笔记本；台式机为空）
+        public string DiskInterfaceType { get; set; } = string.Empty; // 硬盘接口/介质类型（SATA SSD / NVMe / SATA HDD）
+        public string LastBootTime { get; set; } = string.Empty;   // 上次开机时间（如 “2026-08-10 08:30（3 天前）”）
+        public string Monitor { get; set; } = string.Empty;        // 显示器型号（分号分隔，过滤无型号的通用监视器）
+
+        // —— 硬件变更比对（防盗/盘点：硬盘序列号 + 显卡，与台账历史比对）——
+        public string DiskSerials { get; set; } = string.Empty;    // 硬盘序列号（分号分隔，过滤 USB 移动盘）
+        public string VideoController { get; set; } = string.Empty; // 显卡/显示适配器（分号分隔）
+
+        // —— 系统与安全合规 ——
+        public int? DiskFreePercent { get; set; }                  // C 盘剩余百分比（null=不可得）
+        public string LastPatchDate { get; set; } = string.Empty;  // 最近一次 Windows 补丁安装日期（yyyy-MM-dd）
+        public string SangforClient { get; set; } = string.Empty;  // 深信服准入客户端（已安装/未安装）
+        public string SecurityBaseline { get; set; } = string.Empty; // 安全基线摘要（补丁时间 + 准入客户端）
+
+        // —— 表格显示辅助 ——
+        public int SoftwareCount => Software.Count;
+
+        /// <summary>状态列摘要：成功/失败（完整失败原因见 ErrorToolTip / 日志 / 导出报告）</summary>
+        /// <summary>状态列摘要：成功=成功；失败=“失败 · 分类”，归因更直观（完整原因见 ToolTip/日志/导出报告）</summary>
+        public string StatusText => Success ? "成功" : "失败 · " + FailureCategory;
+
+        /// <summary>状态列 ToolTip：仅失败时展示完整错误原因（成功行无提示）</summary>
+        public string? ErrorToolTip => Success ? null : ErrorMessage;
+
+        /// <summary>
+        /// 失败分类（成功=成功；失败按原因归类 RPC不可达/离线/权限不足/超时/其他），
+        /// 供结果表格“失败分类”列与整行着色使用。纯逻辑，可单元测试。
+        /// </summary>
+        public string FailureCategory => Success ? "成功" : AssetDiscoveryService.ClassifyFailure(ErrorMessage);
+
+        public string StatusBg => Success ? "#1810B981" : "#18EF4444";
+        public string StatusFg => Success ? "#10B981" : "#EF4444";
+
+        public string FailureCategoryBg => FailureCategory switch
+        {
+            "成功" => "#1810B981",
+            "RPC不可达" => "#18F59E0B",
+            "权限不足" => "#18EF4444",
+            "超时" => "#1864748B",
+            "离线/网络" => "#1894A3B8",
+            _ => "#1864748B"
+        };
+
+        public string FailureCategoryFg => FailureCategory switch
+        {
+            "成功" => "#10B981",
+            "RPC不可达" => "#D97706",
+            "权限不足" => "#EF4444",
+            "超时" => "#64748B",
+            "离线/网络" => "#64748B",
+            _ => "#64748B"
+        };
+
+        public string CompareResultBg => CompareResult switch
+        {
+            "与台账一致" => "#1810B981",
+            "新资产" => "#188B5CF6",
+            "配置变化" => "#18F59E0B",
+            "疑似换机" => "#18EF4444",
+            _ => "#1864748B"
+        };
+
+        public string CompareResultFg => CompareResult switch
+        {
+            "与台账一致" => "#10B981",
+            "新资产" => "#8B5CF6",
+            "配置变化" => "#D97706",
+            "疑似换机" => "#EF4444",
+            _ => "#64748B"
+        };
+
+        public string CompareResult { get; set; } = string.Empty; // 与台账比对结果(新机/疑似换机/配置变化/一致)
+
+        /// <summary>
+        /// 硬件变更标记（比对后由窗口填充）：空=无变更；否则如 “🚨 内存减少(16 GB→8 GB)；硬盘序列号变更”。
+        /// 供结果表格“硬件变更”列标红展示，直接服务于资产防盗与盘点。
+        /// </summary>
+        public string HardwareChange { get; set; } = string.Empty;
+
+        /// <summary>是否有硬件变更（表格整行标红触发条件；纯逻辑，可单元测试）</summary>
+        public bool HasHardwareChange => !string.IsNullOrEmpty(HardwareChange);
+
+        /// <summary>C 盘剩余空间偏低（&lt;10% 视为爆满预警，表格标红）</summary>
+        public bool DiskFull => DiskFreePercent.HasValue && DiskFreePercent.Value < 10;
+
+        /// <summary>最近补丁距今超过 90 天（安全合规预警）</summary>
+        public bool PatchStale { get; set; }
+
+        /// <summary>
+        /// 机器唯一键（用于入库去重）：同一台电脑多 IP 采集会产生多条结果，
+        /// 以 序列号 → 主机名 → 主机/IP 的优先级归一化，避免台账重复入库。
+        /// </summary>
+        public string MachineKey
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(HostSN)) return "SN:" + HostSN.Trim().ToUpperInvariant();
+                if (!string.IsNullOrWhiteSpace(HostName)) return "HN:" + HostName.Trim().ToUpperInvariant();
+                return "IP:" + Host.Trim().ToUpperInvariant();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 已安装软件条目（写入 Assets_Software 表）
+    /// </summary>
+    public class SoftwareInfo
+    {
+        public string DisplayName { get; set; } = string.Empty;
+        public string DisplayVersion { get; set; } = string.Empty;
+        public string Publisher { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 采集项选项（P3 自定义采集）：在模式预设基础上精确指定要采集的可选慢项。
+    /// 核心硬件（序列号/品牌/型号/CPU/内存/硬盘/OS/设备类型/网络 IP/MAC/硬盘接口/上次开机）
+    /// 始终采集、不参与勾选——它们是机器身份与入库必需字段，且查询开销小。
+    /// </summary>
+    public sealed class CollectOptions
+    {
+        /// <summary>模式显示名（快速/标准/完整/自定义），用于状态栏与设置持久化</summary>
+        public string Mode { get; set; } = AssetDiscoveryService.CollectModeStandard;
+
+        /// <summary>软件清单（最慢，需远程注册表逐项枚举）</summary>
+        public bool Software { get; set; }
+
+        /// <summary>防毒软件（SecurityCenter2 查询）</summary>
+        public bool Antivirus { get; set; }
+
+        /// <summary>显示器型号</summary>
+        public bool Monitor { get; set; }
+
+        /// <summary>电池健康度</summary>
+        public bool Battery { get; set; }
+
+        /// <summary>
+        /// 由模式预设生成：快速=全不选；标准=防毒/显示器/电池（默认）；完整=全部含软件。
+        /// 纯逻辑，可单元测试；未知模式按标准处理。
+        /// </summary>
+        public static CollectOptions FromMode(string mode)
+        {
+            switch (mode)
+            {
+                case AssetDiscoveryService.CollectModeQuick:
+                    return new CollectOptions { Mode = mode };
+                case AssetDiscoveryService.CollectModeFull:
+                    return new CollectOptions { Mode = mode, Software = true, Antivirus = true, Monitor = true, Battery = true };
+                default:
+                    return new CollectOptions { Mode = mode, Antivirus = true, Monitor = true, Battery = true };
+            }
+        }
+    }
+
+    /// <summary>
+    /// 四探针分离预检结果：Ping / TCP 135 / WMI 连接 / WMI 查询权限 各自独立判定。
+    /// 用于批量预检时精确定位失败环节（离线？防火墙拦 135？凭据拒？权限不足？）。
+    /// </summary>
+    public class HostProbeResult
+    {
+        public string Host { get; set; } = string.Empty;
+        public bool PingOk { get; set; }
+        public int? PingMs { get; set; }
+        public bool Tcp135Ok { get; set; }
+        public bool WmiOk { get; set; }
+        public bool PermissionOk { get; set; }
+
+        /// <summary>失败原因汇总（成功为空；多环节失败时用“；”连接，供日志/详情展示）</summary>
+        public string Detail { get; set; } = string.Empty;
+
+        /// <summary>四探针全部通过才视为正常</summary>
+        public bool IsHealthy => PingOk && Tcp135Ok && WmiOk && PermissionOk;
+    }
+}

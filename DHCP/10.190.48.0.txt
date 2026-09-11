@@ -1,0 +1,68 @@
+客户端 IP 地址	名称	租用截止日期	类型	唯一 ID	描述	网络访问保护	试用到期	筛选器配置文件	策略
+10.190.48.1	CNBYG, NetworkDevice, Cisco_C9300	保留(不活动的)	无	c0f87f94ffd4	CNBYG, NetworkDevice, Cisco_C9300	完全访问	暂缺	无	
+10.190.48.2	CNBYG, NetworkDevice, CheckPoint	保留(不活动的)	无	001c7fc10440	CNBYG, NetworkDevice, CheckPoint	完全访问	暂缺	无	
+10.190.48.3	CNBYG, NetworkDevice, MPLS_Router	保留(不活动的)	无	f866f260bed1	CNBYG, NetworkDevice, MPLS_Router	完全访问	暂缺	无	
+10.190.48.4	CNBYG, NetworkDevice, H3C_MagicR200r	保留(不活动的)	无	08688db0f856	CNBYG, NetworkDevice, H3C_MagicR200r	完全访问	暂缺	无	
+10.190.48.7	CNBYG, NetworkDevice, Sangfor_IAM	保留(不活动的)	无	ecd68ac2b596	CNBYG, NetworkDevice, Sangfor_IAM	完全访问	暂缺	无	
+10.190.48.11	Bel-BGX-NAS-OS	保留(活动的)	DHCP	9009d0400edb		完全访问	暂缺	允许	
+10.190.48.12	3F-AP4	2026/9/3 15:40:44	DHCP	94ff06c022be		完全访问	暂缺	无	
+10.190.48.20	CNBYG, NetworkDevice, CBS350-24T-4G_SW-3FSMT	保留(不活动的)	无	dc0b0938a208	CNBYG, NetworkDevice, CBS350-24T-4G_SW-3FSMT	完全访问	暂缺	无	
+10.190.48.21	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-1F-48P	保留(不活动的)	无	24813bf92765	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-1F-48P	完全访问	暂缺	无	
+10.190.48.22	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-1F	保留(不活动的)	无	7411b2930e39	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-1F	完全访问	暂缺	无	
+10.190.48.25	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-2F-48P	保留(不活动的)	无	24813bf90269	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-2F-48P	完全访问	暂缺	无	
+10.190.48.26	CNBYG, NetworkDevice, CBS220-24P-4G_SW2-2F-24P	保留(不活动的)	无	ec01d5b4ee2f	CNBYG, NetworkDevice, CBS220-24P-4G_SW2-2F-24P	完全访问	暂缺	无	
+10.190.48.27	CNBYG, NetworkDevice, CBS220-24P-4G_SW3-2F-24P	保留(不活动的)	无	ec01d5b4cc33	CNBYG, NetworkDevice, CBS220-24P-4G_SW3-2F-24P	完全访问	暂缺	无	
+10.190.48.28	CNBYG, NetworkDevice, CBS220-24P-4G_SW4-2F-24P	保留(不活动的)	无	ec01d5b4f365	CNBYG, NetworkDevice, CBS220-24P-4G_SW4-2F-24P	完全访问	暂缺	无	
+10.190.48.29	CNBYG, NetworkDevice, CBS220-24P-4G_SW5-2F-24P	保留(不活动的)	无	ec01d5b4f104	CNBYG, NetworkDevice, CBS220-24P-4G_SW5-2F-24P	完全访问	暂缺	无	
+10.190.48.30	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-2F	保留(不活动的)	无	7411b2930b42	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-2F	完全访问	暂缺	无	
+10.190.48.31	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-3F-48P	保留(不活动的)	无	24813bf9050b	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-3F-48P	完全访问	暂缺	无	
+10.190.48.32	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-3F	保留(不活动的)	无	7411b2930457	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-3F	完全访问	暂缺	无	
+10.190.48.33	CNBYG, NetworkDevice, CBS220-48T-4G_SMT3F1-48T	保留(不活动的)	无	ec01d5b02ca2	CNBYG, NetworkDevice, CBS220-48T-4G_SMT3F1-48T	完全访问	暂缺	无	
+10.190.48.34	CNBYG, NetworkDevice, CBS220-48T-4G_SMT3F2-48T	保留(不活动的)	无	ec01d5b0288d	CNBYG, NetworkDevice, CBS220-48T-4G_SMT3F2-48T	完全访问	暂缺	无	
+10.190.48.36	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-4F-48P	保留(不活动的)	无	24813bf9251e	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-4F-48P	完全访问	暂缺	无	
+10.190.48.37	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-4F	保留(不活动的)	无	7411b292fff5	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-4F	完全访问	暂缺	无	
+10.190.48.38	CNBYG, NetworkDevice, CBS220-24_SW3-5F-24P	保留(不活动的)	无	90e95ea3d773	CNBYG, NetworkDevice, CBS220-24_SW3-5F-24P	完全访问	暂缺	无	
+10.190.48.39	CNBYG, NetworkDevice, CBS220-24	保留(不活动的)	无	90e05ea3c244	CNBYG, NetworkDevice, CBS220-24	完全访问	暂缺	无	
+10.190.48.41	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-5F-48P	保留(不活动的)	无	24813bb3ff3f	CNBYG, NetworkDevice, CBS350-48P-4X_SW1-5F-48P	完全访问	暂缺	无	
+10.190.48.42	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-5F	保留(不活动的)	无	7411b2930000	CNBYG, NetworkDevice, CBS220-8T-E-2G_APSW-5F	完全访问	暂缺	无	
+10.190.48.77	CNBYG, NetworkDevice, PowerEnviremont	保留(不活动的)	无	3484e4ff20cd	CNBYG, NetworkDevice, PowerEnviremont	完全访问	暂缺	无	
+10.190.48.90	CNBYG, NetworkDevice, ServerRoom_CCTV	保留(不活动的)	无	2432ae4ca47b	CNBYG, NetworkDevice, ServerRoom_CCTV	完全访问	暂缺	无	
+10.190.48.91	????????	保留(不活动的)	无	88aedd087191	????????	完全访问	暂缺	无	
+10.190.48.102	CNBYG, NetworkDevice, CNBYG-ESXi-102	保留(不活动的)	无	ec2a7235899e	CNBYG, NetworkDevice, CNBYG-ESXi-102	完全访问	暂缺	无	
+10.190.48.111	CNBYG, NetworkDevice, HRKQ, 1FE1	保留(不活动的)	无	84e0f42fe218	CNBYG, NetworkDevice, HRKQ, 1FE1	完全访问	暂缺	无	
+10.190.48.112	Redmi-Note-11-Pro	保留(活动的)	DHCP	0ec0bdf34364	CNBYG, NetworkDevice, HRKQ, 1FE2	完全访问	暂缺	无	
+10.190.48.113	CNBYG, NetworkDevice, HRKQ, 1FW1	保留(不活动的)	无	84e0f42fe2af	CNBYG, NetworkDevice, HRKQ, 1FW1	完全访问	暂缺	无	
+10.190.48.114	CNBYG, NetworkDevice, HRKQ, 1FW2	保留(不活动的)	无	84e0f42fe16c	CNBYG, NetworkDevice, HRKQ, 1FW2	完全访问	暂缺	无	
+10.190.48.115	CNBYG, NetworkDevice, HRKQ, 4FE1	保留(不活动的)	无	84e0f42fe20f	CNBYG, NetworkDevice, HRKQ, 4FE1	完全访问	暂缺	无	
+10.190.48.116	CNBYG, NetworkDevice, HRKQ, 4FW1	保留(不活动的)	无	84e0f42fe277	CNBYG, NetworkDevice, HRKQ, 4FW1	完全访问	暂缺	无	
+10.190.48.117	CNBYG, NetworkDevice, HRKQ, 5FE1	保留(不活动的)	无	84e0f42fe181	CNBYG, NetworkDevice, HRKQ, 5FE1	完全访问	暂缺	无	
+10.190.48.118	CNBYG, NetworkDevice, HRKQ, 5FW1	保留(不活动的)	无	84e0f42fe25c	CNBYG, NetworkDevice, HRKQ, 5FW1	完全访问	暂缺	无	
+10.190.48.119	CNBYG, NetworkDevice, HRKQ, 1FE2	保留(不活动的)	无	84e0f42fe237	CNBYG, NetworkDevice, HRKQ, 1FE2	完全访问	暂缺	无	
+10.190.48.190	CNBYG, NetworkDevice, TP_Link-TL-ER3220G	保留(不活动的)	无	485f08f133d9	CNBYG, NetworkDevice, TP_Link-TL-ER3220G	完全访问	暂缺	无	
+10.190.48.201	CNBYG, NetworkDevice, iDrac-201	保留(不活动的)	无	ec2a723fb044	CNBYG, NetworkDevice, iDrac-201	完全访问	暂缺	无	
+10.190.48.204	CNBYG, NetworkDevice, EMC5012_PortA	保留(不活动的)	无	00c0ff631399	CNBYG, NetworkDevice, EMC5012_PortA	完全访问	暂缺	无	
+10.190.48.211	CNBYG, NetworkDevice, 1F-AP1	保留(不活动的)	无	482f6bcacf32	CNBYG, NetworkDevice, 1F-AP1	完全访问	暂缺	无	
+10.190.48.212	CNBYG, NetworkDevice, 1F-AP2	保留(不活动的)	无	482f6bca94d4	CNBYG, NetworkDevice, 1F-AP2	完全访问	暂缺	无	
+10.190.48.213	CNBYG, NetworkDevice, 2F-AP1	保留(不活动的)	无	6cc49fca697a	CNBYG, NetworkDevice, 2F-AP1	完全访问	暂缺	无	
+10.190.48.214	CNBYG, NetworkDevice, 2F-AP2	保留(不活动的)	无	6cc49fcbda20	CNBYG, NetworkDevice, 2F-AP2	完全访问	暂缺	无	
+10.190.48.215	CNBYG, NetworkDevice, 2F-AP3	保留(不活动的)	无	6cc49fcb6e30	CNBYG, NetworkDevice, 2F-AP3	完全访问	暂缺	无	
+10.190.48.216	CNBYG, NetworkDevice, 3F-AP1	保留(不活动的)	无	6cc49fcb7c38	CNBYG, NetworkDevice, 3F-AP1	完全访问	暂缺	无	
+10.190.48.217	CNBYG, NetworkDevice, 3F-AP2	保留(不活动的)	无	6cc49fcbae54	CNBYG, NetworkDevice, 3F-AP2	完全访问	暂缺	无	
+10.190.48.218	CNBYG, NetworkDevice, 3F-AP3	保留(不活动的)	无	6cc49fcbc8d4	CNBYG, NetworkDevice, 3F-AP3	完全访问	暂缺	无	
+10.190.48.219	CNBYG, NetworkDevice, 4F-AP1	保留(不活动的)	无	6cc49fcb9f88	CNBYG, NetworkDevice, 4F-AP1	完全访问	暂缺	无	
+10.190.48.220	CNBYG, NetworkDevice, 4F-AP2	保留(不活动的)	无	6cc49fcb9f68	CNBYG, NetworkDevice, 4F-AP2	完全访问	暂缺	无	
+10.190.48.221	CNBYG, NetworkDevice, 4F-AP3	保留(不活动的)	无	6cc49fcbd530	CNBYG, NetworkDevice, 4F-AP3	完全访问	暂缺	无	
+10.190.48.222	CNBYG, NetworkDevice, 5F-AP1	保留(不活动的)	无	6cc49fcb6b70	CNBYG, NetworkDevice, 5F-AP1	完全访问	暂缺	无	
+10.190.48.223	CNBYG, NetworkDevice, 5F-AP2	保留(不活动的)	无	6cc49fcb6562	CNBYG, NetworkDevice, 5F-AP2	完全访问	暂缺	无	
+10.190.48.224	CNBYG, NetworkDevice, 5F-AP3	保留(不活动的)	无	6cc49fcb5d5e	CNBYG, NetworkDevice, 5F-AP3	完全访问	暂缺	无	
+10.190.48.225	1F-AP3	保留(活动的)	DHCP	48b4c3cf8b66	1F-AP3	完全访问	暂缺	无	
+10.190.48.226	1F-AP4	保留(活动的)	DHCP	48b4c3cf6540	1F-AP4	完全访问	暂缺	无	
+10.190.48.227	1F-AP5	保留(活动的)	DHCP	48b4c3cf554a	1F-AP5	完全访问	暂缺	无	
+10.190.48.228	1F-AP6	保留(活动的)	DHCP	48b4c3cf892c	1F-AP6	完全访问	暂缺	无	
+10.190.48.229	1F-AP7	保留(活动的)	DHCP	48b4c3cf77b6	1F-AP7	完全访问	暂缺	无	
+10.190.48.230	1F-AP8	保留(活动的)	DHCP	48b4c3cf84b6	1F-AP8	完全访问	暂缺	无	
+10.190.48.231	2F-AP4	保留(活动的)	DHCP	48b4c3cf4b86	2F-AP4	完全访问	暂缺	无	
+10.190.48.232	2F-AP5	保留(活动的)	DHCP	48b4c3cf531e	2F-AP5	完全访问	暂缺	无	
+10.190.48.233	2F-AP6	保留(活动的)	DHCP	48b4c3cf9a42	2F-AP6	完全访问	暂缺	无	
+10.190.48.234	2F-AP7	保留(活动的)	DHCP	48b4c3cfa950	2F-AP7	完全访问	暂缺	无	
+10.190.48.252	CNBYG, NetworkDevice, Aruba7010	保留(不活动的)	无	28de654e7966	CNBYG, NetworkDevice, Aruba7010	完全访问	暂缺	无	

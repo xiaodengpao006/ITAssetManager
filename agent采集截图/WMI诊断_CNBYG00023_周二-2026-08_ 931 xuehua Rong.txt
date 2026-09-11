@@ -1,0 +1,480 @@
+============================================================ 
+                 WMI 一键诊断报告 
+============================================================ 
+电脑名称：CNBYG00023 
+当前账号：BELF\Xuehua.Rong 
+诊断时间：周二 2026/08/18  9:31:50.97 
+============================================================ 
+ 
+============================================================ 
+[1] 当前用户 
+============================================================ 
+belf\xuehua.rong
+ 
+============================================================ 
+[2] 当前用户组及权限 
+============================================================ 
+
+GROUP INFORMATION
+-----------------
+
+Group Name                             Type             SID                                             Attributes                                        
+====================================== ================ =============================================== ==================================================
+Everyone                               Well-known group S-1-1-0                                         Mandatory group, Enabled by default, Enabled group
+BUILTIN\Users                          Alias            S-1-5-32-545                                    Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\INTERACTIVE               Well-known group S-1-5-4                                         Mandatory group, Enabled by default, Enabled group
+CONSOLE LOGON                          Well-known group S-1-2-1                                         Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\Authenticated Users       Well-known group S-1-5-11                                        Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\This Organization         Well-known group S-1-5-15                                        Mandatory group, Enabled by default, Enabled group
+LOCAL                                  Well-known group S-1-2-0                                         Mandatory group, Enabled by default, Enabled group
+BELF\bpsusscz-wifiusers                Group            S-1-5-21-2579438673-1766104528-1222878212-16358 Mandatory group, Enabled by default, Enabled group
+BELF\Bel_Asia_Users                    Group            S-1-5-21-2579438673-1766104528-1222878212-34981 Mandatory group, Enabled by default, Enabled group
+BELF\CNBYG_Share_Inventory             Group            S-1-5-21-2579438673-1766104528-1222878212-56703 Mandatory group, Enabled by default, Enabled group
+BELF\Uster Public GUI Read             Group            S-1-5-21-2579438673-1766104528-1222878212-23363 Mandatory group, Enabled by default, Enabled group
+BELF\glbps-wlanusers                   Group            S-1-5-21-2579438673-1766104528-1222878212-15625 Mandatory group, Enabled by default, Enabled group
+BELF\CNBYG_Internet                    Group            S-1-5-21-2579438673-1766104528-1222878212-36495 Mandatory group, Enabled by default, Enabled group
+BELF\CNBYG_Customs                     Group            S-1-5-21-2579438673-1766104528-1222878212-42524 Mandatory group, Enabled by default, Enabled group
+BELF\Folder - DocCtrl - R              Group            S-1-5-21-2579438673-1766104528-1222878212-16333 Mandatory group, Enabled by default, Enabled group
+BELF\CNBYG_Users                       Group            S-1-5-21-2579438673-1766104528-1222878212-36517 Mandatory group, Enabled by default, Enabled group
+身份验证机构声明的标识                 Well-known group S-1-18-1                                        Mandatory group, Enabled by default, Enabled group
+Mandatory Label\Medium Mandatory Level Label            S-1-16-8192                                                                                       
+ 
+[注意] 当前用户令牌中没有发现 Administrators 
+============================================================ 
+[3] 本机 Administrators 组 
+============================================================ 
+Alias name     administrators
+Comment        ����Ա�Լ����/���в������Ƶ���ȫ����Ȩ
+
+Members
+
+-------------------------------------------------------------------------------
+Administrator
+BelAdmin
+BELF\belcnbyg-admins
+BELF\belcnzga-admins
+BELF\Domain Admins
+The command completed successfully.
+
+ 
+============================================================ 
+[4] 计算机域信息 
+============================================================ 
+Host Name:                     CNBYG00023
+OS Name:                       Microsoft Windows 11 企业版
+OS Version:                    10.0.26200 N/A Build 26200
+Domain:                        belf.com
+ 
+============================================================ 
+[5] 网络/IP信息 
+============================================================ 
+
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : CNBYG00023
+   Primary Dns Suffix  . . . . . . . : belf.com
+   Node Type . . . . . . . . . . . . : Hybrid
+   IP Routing Enabled. . . . . . . . : No
+   WINS Proxy Enabled. . . . . . . . : No
+   DNS Suffix Search List. . . . . . : belf.com
+                                       bel-asia.local
+
+Ethernet adapter ��̫��:
+
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Intel(R) Ethernet Connection (17) I219-LM
+   Physical Address. . . . . . . . . : 20-88-10-6F-88-AF
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   Link-local IPv6 Address . . . . . : fe80::dcae:1988:3af4:2cd0%15(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 10.190.52.61(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Lease Obtained. . . . . . . . . . : 2026��8��18�� 8:16:05
+   Lease Expires . . . . . . . . . . : 2026��8��25�� 8:16:03
+   Default Gateway . . . . . . . . . : 10.190.52.1
+   DHCP Server . . . . . . . . . . . : 10.190.51.55
+   DHCPv6 IAID . . . . . . . . . . . : 69240848
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2C-90-6F-16-20-88-10-6F-88-AF
+   DNS Servers . . . . . . . . . . . : 10.190.51.88
+                                       10.190.51.66
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+
+Ethernet adapter ��̫�� 2:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Check Point Virtual Network Adapter For Endpoint VPN Client
+   Physical Address. . . . . . . . . : 54-0F-D8-AD-AA-00
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+
+Ethernet adapter vEthernet (Default Switch):
+
+   Connection-specific DNS Suffix  . : 
+   Description . . . . . . . . . . . : Hyper-V Virtual Ethernet Adapter
+   Physical Address. . . . . . . . . : 00-15-5D-A0-C2-D4
+   DHCP Enabled. . . . . . . . . . . : No
+   Autoconfiguration Enabled . . . . : Yes
+   Link-local IPv6 Address . . . . . : fe80::e68d:445a:7279:3505%22(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 172.30.64.1(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.240.0
+   Default Gateway . . . . . . . . . : 
+   DHCPv6 IAID . . . . . . . . . . . : 369104221
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2C-90-6F-16-20-88-10-6F-88-AF
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+ 
+============================================================ 
+[6] Windows 网络类型 
+============================================================ 
+
+
+Name             : belf.com
+InterfaceAlias   : 以太网
+NetworkCategory  : DomainAuthenticated
+IPv4Connectivity : Internet
+IPv6Connectivity : NoTraffic
+
+
+
+ 
+============================================================ 
+[7] WMI 服务 
+============================================================ 
+
+SERVICE_NAME: winmgmt 
+        TYPE               : 30  WIN32  
+        STATE              : 4  RUNNING 
+                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+ 
+============================================================ 
+[8] RPC 服务 
+============================================================ 
+
+SERVICE_NAME: RpcSs 
+        TYPE               : 20  WIN32_SHARE_PROCESS  
+        STATE              : 4  RUNNING 
+                                (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+ 
+============================================================ 
+[9] DCOM 服务 
+============================================================ 
+
+SERVICE_NAME: DcomLaunch 
+        TYPE               : 20  WIN32_SHARE_PROCESS  
+        STATE              : 4  RUNNING 
+                                (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+ 
+============================================================ 
+[10] Remote Registry 服务 
+============================================================ 
+
+SERVICE_NAME: RemoteRegistry 
+        TYPE               : 20  WIN32_SHARE_PROCESS  
+        STATE              : 1  STOPPED 
+        WIN32_EXIT_CODE    : 1077  (0x435)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+ 
+============================================================ 
+[11] WinRM 服务 
+============================================================ 
+
+SERVICE_NAME: WinRM 
+        TYPE               : 20  WIN32_SHARE_PROCESS  
+        STATE              : 1  STOPPED 
+        WIN32_EXIT_CODE    : 1077  (0x435)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+ 
+============================================================ 
+[12] WMI 防火墙规则 
+============================================================ 
+
+DisplayName                                   Enabled         Profile Direction Action
+-----------                                   -------         ------- --------- ------
+Windows Management Instrumentation (ASync-In)   False Private, Public   Inbound  Allow
+Windows Management Instrumentation (WMI-In)     False Private, Public   Inbound  Allow
+Windows Management Instrumentation (WMI-Out)    False Private, Public  Outbound  Allow
+Windows Management Instrumentation (DCOM-In)    False Private, Public   Inbound  Allow
+Windows Management Instrumentation (ASync-In)   False          Domain   Inbound  Allow
+Windows Management Instrumentation (DCOM-In)    False          Domain   Inbound  Allow
+Windows Management Instrumentation (WMI-In)     False          Domain   Inbound  Allow
+Windows Management Instrumentation (WMI-Out)    False          Domain  Outbound  Allow
+
+
+ 
+============================================================ 
+[13] Remote Service Management 防火墙规则 
+============================================================ 
+
+DisplayName                           Enabled         Profile Direction Action
+-----------                           -------         ------- --------- ------
+Remote Service Management (RPC-EPMAP)   False          Domain   Inbound  Allow
+Remote Service Management (RPC)         False Private, Public   Inbound  Allow
+Remote Service Management (RPC-EPMAP)   False Private, Public   Inbound  Allow
+Remote Service Management (NP-In)       False          Domain   Inbound  Allow
+Remote Service Management (RPC)         False          Domain   Inbound  Allow
+Remote Service Management (NP-In)       False Private, Public   Inbound  Allow
+
+
+ 
+============================================================ 
+[14] RPC相关防火墙规则 
+============================================================ 
+
+DisplayName                                                           Enabled         Profile Direction Action
+-----------                                                           -------         ------- --------- ------
+Remote Scheduled Tasks Management (RPC)                                 False          Domain   Inbound  Allow
+Remote Event Log Management (RPC)                                       False Private, Public   Inbound  Allow
+Distributed Transaction Coordinator (RPC)                               False Private, Public   Inbound  Allow
+Distributed Transaction Coordinator (RPC-EPMAP)                         False          Domain   Inbound  Allow
+Remote Event Monitor (RPC-EPMAP)                                        False             Any   Inbound  Allow
+Remote Volume Management (RPC-EPMAP)                                    False Private, Public   Inbound  Allow
+Remote Event Log Management (RPC-EPMAP)                                 False          Domain   Inbound  Allow
+Remote Event Monitor (RPC)                                              False             Any   Inbound  Allow
+Windows Management Instrumentation (ASync-In)                           False Private, Public   Inbound  Allow
+Windows Management Instrumentation (WMI-In)                             False Private, Public   Inbound  Allow
+Windows Defender Firewall Remote Management (RPC-EPMAP)                 False Private, Public   Inbound  Allow
+Virtual Machine Monitoring (RPC)                                        False             Any   Inbound  Allow
+Remote Volume Management - Virtual Disk Service (RPC)                   False Private, Public   Inbound  Allow
+Windows Management Instrumentation (WMI-Out)                            False Private, Public  Outbound  Allow
+Windows Management Instrumentation (DCOM-In)                            False Private, Public   Inbound  Allow
+Remote Scheduled Tasks Management (RPC-EPMAP)                           False          Domain   Inbound  Allow
+Remote Service Management (RPC-EPMAP)                                   False          Domain   Inbound  Allow
+Windows Management Instrumentation (ASync-In)                           False          Domain   Inbound  Allow
+Windows Defender Firewall Remote Management (RPC)                       False          Domain   Inbound  Allow
+Remote Service Management (RPC)                                         False Private, Public   Inbound  Allow
+Remote Service Management (RPC-EPMAP)                                   False Private, Public   Inbound  Allow
+Remote Service Management (NP-In)                                       False          Domain   Inbound  Allow
+Remote Service Management (RPC)                                         False          Domain   Inbound  Allow
+Distributed Transaction Coordinator (RPC-EPMAP)                         False Private, Public   Inbound  Allow
+Windows Defender Firewall Remote Management (RPC-EPMAP)                 False          Domain   Inbound  Allow
+Remote Service Management (NP-In)                                       False Private, Public   Inbound  Allow
+Remote Volume Management (RPC-EPMAP)                                    False          Domain   Inbound  Allow
+Remote Volume Management - Virtual Disk Service Loader (RPC)            False Private, Public   Inbound  Allow
+Remote Scheduled Tasks Management (RPC-EPMAP)                           False Private, Public   Inbound  Allow
+Windows Defender Firewall Remote Management (RPC)                       False Private, Public   Inbound  Allow
+Remote Scheduled Tasks Management (RPC)                                 False Private, Public   Inbound  Allow
+Remote Event Log Management (RPC-EPMAP)                                 False Private, Public   Inbound  Allow
+Windows Management Instrumentation (DCOM-In)                            False          Domain   Inbound  Allow
+Distributed Transaction Coordinator (RPC)                               False          Domain   Inbound  Allow
+Windows Management Instrumentation (WMI-In)                             False          Domain   Inbound  Allow
+Remote Volume Management - Virtual Disk Service Loader (RPC)            False          Domain   Inbound  Allow
+Remote Event Log Management (RPC)                                       False          Domain   Inbound  Allow
+Remote Volume Management - Virtual Disk Service (RPC)                   False          Domain   Inbound  Allow
+Windows Management Instrumentation (WMI-Out)                            False          Domain  Outbound  Allow
+Netlogon Service Authz (RPC)                                            False             Any   Inbound  Allow
+Hyper-V (RPC-EPMAP)                                                      True             Any   Inbound  Allow
+Hyper-V (RPC)                                                            True             Any   Inbound  Allow
+File and Printer Sharing (Spooler Service - RPC-EPMAP)                   True          Domain   Inbound  Allow
+File and Printer Sharing (Spooler Service - RPC)                         True          Domain   Inbound  Allow
+File and Printer Sharing (Spooler Service - RPC)                        False Private, Public   Inbound  Allow
+File and Printer Sharing (Spooler Service Worker - RPC)                 False Private, Public   Inbound  Allow
+File and Printer Sharing (Spooler Service - RPC-EPMAP)                  False Private, Public   Inbound  Allow
+File and Printer Sharing (Restrictive) (Spooler Service - RPC)          False         Private   Inbound  Allow
+File and Printer Sharing (Restrictive) (Spooler Service Worker - RPC)   False         Private   Inbound  Allow
+File and Printer Sharing (Spooler Service Worker - RPC)                  True          Domain   Inbound  Allow
+File and Printer Sharing (Restrictive) (Spooler Service - RPC-EPMAP)    False         Private   Inbound  Allow
+Inbound Rule for Remote Shutdown (RPC-EP-In)                            False             Any   Inbound  Allow
+File and Printer Sharing (Restrictive) (Spooler Service - RPC-EPMAP)     True  Domain, Public   Inbound  Allow
+File and Printer Sharing (Restrictive) (Spooler Service Worker - RPC)    True  Domain, Public   Inbound  Allow
+File and Printer Sharing (Restrictive) (Spooler Service - RPC)           True  Domain, Public   Inbound  Allow
+
+
+ 
+============================================================ 
+[15] 本机 WMI 测试 
+============================================================ 
+
+
+Caption     : Microsoft Windows 11 企业版
+Version     : 10.0.26200
+BuildNumber : 26200
+
+
+
+WMI本机测试：成功
+ 
+============================================================ 
+[16] root\cimv2 WMI 命名空间测试 
+============================================================ 
+root\cimv2：正常
+ 
+============================================================ 
+[17] RPC 135端口监听 
+============================================================ 
+
+LocalAddress LocalPort  State OwningProcess
+------------ ---------  ----- -------------
+::                 135 Listen          1688
+0.0.0.0            135 Listen          1688
+
+
+ 
+============================================================ 
+[18] 当前计算机应用的 GPO 
+============================================================ 
+
+Microsoft (R) Windows (R) Operating System Group Policy Result tool v2.0
+© Microsoft Corporation. All rights reserved.
+
+Created on ‎2026/‎8/‎18 at 9:32:50
+
+
+RSOP data for BELF\Xuehua.Rong on CNBYG00023 : Logging Mode
+------------------------------------------------------------
+
+OS Configuration:            Member Workstation
+OS Version:                  10.0.26200
+Site Name:                   N/A
+Roaming Profile:             N/A
+Local Profile:               C:\Users\Xuehua.Rong
+Connected over a slow link?: No
+
+
+USER SETTINGS
+--------------
+    CN=Rong\, Xuehua,OU=Customs,OU=Users,OU=CNBYG,OU=BEL,DC=belf,DC=com
+    Last time Group Policy was applied: 2026/8/18 at 8:19:53
+    Group Policy was applied from:      BYGDC2.belf.com
+    Group Policy slow link threshold:   500 kbps
+    Domain Name:                        BELF
+    Domain Type:                        Windows 2008 or later
+    
+    Applied Group Policy Objects
+    -----------------------------
+        BEL CNBYG Admin
+        GLB Computer Certificate Enrollment
+        GLB Domain Password Policy
+        GLB Trusted Sites
+        GLB Screen Lockout Policy
+
+    The following GPOs were not applied because they were filtered out
+    -------------------------------------------------------------------
+        本地组策略
+            Filtering:  Not Applied (Empty)
+
+    The user is a part of the following security groups
+    ---------------------------------------------------
+        Domain Users
+        Everyone
+        BUILTIN\Users
+        NT AUTHORITY\INTERACTIVE
+        CONSOLE LOGON
+        NT AUTHORITY\Authenticated Users
+        This Organization
+        LOCAL
+        bpsusscz-wifiusers
+        Bel_Asia_Users
+        CNBYG_Share_Inventory
+        Uster Public GUI Read
+        glbps-wlanusers
+        CNBYG_Internet
+        CNBYG_Customs
+        Folder - DocCtrl - R
+        CNBYG_Users
+        身份验证机构声明的标识
+        Medium Mandatory Level
+         
+============================================================ 
+[19] UAC配置 
+============================================================ 
+
+HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+    EnableLUA    REG_DWORD    0x1
+
+
+HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+    ConsentPromptBehaviorAdmin    REG_DWORD    0x0
+
+
+
+ERROR: The system was unable to find the specified registry key or value.
+ 
+============================================================ 
+[20] 最近 WMI 错误事件 
+============================================================ 
+
+
+TimeCreated : 2026/8/18 9:32:49
+Id          : 5858
+Message     : Id = {BA8273D8-2EA6-0002-1177-82BAA62EDD01}; ClientMachine = CNBYG00023; User = NT AUTHORITY\NETWORK SERV
+              ICE; ClientProcessId = 5688; Component = Unknown; Operation = Start IWbemServices::DeleteInstance - Root\
+              Rsop : __Namespace.name="NSS_1_5_21_2579438673_1766104528_1222878212_56235"; ResultCode = 0x80041002; Pos
+              sibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:49
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 4888; Component = Unknown; Operation = Start IWbemServices::CreateInstanceEnum - root\cimv2 : 
+              Win32_ComputerSystem; ResultCode = 0x80041032; PossibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:49
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 4888; Component = Unknown; Operation = Start IWbemServices::CreateInstanceEnum - root\cimv2 : 
+              Win32_OperatingSystem; ResultCode = 0x80041032; PossibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:00
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 11708; Component = Unknown; Operation = Start IWbemServices::ExecQuery - root\cimv2 : SELECT D
+              eviceID, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3; ResultCode = 0x80041032; PossibleCau
+              se = Unknown
+
+TimeCreated : 2026/8/18 9:32:00
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 11708; Component = Unknown; Operation = Start IWbemServices::ExecQuery - root\cimv2 : SELECT L
+              astBootUpTime FROM Win32_OperatingSystem; ResultCode = 0x80041032; PossibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:00
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 11708; Component = Unknown; Operation = Start IWbemServices::ExecQuery - root\cimv2 : SELECT C
+              hassisTypes FROM Win32_SystemEnclosure; ResultCode = 0x80041032; PossibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:00
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 11708; Component = Unknown; Operation = Start IWbemServices::ExecQuery - root\cimv2 : SELECT I
+              nstallDate FROM Win32_OperatingSystem; ResultCode = 0x80041032; PossibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:00
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 11708; Component = Unknown; Operation = Start IWbemServices::ExecQuery - root\cimv2 : SELECT O
+              SArchitecture FROM Win32_OperatingSystem; ResultCode = 0x80041032; PossibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:00
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 11708; Component = Unknown; Operation = Start IWbemServices::ExecQuery - root\cimv2 : SELECT B
+              uildNumber FROM Win32_OperatingSystem; ResultCode = 0x80041032; PossibleCause = Unknown
+
+TimeCreated : 2026/8/18 9:32:00
+Id          : 5858
+Message     : Id = {00000000-0000-0000-0000-000000000000}; ClientMachine = CNBYG00023; User = BELF\Xuehua.Rong; ClientP
+              rocessId = 11708; Component = Unknown; Operation = Start IWbemServices::ExecQuery - root\cimv2 : SELECT V
+              ersion FROM Win32_OperatingSystem; ResultCode = 0x80041032; PossibleCause = Unknown
+
+
+
+ 
+============================================================ 
+                   诊断完成 
+============================================================ 

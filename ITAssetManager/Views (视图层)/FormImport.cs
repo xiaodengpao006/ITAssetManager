@@ -1,4 +1,4 @@
-﻿using Sunny.UI;
+using Sunny.UI;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -28,19 +28,21 @@ namespace ITAssetManager
             SaveFileDialog sfd = new SaveFileDialog();
             sfd.Filter = "CSV 文件 (*.csv)|*.csv";
             sfd.FileName = "IT资产批量导入模板.csv";
+            DialogHelper.PrepareSave(sfd);
 
             if (sfd.ShowDialog() == DialogResult.OK)
             {
+                DialogHelper.Remember(sfd);
                 try
                 {
-                    using (StreamWriter sw = new StreamWriter(sfd.FileName, false, Encoding.UTF8))
+                    using (StreamWriter sw = new StreamWriter(sfd.FileName, false, CsvUtils.Utf8Bom))
                     {
                         // 写入标准表头
                         sw.WriteLine("资产编号,厂区,使用部门,设备类型,品牌,型号,序列号,主机名,处理器,内存,硬盘,操作系统,防毒软件,姓名,状态");
                         // 写入一行示例数据
                         sw.WriteLine("BGX-TEST-001,BGX,ICT,Desktop,DELL,OptiPlex 7090,SN12345678,PC-ICT-001,i7-11700,16GB,512GB SSD,Windows 11,Kaspersky,张三,In Stock");
                     }
-                    MessageBox.Show("模板下载成功！填写数据后另存为 UTF-8 CSV 格式即可导入。", "提示");
+                    MessageBox.Show("模板下载成功！可直接在 Excel 中打开填写，支持各种保存格式导入。", "提示");
                 }
                 catch (Exception ex)
                 {
@@ -54,9 +56,11 @@ namespace ITAssetManager
         {
             OpenFileDialog ofd = new OpenFileDialog();
             ofd.Filter = "CSV 文件 (*.csv)|*.csv";
+            DialogHelper.PrepareOpen(ofd);
 
             if (ofd.ShowDialog() == DialogResult.OK)
             {
+                DialogHelper.Remember(ofd);
                 lblFilePath.Text = ofd.FileName;
                 ParseCsvFile(ofd.FileName);
             }
@@ -68,7 +72,7 @@ namespace ITAssetManager
             try
             {
                 importTable = new DataTable();
-                string[] lines = File.ReadAllLines(filePath, Encoding.UTF8);
+                string[] lines = CsvUtils.ReadAllLinesSmart(filePath);
 
                 if (lines.Length <= 1)
                 {

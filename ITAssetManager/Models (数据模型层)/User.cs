@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System;
+using System.ComponentModel;
 
 namespace ITAssetManager
 {
@@ -20,9 +21,21 @@ namespace ITAssetManager
         public string RealName { get; set; } = string.Empty;
 
         [DisplayName("角色权限")]
-        public string Role { get; set; } = string.Empty;
+        public string Role { get; set; } = "User";
 
         [Browsable(false)]
         public bool IsAdmin => Role == "Admin";
+
+        [Browsable(false)]
+        public bool IsCurrentLoggedInUser => string.Equals(Username, CurrentUser.Username, StringComparison.OrdinalIgnoreCase);
+
+        [Browsable(false)]
+        public string RoleBadgeText => Role == "Admin" ? "管理员 (Admin)" : "标准用户 (User)";
+
+        [Browsable(false)]
+        public string RoleBg => Role == "Admin" ? "#182563EB" : "#1864748B";
+
+        [Browsable(false)]
+        public string RoleFg => Role == "Admin" ? "#2563EB" : "#64748B";
     }
 }

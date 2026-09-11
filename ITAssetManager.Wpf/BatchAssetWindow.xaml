@@ -1,0 +1,63 @@
+﻿<Window x:Class="ITAssetManager.Wpf.BatchAssetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="批量操作" Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        FocusManager.FocusedElement="{Binding ElementName=txtToOwner}"
+        Background="{DynamicResource WindowBgBrush}">
+    <StackPanel Margin="24,18,24,18">
+        <TextBlock x:Name="lblTitle" Text="批量修改状态" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
+                   Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
+        <TextBlock x:Name="lblCount" Text="" FontSize="{StaticResource FontSizeSmall}"
+                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,12" />
+
+        <!-- 状态模式 -->
+        <StackPanel x:Name="pnlStatus" Margin="0,0,0,8">
+            <TextBlock Text="目标状态" Style="{StaticResource FieldLabel}" />
+            <ComboBox x:Name="cmbStatus" Style="{StaticResource FieldCombo}" />
+            <TextBlock Text="已报废设备将被自动跳过，不影响其余设备。"
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,6,0,0" />
+        </StackPanel>
+
+        <!-- 转移模式 -->
+        <StackPanel x:Name="pnlTransfer" Margin="0,0,0,8">
+            <TextBlock Text="接收责任人 *" Style="{StaticResource FieldLabel}" />
+            <TextBox x:Name="txtToOwner" Style="{StaticResource FieldInput}" />
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="接收部门" Style="{StaticResource FieldLabel}" />
+                    <ComboBox x:Name="cmbToDept" Style="{StaticResource FieldCombo}" IsEditable="True" utils:ComboBehavior.OpenOnClick="True" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="转移日期" Style="{StaticResource FieldLabel}" />
+                    <DatePicker x:Name="dpToDate" Height="32" FontSize="{StaticResource FontSizeBody}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <!-- 受影响资产预览 -->
+        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,6,0,0">
+            <StackPanel>
+                <TextBlock Text="受影响资产" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
+                <TextBox x:Name="txtPreview" IsReadOnly="True" TextWrapping="Wrap" Height="88"
+                         VerticalScrollBarVisibility="Auto" Background="{DynamicResource InputBgBrush}"
+                         BorderThickness="0" Padding="4" FontSize="{StaticResource FontSizeSmall}" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="btnCancel" Content="取消" Width="90" Height="36" Margin="0,0,10,0"
+                    Style="{StaticResource SecondaryButton}" IsCancel="True" />
+            <Button x:Name="btnOk" Content="确认" Width="110" Height="36" IsDefault="True"
+                    Style="{StaticResource PrimaryButton}" Click="BtnOk_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

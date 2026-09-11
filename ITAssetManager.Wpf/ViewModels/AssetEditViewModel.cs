@@ -1,0 +1,380 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using System.Windows;
+using ITAssetManager;
+
+namespace ITAssetManager.Wpf.ViewModels
+{
+    /// <summary>
+    /// 新增/编辑设备 的 ViewModel（MVVM 改造示范）。
+    /// - 所有表单字段：ObservableProperty（双向绑定，输入即更新）
+    /// - 保存/取消：RelayCommand（命令，不再用 Click 事件）
+    /// - 下拉选项：ItemsSource + SelectedItem 绑定
+    /// - 网络设备字段显隐：由 DeviceType 派生的 IsNetworkDevice（NotifyPropertyChangedFor 联动）
+    /// - 与仓储交互：完全在 ViewModel 中完成，View 只做显示
+    /// </summary>
+    public partial class AssetEditViewModel : ObservableObject
+    {
+        private readonly AssetRepository _assetRepository = new();
+        private readonly DictRepository _dictRepository = new();
+
+        private readonly string? _editSwNo;
+
+        /// <summary>保存成功后请求窗口关闭（View 订阅此事件）</summary>
+        public event Action? RequestClose;
+
+        public AssetEditViewModel(string? editSwNo = null)
+        {
+            _editSwNo = editSwNo;
+            SwNo = editSwNo ?? "";
+            ModeTitle = editSwNo == null ? "添加设备" : $"编辑设备 - [{editSwNo}]";
+            SaveButtonText = editSwNo == null ? "确认保存" : "确认修改";
+            IsReadOnly = editSwNo != null;
+        }
+
+        // ==================== 表单字段（双向绑定） ====================
+
+        [ObservableProperty]
+        private string modeTitle;
+
+        [ObservableProperty]
+        private string saveButtonText;
+
+        [ObservableProperty]
+        private bool isReadOnly;
+
+        [ObservableProperty]
+        private string swNo = "";
+
+        [ObservableProperty]
+        private string site = "";
+
+        [ObservableProperty]
+        private string department = "";
+
+        [ObservableProperty]
+        private string brand = "";
+
+        [ObservableProperty]
+        private string model = "";
+
+        [ObservableProperty]
+        private string ownerName = "";
+
+        [ObservableProperty]
+        private string status = "";
+
+        [ObservableProperty]
+        private string hostSN = "";
+
+        [ObservableProperty]
+        private string hostName = "";
+
+        [ObservableProperty]
+        private string processor = "";
+
+        [ObservableProperty]
+        private string ram = "";
+
+        [ObservableProperty]
+        private string hardDisk = "";
+
+        [ObservableProperty]
+        private string os = "";
+
+        [ObservableProperty]
+        private string antivirus = "";
+
+        [ObservableProperty]
+        private DateTime? buyDate = DateTime.Today;
+
+        [ObservableProperty]
+        private string assetName = "";
+
+        [ObservableProperty]
+        private string ipAddress = "";
+
+        [ObservableProperty]
+        private string floor = "";
+
+        /// <summary>设备类型是否为网络设备 → 控制"名称/IP/楼层"分组显隐（DeviceType 变化时联动通知）</summary>
+        [NotifyPropertyChangedFor(nameof(IsNetworkDevice))]
+        [ObservableProperty]
+        private string deviceType = "";
+
+        public bool IsNetworkDevice
+            => AssetDeviceTypes.NetworkTypes.Contains(DeviceType);
+
+        // ==================== 下拉选项（ItemsSource） ====================
+
+        [ObservableProperty]
+        private ObservableCollection<string> deviceTypeOptions = new();
+
+        [ObservableProperty]
+        private ObservableCollection<string> statusOptions = new();
+
+        [ObservableProperty]
+        private ObservableCollection<string> siteOptions = new();
+
+        [ObservableProperty]
+        private ObservableCollection<string> departmentOptions = new();
+
+        [ObservableProperty]
+        private ObservableCollection<string> brandOptions = new();
+
+        [ObservableProperty]
+        private ObservableCollection<string> antivirusOptions = new();
+
+        // ==================== 加载数据 ====================
+
+        /// <summary>窗口 Loaded 时调用：先加载下拉选项，编辑模式再回填资产数据</summary>
+        public async Task InitializeAsync()
+        {
+            await LoadOptionsAsync();
+
+            if (!string.IsNullOrEmpty(_editSwNo))
+            {
+                await LoadAssetAsync(_editSwNo);
+            }
+        }
+
+        private async Task LoadOptionsAsync()
+        {
+            try
+            {
+                DeviceTypeOptions = ToCollection(await MergeDictAndDistinctAsync(
+                    DictRepository.TypeDeviceType, "Device_Type"));
+                // 状态/厂区与主界面筛选同口径：字典 + 台账历史值合并（否则历史非字典值编辑时下拉空白），
+                // 字典为空时仍回退内置规范值兜底
+                StatusOptions = ToCollection(await MergeDictAndDistinctAsync(
+                    DictRepository.TypeStatus, "STATUS",
+                    new[] { AssetStatus.InUse, AssetStatus.InStock, AssetStatus.Spare,
+                            AssetStatus.InRepair, AssetStatus.Borrowed, AssetStatus.Retired }));
+                SiteOptions = ToCollection(await MergeDictAndDistinctAsync(
+                    DictRepository.TypeSite, "Site", new[] { "BGX", "TRP", "BPS" }));
+                DepartmentOptions = ToCollection(await MergeDictAndDistinctAsync(
+                    DictRepository.TypeDepartment, "Department"));
+                BrandOptions = ToCollection(await MergeDictAndDistinctAsync(
+                    DictRepository.TypeBrand, "Brand"));
+                AntivirusOptions = ToCollection(new[] { "ESET", "CheckPoint" });  // 与 WinForms 版硬编码项一致
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("下拉值加载失败：" + ex.Message);
+            }
+        }
+
+        private async Task LoadAssetAsync(string swNo)
+        {
+            Asset? asset = await _assetRepository.GetAssetBySwNoAsync(swNo);
+            if (asset == null) return;
+
+            SwNo = asset.SwNo ?? "";
+            Site = asset.Site ?? "";
+            Department = asset.Department ?? "";
+            DeviceType = asset.DeviceType ?? "";
+            Brand = asset.Brand ?? "";
+            Model = asset.Model ?? "";
+            OwnerName = asset.OwnerName ?? "";
+            Status = asset.Status ?? "";
+            HostSN = asset.HostSN ?? "";
+            HostName = asset.HostName ?? "";
+            Processor = asset.Processor ?? "";
+            Ram = asset.RAM ?? "";
+            HardDisk = asset.HardDisk ?? "";
+            Os = asset.OS ?? "";
+            Antivirus = asset.Antivirus ?? "";
+            AssetName = asset.AssetName ?? "";
+            IpAddress = asset.IPAddress ?? "";
+            Floor = asset.Floor ?? "";
+
+            // 台账购买日期为空时保持 null（绝不能回退到初始的“今天”，否则编辑一次就把空日期写成今天）
+            BuyDate = DateTime.TryParse(asset.BuyDate, out DateTime buy) ? buy : (DateTime?)null;
+        }
+
+        private static ObservableCollection<string> ToCollection(IEnumerable<string> items)
+            => new(items);
+
+        private static async Task<string[]> MergeDictAndDistinctAsync(string dictType, string column, string[]? fallback = null)
+        {
+            List<string> items = new();
+            foreach (string v in await new DictRepository().GetItemsAsync(dictType))
+            {
+                if (!items.Contains(v)) items.Add(v);
+            }
+            // 字典为空时回退内置规范值，保证下拉不至于空白
+            if (items.Count == 0 && fallback != null) items.AddRange(fallback);
+            try
+            {
+                System.Data.DataTable dt = await new AssetRepository().GetDistinctOptionsAsync(column);
+                foreach (System.Data.DataRow row in dt.Rows)
+                {
+                    string? v = row["OptionValue"]?.ToString();
+                    if (!string.IsNullOrEmpty(v) && !items.Contains(v)) items.Add(v);
+                }
+            }
+            catch
+            {
+                // 历史值合并失败不影响字典值
+            }
+            return items.ToArray();
+        }
+
+        // ==================== 命令 ====================
+
+        [RelayCommand]
+        private void Cancel()
+        {
+            RequestClose?.Invoke();
+        }
+
+        [RelayCommand]
+        private async Task SaveAsync()
+        {
+            // 保存兜底拦截：新增/编辑为管理员功能（入口层已控制，此处防绕过）
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("新增/编辑资产为管理员功能，当前账号无权操作！", "无权限",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string swNo = SwNo.Trim();
+            if (string.IsNullOrEmpty(swNo))
+            {
+                MessageBox.Show("请输入资产编号！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (string.IsNullOrEmpty(OwnerName.Trim()))
+            {
+                MessageBox.Show("请输入姓名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 状态机约束：报废为终态，禁止从报废改回其他状态（逆向流转需业务确认，不在此放开）
+            if (_editSwNo != null)
+            {
+                Asset? current = await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
+                if (current != null && current.Status == AssetStatus.Retired && Status != AssetStatus.Retired)
+                {
+                    MessageBox.Show("该设备已【报废】，不能改为其他状态。", "状态机限制",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+
+            // 业务不变量：在用设备必须登记使用部门（使用人已有全局必填校验）
+            if (Status == AssetStatus.InUse && string.IsNullOrEmpty(Department.Trim()))
+            {
+                MessageBox.Show("【在用】状态的设备必须填写使用部门！", "校验失败",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            Asset newAsset = new Asset
+            {
+                SwNo = swNo,
+                Site = (Site ?? "").Trim(),
+                Department = (Department ?? "").Trim(),
+                DeviceType = (DeviceType ?? "").Trim(),
+                Brand = (Brand ?? "").Trim(),
+                Model = (Model ?? "").Trim(),
+                OwnerName = (OwnerName ?? "").Trim(),
+                HostSN = (HostSN ?? "").Trim(),
+                HostName = (HostName ?? "").Trim(),
+                Processor = (Processor ?? "").Trim(),
+                RAM = (Ram ?? "").Trim(),
+                HardDisk = (HardDisk ?? "").Trim(),
+                OS = (Os ?? "").Trim(),
+                Antivirus = (Antivirus ?? "").Trim(),
+                Status = (Status ?? "").Trim(),
+                BuyDate = BuyDate?.ToString("yyyy-MM-dd") ?? "",
+                AssetName = (AssetName ?? "").Trim(),
+                IPAddress = (IpAddress ?? "").Trim(),
+                Floor = (Floor ?? "").Trim()
+            };
+
+            try
+            {
+                bool success;
+                if (_editSwNo == null)
+                {
+                    success = await _assetRepository.AddAssetAsync(newAsset, CurrentUser.RealName ?? "IT管理员");
+                    if (success)
+                    {
+                        MessageBox.Show("设备信息完整录入成功！", "入库成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+                else
+                {
+                    Asset? oldAsset = await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
+                    if (oldAsset == null)
+                    {
+                        MessageBox.Show("错误：未找到该设备记录！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    List<string> changeList = new();
+                    // diff 覆盖全部可编辑字段（与表单字段一一对应），避免“改了硬件但履历写未修改”
+                    AddChange(changeList, "厂区", oldAsset.Site, newAsset.Site);
+                    AddChange(changeList, "部门", oldAsset.Department, newAsset.Department);
+                    AddChange(changeList, "设备类型", oldAsset.DeviceType, newAsset.DeviceType);
+                    AddChange(changeList, "姓名", oldAsset.OwnerName, newAsset.OwnerName);
+                    AddChange(changeList, "状态", oldAsset.Status, newAsset.Status);
+                    AddChange(changeList, "序列号", oldAsset.HostSN, newAsset.HostSN);
+                    AddChange(changeList, "主机名", oldAsset.HostName, newAsset.HostName);
+                    AddChange(changeList, "品牌", oldAsset.Brand, newAsset.Brand);
+                    AddChange(changeList, "型号", oldAsset.Model, newAsset.Model);
+                    AddChange(changeList, "处理器", oldAsset.Processor, newAsset.Processor);
+                    AddChange(changeList, "内存", oldAsset.RAM, newAsset.RAM);
+                    AddChange(changeList, "硬盘", oldAsset.HardDisk, newAsset.HardDisk);
+                    AddChange(changeList, "操作系统", oldAsset.OS, newAsset.OS);
+                    AddChange(changeList, "防毒软件", oldAsset.Antivirus, newAsset.Antivirus);
+                    AddChange(changeList, "购买日期", oldAsset.BuyDate, newAsset.BuyDate);
+                    AddChange(changeList, "名称", oldAsset.AssetName, newAsset.AssetName);
+                    AddChange(changeList, "IP地址", oldAsset.IPAddress, newAsset.IPAddress);
+                    AddChange(changeList, "楼层", oldAsset.Floor, newAsset.Floor);
+
+                    string logDetails = changeList.Count > 0
+                        ? $"{oldAsset.DeviceTag} 修改项：" + string.Join("; ", changeList)
+                        : $"{oldAsset.DeviceTag} 未修改任何内容";
+
+                    newAsset.SwNo = _editSwNo;
+                    success = await _assetRepository.UpdateAssetAsync(newAsset, logDetails, CurrentUser.RealName ?? "IT管理员");
+                    if (success)
+                    {
+                        MessageBox.Show("所有设备信息修改成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        // 0 行 = 资产已被删除，或命中状态机守卫（报废不能改状态）
+                        MessageBox.Show("保存失败：该设备可能已被删除，或已【报废】不能修改状态，本次修改未生效。", "提示",
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+
+                if (success)
+                {
+                    RequestClose?.Invoke();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("保存失败，具体原因：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private static void AddChange(List<string> list, string field, string oldValue, string newValue)
+        {
+            // 统一规整为「非空字符串 + 去首尾空格」再比对，杜绝 null vs "" 或仅首尾空格差异
+            // 产生的虚假变更履历（如 DB 存 NULL、表单提交空串时误记一条“修改”）。
+            oldValue = (oldValue ?? "").Trim();
+            newValue = (newValue ?? "").Trim();
+            if (oldValue != newValue)
+            {
+                list.Add($"{field}:[{oldValue}]->[{newValue}]");
+            }
+        }
+    }
+}

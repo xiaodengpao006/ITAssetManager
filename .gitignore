@@ -361,3 +361,14 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# 明文数据库连接串覆盖文件（含密码，禁止入库；部署时手工放置）
+DbConnStr.local.txt
+*.local.txt
+
+# 临时生成文件与测试产物
+repomix-output.txt
+tree.txt
+test_*.xlsx
+*.tmp
+*.dump

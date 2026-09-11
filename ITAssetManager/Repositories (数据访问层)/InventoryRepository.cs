@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using System;
 using System.Data;
 using System.Threading.Tasks;
@@ -10,13 +10,15 @@ namespace ITAssetManager
         public async Task<DataTable> GetTasksAsync()
         {
             string sql = "SELECT Task_ID, Task_Name, STATUS FROM Inventory_Tasks ORDER BY Task_ID DESC";
-            return await Task.Run(() => SqlHelper.ExecuteTable(sql));
+            return await SqlHelper.ExecuteTableAsync(sql);
         }
 
         public async Task<int> CreateTaskAsync(string taskName, string operatorName)
         {
-            return await Task.Run(() =>
+            // 建任务 + 明细快照在同一个事务内完成：第二步失败时整体回滚，不会留下“无明细的空任务”
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
+                // 1) 建任务并取回自增主键
                 string insertTaskSql = "INSERT INTO Inventory_Tasks (Task_Name, Created_By) VALUES (@name, @user); SELECT SCOPE_IDENTITY();";
                 SqlParameter[] taskParams = new SqlParameter[]
                 {
@@ -24,16 +26,27 @@ namespace ITAssetManager
                     new SqlParameter("@user", operatorName)
                 };
 
-                DataTable dtResult = SqlHelper.ExecuteTable(insertTaskSql, taskParams);
-                int newTaskId = Convert.ToInt32(dtResult.Rows[0][0]);
+                int newTaskId;
+                using (SqlCommand cmd = new SqlCommand(insertTaskSql, conn, tx))
+                {
+                    cmd.Parameters.AddRange(taskParams);
+                    newTaskId = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+                }
 
+                // 2) 按台账快照生成待盘点明细
                 string insertDetailsSql = @"
                     INSERT INTO Inventory_Details (Task_ID, SW_No, Scan_Status)
                     SELECT @taskId, SW_No, '待盘点' 
                     FROM Assets_Master 
-                    WHERE STATUS != 'Retired'";
+                    WHERE STATUS != '报废' AND STATUS != 'Retired'
+                      AND (IsDeleted IS NULL OR IsDeleted = 0)";
 
-                SqlHelper.ExecuteNonQuery(insertDetailsSql, new SqlParameter("@taskId", newTaskId));
+                using (SqlCommand cmd = new SqlCommand(insertDetailsSql, conn, tx))
+                {
+                    cmd.Parameters.Add(new SqlParameter("@taskId", newTaskId));
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
                 return newTaskId;
             });
         }
@@ -56,7 +69,7 @@ namespace ITAssetManager
                 WHERE d.Task_ID = @taskId
                 ORDER BY CASE WHEN d.Scan_Status = '已盘点' THEN 0 WHEN d.Scan_Status = '疑丢失' THEN 1 ELSE 2 END, d.Scan_Time DESC";
 
-            return await Task.Run(() => SqlHelper.ExecuteTable(sql, new SqlParameter("@taskId", taskId)));
+            return await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@taskId", taskId));
         }
 
         public async Task<bool> IsAssetInTaskAsync(int taskId, string swNo)
@@ -68,8 +81,8 @@ namespace ITAssetManager
                 new SqlParameter("@swNo", swNo)
             };
 
-            DataTable dt = await Task.Run(() => SqlHelper.ExecuteTable(checkSql, parameters));
-            return Convert.ToInt32(dt.Rows[0][0]) > 0;
+            DataTable dt = await SqlHelper.ExecuteTableAsync(checkSql, parameters);
+            return dt?.Rows.Count > 0 && Convert.ToInt32(dt.Rows[0][0]) > 0;
         }
 
         public async Task<bool> AddProfitAssetAsync(int taskId, string swNo, string operatorName)
@@ -82,7 +95,7 @@ namespace ITAssetManager
                 new SqlParameter("@operator", operatorName)
             };
 
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
             return rows > 0;
         }
 
@@ -100,7 +113,7 @@ namespace ITAssetManager
                 new SqlParameter("@operator", operatorName)
             };
 
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
             return rows > 0;
         }
 
@@ -113,7 +126,7 @@ namespace ITAssetManager
                 new SqlParameter("@swNo", swNo)
             };
 
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
             return rows > 0;
         }
 
@@ -126,44 +139,37 @@ namespace ITAssetManager
                 new SqlParameter("@swNo", swNo)
             };
 
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
             return rows > 0;
         }
 
         public async Task<bool> DeleteTaskBatchAsync(int taskId)
         {
-            return await Task.Run(() =>
-            {
-                string deleteDetailsSql = "DELETE FROM Inventory_Details WHERE Task_ID = @taskId";
-                string deleteTaskSql = "DELETE FROM Inventory_Tasks WHERE Task_ID = @taskId";
-
-                SqlParameter param = new SqlParameter("@taskId", taskId);
-                SqlHelper.ExecuteNonQuery(deleteDetailsSql, param);
-                int rows = SqlHelper.ExecuteNonQuery(deleteTaskSql, new SqlParameter("@taskId", taskId));
-                return rows > 0;
-            });
+            SqlParameter[] detailsP = { new SqlParameter("@taskId", taskId) };
+            SqlParameter[] taskP = { new SqlParameter("@taskId", taskId) };
+            int rows = await SqlHelper.ExecuteInTransactionAsync(
+                ("DELETE FROM Inventory_Details WHERE Task_ID = @taskId", detailsP),
+                ("DELETE FROM Inventory_Tasks WHERE Task_ID = @taskId", taskP));
+            return rows > 0;
         }
 
         public async Task<bool> CorrectOwnerAndDeptAsync(string swNo, string newOwner, string newDept, string operatorName)
         {
-            return await Task.Run(() =>
+            string updateSql = "UPDATE Assets_Master SET Owner_Chinese_Name = @owner, Department = @dept WHERE SW_No = @swNo";
+            SqlParameter[] parameters = new SqlParameter[]
             {
-                string updateSql = "UPDATE Assets_Master SET Owner_Chinese_Name = @owner, Department = @dept WHERE SW_No = @swNo";
-                SqlParameter[] parameters = new SqlParameter[]
-                {
-                    new SqlParameter("@owner", newOwner),
-                    new SqlParameter("@dept", newDept),
-                    new SqlParameter("@swNo", swNo)
-                };
+                new SqlParameter("@owner", newOwner),
+                new SqlParameter("@dept", newDept),
+                new SqlParameter("@swNo", swNo)
+            };
 
-                int rows = SqlHelper.ExecuteNonQuery(updateSql, parameters);
-                if (rows > 0)
-                {
-                    SqlHelper.WriteLog(swNo, "盘点修正", $"盘点修正责任人为:[{newOwner}]，部门:[{newDept}]", operatorName);
-                    return true;
-                }
-                return false;
-            });
+            int rows = await SqlHelper.ExecuteNonQueryAsync(updateSql, parameters);
+            if (rows > 0)
+            {
+                await SqlHelper.WriteLogAsync(swNo, "盘点修正", $"盘点修正责任人为:[{newOwner}]，部门:[{newDept}]", operatorName);
+                return true;
+            }
+            return false;
         }
 
         public async Task<bool> MarkMissingAsync(int taskId, string swNo, string operatorName)
@@ -176,14 +182,14 @@ namespace ITAssetManager
                 new SqlParameter("@swNo", swNo)
             };
 
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, parameters));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
             return rows > 0;
         }
 
         public async Task<bool> FinishTaskAsync(int taskId)
         {
             string sql = "UPDATE Inventory_Tasks SET STATUS = '已完成' WHERE Task_ID = @taskId";
-            int rows = await Task.Run(() => SqlHelper.ExecuteNonQuery(sql, new SqlParameter("@taskId", taskId)));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@taskId", taskId));
             return rows > 0;
         }
     }

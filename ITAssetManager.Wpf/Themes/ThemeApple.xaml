@@ -1,0 +1,175 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- ============================================================
+         主题 1：🍎 苹果原生极简风（Apple macOS 柔和银灰与系统蓝）
+         灵感来自 macOS Sequoia / iPadOS 原生设计语言：
+         - 温润的高级中性灰画布（#F5F5F7）与微磨砂侧边栏（#EBECEF）
+         - 纯净白卡片（#FFFFFF）搭配 1px 细致微边框（#E5E5EA）
+         - 标志性苹果蓝（#0071E3）与深邃文字（#1D1D1F / #6E6E73）
+         ============================================================ -->
+
+    <!-- ============ 表面层级 Elevation & Surface ============ -->
+    <Color x:Key="ColorWindowBg">#F5F5F7</Color>          <!-- Base Canvas：苹果官方经典系统浅灰 -->
+    <Color x:Key="ColorSidebarBg">#EBECEF</Color>         <!-- 侧边栏：macOS 质感浅灰 -->
+    <Color x:Key="ColorSurfaceCard">#FFFFFF</Color>       <!-- 卡片 / 表面：纯白 -->
+    <Color x:Key="ColorSurfaceHover">#F5F5F7</Color>      <!-- 悬停浅灰 -->
+    <Color x:Key="ColorSurfaceActive">#E5E5EA</Color>     <!-- 按压加强灰 -->
+    <Color x:Key="ColorBorder">#E5E5EA</Color>            <!-- 苹果系统分割线 System Gray 4 -->
+    <Color x:Key="ColorBorderStrong">#D1D1D6</Color>      <!-- System Gray 3 -->
+    <Color x:Key="ColorInputBg">#FFFFFF</Color>           <!-- 输入框底 -->
+    <Color x:Key="ColorRowAlt">#FAFAFC</Color>            <!-- 表格极淡隔行 -->
+    <Color x:Key="ColorOverlay">#FFFFFF</Color>           <!-- 抽屉底色 -->
+
+    <!-- ============ 品牌色 Brand / Primary 苹果系统蓝 ============ -->
+    <Color x:Key="ColorPrimary">#0071E3</Color>           <!-- Apple SF System Blue -->
+    <Color x:Key="ColorPrimaryHover">#0077ED</Color>
+    <Color x:Key="ColorPrimaryActive">#0058B0</Color>
+    <Color x:Key="ColorPrimaryDim">#E8F2FD</Color>        <!-- 苹果蓝浅底 -->
+    <Color x:Key="ColorSelectionBg">#E3EFFF</Color>       <!-- 选中行底色 -->
+    <Color x:Key="ColorSelectionFg">#0071E3</Color>       <!-- 选中项高亮文字 -->
+
+    <!-- ============ 功能语义色 Semantic (Apple System Colors) ============ -->
+    <Color x:Key="ColorSemanticIdle">#0071E3</Color>      <!-- 闲置：Apple 蓝 -->
+    <Color x:Key="ColorSemanticSpare">#5AC8FA</Color>     <!-- 备用：Apple 浅蓝 -->
+    <Color x:Key="ColorSemanticWarning">#FF9500</Color>   <!-- 预警：Apple 橙 -->
+    <Color x:Key="ColorSemanticDanger">#FF3B30</Color>    <!-- 故障：Apple 红 -->
+    <Color x:Key="ColorSemanticRetired">#8E8E93</Color>   <!-- 报废：Apple 中灰 -->
+    <Color x:Key="ColorSemanticBorrowed">#5856D6</Color>  <!-- 借出：Apple 紫 -->
+    <Color x:Key="ColorSemanticWarningDim">#FFF3E0</Color>
+    <Color x:Key="ColorSemanticDangerDim">#FFEBEE</Color>
+
+    <!-- ============ 文字层级 Text Hierarchy ============ -->
+    <Color x:Key="ColorTextHigh">#1D1D1F</Color>          <!-- Apple 官方主文字色（深邃黑） -->
+    <Color x:Key="ColorTextMedium">#6E6E73</Color>        <!-- Apple 官方副文字色（副标灰） -->
+    <Color x:Key="ColorTextLow">#86868B</Color>           <!-- Apple 官方弱文字色（占位灰） -->
+
+    <!-- ============ 状态胶囊（Badge） ============ -->
+    <Color x:Key="ColorStatusInUseBg">#E8F5E9</Color>
+    <Color x:Key="ColorStatusInUseFg">#2E7D32</Color>
+    <Color x:Key="ColorStatusInUseDot">#34C759</Color>
+    <Color x:Key="ColorStatusIdleBg">#E8F2FD</Color>
+    <Color x:Key="ColorStatusIdleFg">#0071E3</Color>
+    <Color x:Key="ColorStatusIdleDot">#0071E3</Color>
+    <Color x:Key="ColorStatusSpareBg">#E1F5FE</Color>
+    <Color x:Key="ColorStatusSpareFg">#0288D1</Color>
+    <Color x:Key="ColorStatusSpareDot">#5AC8FA</Color>
+    <Color x:Key="ColorStatusRepairBg">#FFF3E0</Color>
+    <Color x:Key="ColorStatusRepairFg">#E65100</Color>
+    <Color x:Key="ColorStatusRepairDot">#FF9500</Color>
+    <Color x:Key="ColorStatusBorrowedBg">#EDE7F6</Color>
+    <Color x:Key="ColorStatusBorrowedFg">#512DA8</Color>
+    <Color x:Key="ColorStatusBorrowedDot">#5856D6</Color>
+    <Color x:Key="ColorStatusRetiredBg">#F5F5F7</Color>
+    <Color x:Key="ColorStatusRetiredFg">#6E6E73</Color>
+    <Color x:Key="ColorStatusRetiredDot">#8E8E93</Color>
+    <Color x:Key="ColorStatusDefaultBg">#F5F5F7</Color>
+    <Color x:Key="ColorStatusDefaultFg">#6E6E73</Color>
+    <Color x:Key="ColorStatusDefaultDot">#8E8E93</Color>
+
+    <!-- ============ 采集失败分类 ============ -->
+    <Color x:Key="ColorFailureRpcBg">#FFF3E0</Color>
+    <Color x:Key="ColorFailureRpcFg">#E65100</Color>
+    <Color x:Key="ColorFailureOfflineBg">#F5F5F7</Color>
+    <Color x:Key="ColorFailureOfflineFg">#6E6E73</Color>
+    <Color x:Key="ColorFailureAccessBg">#FFEBEE</Color>
+    <Color x:Key="ColorFailureAccessFg">#C62828</Color>
+    <Color x:Key="ColorFailureTimeoutBg">#E8F2FD</Color>
+    <Color x:Key="ColorFailureTimeoutFg">#0071E3</Color>
+    <Color x:Key="ColorFailureOtherBg">#F5F5F7</Color>
+    <Color x:Key="ColorFailureOtherFg">#6E6E73</Color>
+
+    <!-- ============ 补充令牌 ============ -->
+    <Color x:Key="ColorSidebarText">#1D1D1F</Color>
+    <Color x:Key="ColorSidebarHover">#DFE1E5</Color>
+    <Color x:Key="ColorSidebarActive">#D2D4D9</Color>
+    <Color x:Key="ColorSemanticDangerFg">#FF3B30</Color>
+    <Color x:Key="ColorSemanticDangerFgHover">#D32F2F</Color>
+    <Color x:Key="ColorSemanticDangerHoverBg">#FFEBEE</Color>
+    <Color x:Key="ColorSemanticDangerPressedBg">#FFCDD2</Color>
+    <Color x:Key="ColorScrollbarThumb">#C7C7CC</Color>
+    <Color x:Key="ColorScrollbarThumbHover">#AEAEB2</Color>
+    <Color x:Key="ColorGridLine">#E5E5EA</Color>
+
+    <!-- ============ 字号 FontSize ============ -->
+    <sys:Double x:Key="FontSizeTiny">12</sys:Double>
+    <sys:Double x:Key="FontSizeSmall">12</sys:Double>
+    <sys:Double x:Key="FontSizeBody">13</sys:Double>
+    <sys:Double x:Key="FontSizeMedium">14</sys:Double>
+    <sys:Double x:Key="FontSizeSubtitle">15</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">16</sys:Double>
+    <sys:Double x:Key="FontSizeDisplay">26</sys:Double>
+
+    <!-- ============================================================
+         SolidColorBrush 映射
+         ============================================================ -->
+    <LinearGradientBrush x:Key="BrushWindowBg" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FBFBFD" Offset="0" />
+        <GradientStop Color="#EFEFF2" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BrushSidebarBg" Color="{StaticResource ColorSidebarBg}" />
+    <SolidColorBrush x:Key="BrushSurfaceCard" Color="{StaticResource ColorSurfaceCard}" />
+    <SolidColorBrush x:Key="BrushSurfaceHover" Color="{StaticResource ColorSurfaceHover}" />
+    <SolidColorBrush x:Key="BrushSurfaceActive" Color="{StaticResource ColorSurfaceActive}" />
+    <SolidColorBrush x:Key="BrushBorder" Color="{StaticResource ColorBorder}" />
+    <SolidColorBrush x:Key="BrushBorderStrong" Color="{StaticResource ColorBorderStrong}" />
+    <SolidColorBrush x:Key="BrushInputBg" Color="{StaticResource ColorInputBg}" />
+    <SolidColorBrush x:Key="BrushRowAlt" Color="{StaticResource ColorRowAlt}" />
+    <SolidColorBrush x:Key="BrushOverlay" Color="{StaticResource ColorOverlay}" />
+
+    <SolidColorBrush x:Key="BrushPrimary" Color="{StaticResource ColorPrimary}" />
+    <SolidColorBrush x:Key="BrushPrimaryHover" Color="{StaticResource ColorPrimaryHover}" />
+    <SolidColorBrush x:Key="BrushPrimaryActive" Color="{StaticResource ColorPrimaryActive}" />
+    <SolidColorBrush x:Key="BrushPrimaryDim" Color="{StaticResource ColorPrimaryDim}" />
+    <SolidColorBrush x:Key="BrushSelectionBg" Color="{StaticResource ColorSelectionBg}" />
+
+    <SolidColorBrush x:Key="BrushSemanticIdle" Color="{StaticResource ColorSemanticIdle}" />
+    <SolidColorBrush x:Key="BrushSemanticSpare" Color="{StaticResource ColorSemanticSpare}" />
+    <SolidColorBrush x:Key="BrushSemanticWarning" Color="{StaticResource ColorSemanticWarning}" />
+    <SolidColorBrush x:Key="BrushSemanticDanger" Color="{StaticResource ColorSemanticDanger}" />
+    <SolidColorBrush x:Key="BrushSemanticRetired" Color="{StaticResource ColorSemanticRetired}" />
+    <SolidColorBrush x:Key="BrushSemanticBorrowed" Color="{StaticResource ColorSemanticBorrowed}" />
+    <SolidColorBrush x:Key="BrushSemanticWarningDim" Color="{StaticResource ColorSemanticWarningDim}" />
+    <SolidColorBrush x:Key="BrushSemanticDangerDim" Color="{StaticResource ColorSemanticDangerDim}" />
+
+    <SolidColorBrush x:Key="BrushTextHigh" Color="{StaticResource ColorTextHigh}" />
+    <SolidColorBrush x:Key="BrushTextMedium" Color="{StaticResource ColorTextMedium}" />
+    <SolidColorBrush x:Key="BrushTextLow" Color="{StaticResource ColorTextLow}" />
+
+    <SolidColorBrush x:Key="BrushStatusInUseBg" Color="{StaticResource ColorStatusInUseBg}" />
+    <SolidColorBrush x:Key="BrushStatusInUseFg" Color="{StaticResource ColorStatusInUseFg}" />
+    <SolidColorBrush x:Key="BrushStatusInUseDot" Color="{StaticResource ColorStatusInUseDot}" />
+    <SolidColorBrush x:Key="BrushStatusIdleBg" Color="{StaticResource ColorStatusIdleBg}" />
+    <SolidColorBrush x:Key="BrushStatusIdleFg" Color="{StaticResource ColorStatusIdleFg}" />
+    <SolidColorBrush x:Key="BrushStatusIdleDot" Color="{StaticResource ColorStatusIdleDot}" />
+    <SolidColorBrush x:Key="BrushStatusSpareBg" Color="{StaticResource ColorStatusSpareBg}" />
+    <SolidColorBrush x:Key="BrushStatusSpareFg" Color="{StaticResource ColorStatusSpareFg}" />
+    <SolidColorBrush x:Key="BrushStatusSpareDot" Color="{StaticResource ColorStatusSpareDot}" />
+    <SolidColorBrush x:Key="BrushStatusRepairBg" Color="{StaticResource ColorStatusRepairBg}" />
+    <SolidColorBrush x:Key="BrushStatusRepairFg" Color="{StaticResource ColorStatusRepairFg}" />
+    <SolidColorBrush x:Key="BrushStatusRepairDot" Color="{StaticResource ColorStatusRepairDot}" />
+    <SolidColorBrush x:Key="BrushStatusBorrowedBg" Color="{StaticResource ColorStatusBorrowedBg}" />
+    <SolidColorBrush x:Key="BrushStatusBorrowedFg" Color="{StaticResource ColorStatusBorrowedFg}" />
+    <SolidColorBrush x:Key="BrushStatusBorrowedDot" Color="{StaticResource ColorStatusBorrowedDot}" />
+    <SolidColorBrush x:Key="BrushStatusRetiredBg" Color="{StaticResource ColorStatusRetiredBg}" />
+    <SolidColorBrush x:Key="BrushStatusRetiredFg" Color="{StaticResource ColorStatusRetiredFg}" />
+    <SolidColorBrush x:Key="BrushStatusRetiredDot" Color="{StaticResource ColorStatusRetiredDot}" />
+    <SolidColorBrush x:Key="BrushStatusDefaultBg" Color="{StaticResource ColorStatusDefaultBg}" />
+    <SolidColorBrush x:Key="BrushStatusDefaultFg" Color="{StaticResource ColorStatusDefaultFg}" />
+    <SolidColorBrush x:Key="BrushStatusDefaultDot" Color="{StaticResource ColorStatusDefaultDot}" />
+
+    <SolidColorBrush x:Key="BrushFailureAccessFg" Color="{StaticResource ColorFailureAccessFg}" />
+
+    <SolidColorBrush x:Key="BrushSidebarText" Color="{StaticResource ColorSidebarText}" />
+    <SolidColorBrush x:Key="BrushSidebarHover" Color="{StaticResource ColorSidebarHover}" />
+    <SolidColorBrush x:Key="BrushSidebarActive" Color="{StaticResource ColorSidebarActive}" />
+    <SolidColorBrush x:Key="BrushSemanticDangerFg" Color="{StaticResource ColorSemanticDangerFg}" />
+    <SolidColorBrush x:Key="BrushSemanticDangerFgHover" Color="{StaticResource ColorSemanticDangerFgHover}" />
+    <SolidColorBrush x:Key="BrushSemanticDangerHoverBg" Color="{StaticResource ColorSemanticDangerHoverBg}" />
+    <SolidColorBrush x:Key="BrushSemanticDangerPressedBg" Color="{StaticResource ColorSemanticDangerPressedBg}" />
+    <SolidColorBrush x:Key="BrushScrollbarThumb" Color="{StaticResource ColorScrollbarThumb}" />
+    <SolidColorBrush x:Key="BrushScrollbarThumbHover" Color="{StaticResource ColorScrollbarThumbHover}" />
+    <SolidColorBrush x:Key="BrushGridLine" Color="{StaticResource ColorGridLine}" />
+
+</ResourceDictionary>

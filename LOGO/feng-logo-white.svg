@@ -1,0 +1,9 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <!-- Hexagon Shield -->
+  <path d="M256,42 L448,153 L448,359 L256,470 L64,359 L64,153 Z"
+        stroke="#FFFFFF" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Inner F Monogram -->
+  <path d="M181,160 L181,352 M181,160 L331,160 M181,256 L288,256"
+        stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

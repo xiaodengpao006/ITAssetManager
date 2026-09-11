@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using Sunny.UI;
 using System;
 using System.Data;
@@ -350,12 +350,14 @@ namespace ITAssetManager
                 Filter = "CSV 文件 (*.csv)|*.csv",
                 FileName = $"IT资产盘点报告_Task{currentTaskId}_{DateTime.Now:yyyyMMdd}.csv"
             };
+            DialogHelper.PrepareSave(sfd);
 
             if (sfd.ShowDialog() == DialogResult.OK)
             {
+                DialogHelper.Remember(sfd);
                 try
                 {
-                    using (var sw = new System.IO.StreamWriter(sfd.FileName, false, System.Text.Encoding.UTF8))
+                    using (var sw = new System.IO.StreamWriter(sfd.FileName, false, CsvUtils.Utf8Bom))
                     {
                         string headers = "";
                         for (int i = 0; i < dgvInventory.Columns.Count; i++)

@@ -333,9 +333,11 @@ namespace ITAssetManager
             SaveFileDialog sfd = new SaveFileDialog();
             sfd.Filter = "PNG 图片 (*.png)|*.png";
             sfd.FileName = $"资产标签_{swNo}.png";
+            DialogHelper.PrepareSave(sfd);
 
             if (sfd.ShowDialog() == DialogResult.OK)
             {
+                DialogHelper.Remember(sfd);
                 generatedLabelBitmap.Save(sfd.FileName, System.Drawing.Imaging.ImageFormat.Png);
                 MessageBox.Show("资产标签图片保存成功！", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }

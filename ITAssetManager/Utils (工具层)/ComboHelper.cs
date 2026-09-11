@@ -17,7 +17,7 @@ namespace ITAssetManager
         {
             try
             {
-                DataTable dt = await Task.Run(() => new AssetRepository().GetDistinctOptions(column));
+                DataTable dt = await new AssetRepository().GetDistinctOptionsAsync(column);
                 if (dt != null && dt.Rows.Count > 0)
                 {
                     foreach (DataRow row in dt.Rows)

@@ -1,0 +1,214 @@
+<Window x:Class="ITAssetManager.Wpf.InventoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="IT 资产盘点管理中心" Width="1240" Height="780"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="18,14,18,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />  <!-- 任务选择与管理操作 -->
+            <RowDefinition Height="Auto" />  <!-- 仪表盘 + 扫码控制台 -->
+            <RowDefinition Height="*" />     <!-- 资产明细大厅 -->
+            <RowDefinition Height="Auto" />  <!-- 底部状态条 -->
+        </Grid.RowDefinitions>
+
+        <!-- Row 0：顶部任务选择与操作工具栏 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+            <DockPanel LastChildFill="True">
+                <!-- 左侧：任务选择与状态徽章 -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="盘点任务：" VerticalAlignment="Center" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeBody}" />
+                    <ComboBox x:Name="cmbTasks" Width="320" Height="30" Margin="4,0,10,0"
+                              VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}"
+                              SelectionChanged="CmbTasks_SelectionChanged" />
+                    <Border x:Name="bdTaskStatus" CornerRadius="6" Padding="8,3" Background="{DynamicResource BrushPrimaryDim}" VerticalAlignment="Center">
+                        <TextBlock x:Name="txtTaskStatusBadge" Text="进行中" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                    </Border>
+                </StackPanel>
+
+                <!-- 右侧：任务操作按钮 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="btnCreateTask" Style="{StaticResource PrimaryButton}"
+                            Padding="12,6" Margin="0,0,8,0" Click="BtnCreateTask_Click" Content="+ 发起新盘点" />
+                    <Button x:Name="btnFinishTask" Style="{StaticResource SecondaryButton}"
+                            Padding="10,6" Margin="0,0,8,0" Click="BtnFinishTask_Click" Content="归档任务" ToolTip="归档后将锁定该批次数据" />
+                    <Button Style="{StaticResource SecondaryButton}"
+                            Padding="10,6" Margin="0,0,8,0" Click="BtnExportReport_Click" Content="导出报告" />
+                    <Button x:Name="btnDeleteTask" Style="{StaticResource SecondaryButton}"
+                            Padding="10,6" Click="BtnDeleteTask_Click" Content="删除批次" ToolTip="彻底删除当前盘点任务及明细" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Row 1：KPI 进度看板 + 智能扫码枪工作台 -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="420" /> <!-- KPI 与进度条 -->
+                    <ColumnDefinition Width="16" />  <!-- 分隔间距 -->
+                    <ColumnDefinition Width="*" />   <!-- 扫码枪输入与过滤 -->
+                </Grid.ColumnDefinitions>
+
+                <!-- 左栏：KPI 卡片与进度 -->
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- KPI 指标 -->
+                    <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,8">
+                        <Border Background="{DynamicResource BrushSurfaceHover}" CornerRadius="8" Padding="8,4" Margin="0,0,6,0">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="应盘总量" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblTaskTotal" Text="-" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="8" Padding="8,4" Margin="0,0,6,0">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="已盘点" FontSize="11" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblInventoried" Text="-" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="8" Padding="8,4" Margin="0,0,6,0">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="待盘点" FontSize="11" Foreground="#D97706" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblPending" Text="-" FontSize="16" FontWeight="Bold" Foreground="#D97706" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="8" Padding="8,4">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="疑丢失/异常" FontSize="11" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblMissing" Text="-" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <!-- 进度条 -->
+                    <Grid Grid.Row="1" Margin="2,0,2,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ProgressBar x:Name="pbProgress" Grid.Column="0" Height="10" Minimum="0" Maximum="1" Value="0"
+                                     Foreground="{DynamicResource BrushPrimary}" Background="{DynamicResource InputBgBrush}"
+                                     BorderThickness="0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="lblProgress" Grid.Column="1" Text="0%" FontSize="11" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
+                </Grid>
+
+                <!-- 中间极细分割线 -->
+                <Rectangle Grid.Column="1" Width="1" Fill="{DynamicResource BorderBrush}" HorizontalAlignment="Center" Margin="0,2" />
+
+                <!-- 右栏：扫码控制台 + 状态过滤标签 -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 第一行：状态分类过滤 Tab -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                        <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <RadioButton Content="全部明细" GroupName="InvFilter" IsChecked="True" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="全部" />
+                            <RadioButton Content="仅看待盘点" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="待盘点" />
+                            <RadioButton Content="已盘点" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="已盘点" />
+                            <RadioButton Content="疑丢失/异常" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="疑丢失" />
+                        </WrapPanel>
+
+                        <!-- 表内即时搜索框 -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <TextBox x:Name="txtSearchTable" Width="160" Height="26" Padding="6,2" FontSize="11"
+                                     Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
+                                     ToolTip="在当前盘点表中快速搜索姓名 / 部门 / 资产编号 / 型号" TextChanged="TxtSearchTable_TextChanged" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- 第二行：扫码枪输入框 + 实时动态反馈小卡片 -->
+                    <DockPanel Grid.Row="1">
+                        <!-- 最新扫码反馈标签 -->
+                        <Border DockPanel.Dock="Right" x:Name="bdScanFeedback" CornerRadius="6" Background="{DynamicResource BrushSurfaceHover}"
+                                Padding="8,4" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="txtScanFeedback" Text="" FontSize="11" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" />
+                        </Border>
+
+                        <TextBox x:Name="txtScanInput" Height="32" FontSize="14" FontWeight="SemiBold"
+                                 Padding="10,4" VerticalContentAlignment="Center"
+                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1.5"
+                                 ToolTip="扫码枪扫码或手动输入资产编号后按回车"
+                                 KeyDown="TxtScanInput_KeyDown" />
+                    </DockPanel>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Row 2：全尺寸资产盘点明细表格 -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="0" Margin="0,0,0,8">
+            <Grid>
+                <DataGrid x:Name="dgvInventory" AutoGenerateColumns="False" IsReadOnly="True"
+                          SelectionMode="Extended" SelectionUnit="FullRow"
+                          MouseDoubleClick="DgvInventory_MouseDoubleClick"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                          BorderThickness="0" Background="Transparent"
+                          CanUserSortColumns="True" EnableRowVirtualization="True">
+                    <DataGrid.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem x:Name="miMarkInventoried" Header="标记为已盘点" Click="MiMarkInventoried_Click" />
+                            <MenuItem x:Name="miResetPending" Header="重置为待盘点" Click="MiResetPending_Click" />
+                            <MenuItem x:Name="miMarkMissing" Header="标记为疑丢失/异常" Click="MiMarkMissing_Click" />
+                            <MenuItem x:Name="miRemove" Header="从本次盘点剔除" Click="MiRemove_Click" />
+                            <Separator />
+                            <MenuItem x:Name="miCorrectOwner" Header="一键修正责任人部门" Click="MiCorrectOwner_Click" />
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="130" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                        <DataGridTextColumn Header="责任人" Binding="{Binding OwnerName}" Width="100" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="使用部门" Binding="{Binding Department}" Width="120" />
+                        
+                        <!-- 设备分类胶囊 -->
+                        <DataGridTemplateColumn Header="设备类型" Width="100" SortMemberPath="DeviceType">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DeviceType}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="160" />
+                        
+                        <!-- 现代胶囊状态列 (居中) -->
+                        <DataGridTemplateColumn Header="盘点状态" Width="105" SortMemberPath="ScanStatus">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="{Binding StatusBg}" CornerRadius="10" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding ScanStatus}" Foreground="{Binding StatusFg}" FontWeight="SemiBold" FontSize="12" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTextColumn Header="盘点时间" Binding="{Binding ScanTime}" Width="150" />
+                        <DataGridTextColumn Header="盘点人" Binding="{Binding Operator}" Width="100" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <TextBlock Style="{StaticResource EmptyHint}" Text="暂无盘点明细"
+                           Visibility="{Binding Items.Count, ElementName=dgvInventory, Converter={StaticResource CountToVis}}" />
+            </Grid>
+        </Border>
+
+        <!-- Row 3：底部统计信息 -->
+        <TextBlock Grid.Row="3" x:Name="lblBottomSummary" Text="共 0 条明细" Foreground="{DynamicResource MutedTextBrush}"
+                   FontSize="{StaticResource FontSizeSmall}" Margin="4,0,4,0" />
+    </Grid>
+</Window>

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ITAssetManager.Wpf</RootNamespace>
+    <AssemblyName>ITAssetManager.Wpf</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
+    <PackageReference Include="QRCoder" Version="1.8.0" />
+    <PackageReference Include="ScottPlot.WPF" Version="5.1.59" />
+  </ItemGroup>
+
+  <!-- 数据访问层：引用 ITAssetManager 类库（已去除 WinForms 依赖） -->
+  <ItemGroup>
+    <ProjectReference Include="..\ITAssetManager\ITAssetManager.csproj" />
+  </ItemGroup>
+
+  <!-- 内置中文字体（SIL OFL 许可）：随构建复制到输出目录，供 ScottPlot 兜底注册（绕过系统字体枚举），
+       并供 WPF 以「文件路径#族名」形式加入复合 FontFamily 回退链殿后 -->
+  <ItemGroup>
+    <None Include="Fonts\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

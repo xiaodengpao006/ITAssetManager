@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Runtime.CompilerServices;
 using System.ComponentModel;
 
 namespace ITAssetManager
@@ -50,6 +51,18 @@ namespace ITAssetManager
         [DisplayName("姓名")]
         public string OwnerName { get; set; } = string.Empty;
 
+        [DisplayName("英文名")]
+        public string OwnerEnglishName { get; set; } = string.Empty;
+
+        [DisplayName("用途")]
+        public string Usage { get; set; } = string.Empty;
+
+        [DisplayName("保修期")]
+        public string Warranty { get; set; } = string.Empty;
+
+        [DisplayName("备注")]
+        public string Remark { get; set; } = string.Empty;
+
         [DisplayName("状态")]
         public string Status { get; set; } = string.Empty;
 
@@ -59,6 +72,70 @@ namespace ITAssetManager
         [DisplayName("最后修改时间")]
         public DateTime? UpdatedAt { get; set; }
 
+        [DisplayName("采集比对")]
+        public string DiscoveryCompare { get; set; } = string.Empty;
+
+        [DisplayName("名称")]
+        public string AssetName { get; set; } = string.Empty;
+
+        [DisplayName("IP地址")]
+        public string IPAddress { get; set; } = string.Empty;
+
+        [DisplayName("MAC地址")]
+        public string MacAddress { get; set; } = string.Empty;
+
+        [DisplayName("硬盘类型")]
+        public string DiskType { get; set; } = string.Empty;
+
+        [DisplayName("显示器")]
+        public string Monitor { get; set; } = string.Empty;
+
+        [DisplayName("电池健康")]
+        public string Battery { get; set; } = string.Empty;
+
+        [DisplayName("上次开机")]
+        public string LastBoot { get; set; } = string.Empty;
+
+        [DisplayName("楼层")]
+        public string Floor { get; set; } = string.Empty;
+
+        [DisplayName("硬盘序列号")]
+        public string DiskSerials { get; set; } = string.Empty;
+
+        [DisplayName("显卡")]
+        public string VideoController { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 购买日期智能归一化（统一存为 yyyy-MM-dd 标准格式）：
+        /// 兼容解析 "2026-8-1", "2026/08/01", "2026.08.01", "20260801" 等常见输入；
+        /// 若为空或完全无法解析则返回空字符串。
+        /// </summary>
+        public static string NormalizeDate(string? input)
+        {
+            if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+            string s = input.Trim();
+
+            // 尝试标准 DateTime 解析（支持多种文化/分隔符）
+            if (DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime dt) ||
+                DateTime.TryParse(s, out dt))
+            {
+                // 合理年份范围校验（1970 ~ 2099）
+                if (dt.Year >= 1970 && dt.Year <= 2099)
+                {
+                    return dt.ToString("yyyy-MM-dd");
+                }
+            }
+
+            // 针对 8 位纯数字 yyyyMMdd 格式解析
+            if (s.Length == 8 && int.TryParse(s, out _) &&
+                DateTime.TryParseExact(s, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out dt))
+            {
+                return dt.ToString("yyyy-MM-dd");
+            }
+
+            return s;
+        }
+
         [Browsable(false)]
         public int IsDeleted { get; set; }
 
@@ -66,6 +143,26 @@ namespace ITAssetManager
         public DateTime? DeletedAt { get; set; }
 
         [Browsable(false)]
-        public string DeviceTag => $"【{DeviceType} {Model} | 主机名:{HostName}】";
+        public string DeviceTag => AssetDeviceTypes.NetworkTypes.Contains(DeviceType)
+            ? $"【{DeviceType} {Model} | 名称:{AssetName} | IP:{IPAddress}】"
+            : $"【{DeviceType} {Model} | 主机名:{HostName}】";
+
+        public override bool Equals(object? obj)
+        {
+            if (ReferenceEquals(this, obj)) return true;
+            if (obj is not Asset other) return false;
+            string a = (SwNo ?? string.Empty).Trim();
+            string b = (other.SwNo ?? string.Empty).Trim();
+            if (a.Length == 0 || b.Length == 0) return ReferenceEquals(this, obj);
+            return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public override int GetHashCode()
+        {
+            string s = (SwNo ?? string.Empty).Trim();
+            return s.Length == 0
+                ? RuntimeHelpers.GetHashCode(this)
+                : StringComparer.OrdinalIgnoreCase.GetHashCode(s);
+        }
     }
 }

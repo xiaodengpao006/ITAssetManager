@@ -1,0 +1,298 @@
+﻿<Window x:Class="ITAssetManager.Wpf.NetworkDevicesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="网络设备与外设管理中心" Width="1440" Height="820"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}"
+        Loaded="Window_Loaded"
+        Closing="Window_Closing">
+    <Window.Resources>
+        <!-- 交互式 KPI 状态卡片（圆角 12px，对齐主界面视觉规范） -->
+        <Style x:Key="KpiCardInteractive" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="KpiCardStaticClean" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- KPI 交互状态卡片（以主界面为模板：圆角胶囊与直观指标） -->
+        <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,12">
+            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="全部" ToolTip="点击查看全部网络与外设设备">
+                <StackPanel>
+                    <TextBlock Text="网络与外设总数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblTotal" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="在线" ToolTip="点击快速筛选：仅看正常在线设备">
+                <StackPanel>
+                    <TextBlock Text="正常在线 (点击筛选)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblOnline" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="离线" ToolTip="点击快速筛选：仅看离线失联设备">
+                <StackPanel>
+                    <TextBlock Text="离线失联 (点击筛选)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblOffline" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="异常" ToolTip="点击快速筛选：仅看端口异常设备">
+                <StackPanel>
+                    <TextBlock Text="端口异常 (点击筛选)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblAbnormal" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource KpiCardStaticClean}">
+                <StackPanel>
+                    <TextBlock Text="全网设备可用率" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblOnlineRate" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- 筛选 + 操作工具行（对齐主界面模板：圆角 12px，胶囊搜索框与主副操作按钮） -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+            <StackPanel>
+                <!-- 第一行：筛选条件（主界面 FilterLabel 风格与标准下拉框） -->
+                <WrapPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Text="设备分类" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="cmbDeviceType" Width="120" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
+                                  FontSize="{StaticResource FontSizeBody}" SelectionChanged="CmbFilter_SelectionChanged" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Text="厂区" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="cmbSite" Width="105" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
+                                  FontSize="{StaticResource FontSizeBody}" SelectionChanged="CmbFilter_SelectionChanged" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Text="楼层" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="cmbFloor" Width="105" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
+                                  FontSize="{StaticResource FontSizeBody}" SelectionChanged="CmbFilter_SelectionChanged" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Text="网络状态" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="cmbNetStatus" Width="115" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
+                                  FontSize="{StaticResource FontSizeBody}" SelectionChanged="CmbFilter_SelectionChanged" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Text="品牌" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="cmbBrand" Width="115" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
+                                  FontSize="{StaticResource FontSizeBody}" SelectionChanged="CmbFilter_SelectionChanged" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Text="负责人" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" />
+                        <ComboBox x:Name="cmbOwner" Width="105" Height="30" Margin="6,0,0,0" VerticalAlignment="Center"
+                                  FontSize="{StaticResource FontSizeBody}" SelectionChanged="CmbFilter_SelectionChanged" />
+                    </StackPanel>
+
+                    <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Content="重置筛选"
+                            Click="BtnResetFilter_Click" ToolTip="清空所有筛选条件并查看全部设备" />
+                </WrapPanel>
+
+                <!-- 第二行：主界面同款胶囊搜索框 + 操作按钮组 -->
+                <DockPanel Margin="0,10,0,0">
+                    <!-- 左侧：胶囊搜索框（带放大镜与淡色水印，对齐主界面） -->
+                    <Border DockPanel.Dock="Left" Width="260" Height="30"
+                            Background="{DynamicResource InputBgBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="10" Padding="8,0" VerticalAlignment="Center">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}"
+                                  Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" x:Name="txtSearch" BorderThickness="0" Background="Transparent"
+                                     VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
+                                     TextChanged="TxtSearch_TextChanged" />
+                            <TextBlock Grid.Column="1" Text="搜索设备名称 / IP / MAC / 资产编号"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       FontSize="{StaticResource FontSizeSmall}"
+                                       VerticalAlignment="Center" Margin="2,0,0,0"
+                                       IsHitTestVisible="False"
+                                       Visibility="{Binding Text, ElementName=txtSearch, Converter={StaticResource StringEmptyToVis}}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 左侧紧随全网检测与刷新 -->
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <Button x:Name="btnCheckAll" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="0,0,6,0"
+                                Click="BtnCheckAll_Click">
+                            <TextBlock x:Name="txtCheckAll" Text="全网连通性检测" />
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0"
+                                Click="BtnRefresh_Click" Content="刷新" />
+                    </StackPanel>
+
+                    <!-- 右侧操作组 -->
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
+                                Click="BtnAdd_Click" Content="+ 新增设备" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                Click="BtnExport_Click" Content="导出台账" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
+                                ToolTip="从 Windows DHCP 或路由器/CSV 租约中读取在线设备并智能识别"
+                                Click="BtnDhcpScan_Click" Content="DHCP 导入" />
+                        <Button Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
+                                ToolTip="智能扫描网段，自动识别交换机/路由器/打印机并过滤电脑"
+                                Click="BtnScanNetwork_Click" Content="扫描发现" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 汇总提示栏 -->
+        <TextBlock Grid.Row="2" x:Name="lblSummary" Text="" Margin="4,0,4,8"
+                   Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+
+        <!-- 表格卡片容器（圆角 12px，对齐主界面 DataGrid） -->
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="1">
+            <Grid>
+                <DataGrid x:Name="dgv" AutoGenerateColumns="False" IsReadOnly="True"
+                          SelectionMode="Single" SelectionUnit="FullRow"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                          BorderThickness="0" Background="{DynamicResource CardBrush}"
+                          CanUserSortColumns="True" EnableRowVirtualization="True"
+                          MouseDoubleClick="Dgv_MouseDoubleClick">
+                    <DataGrid.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="打开 Web 管理页面" Click="ContextMenu_OpenWeb_Click" FontWeight="Bold" />
+                            <MenuItem Header="Ping 实时检测" Click="ContextMenu_Ping_Click" />
+                            <MenuItem Header="SNMP 资产采集" Click="ContextMenu_Snmp_Click" />
+                            <Separator />
+                            <MenuItem Header="SSH 终端连接" Click="ContextMenu_Ssh_Click" />
+                            <MenuItem Header="Telnet 终端连接" Click="ContextMenu_Telnet_Click" />
+                            <Separator />
+                            <MenuItem Header="查看设备详情" Click="ContextMenu_Detail_Click" />
+                            <MenuItem Header="编辑资产信息" Click="ContextMenu_Edit_Click" />
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
+                    <DataGrid.Columns>
+                        <!-- 1. 资产编号 (主界面风格，醒目品牌色) -->
+                        <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+
+                        <!-- 2. 设备名称 -->
+                        <DataGridTextColumn Header="设备名称" Binding="{Binding AssetName}" Width="150" FontWeight="SemiBold" />
+
+                        <!-- 3. 设备分类 (胶囊徽章) -->
+                        <DataGridTemplateColumn Header="分类" Width="95" SortMemberPath="DeviceType">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DeviceTypeDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 4. IP 地址 (等宽字体) -->
+                        <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="125" FontWeight="SemiBold" FontFamily="Consolas" />
+
+                        <!-- 5. 网络状态 (100% 对齐主界面胶囊徽章) -->
+                        <DataGridTemplateColumn Header="网络状态" Width="100" SortMemberPath="NetStatus">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="10" Padding="8,3" Background="{Binding StatusPillBg}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="6" Height="6" Fill="{Binding NetStatusBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding NetStatusDisplay}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{Binding StatusTextBrush}" FontSize="12" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 6. 响应延迟 -->
+                        <DataGridTemplateColumn Header="延迟" Width="70" SortMemberPath="PingLatency">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding LatencyDisplay}" FontWeight="Bold" Foreground="{Binding LatencyColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 7. 品牌 -->
+                        <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="95" />
+
+                        <!-- 8. 型号 -->
+                        <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="120" />
+                        
+                        <!-- 9. MAC 地址 (等宽字体) -->
+                        <DataGridTextColumn Header="MAC 地址" Binding="{Binding MacAddress}" Width="135" FontFamily="Consolas" />
+                        
+                        <!-- 10. 负责人 -->
+                        <DataGridTextColumn Header="负责人" Binding="{Binding OwnerName}" Width="85" />
+
+                        <!-- 11. 使用部门 -->
+                        <DataGridTextColumn Header="使用部门" Binding="{Binding Department}" Width="95" />
+
+                        <!-- 12. 厂区 / 楼层 -->
+                        <DataGridTextColumn Header="厂区 / 楼层" Binding="{Binding LocationDisplay}" Width="105" />
+
+                        <!-- 13. 最后检测 -->
+                        <DataGridTextColumn Header="最后检测" Binding="{Binding LastCheckDisplay}" Width="135" />
+
+                        <!-- 14. 快捷管理按钮组 -->
+                        <DataGridTemplateColumn Header="管理" Width="135">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Button Content="Web" Padding="6,2" FontSize="11" Margin="0,0,4,0"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Visibility="{Binding HasIp, Converter={StaticResource BoolToVis}}"
+                                                Click="BtnWebRow_Click" Tag="{Binding IpAddress}" ToolTip="在浏览器中打开 Web 管理页面" />
+                                        <Button Content="Ping" Padding="6,2" FontSize="11" Margin="0,0,4,0"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Visibility="{Binding HasIp, Converter={StaticResource BoolToVis}}"
+                                                Click="BtnPingSingle_Click" Tag="{Binding}" ToolTip="实时 Ping 检测连通性" />
+                                        <Button Content="详情" Padding="6,2" FontSize="11"
+                                                Style="{StaticResource SecondaryButton}" Click="BtnDetail_Click" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Style="{StaticResource EmptyHint}" Text="暂无网络设备或外设（点击右上角「智能扫描发现」一键采集入库）"
+                           Visibility="{Binding Items.Count, ElementName=dgv, Converter={StaticResource CountToVis}}" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

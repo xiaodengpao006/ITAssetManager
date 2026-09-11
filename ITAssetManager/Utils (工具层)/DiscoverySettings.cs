@@ -1,0 +1,109 @@
+using System;
+using System.IO;
+using System.Text.Json;
+
+namespace ITAssetManager
+{
+    /// <summary>
+    /// 资产收集窗体设置（厂区与凭据选择记忆；出于安全，密码不持久化）
+    /// </summary>
+    public class DiscoverySettings
+    {
+        public string Site { get; set; } = string.Empty;
+        public bool UseCurrentUser { get; set; } = true;
+        public string Domain { get; set; } = string.Empty;
+        public string Username { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 自定义扫描网段（CIDR，逗号分隔；用于跨 VLAN 扫描，如 “10.190.48.0/24,10.190.49.0/24”）
+        /// </summary>
+        public string ExtraSubnets { get; set; } = string.Empty;
+
+        /// <summary>采集模式：快速/标准/完整/自定义（见 AssetDiscoveryService.CollectMode*）</summary>
+        public string CollectMode { get; set; } = AssetDiscoveryService.CollectModeStandard;
+
+        /// <summary>并发采集数（1~32，默认 4）</summary>
+        public int Concurrency { get; set; } = 4;
+
+        // —— P3-1 自定义采集项（仅“自定义”模式生效）——
+        public bool CustomSoftware { get; set; }
+        public bool CustomAntivirus { get; set; }
+        public bool CustomMonitor { get; set; }
+        public bool CustomBattery { get; set; }
+
+        /// <summary>定时巡检周期（分钟：30/60/180/360/720/1440，默认 60；是否启用不持久化，每次启动需手动开启）</summary>
+        public int PatrolIntervalMinutes { get; set; } = 60;
+
+        /// <summary>ARP 补充是否跳过缓存残留状态（Stale/Unreachable/Incomplete），默认开启减少幽灵主机</summary>
+        public bool ArpOnlineOnly { get; set; } = true;
+
+        /// <summary>凭据模板（域管凭据 / LAPS 本地管理员 / 访客网段 等场景预设，选择即自动填充采集账号）</summary>
+        public List<CredentialTemplate> CredentialTemplates { get; set; } = new List<CredentialTemplate>();
+
+        // —— 窗口几何（资产收集窗口位置与大小，下次打开自动还原）——
+        public double? WindowLeft { get; set; }
+        public double? WindowTop { get; set; }
+        public double? WindowWidth { get; set; }
+        public double? WindowHeight { get; set; }
+    }
+
+    /// <summary>
+    /// 凭据配置模板：把常用的 域管/本地管理员/访客 账号组合保存下来，
+    /// 采集时从下拉选择即自动填充域/账号/密码，避免每次手动输入。
+    /// 密码随设置 JSON 明文保存（与旧版台账明文密码同一约定，仅本机可读）。
+    /// </summary>
+    public class CredentialTemplate
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Domain { get; set; } = string.Empty;
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 设置读写：持久化到 %LOCALAPPDATA%\ITAssetManager\discoverysettings.json
+    /// </summary>
+    public static class DiscoverySettingsStore
+    {
+        private static readonly string SettingsDir =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ITAssetManager");
+
+        private static readonly string SettingsPath = Path.Combine(SettingsDir, "discoverysettings.json");
+
+        /// <summary>采集报告自动落盘目录（%LOCALAPPDATA%\ITAssetManager\reports）</summary>
+        public static readonly string ReportsDirectory = Path.Combine(SettingsDir, "reports");
+
+        public static DiscoverySettings Load()
+        {
+            try
+            {
+                if (!File.Exists(SettingsPath)) return new DiscoverySettings();
+
+                string json = File.ReadAllText(SettingsPath);
+                return JsonSerializer.Deserialize<DiscoverySettings>(json) ?? new DiscoverySettings();
+            }
+            catch
+            {
+                return new DiscoverySettings();
+            }
+        }
+
+        public static void Save(DiscoverySettings settings)
+        {
+            try
+            {
+                if (!Directory.Exists(SettingsDir))
+                {
+                    Directory.CreateDirectory(SettingsDir);
+                }
+
+                string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(SettingsPath, json);
+            }
+            catch
+            {
+                // 保存失败不影响主流程
+            }
+        }
+    }
+}

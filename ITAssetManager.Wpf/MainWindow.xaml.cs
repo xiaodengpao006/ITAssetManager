@@ -1,0 +1,507 @@
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using ITAssetManager;
+using ITAssetManager.Wpf.Utils;
+using ITAssetManager.Wpf.ViewModels;
+
+namespace ITAssetManager.Wpf
+{
+    /// <summary>
+    /// WPF 版主界面（MVVM 化）：KPI / 筛选 / 上下文命令栏 / 表格 / 详情抽屉全部由
+    /// MainViewModel 的绑定与命令驱动。本文件只保留 UI 专属的交互：
+    /// - Ctrl+K 聚焦搜索框
+    /// - 侧边栏折叠 / 抽屉开合：宽度动画（GridLength 无法平滑动画，直接动画元素 Width）
+    /// - 双击行 = 打开详情抽屉
+    /// </summary>
+    public partial class MainWindow : Window
+    {
+        private readonly MainViewModel _viewModel = new();
+
+        /// <summary>侧边栏个人化设置（收藏 + 折叠分组，按登录用户持久化）</summary>
+        private readonly SidebarSettings _sidebarSettings = SidebarSettingsStore.Load();
+
+        /// <summary>详情抽屉宽度</summary>
+        private const double DrawerWidth = 360;
+
+        /// <summary>导航目录：tag → (显示名, 提示, 是否仅管理员, 图标资源键)，侧边栏收藏面板重建时使用</summary>
+        private static readonly Dictionary<string, (string Text, string ToolTip, bool AdminOnly, string IconKey)> NavCatalog = new()
+        {
+            ["ledger"] = ("资产台账", "资产台账", false, "IconLedger"),
+            ["import"] = ("批量导入", "批量导入", true, "IconImport"),
+            ["logHistory"] = ("变更履历", "需先选中一台设备", false, "IconHistory"),
+            ["recycleBin"] = ("回收站", "回收站", true, "IconTrash"),
+            ["qrCode"] = ("二维码标签", "需先选中一台设备", false, "IconQr"),
+            ["discovery"] = ("资产收集", "资产收集（远程 WMI，无 Agent 机器的兜底手段）", true, "IconScan"),
+            ["agentConsole"] = ("Agent 采集", "Agent 采集（GPO 登录脚本 + 本地采集上报）", true, "IconUpload"),
+            ["dashboard"] = ("图表分析", "图表分析", false, "IconChart"),
+            ["opsNavigation"] = ("运维导航", "IT 运维导航大厅与设备密保中心", false, "IconNetwork"),
+            ["networkDevices"] = ("网络设备", "网络设备", false, "IconNetwork"),
+            ["inventory"] = ("盘点中心", "盘点中心", false, "IconInventory"),
+            ["transfer"] = ("设备转移", "需先选中一台设备", false, "IconTransfer"),
+            ["workOrder"] = ("维修工单", "维修工单", false, "IconWorkOrder"),
+            ["knowledgeBase"] = ("知识库", "知识库", false, "IconBook"),
+            ["dictManager"] = ("字典维护", "字典维护", true, "IconDict"),
+            ["userManagement"] = ("用户管理", "用户管理", true, "IconUsers")
+        };
+
+        /// <summary>侧边栏展开 / 折叠宽度</summary>
+        private const double SidebarExpandedWidth = 220;
+        private const double SidebarCollapsedWidth = 64;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            DataContext = _viewModel;
+            InitializeSidebar();
+
+            // 首次加载：恢复上次保存的表格列布局（列宽/列序/冻结列），再自动补列、筛选项、KPI、台账
+            Loaded += async (_, _) =>
+            {
+                GridLayoutStore.Apply(DgvAssets, CurrentUser.Username ?? "Default");
+                await _viewModel.InitializeAsync();
+            };
+
+            // 关闭主窗口即退出进程（App.xaml 为 OnExplicitShutdown，不会自动关闭）；退出前保存列布局并退订 VM 事件
+            Closed += (_, _) =>
+            {
+                GridLayoutStore.Save(DgvAssets, CurrentUser.Username ?? "Default");
+                _viewModel.RequestFocusSearch -= OnRequestFocusSearch;
+                _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                Application.Current.Shutdown();
+            };
+
+            // Ctrl+K 聚焦搜索框（聚焦是 UI 操作，View 订阅 VM 事件执行）
+            _viewModel.RequestFocusSearch += OnRequestFocusSearch;
+
+            // 抽屉开合状态变化 → 宽度动画（侧滑效果）
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+            // 主题选择框同步当前全局主题
+            if (cbAppTheme != null)
+            {
+                cbAppTheme.SelectedIndex = (int)Themes.ThemeManager.CurrentTheme;
+            }
+        }
+
+        private void CbAppTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded || cbAppTheme == null || cbAppTheme.SelectedIndex < 0) return;
+            var theme = (Themes.AppTheme)cbAppTheme.SelectedIndex;
+            Themes.ThemeManager.ApplyTheme(theme);
+        }
+
+        private void OnRequestFocusSearch()
+        {
+            txtSearch.Focus();
+            txtSearch.SelectAll();
+        }
+
+        private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(MainViewModel.IsDrawerOpen))
+            {
+                AnimateWidth(DetailDrawer, _viewModel.IsDrawerOpen ? DrawerWidth : 0, 0.22);
+            }
+        }
+
+        // ==================== 侧边栏：收藏 + 可折叠分组 ====================
+
+        /// <summary>应用保存的侧边栏状态：整体折叠 + 分组折叠 + 收藏星标 + 收藏面板</summary>
+        private void InitializeSidebar()
+        {
+            if (_sidebarSettings.SidebarCollapsed)
+            {
+                // 恢复折叠态：不播动画，直接就位，同步 VM 与按钮图标
+                _viewModel.IsSidebarCollapsed = true;
+                SidebarBorder.Width = SidebarCollapsedWidth;
+                toggleSidebarIcon.Data = (Geometry)FindResource("IconExpand");
+            }
+            foreach (string tag in _sidebarSettings.CollapsedGroups)
+            {
+                if (FindName("panel" + tag) is StackPanel panel && FindName("arrow" + tag) is TextBlock arrow)
+                {
+                    panel.Visibility = Visibility.Collapsed;
+                    arrow.Text = "▸";
+                }
+            }
+            RefreshFavoriteGlyphs();
+            RefreshFavoritesPanel();
+        }
+
+        /// <summary>点击折叠按钮：侧边栏 220px ↔ 64px 切换（宽度动画），状态按用户持久化</summary>
+        private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
+        {
+            bool collapse = !_viewModel.IsSidebarCollapsed;
+            _viewModel.IsSidebarCollapsed = collapse;
+            AnimateWidth(SidebarBorder, collapse ? SidebarCollapsedWidth : SidebarExpandedWidth, 0.2);
+            toggleSidebarIcon.Data = (Geometry)FindResource(collapse ? "IconExpand" : "IconCollapse");
+
+            _sidebarSettings.SidebarCollapsed = collapse;
+            SidebarSettingsStore.Save(_sidebarSettings);
+        }
+
+        /// <summary>点击分组头：折叠/展开该分组（收藏/资产数据/运维管理/系统管理），状态按用户持久化</summary>
+        private void ToggleGroup_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: string tag }) return;
+            if (FindName("panel" + tag) is not StackPanel panel) return;
+
+            bool collapsing = panel.Visibility == Visibility.Visible;
+            panel.Visibility = collapsing ? Visibility.Collapsed : Visibility.Visible;
+            if (FindName("arrow" + tag) is TextBlock arrow)
+            {
+                arrow.Text = collapsing ? "▸" : "▾";
+            }
+            if (collapsing)
+            {
+                if (!_sidebarSettings.CollapsedGroups.Contains(tag)) _sidebarSettings.CollapsedGroups.Add(tag);
+            }
+            else
+            {
+                _sidebarSettings.CollapsedGroups.Remove(tag);
+            }
+            SidebarSettingsStore.Save(_sidebarSettings);
+        }
+
+        /// <summary>点击 ☆/★：收藏或取消收藏该功能，并同步收藏面板与星标</summary>
+        private void ToggleFavorite_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: string tag } || !NavCatalog.ContainsKey(tag)) return;
+            if (!_sidebarSettings.Favorites.Remove(tag))
+            {
+                _sidebarSettings.Favorites.Add(tag);
+            }
+            SidebarSettingsStore.Save(_sidebarSettings);
+            RefreshFavoriteGlyphs();
+            RefreshFavoritesPanel();
+        }
+
+        /// <summary>同步所有导航项右侧的 ☆/★ 状态</summary>
+        private void RefreshFavoriteGlyphs()
+        {
+            foreach (string tag in NavCatalog.Keys)
+            {
+                if (FindName("starGlyph" + tag) is TextBlock glyph)
+                {
+                    glyph.Text = _sidebarSettings.Favorites.Contains(tag) ? "★" : "☆";
+                }
+            }
+        }
+
+        /// <summary>重建「收藏」面板：只展示当前用户可见的收藏项（管理员功能对非管理员隐藏），支持按住拖动排序</summary>
+        private void RefreshFavoritesPanel()
+        {
+            panelFav.Children.Clear();
+            List<string> visible = new();
+            foreach (string tag in _sidebarSettings.Favorites)
+            {
+                if (NavCatalog.TryGetValue(tag, out (string Text, string ToolTip, bool AdminOnly, string IconKey) entry) &&
+                    (!entry.AdminOnly || CurrentUser.IsAdmin))
+                {
+                    visible.Add(tag);
+                }
+            }
+
+            if (visible.Count == 0)
+            {
+                panelFav.Children.Add(new TextBlock
+                {
+                    Text = "把常用功能置顶：点击下方导航项右侧 ☆ 收藏，按住拖动可调整顺序",
+                    Style = (Style)FindResource("SidebarSectionHint")
+                });
+                return;
+            }
+
+            foreach (string tag in visible)
+            {
+                (string text, string toolTip, _, string iconKey) = NavCatalog[tag];
+                Button nav = new Button
+                {
+                    Style = (Style)FindResource("SidebarButton"),
+                    Margin = new Thickness(0),
+                    Content = text,
+                    Tag = FindResource(iconKey),
+                    ContentTemplate = (DataTemplate)FindResource("SidebarNavTemplate"),
+                    ToolTip = toolTip + "（按住拖动可排序）",
+                    Command = _viewModel.NavigateCommand,
+                    CommandParameter = tag
+                };
+                Button star = new Button
+                {
+                    Style = (Style)FindResource("SidebarStarButton"),
+                    Uid = "favStar",
+                    Tag = tag,
+                    ToolTip = "取消收藏",
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Content = new TextBlock { Text = "★" }
+                };
+                star.Click += ToggleFavorite_Click;
+
+                Grid row = new Grid { Margin = new Thickness(0, 1, 8, 1), Tag = tag };
+                row.Children.Add(nav);
+                row.Children.Add(star);
+                // 按住行拖动 = 调整收藏顺序（点星标/点导航仍正常）
+                row.PreviewMouseLeftButtonDown += FavRow_PreviewMouseLeftButtonDown;
+                row.PreviewMouseMove += FavRow_PreviewMouseMove;
+                row.PreviewMouseLeftButtonUp += FavRow_PreviewMouseLeftButtonUp;
+                panelFav.Children.Add(row);
+            }
+        }
+
+        // ==================== 收藏拖拽排序 ====================
+
+        private Grid? _dragRow;
+        private Point _dragStart;
+        private bool _draggingFav;
+
+        /// <summary>拖拽落点指示条（插入位置高亮）</summary>
+        private readonly Border _dropIndicator = new()
+        {
+            Height = 3,
+            Margin = new Thickness(12, 0, 14, 0),
+            CornerRadius = new CornerRadius(2),
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed
+        };
+
+        private void FavRow_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not Grid row) return;
+            // 从星标按钮按下的点击（取消收藏）不进入拖拽
+            if (IsInsideStar(e.OriginalSource as DependencyObject, row)) return;
+            _dragRow = row;
+            _dragStart = e.GetPosition(panelFav);
+            _draggingFav = false;
+        }
+
+        private void FavRow_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (_dragRow == null || e.LeftButton != MouseButtonState.Pressed) return;
+            Point p = e.GetPosition(panelFav);
+            if (!_draggingFav)
+            {
+                // 超过拖拽阈值才算拖动（区分点击）
+                if (Math.Abs(p.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                    Math.Abs(p.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                _draggingFav = true;
+                _dragRow.CaptureMouse();
+                _dragRow.Opacity = 0.55;
+                _dropIndicator.Background = (Brush)FindResource("BrushPrimary");
+            }
+            UpdateDropIndicator(p.Y);
+            e.Handled = true;
+        }
+
+        private void FavRow_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (_dragRow == null) return;
+            if (_draggingFav)
+            {
+                e.Handled = true; // 拖拽而非点击，抑制按钮 Click
+                string? tag = _dragRow.Tag as string;
+                _dragRow.ReleaseMouseCapture();
+                _dragRow.Opacity = 1.0;
+                if (tag != null)
+                {
+                    int dropIndex = GetDropIndex(e.GetPosition(panelFav).Y);
+                    _sidebarSettings.Favorites.Remove(tag);
+                    _sidebarSettings.Favorites.Insert(Math.Clamp(dropIndex, 0, _sidebarSettings.Favorites.Count), tag);
+                    SidebarSettingsStore.Save(_sidebarSettings);
+                }
+                ResetDrag();
+                RefreshFavoritesPanel();
+            }
+            else
+            {
+                ResetDrag();
+            }
+        }
+
+        /// <summary>判断鼠标按下位置是否位于星标按钮内（星标用于取消收藏，不作为拖拽手柄）</summary>
+        private static bool IsInsideStar(DependencyObject? node, Grid row)
+        {
+            while (node != null)
+            {
+                if (ReferenceEquals(node, row)) return false;
+                if (node is Button b && b.Uid == "favStar") return true;
+                node = VisualTreeHelper.GetParent(node);
+            }
+            return false;
+        }
+
+        /// <summary>随鼠标位置移动落点指示条</summary>
+        private void UpdateDropIndicator(double y)
+        {
+            int index = GetDropIndex(y);
+            int current = panelFav.Children.IndexOf(_dropIndicator);
+            if (current != index)
+            {
+                if (current >= 0) panelFav.Children.RemoveAt(current);
+                panelFav.Children.Insert(Math.Clamp(index, 0, panelFav.Children.Count), _dropIndicator);
+            }
+            _dropIndicator.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>计算鼠标 Y 对应的插入位置（跳过指示条自身）</summary>
+        private int GetDropIndex(double y)
+        {
+            int index = 0;
+            foreach (UIElement child in panelFav.Children)
+            {
+                if (ReferenceEquals(child, _dropIndicator)) continue;
+                Point top = child.TranslatePoint(new Point(0, 0), panelFav);
+                if (y < top.Y + child.RenderSize.Height / 2) return index;
+                index++;
+            }
+            return index;
+        }
+
+        /// <summary>结束拖拽：清理拖拽状态并移除指示条</summary>
+        private void ResetDrag()
+        {
+            _dragRow = null;
+            _draggingFav = false;
+            panelFav.Children.Remove(_dropIndicator);
+        }
+
+        /// <summary>双击行 = 打开详情抽屉（编辑入口在上下文命令栏）</summary>
+        private void DgvAssets_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            // 阻止双击事件冒泡到列头触发默认的“双击自动调整列宽”计算，避免「名称」列异常扩大
+            e.Handled = true;
+            if (_viewModel.SelectedAsset != null)
+            {
+                _viewModel.OpenDrawerCommand.Execute(null);
+            }
+        }
+
+        /// <summary>
+        /// 列头点击排序：拦截默认的客户端排序（分页场景下客户端只排当前页，是"假排序"），
+        /// 改为交给 ViewModel 走服务端 ORDER BY（三态循环）后回首页重载。
+        /// 表头箭头严格以 ViewModel 的单一排序状态为准进行同步，避免前后端状态不一致。
+        /// </summary>
+        private void DgvAssets_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            e.Handled = true; // 抑制 DataGrid 默认客户端排序（SortMemberPath 非 Asset 属性，也不能触发）
+            string member = e.Column.SortMemberPath;
+            if (string.IsNullOrEmpty(member)) return;
+
+            // 方向/状态全部由 ViewModel 统一计算（三态循环），View 不再自行推断
+            _viewModel.SetSort(member);
+
+            // 以 ViewModel 状态同步所有列头箭头：当前排序列显示方向，其余清空
+            foreach (DataGridColumn col in DgvAssets.Columns)
+            {
+                if (!string.IsNullOrEmpty(_viewModel.SortColumn)
+                    && string.Equals(col.SortMemberPath, _viewModel.SortColumn, StringComparison.OrdinalIgnoreCase))
+                {
+                    col.SortDirection = _viewModel.SortAscending ? ListSortDirection.Ascending : ListSortDirection.Descending;
+                }
+                else
+                {
+                    col.SortDirection = null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 拦截鼠标左键单选：普通点击（无 Ctrl/Shift）时，严格确保只选中当前点击的单一行，
+        /// 并在单击完成时将 e.Handled 设为 true，彻底阻止 WPF 在首次焦点切换时将未聚焦状态误判为“范围框选/连选”而多选两行。
+        /// </summary>
+        private void DgvAssets_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.None)
+            {
+                DependencyObject? source = e.OriginalSource as DependencyObject;
+                // 排除列头、滚动条等非数据行区域
+                if (FindVisualParent<System.Windows.Controls.Primitives.DataGridColumnHeader>(source) != null) return;
+                if (FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(source) != null) return;
+
+                var row = FindVisualParent<DataGridRow>(source);
+                if (row != null && !row.IsEditing)
+                {
+                    // 单击：精准单选该行并阻止 WPF 默认连选机制
+                    if (e.ClickCount == 1)
+                    {
+                        if (!DgvAssets.IsKeyboardFocusWithin)
+                        {
+                            DgvAssets.Focus();
+                        }
+
+                        DgvAssets.UnselectAll();
+                        row.IsSelected = true;
+                        DgvAssets.SelectedItem = row.Item;
+                        DgvAssets.CurrentItem = row.Item;
+
+                        var cell = FindVisualParent<DataGridCell>(source);
+                        cell?.Focus();
+
+                        // 关键：拦截事件冒泡与下发，杜绝 WPF 重复触发二次范围选择
+                        e.Handled = true;
+                    }
+                }
+            }
+        }
+
+        /// <summary>右键菜单前置选中：右击未选中的行时自动切换选中该行</summary>
+        private void DgvAssets_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            DependencyObject? source = e.OriginalSource as DependencyObject;
+            if (FindVisualParent<System.Windows.Controls.Primitives.DataGridColumnHeader>(source) != null) return;
+            if (FindVisualParent<System.Windows.Controls.Primitives.ScrollBar>(source) != null) return;
+
+            var row = FindVisualParent<DataGridRow>(source);
+            if (row != null && !row.IsSelected)
+            {
+                DgvAssets.UnselectAll();
+                row.IsSelected = true;
+                DgvAssets.SelectedItem = row.Item;
+                DgvAssets.CurrentItem = row.Item;
+            }
+        }
+
+        private static T? FindVisualParent<T>(DependencyObject? child) where T : DependencyObject
+        {
+            while (child != null)
+            {
+                if (child is T parent) return parent;
+                child = VisualTreeHelper.GetParent(child);
+            }
+            return null;
+        }
+
+        /// <summary>多选同步：把 DataGrid 选中集合同步给 ViewModel，驱动批量操作栏显隐</summary>
+        private void DgvAssets_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            _viewModel.SyncMultiSelection(DgvAssets.SelectedItems);
+        }
+
+        /// <summary>单选操作栏「更多 ▾」菜单开关</summary>
+        private void BtnSelectionMore_Click(object sender, RoutedEventArgs e)
+        {
+            popSelectionMore.IsOpen = !popSelectionMore.IsOpen;
+        }
+
+        /// <summary>点击「更多 ▾」菜单项后自动收起菜单</summary>
+        private void CloseSelectionMore_Click(object sender, RoutedEventArgs e)
+        {
+            popSelectionMore.IsOpen = false;
+        }
+
+        /// <summary>通用宽度动画（CubicEase 缓出）</summary>
+        private static void AnimateWidth(FrameworkElement target, double to, double seconds)
+        {
+            double from = target.ActualWidth > 0 ? target.ActualWidth : to;
+            var anim = new DoubleAnimation(from, to, System.TimeSpan.FromSeconds(seconds))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            target.BeginAnimation(FrameworkElement.WidthProperty, anim);
+        }
+    }
+}

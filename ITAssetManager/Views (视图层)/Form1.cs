@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -309,10 +309,12 @@ namespace ITAssetManager
                 SaveFileDialog sfd = new SaveFileDialog();
                 sfd.Filter = "CSV 表格文件 (*.csv)|*.csv";
                 sfd.FileName = "IT资产台账导出_" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                DialogHelper.PrepareSave(sfd);
 
                 if (sfd.ShowDialog() == DialogResult.OK)
                 {
-                    using (System.IO.StreamWriter sw = new System.IO.StreamWriter(sfd.FileName, false, System.Text.Encoding.UTF8))
+                    DialogHelper.Remember(sfd);
+                    using (System.IO.StreamWriter sw = new System.IO.StreamWriter(sfd.FileName, false, CsvUtils.Utf8Bom))
                     {
                         string headers = "";
                         for (int i = 0; i < dt.Columns.Count; i++)

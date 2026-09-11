@@ -1,0 +1,321 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace ITAssetManager
+{
+    /// <summary>
+    /// SNMP 采集结果数据包
+    /// </summary>
+    public class SnmpDiscoveryResult
+    {
+        public bool Success { get; set; }
+        public string SysDescr { get; set; } = string.Empty;
+        public string SysName { get; set; } = string.Empty;
+        public string SysLocation { get; set; } = string.Empty;
+        public string SysContact { get; set; } = string.Empty;
+        public string SysUpTime { get; set; } = string.Empty;
+        public int? PageCounter { get; set; } // 打印机总印量
+        public string ErrorMessage { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 轻量级纯 C# SNMP v1/v2c 采集服务（零第三方依赖、高性能异步 UDP）：
+    /// 用于交换机、路由器、防火墙、网络打印机等无 Agent 设备的资产指纹与状态采集。
+    /// </summary>
+    public static class SnmpDiscoveryService
+    {
+        public const string OidSysDescr = "1.3.6.1.2.1.1.1.0";
+        public const string OidSysUpTime = "1.3.6.1.2.1.1.3.0";
+        public const string OidSysContact = "1.3.6.1.2.1.1.4.0";
+        public const string OidSysName = "1.3.6.1.2.1.1.5.0";
+        public const string OidSysLocation = "1.3.6.1.2.1.1.6.0";
+        public const string OidPrtPageCounter = "1.3.6.1.2.1.43.10.2.1.4.1.1"; // 打印机生命周期打印总张数
+
+        /// <summary>
+        /// 针对单个目标 IP 进行 SNMP 深度资产采集（带超时与异常保护）
+        /// </summary>
+        public static async Task<SnmpDiscoveryResult> QueryDeviceAsync(string ip, string community = "public", int timeoutMs = 1200, CancellationToken ct = default)
+        {
+            var result = new SnmpDiscoveryResult();
+            if (!IPAddress.TryParse(ip, out IPAddress? targetIp) || targetIp == null)
+            {
+                result.ErrorMessage = "无效的目标 IP 地址";
+                return result;
+            }
+
+            if (string.IsNullOrWhiteSpace(community)) community = "public";
+
+            try
+            {
+                using var client = new UdpClient();
+                client.Client.ReceiveTimeout = timeoutMs;
+                client.Client.SendTimeout = timeoutMs;
+                client.Connect(targetIp, 161);
+
+                // 1) 查询基本系统信息 (sysDescr / sysName / sysLocation / sysContact / sysUpTime)
+                string? descr = await GetOidValueAsync(client, community, OidSysDescr, timeoutMs, ct);
+                if (descr != null)
+                {
+                    result.Success = true;
+                    result.SysDescr = CleanString(descr);
+                    result.SysName = CleanString(await GetOidValueAsync(client, community, OidSysName, timeoutMs, ct) ?? string.Empty);
+                    result.SysLocation = CleanString(await GetOidValueAsync(client, community, OidSysLocation, timeoutMs, ct) ?? string.Empty);
+                    result.SysContact = CleanString(await GetOidValueAsync(client, community, OidSysContact, timeoutMs, ct) ?? string.Empty);
+                    result.SysUpTime = CleanString(await GetOidValueAsync(client, community, OidSysUpTime, timeoutMs, ct) ?? string.Empty);
+
+                    // 2) 打印机专属 OID：尝试提取已打印总张数
+                    string? pageCountStr = await GetOidValueAsync(client, community, OidPrtPageCounter, timeoutMs, ct);
+                    if (int.TryParse(pageCountStr, out int pages) && pages >= 0)
+                    {
+                        result.PageCounter = pages;
+                    }
+                }
+                else
+                {
+                    result.ErrorMessage = "目标未响应 SNMP 请求（可能未开启 SNMP 或团体名不匹配）";
+                }
+            }
+            catch (Exception ex)
+            {
+                result.ErrorMessage = ex.Message;
+            }
+
+            return result;
+        }
+
+        private static async Task<string?> GetOidValueAsync(UdpClient client, string community, string oid, int timeoutMs, CancellationToken ct)
+        {
+            try
+            {
+                byte[] request = BuildSnmpGetRequest(community, oid, 1);
+                await client.SendAsync(request, request.Length);
+
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts.CancelAfter(timeoutMs);
+
+                var receiveTask = client.ReceiveAsync(cts.Token);
+                var completed = await Task.WhenAny(receiveTask.AsTask(), Task.Delay(timeoutMs, cts.Token));
+
+                if (completed == receiveTask.AsTask())
+                {
+                    var res = await receiveTask;
+                    return ParseSnmpValue(res.Buffer);
+                }
+            }
+            catch
+            {
+                // 超时或协议异常返回 null
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 构造 SNMP v2c GetRequest 报文（标准 ASN.1 BER 编码）
+        /// </summary>
+        public static byte[] BuildSnmpGetRequest(string community, string oid, int reqId)
+        {
+            byte[] commBytes = Encoding.ASCII.GetBytes(community);
+            byte[] oidBytes = EncodeOid(oid);
+
+            // VarBind: SEQUENCE { OID, NULL }
+            List<byte> varBind = new List<byte>();
+            varBind.Add(0x06); // OID tag
+            varBind.Add((byte)oidBytes.Length);
+            varBind.AddRange(oidBytes);
+            varBind.Add(0x05); // NULL tag
+            varBind.Add(0x00); // length 0
+
+            // VarBindList: SEQUENCE { VarBind }
+            byte[] varBindSeq = WrapSequence(varBind.ToArray());
+            byte[] varBindList = WrapSequence(varBindSeq);
+
+            // PDU: GetRequest-PDU [0] (0xA0) { RequestID, ErrorStatus(0), ErrorIndex(0), VarBindList }
+            List<byte> pduContent = new List<byte>();
+            // Request ID (INTEGER)
+            pduContent.Add(0x02);
+            pduContent.Add(0x04);
+            pduContent.AddRange(BitConverter.GetBytes(IPAddress.HostToNetworkOrder(reqId)));
+            // Error Status (INTEGER 0)
+            pduContent.Add(0x02); pduContent.Add(0x01); pduContent.Add(0x00);
+            // Error Index (INTEGER 0)
+            pduContent.Add(0x02); pduContent.Add(0x01); pduContent.Add(0x00);
+            pduContent.AddRange(varBindList);
+
+            byte[] pdu = WrapTag(0xA0, pduContent.ToArray());
+
+            // SNMP Message: SEQUENCE { version(v2c=1), community, PDU }
+            List<byte> msgContent = new List<byte>();
+            // Version: INTEGER 1 (v2c)
+            msgContent.Add(0x02); msgContent.Add(0x01); msgContent.Add(0x01);
+            // Community: OCTET STRING
+            msgContent.Add(0x04);
+            msgContent.Add((byte)commBytes.Length);
+            msgContent.AddRange(commBytes);
+            msgContent.AddRange(pdu);
+
+            return WrapSequence(msgContent.ToArray());
+        }
+
+        private static byte[] EncodeOid(string oid)
+        {
+            string[] parts = oid.Trim().Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) return Array.Empty<byte>();
+
+            List<byte> bytes = new List<byte>();
+            // 40 * X + Y for first two nodes
+            int first = int.Parse(parts[0]);
+            int second = int.Parse(parts[1]);
+            bytes.Add((byte)(first * 40 + second));
+
+            for (int i = 2; i < parts.Length; i++)
+            {
+                long val = long.Parse(parts[i]);
+                if (val < 128)
+                {
+                    bytes.Add((byte)val);
+                }
+                else
+                {
+                    List<byte> sub = new List<byte>();
+                    while (val > 0)
+                    {
+                        sub.Insert(0, (byte)((val & 0x7F) | 0x80));
+                        val >>= 7;
+                    }
+                    sub[sub.Count - 1] &= 0x7F; // Last byte highest bit is 0
+                    bytes.AddRange(sub);
+                }
+            }
+            return bytes.ToArray();
+        }
+
+        private static byte[] WrapSequence(byte[] data) => WrapTag(0x30, data);
+
+        private static byte[] WrapTag(byte tag, byte[] data)
+        {
+            List<byte> res = new List<byte> { tag };
+            if (data.Length < 128)
+            {
+                res.Add((byte)data.Length);
+            }
+            else if (data.Length < 256)
+            {
+                res.Add(0x81);
+                res.Add((byte)data.Length);
+            }
+            else
+            {
+                res.Add(0x82);
+                res.Add((byte)(data.Length >> 8));
+                res.Add((byte)(data.Length & 0xFF));
+            }
+            res.AddRange(data);
+            return res.ToArray();
+        }
+
+        /// <summary>
+        /// 从 SNMP Response 报文中提取 VarBind 的值（支持 OCTET STRING、INTEGER、TimeTicks、Counter 等）
+        /// </summary>
+        public static string? ParseSnmpValue(byte[] buffer)
+        {
+            if (buffer == null || buffer.Length < 10) return null;
+            try
+            {
+                // 查找 VarBind 响应数据区
+                int pduIndex = -1;
+                for (int i = 0; i < buffer.Length - 1; i++)
+                {
+                    if (buffer[i] == 0xA2) // GetResponse PDU tag
+                    {
+                        pduIndex = i;
+                        break;
+                    }
+                }
+                if (pduIndex < 0) return null;
+
+                // 跳过 PDU 头部定位到 VarBindList
+                int idx = pduIndex + 1;
+                idx = SkipLength(buffer, idx);
+                // 跳过 RequestID
+                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
+                // 跳过 ErrorStatus
+                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
+                // 跳过 ErrorIndex
+                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
+
+                // VarBindList -> VarBind -> OID -> Value
+                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
+                idx = SkipLength(buffer, idx + 1); // inside VarBindList
+                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
+                idx = SkipLength(buffer, idx + 1); // inside VarBind
+                if (idx >= buffer.Length || buffer[idx] != 0x06) return null;
+                idx = SkipLength(buffer, idx + 1); // skip OID tag & len
+                idx += buffer[idx - 1]; // skip OID bytes
+
+                if (idx >= buffer.Length) return null;
+
+                byte valueTag = buffer[idx++];
+                int valueLen = 0;
+                if (idx < buffer.Length)
+                {
+                    if ((buffer[idx] & 0x80) == 0)
+                    {
+                        valueLen = buffer[idx++];
+                    }
+                    else
+                    {
+                        int numOctets = buffer[idx++] & 0x7F;
+                        for (int k = 0; k < numOctets && idx < buffer.Length; k++)
+                        {
+                            valueLen = (valueLen << 8) | buffer[idx++];
+                        }
+                    }
+                }
+
+                if (idx + valueLen > buffer.Length) valueLen = buffer.Length - idx;
+                if (valueLen <= 0) return string.Empty;
+
+                // OCTET STRING (0x04)
+                if (valueTag == 0x04)
+                {
+                    return Encoding.UTF8.GetString(buffer, idx, valueLen);
+                }
+                // INTEGER (0x02), Counter32 (0x41), Gauge32 (0x42), TimeTicks (0x43), Counter64 (0x46)
+                if (valueTag == 0x02 || valueTag == 0x41 || valueTag == 0x42 || valueTag == 0x43 || valueTag == 0x46)
+                {
+                    long val = 0;
+                    for (int i = 0; i < valueLen; i++)
+                    {
+                        val = (val << 8) | buffer[idx + i];
+                    }
+                    return val.ToString();
+                }
+
+                return Encoding.ASCII.GetString(buffer, idx, valueLen);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static int SkipLength(byte[] buffer, int offset)
+        {
+            if (offset >= buffer.Length) return offset;
+            if ((buffer[offset] & 0x80) == 0) return offset + 1;
+            int num = buffer[offset] & 0x7F;
+            return offset + 1 + num;
+        }
+
+        private static string CleanString(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+            return input.Replace("\r", " ").Replace("\n", " ").Trim();
+        }
+    }
+}

@@ -1,0 +1,17 @@
+客户端 IP 地址	名称	租用截止日期	类型	唯一 ID	描述	网络访问保护	试用到期	筛选器配置文件	策略
+10.190.51.15	CNBYG, Server, BYGSvr06_Custom	保留(不活动的)	无	908d6ec069d4	CNBYG, Server, BYGSvr06_Custom	完全访问	暂缺	无	
+10.190.51.16	cnbyg-hv03.belf.com	2026/9/7 20:41:35	DHCP	1423f2d50ca1		完全访问	暂缺	无	
+10.190.51.21	CNBYG, Server, BYGSvr02	保留(不活动的)	无	000c2933b589	CNBYG, Server, BYGSvr02	完全访问	暂缺	无	
+10.190.51.22	cnbyg-hv01.belf.com	2026/9/8 10:43:43	DHCP	84160ce0db81		完全访问	暂缺	无	
+10.190.51.31	MESS	保留(不活动的)	DHCP	6c0b84f011e3	CNBYG, Server, SMT_MESS	完全访问	暂缺	无	
+10.190.51.38	CNBYG00145.belf.com	保留(不活动的)	DHCP	8cec4bad77e8	CNBYG, Server, 15WM0384	完全访问	暂缺	无	
+10.190.51.41	CNBYG, Server, ME_Web	保留(不活动的)	无	00221500b156	CNBYG, Server, ME_Web	完全访问	暂缺	无	
+10.190.51.44	CNBYG00144.belf.com	保留(活动的)	DHCP	000c294056f0	CNBYG, Server, BYGApp01	完全访问	暂缺	无	
+10.190.51.52	CNBYG, Server, BYGSvr_ERA	保留(不活动的)	无	000c291dc759	CNBYG, Server, BYGSvr_ERA	完全访问	暂缺	无	
+10.190.51.55	CNBYG, Server, BYGSvr01	保留(不活动的)	无	000c2999a440	CNBYG, Server, BYGSvr01	完全访问	暂缺	无	
+10.190.51.61	BYGSvr03_HR.belf.com	保留(不活动的)	DHCP	005056bc9b0d	CNBYG, Server, BYGSvr03_HR	完全访问	暂缺	无	
+10.190.51.63	CNBYG, Server, BYGSvr04_DB	保留(不活动的)	无	005056bc0d63	CNBYG, Server, BYGSvr04_DB	完全访问	暂缺	无	
+10.190.51.66	CNBYG, Server, BYGDC2	保留(不活动的)	无	000c2996d97f	CNBYG, Server, BYGDC2	完全访问	暂缺	无	
+10.190.51.88	CNBYG, Server, BYGDC1	保留(不活动的)	无	000c294e1a95	CNBYG, Server, BYGDC1	完全访问	暂缺	无	
+10.190.51.100	CNBYG, Server, CNBYGVC	保留(不活动的)	无	000c295cb829	 CNBYG, Server, CNBYGVC	完全访问	暂缺	无	
+10.190.51.250	CNBYG, Server, CNBYG_NAS	保留(不活动的)	无	9009d02fcfbd	CNBYG, Server, CNBYG_NAS	完全访问	暂缺	无	

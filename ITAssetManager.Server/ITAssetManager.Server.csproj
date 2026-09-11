@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ITAssetManager.Server</RootNamespace>
+    <AssemblyName>ITAssetManager.Server</AssemblyName>
+  </PropertyGroup>
+
+  <!-- 核心库：复用 AssetDiscoveryService 模型、SqlHelper/仓储与数据库幂等初始化 -->
+  <ItemGroup>
+    <ProjectReference Include="..\ITAssetManager\ITAssetManager.csproj" />
+  </ItemGroup>
+
+  <!-- 明文连接串覆盖文件（含密码，已 gitignore）：存在时随构建复制到输出目录供 SqlHelper 读取 -->
+  <ItemGroup Condition="Exists('DbConnStr.local.txt')">
+    <None Include="DbConnStr.local.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
