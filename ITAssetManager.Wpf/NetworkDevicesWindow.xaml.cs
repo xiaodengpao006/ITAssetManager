@@ -240,20 +240,19 @@ namespace ITAssetManager.Wpf
             _ = LoadAsync();
         }
 
-        private void BtnDhcpScan_Click(object sender, RoutedEventArgs e)
+        private void BtnOpenDiscovery_Click(object sender, RoutedEventArgs e)
         {
-            NetworkScanWindow win = new();
-            win.Loaded += (_, _) => win.Dispatcher.BeginInvoke(new Action(() =>
+            // 若在主工作台 SPA 模式下，平滑切换至资产发现工作台并激活外设快扫标签；否则弹窗打开
+            var mainWin = Application.Current.MainWindow as MainWindow;
+            if (mainWin?.DataContext is ViewModels.MainViewModel vm)
             {
-                win.btnDhcp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            }));
-            win.ShowDialogCentered();
-            _ = LoadAsync();
-        }
+                vm.SwitchToWorkbench("discovery");
+                var discoveryWin = WorkbenchHost.GetWorkbenchWindow<AssetDiscoveryWindow>("discovery");
+                discoveryWin?.SelectPeripheralScanTab();
+                return;
+            }
 
-        private void BtnScanNetwork_Click(object sender, RoutedEventArgs e)
-        {
-            NetworkScanWindow win = new();
+            AssetDiscoveryWindow win = new("peripheral");
             win.ShowDialogCentered();
             _ = LoadAsync();
         }

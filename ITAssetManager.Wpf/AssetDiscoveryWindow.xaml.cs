@@ -1,7 +1,8 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,16 +22,19 @@ namespace ITAssetManager.Wpf
     /// <summary>
     /// 资产自动收集（迁移自 FormAssetDiscovery）：
     /// WMI 远程采集（并发 4、可取消）→ 与台账比对 → 勾选导入台账 / 导出 CSV/Excel / 查看软件清单。
+    /// 同时集成局域网外设快扫（ARP / SNMP / Web 指纹），实现终端与网络设备统一智能发现。
     /// </summary>
     public partial class AssetDiscoveryWindow : Window
     {
         private readonly AssetRepository _assetRepository = new();
         private readonly SoftwareRepository _softwareRepository = new();
         private readonly ObservableCollection<MachineDiscoveryResult> _results = new();
+        private readonly ObservableCollection<ScanResultItem> _peripheralResults = new();
         /// <summary>DHCP 租约兜底字典：IP -> 租约信息。采集时若 WMI 取不到 MAC/主机名，回退填充，确保入库 MAC 非空。</summary>
         private Dictionary<string, DhcpLeaseItem> _dhcpByIp = new Dictionary<string, DhcpLeaseItem>(StringComparer.OrdinalIgnoreCase);
         private CancellationTokenSource? _cts;
         private CancellationTokenSource? _scanCts; // 局域网扫描取消令牌
+        private CancellationTokenSource? _peripheralScanCts; // 局域网外设快扫取消令牌
 
         // P2-B2 并发与模式（设置持久化，LoadSettings 时从 UI 同步）
         private int _maxConcurrency = 4;
@@ -48,11 +52,21 @@ namespace ITAssetManager.Wpf
         private readonly List<CredentialTemplate> _credTemplates = new();
         private bool _applyingTemplate;
 
-        public AssetDiscoveryWindow()
+        public AssetDiscoveryWindow() : this(null)
+        {
+        }
+
+        public AssetDiscoveryWindow(string? initialMode)
         {
             InitializeComponent();
             dgvResults.ItemsSource = _results;
+            dgvPeripheralResults.ItemsSource = _peripheralResults;
             RestoreWindowGeometry();
+
+            if (string.Equals(initialMode, "peripheral", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectPeripheralScanTab();
+            }
         }
 
         /// <summary>还原上次保存的窗口大小与位置（无记录或已不在屏幕内时保持默认居中）</summary>
@@ -92,15 +106,28 @@ namespace ITAssetManager.Wpf
             LoadSettings(settings);
             // 预填实际使用的网段（本机网卡 CIDR）。仅当未保存过自定义值时填充，
             // 扫描时本机网段与自定义网段会自动合并去重，因此此值始终与实际扫描范围一致。
+            var localNetworks = LanScanner.GetLocalNetworks();
             if (string.IsNullOrWhiteSpace(txtExtraSubnets.Text))
             {
-                var localCidrs = LanScanner.GetLocalNetworks()
+                var localCidrs = localNetworks
                     .Select(n => ToCidr(n.Ip, n.Prefix));
                 if (localCidrs.Any())
                 {
                     txtExtraSubnets.Text = string.Join(",", localCidrs);
                 }
             }
+
+            // 外设探测网段范围预填
+            if ((string.IsNullOrWhiteSpace(txtPeripheralStart.Text) || txtPeripheralStart.Text == "10.10.1.1") && localNetworks.Count > 0)
+            {
+                var hosts = LanScanner.GetSubnetHosts(localNetworks[0].Ip, localNetworks[0].Prefix);
+                if (hosts.Count > 0)
+                {
+                    txtPeripheralStart.Text = hosts.First().ToString();
+                    txtPeripheralEnd.Text = hosts.Last().ToString();
+                }
+            }
+
             LoadCredentialTemplates(settings);
             UpdateStatBadges();
             EnsureLocalHostInList();
@@ -114,14 +141,17 @@ namespace ITAssetManager.Wpf
         {
             _cts?.Cancel();
             _scanCts?.Cancel();
+            _peripheralScanCts?.Cancel();
             // 保存结果表格列布局（列宽/列序/冻结列）
             GridLayoutStore.Save(GridLayoutStore.DiscoveryResultsGrid, dgvResults);
             SaveSettings();
             // 取消后释放令牌源，避免在途异步任务续体经 CTS 残留引用本窗口
             _cts?.Dispose();
             _scanCts?.Dispose();
+            _peripheralScanCts?.Dispose();
             _cts = null;
             _scanCts = null;
+            _peripheralScanCts = null;
         }
 
         // ==================== 凭据与设置 ====================
@@ -1771,6 +1801,363 @@ namespace ITAssetManager.Wpf
             else
             {
                 MessageBox.Show($"转入失败：{reason}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        // ==================== 探测模式切换 (电脑终端深度采集 vs 局域网外设快扫) ====================
+
+        public void SelectPeripheralScanTab()
+        {
+            if (rbModePeripheral != null)
+            {
+                rbModePeripheral.IsChecked = true;
+            }
+        }
+
+        public void SelectHostScanTab()
+        {
+            if (rbModeHost != null)
+            {
+                rbModeHost.IsChecked = true;
+            }
+        }
+
+        private void DiscoveryMode_Checked(object sender, RoutedEventArgs e)
+        {
+            if (gridHostDiscovery == null || gridPeripheralDiscovery == null) return;
+
+            if (rbModePeripheral.IsChecked == true)
+            {
+                gridHostDiscovery.Visibility = Visibility.Collapsed;
+                gridPeripheralDiscovery.Visibility = Visibility.Visible;
+                txtDiscoveryModeDesc.Text = "基于 ARP/SNMP/Web 端口指纹快速发现局域网交换机、路由器、网络打印机及外设并一键入库";
+            }
+            else
+            {
+                gridPeripheralDiscovery.Visibility = Visibility.Collapsed;
+                gridHostDiscovery.Visibility = Visibility.Visible;
+                txtDiscoveryModeDesc.Text = "远程收集 Windows 终端软硬件资产、序列号、显示器及防病毒状态";
+            }
+        }
+
+        // ==================== 局域网外设快扫业务逻辑 (ARP / SNMP / DHCP) ====================
+
+        private async void BtnStartPeripheralScan_Click(object sender, RoutedEventArgs e)
+        {
+            if (_peripheralScanCts != null)
+            {
+                _peripheralScanCts.Cancel();
+                return;
+            }
+
+            if (!IPAddress.TryParse(txtPeripheralStart.Text.Trim(), out IPAddress? start) ||
+                !IPAddress.TryParse(txtPeripheralEnd.Text.Trim(), out IPAddress? end) || start == null || end == null ||
+                start.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+                end.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            {
+                MessageBox.Show("请输入合法的 IPv4 开始/结束地址！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            _peripheralScanCts = new CancellationTokenSource();
+            txtPeripheralStart.IsEnabled = false;
+            txtPeripheralEnd.IsEnabled = false;
+            chkPeripheralFilterPc.IsEnabled = false;
+            chkPeripheralSnmp.IsEnabled = false;
+            txtPeripheralCommunity.IsEnabled = false;
+            chkPeripheralTcp.IsEnabled = false;
+            chkPeripheralArpOnlineOnly.IsEnabled = false;
+            txtBtnPeripheralStart.Text = "取消扫描";
+            txtPeripheralLog.Clear();
+            _peripheralResults.Clear();
+            lblPeripheralResultCount.Text = "";
+            lblPeripheralScanProgress.Text = "正在探测网段活跃 IP…";
+
+            bool enableSnmp = chkPeripheralSnmp.IsChecked == true;
+            string snmpCommunity = txtPeripheralCommunity.Text.Trim();
+            bool filterPc = chkPeripheralFilterPc.IsChecked == true;
+
+            try
+            {
+                // 1) 范围基础扫描（Ping + ARP + 反向 DNS）
+                List<LanScanEntry> found = await LanScanner.ScanRangeAsync(start, end, AppendPeripheralLog, _peripheralScanCts.Token,
+                    arpOnlineOnly: chkPeripheralArpOnlineOnly.IsChecked != false);
+
+                if (_peripheralScanCts.Token.IsCancellationRequested) return;
+
+                AppendPeripheralLog($"网段发现 {found.Count} 个活跃 IP，开始深度指纹识别（SNMP/Web/端口）…");
+                lblPeripheralScanProgress.Text = $"正在识别 {found.Count} 台设备指纹…";
+
+                // 2) 并发深度指纹识别（按主机并行 16）
+                CancellationToken probeToken = _peripheralScanCts.Token;
+                int totalScanned = 0;
+                int filteredPcCount = 0;
+
+                using (SemaphoreSlim gate = new SemaphoreSlim(16))
+                {
+                    List<Task> tasks = found.Select(entry => Task.Run(async () =>
+                    {
+                        if (probeToken.IsCancellationRequested) return;
+                        await gate.WaitAsync(probeToken);
+                        try
+                        {
+                            NetworkDeviceFingerprint fp = await NetworkFingerprintService.IdentifyAsync(
+                                entry.Ip, entry.DnsName, entry.MacAddress,
+                                enableSnmp, snmpCommunity, probeToken);
+
+                            Interlocked.Increment(ref totalScanned);
+
+                            if (filterPc && fp.IsTerminalPc)
+                            {
+                                Interlocked.Increment(ref filteredPcCount);
+                                AppendPeripheralLog($"[过滤排除] {entry.Ip} ({entry.DnsName ?? ""}) 识别为终端电脑，已自动忽略。");
+                                return;
+                            }
+
+                            var item = new ScanResultItem
+                            {
+                                Ip = entry.Ip,
+                                RoundTripMs = entry.RoundTripMs,
+                                DeviceName = fp.DeviceName,
+                                MacAddress = entry.MacAddress ?? "",
+                                DeviceType = fp.DeviceType,
+                                Brand = fp.Brand,
+                                Model = fp.Model,
+                                WebUrl = fp.WebUrl,
+                                ExtraDetails = fp.ExtraDetails,
+                                PortsText = fp.PortsText,
+                                IsSelected = true
+                            };
+
+                            _ = Dispatcher.BeginInvoke(new Action(() =>
+                            {
+                                _peripheralResults.Add(item);
+                                lblPeripheralResultCount.Text = $"（共找到 {_peripheralResults.Count} 台网络设备/打印机）";
+                            }));
+                        }
+                        catch
+                        {
+                            // 探测异常单台忽略
+                        }
+                        finally
+                        {
+                            gate.Release();
+                        }
+                    })).ToList();
+
+                    await Task.WhenAll(tasks);
+                }
+
+                AppendPeripheralLog($"扫描完成！共探测 {found.Count} 个 IP，保留网络设备 {_peripheralResults.Count} 台，自动排除终端电脑 {filteredPcCount} 台。");
+                lblPeripheralScanProgress.Text = $"完成（网络设备: {_peripheralResults.Count}，已过滤电脑: {filteredPcCount}）";
+
+                int printerCount = _peripheralResults.Count(x => x.DeviceType == "打印机");
+                int switchCount = _peripheralResults.Count(x => x.DeviceType == "交换机");
+                int routerCount = _peripheralResults.Count(x => x.DeviceType == "路由器");
+                int otherCount = _peripheralResults.Count - printerCount - switchCount - routerCount;
+
+                lblPeripheralBottomSummary.Text = $"统计：打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台 · 其他网络设备 {otherCount} 台";
+            }
+            catch (OperationCanceledException)
+            {
+                AppendPeripheralLog("用户取消了扫描。");
+                lblPeripheralScanProgress.Text = "已取消";
+            }
+            catch (Exception ex)
+            {
+                AppendPeripheralLog("扫描出错：" + ex.Message);
+                lblPeripheralScanProgress.Text = "扫描失败";
+                MessageBox.Show("扫描失败：" + ex.Message, "系统错误",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                txtPeripheralStart.IsEnabled = true;
+                txtPeripheralEnd.IsEnabled = true;
+                chkPeripheralFilterPc.IsEnabled = true;
+                chkPeripheralSnmp.IsEnabled = true;
+                txtPeripheralCommunity.IsEnabled = true;
+                chkPeripheralTcp.IsEnabled = true;
+                chkPeripheralArpOnlineOnly.IsEnabled = true;
+                txtBtnPeripheralStart.Text = "开始智能快扫";
+                _peripheralScanCts = null;
+            }
+        }
+
+        private async void BtnDhcpPeripheralImport_Click(object sender, RoutedEventArgs e)
+        {
+            DhcpLeaseWindow dlg = new DhcpLeaseWindow();
+            if (dlg.ShowDialogCentered(this) == true && dlg.SelectedLeases.Count > 0)
+            {
+                txtPeripheralLog.Clear();
+                _peripheralResults.Clear();
+                AppendPeripheralLog($"[DHCP] 已从 DHCP 租约获取 {dlg.SelectedLeases.Count} 个目标，开始并发执行指纹识别与分类…");
+                lblPeripheralScanProgress.Text = $"正在识别 {dlg.SelectedLeases.Count} 台设备指纹…";
+
+                bool enableSnmp = chkPeripheralSnmp.IsChecked == true;
+                string snmpCommunity = txtPeripheralCommunity.Text.Trim();
+                bool filterPc = chkPeripheralFilterPc.IsChecked == true;
+
+                int totalScanned = 0;
+                int filteredPcCount = 0;
+
+                using (SemaphoreSlim gate = new SemaphoreSlim(16))
+                {
+                    List<Task> tasks = dlg.SelectedLeases.Select(lease => Task.Run(async () =>
+                    {
+                        await gate.WaitAsync();
+                        try
+                        {
+                            NetworkDeviceFingerprint fp = await NetworkFingerprintService.IdentifyAsync(
+                                lease.IpAddress, lease.HostName, lease.MacAddress,
+                                enableSnmp, snmpCommunity);
+
+                            Interlocked.Increment(ref totalScanned);
+
+                            if (filterPc && fp.IsTerminalPc)
+                            {
+                                Interlocked.Increment(ref filteredPcCount);
+                                AppendPeripheralLog($"[过滤排除] {lease.IpAddress} ({lease.HostName}) 识别为终端电脑，已自动忽略。");
+                                return;
+                            }
+
+                            var item = new ScanResultItem
+                            {
+                                Ip = lease.IpAddress,
+                                DeviceName = !string.IsNullOrWhiteSpace(fp.DeviceName) ? fp.DeviceName : lease.HostName,
+                                MacAddress = !string.IsNullOrWhiteSpace(fp.Mac) ? fp.Mac : lease.MacAddress,
+                                DeviceType = fp.DeviceType,
+                                Brand = fp.Brand,
+                                Model = fp.Model,
+                                WebUrl = fp.WebUrl,
+                                ExtraDetails = fp.ExtraDetails,
+                                PortsText = fp.PortsText,
+                                IsSelected = true
+                            };
+
+                            _ = Dispatcher.BeginInvoke(new Action(() =>
+                            {
+                                _peripheralResults.Add(item);
+                                lblPeripheralResultCount.Text = $"（共找到 {_peripheralResults.Count} 台网络设备/打印机）";
+                            }));
+                        }
+                        catch { }
+                        finally { gate.Release(); }
+                    })).ToList();
+
+                    await Task.WhenAll(tasks);
+                }
+
+                AppendPeripheralLog($"DHCP 识别完成！共导入 {dlg.SelectedLeases.Count} 个租约，生成网络设备 {_peripheralResults.Count} 台，自动排除电脑 {filteredPcCount} 台。");
+                lblPeripheralScanProgress.Text = $"完成（网络设备: {_peripheralResults.Count}，已过滤电脑: {filteredPcCount}）";
+
+                int printerCount = _peripheralResults.Count(x => x.DeviceType == "打印机");
+                int switchCount = _peripheralResults.Count(x => x.DeviceType == "交换机");
+                int routerCount = _peripheralResults.Count(x => x.DeviceType == "路由器");
+                int otherCount = _peripheralResults.Count - printerCount - switchCount - routerCount;
+
+                lblPeripheralBottomSummary.Text = $"统计：打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台 · 其他网络设备 {otherCount} 台";
+            }
+        }
+
+        private void BtnPeripheralSelectAll_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (var item in _peripheralResults) item.IsSelected = true;
+            dgvPeripheralResults.Items.Refresh();
+        }
+
+        private void BtnPeripheralInvertSelect_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (var item in _peripheralResults) item.IsSelected = !item.IsSelected;
+            dgvPeripheralResults.Items.Refresh();
+        }
+
+        private void BtnPeripheralOpenWeb_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string url && !string.IsNullOrWhiteSpace(url))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = url,
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("无法打开管理页面：" + ex.Message, "提示",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+        }
+
+        private async void BtnAddPeripheralsToLedger_Click(object sender, RoutedEventArgs e)
+        {
+            List<ScanResultItem> selected = _peripheralResults.Where(r => r.IsSelected).ToList();
+            if (selected.Count == 0)
+            {
+                MessageBox.Show("请先勾选要入库的网络设备！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnAddToLedgerPeripheral.IsEnabled = false;
+            try
+            {
+                int added = 0, skipped = 0;
+                StringBuilder skippedNote = new StringBuilder();
+                foreach (ScanResultItem item in selected)
+                {
+                    var (ok, swNo, reason) = await _assetRepository.AddDiscoveredNetworkDeviceAsync(
+                        item.Ip, item.DeviceName ?? "", item.MacAddress ?? "", CurrentUser.RealName ?? "Admin",
+                        item.DeviceType, item.Brand, item.Model);
+
+                    if (ok)
+                    {
+                        added++;
+                        item.Status = $"已入库 {swNo}";
+                    }
+                    else
+                    {
+                        skipped++;
+                        item.Status = "已存在";
+                        skippedNote.AppendLine($"  {item.Ip} → {reason}（{swNo}）");
+                    }
+                }
+
+                string msg = $"入库完成：成功入库 {added} 台网络设备，跳过 {skipped} 台。";
+                if (skipped > 0) msg += Environment.NewLine + "跳过明细：" + Environment.NewLine + skippedNote;
+                MessageBox.Show(msg, "入库结果", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("入库失败：" + ex.Message, "系统错误",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnAddToLedgerPeripheral.IsEnabled = true;
+                dgvPeripheralResults.Items.Refresh();
+            }
+        }
+
+        private void AppendPeripheralLog(string line)
+        {
+            try
+            {
+                if (!Dispatcher.CheckAccess())
+                {
+                    Dispatcher.BeginInvoke(new Action(() => AppendPeripheralLog(line)));
+                    return;
+                }
+                if (txtPeripheralLog.Text.Length > 20000) txtPeripheralLog.Clear();
+                txtPeripheralLog.AppendText(line + Environment.NewLine);
+                txtPeripheralLog.ScrollToEnd();
+            }
+            catch
+            {
             }
         }
     }

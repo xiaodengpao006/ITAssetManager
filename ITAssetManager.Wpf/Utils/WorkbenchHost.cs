@@ -14,6 +14,7 @@ namespace ITAssetManager.Wpf.Utils
     public static class WorkbenchHost
     {
         private static readonly Dictionary<string, FrameworkElement> _cache = new();
+        private static readonly Dictionary<string, Window> _windowCache = new();
 
         /// <summary>检查指定模块是否为嵌入式工作台视图</summary>
         public static bool IsWorkbench(string? tag)
@@ -94,13 +95,26 @@ namespace ITAssetManager.Wpf.Utils
             };
 
             _cache[tag] = content;
+            _windowCache[tag] = win;
             return content;
+        }
+
+        /// <summary>获取已创建的工作台原始窗口实例（用于直接访问窗口公共方法）</summary>
+        public static T? GetWorkbenchWindow<T>(string tag) where T : Window
+        {
+            GetOrCreateWorkbench(tag);
+            if (_windowCache.TryGetValue(tag, out var win) && win is T typed)
+            {
+                return typed;
+            }
+            return null;
         }
 
         /// <summary>清空工作台缓存（通常在重新登录或注销时调用）</summary>
         public static void ClearCache()
         {
             _cache.Clear();
+            _windowCache.Clear();
         }
     }
 }

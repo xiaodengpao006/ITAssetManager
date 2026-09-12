@@ -165,12 +165,9 @@
                                 Click="BtnAdd_Click" Content="+ 新增设备" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
                                 Click="BtnExport_Click" Content="导出台账" />
-                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
-                                ToolTip="从 Windows DHCP 或路由器/CSV 租约中读取在线设备并智能识别"
-                                Click="BtnDhcpScan_Click" Content="DHCP 导入" />
                         <Button Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
-                                ToolTip="智能扫描网段，自动识别交换机/路由器/打印机并过滤电脑"
-                                Click="BtnScanNetwork_Click" Content="扫描发现" />
+                                ToolTip="打开资产发现中心（局域网外设快扫模式）：智能识别交换机/路由器/打印机/DHCP 租约并一键入库"
+                                Click="BtnOpenDiscovery_Click" Content="🔍 发现与入库" />
                     </StackPanel>
                 </DockPanel>
             </StackPanel>
