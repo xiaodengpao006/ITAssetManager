@@ -733,6 +733,8 @@
                                     ToolTip="批量生成并打印所选设备的资产标签" Content="批量标签" Margin="4,0,0,0" />
                             <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchExportSelectedCommand}"
                                     ToolTip="将所选设备导出为 CSV" Content="导出选中" Margin="4,0,0,0" />
+                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchCopyIpsCommand}"
+                                    ToolTip="批量复制所选设备的唯一 IP 地址（换行分隔，方便批量Ping/巡检）" Content="复制IP" Margin="4,0,0,0" />
                             <Button Style="{StaticResource ContextBarDangerButton}" Command="{Binding BatchRetireCommand}"
                                     Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
                                     ToolTip="批量报废所选设备" Content="批量报废" Margin="4,0,0,0" />
@@ -754,6 +756,48 @@
                                     Command="{Binding ExportReportCommand}" ToolTip="按当前筛选导出 Excel / CSV" Content="导出 ▾" />
                             <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="4,0,0,0"
                                     Command="{Binding ShowDuplicateSerialsCommand}" ToolTip="重复序列号检测" Content="查重" />
+                            <Button x:Name="btnColumnConfig" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="4,0,0,0"
+                                    ToolTip="自定义显示列 (切换各列显隐与恢复默认)" Click="BtnColumnConfig_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="⚙" FontSize="13" VerticalAlignment="Center" />
+                                    <TextBlock Text="列配置" Margin="4,0,0,0" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Popup x:Name="popupColumnConfig" PlacementTarget="{Binding ElementName=btnColumnConfig}"
+                                   Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                <Border Background="{DynamicResource BrushOverlay}" BorderBrush="{DynamicResource BrushBorder}"
+                                        BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,4,0,0"
+                                        MinWidth="220">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.15" Color="#000000" />
+                                    </Border.Effect>
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <TextBlock Text="自定义显示列" FontWeight="Bold" FontSize="{StaticResource FontSizeMedium}"
+                                                       Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" />
+                                            <Button Style="{StaticResource ContextBarButton}" Padding="6,2" HorizontalAlignment="Right"
+                                                    ToolTip="恢复当前业务情境推荐的默认列配置" Click="BtnResetColumns_Click" Content="恢复默认" />
+                                        </Grid>
+                                        <Separator Background="{DynamicResource BrushBorder}" Margin="0,0,0,8" />
+                                        <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="panelColumnToggles">
+                                                <CheckBox x:Name="chkColSwNo" Content="资产编号 (固定)" IsChecked="True" IsEnabled="False" Margin="0,3" />
+                                                <CheckBox x:Name="chkColName" Content="名称" Margin="0,3" Click="ColumnToggle_Click" Tag="colName" />
+                                                <CheckBox x:Name="chkColType" Content="设备类型" Margin="0,3" Click="ColumnToggle_Click" Tag="colType" />
+                                                <CheckBox x:Name="chkColOwner" Content="负责人" Margin="0,3" Click="ColumnToggle_Click" Tag="colOwner" />
+                                                <CheckBox x:Name="chkColStatus" Content="状态" Margin="0,3" Click="ColumnToggle_Click" Tag="colStatus" />
+                                                <CheckBox x:Name="chkColDept" Content="使用部门" Margin="0,3" Click="ColumnToggle_Click" Tag="colDept" />
+                                                <CheckBox x:Name="chkColIp" Content="IP 地址" Margin="0,3" Click="ColumnToggle_Click" Tag="colIp" />
+                                                <CheckBox x:Name="chkColFloor" Content="位置 / 楼层" Margin="0,3" Click="ColumnToggle_Click" Tag="colFloor" />
+                                                <CheckBox x:Name="chkColAge" Content="设备役龄" Margin="0,3" Click="ColumnToggle_Click" Tag="colAge" />
+                                                <CheckBox x:Name="chkColHardware" Content="主要配置" Margin="0,3" Click="ColumnToggle_Click" Tag="colHardware" />
+                                                <CheckBox x:Name="chkColCompare" Content="采集比对" Margin="0,3" Click="ColumnToggle_Click" Tag="colCompare" />
+                                                <CheckBox x:Name="chkColUpdatedAt" Content="更新时间" Margin="0,3" Click="ColumnToggle_Click" Tag="colUpdatedAt" />
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
                         </StackPanel>
                     </DockPanel>
                 </Grid>
@@ -786,6 +830,8 @@
                                 <MenuItem Header="复制设备信息" Command="{Binding CopyAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <MenuItem Header="复制 IP 地址" Command="{Binding CopyIpCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="Ping 连通性探测" Command="{Binding PingAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <Separator />
                                 <MenuItem Header="登记设备报修" Command="{Binding ReportWorkOrderCommand}"
@@ -873,7 +919,11 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <!-- 9. 主要配置 -->
+                            <!-- 9. 设备役龄 -->
+                            <DataGridTemplateColumn x:Name="colAge" Header="役龄" Width="95"
+                                                    SortMemberPath="BuyDate"
+                                                    CellTemplate="{StaticResource AgeBadgeTemplate}" />
+                            <!-- 10. 主要配置 -->
                             <DataGridTemplateColumn x:Name="colHardware" Header="主要配置" Width="260" MinWidth="120" MaxWidth="800" CanUserResize="True"
                                                     SortMemberPath="Processor">
                                 <DataGridTemplateColumn.CellTemplate>

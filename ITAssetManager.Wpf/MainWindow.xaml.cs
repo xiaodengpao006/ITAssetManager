@@ -149,7 +149,7 @@ namespace ITAssetManager.Wpf
         private void ApplyColumnVisibilityForViewMode(LedgerViewMode mode)
         {
             if (colOwner == null || colStatus == null || colDept == null || colIp == null ||
-                colFloor == null || colHardware == null || colCompare == null || colUpdatedAt == null)
+                colFloor == null || colAge == null || colHardware == null || colCompare == null || colUpdatedAt == null)
             {
                 return;
             }
@@ -164,6 +164,7 @@ namespace ITAssetManager.Wpf
                     colDept.Header = "使用部门";
                     colIp.Visibility = Visibility.Visible;
                     colFloor.Visibility = Visibility.Visible;
+                    colAge.Visibility = Visibility.Visible;
                     colHardware.Visibility = Visibility.Visible;
                     colCompare.Visibility = Visibility.Visible;
                     colUpdatedAt.Visibility = Visibility.Collapsed;
@@ -175,6 +176,7 @@ namespace ITAssetManager.Wpf
                     colDept.Visibility = Visibility.Collapsed; // 入库无所属部门
                     colIp.Visibility = Visibility.Collapsed; // 离线入库无需看IP
                     colFloor.Visibility = Visibility.Visible; // 关键展示：库房货架位置
+                    colAge.Visibility = Visibility.Visible; // 备品役龄排查
                     colHardware.Visibility = Visibility.Visible; // 关键展示：配置用于领用调拨
                     colCompare.Visibility = Visibility.Collapsed;
                     colUpdatedAt.Visibility = Visibility.Collapsed;
@@ -188,6 +190,7 @@ namespace ITAssetManager.Wpf
                     colDept.Header = "原部门";
                     colIp.Visibility = Visibility.Collapsed; // 已下网
                     colFloor.Visibility = Visibility.Collapsed; // 已物理清退
+                    colAge.Visibility = Visibility.Collapsed;
                     colHardware.Visibility = Visibility.Collapsed;
                     colCompare.Visibility = Visibility.Collapsed;
                     colUpdatedAt.Visibility = Visibility.Visible;
@@ -202,6 +205,7 @@ namespace ITAssetManager.Wpf
                     colDept.Header = "使用部门";
                     colIp.Visibility = Visibility.Visible;
                     colFloor.Visibility = Visibility.Visible;
+                    colAge.Visibility = Visibility.Visible;
                     colHardware.Visibility = Visibility.Visible;
                     colCompare.Visibility = Visibility.Visible;
                     colUpdatedAt.Visibility = Visibility.Visible;
@@ -216,11 +220,63 @@ namespace ITAssetManager.Wpf
                     colDept.Header = "使用部门";
                     colIp.Visibility = Visibility.Visible;
                     colFloor.Visibility = Visibility.Visible;
+                    colAge.Visibility = Visibility.Visible;
                     colHardware.Visibility = Visibility.Visible;
                     colCompare.Visibility = Visibility.Visible;
                     colUpdatedAt.Visibility = Visibility.Collapsed;
                     break;
             }
+        }
+
+        // ==================== 表格自定义列配置 (⚙ 列配置浮层) ====================
+
+        private void BtnColumnConfig_Click(object sender, RoutedEventArgs e)
+        {
+            if (popupColumnConfig == null) return;
+            SyncColumnCheckboxes();
+            popupColumnConfig.IsOpen = true;
+        }
+
+        private void SyncColumnCheckboxes()
+        {
+            if (chkColName != null && colName != null) chkColName.IsChecked = colName.Visibility == Visibility.Visible;
+            if (chkColType != null && colType != null) chkColType.IsChecked = colType.Visibility == Visibility.Visible;
+            if (chkColOwner != null && colOwner != null) chkColOwner.IsChecked = colOwner.Visibility == Visibility.Visible;
+            if (chkColStatus != null && colStatus != null) chkColStatus.IsChecked = colStatus.Visibility == Visibility.Visible;
+            if (chkColDept != null && colDept != null) chkColDept.IsChecked = colDept.Visibility == Visibility.Visible;
+            if (chkColIp != null && colIp != null) chkColIp.IsChecked = colIp.Visibility == Visibility.Visible;
+            if (chkColFloor != null && colFloor != null) chkColFloor.IsChecked = colFloor.Visibility == Visibility.Visible;
+            if (chkColAge != null && colAge != null) chkColAge.IsChecked = colAge.Visibility == Visibility.Visible;
+            if (chkColHardware != null && colHardware != null) chkColHardware.IsChecked = colHardware.Visibility == Visibility.Visible;
+            if (chkColCompare != null && colCompare != null) chkColCompare.IsChecked = colCompare.Visibility == Visibility.Visible;
+            if (chkColUpdatedAt != null && colUpdatedAt != null) chkColUpdatedAt.IsChecked = colUpdatedAt.Visibility == Visibility.Visible;
+        }
+
+        private void ColumnToggle_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not CheckBox cb || cb.Tag is not string tag) return;
+            var vis = cb.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
+            switch (tag)
+            {
+                case "colName": if (colName != null) colName.Visibility = vis; break;
+                case "colType": if (colType != null) colType.Visibility = vis; break;
+                case "colOwner": if (colOwner != null) colOwner.Visibility = vis; break;
+                case "colStatus": if (colStatus != null) colStatus.Visibility = vis; break;
+                case "colDept": if (colDept != null) colDept.Visibility = vis; break;
+                case "colIp": if (colIp != null) colIp.Visibility = vis; break;
+                case "colFloor": if (colFloor != null) colFloor.Visibility = vis; break;
+                case "colAge": if (colAge != null) colAge.Visibility = vis; break;
+                case "colHardware": if (colHardware != null) colHardware.Visibility = vis; break;
+                case "colCompare": if (colCompare != null) colCompare.Visibility = vis; break;
+                case "colUpdatedAt": if (colUpdatedAt != null) colUpdatedAt.Visibility = vis; break;
+            }
+        }
+
+        private void BtnResetColumns_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyColumnVisibilityForViewMode(_viewModel.CurrentViewMode);
+            SyncColumnCheckboxes();
         }
 
         // ==================== 侧边栏：收藏 + 可折叠分组 ====================

@@ -130,6 +130,7 @@ namespace ITAssetManager.Wpf.ViewModels
         [NotifyCanExecuteChangedFor(nameof(EditAssetCommand))]
         [NotifyCanExecuteChangedFor(nameof(CopyAssetCommand))]
         [NotifyCanExecuteChangedFor(nameof(CopyIpCommand))]
+        [NotifyCanExecuteChangedFor(nameof(PingAssetCommand))]
         [NotifyCanExecuteChangedFor(nameof(ShowLogHistoryCommand))]
         [NotifyCanExecuteChangedFor(nameof(TransferAssetCommand))]
         [NotifyCanExecuteChangedFor(nameof(ShowQrCodeCommand))]
@@ -302,6 +303,7 @@ namespace ITAssetManager.Wpf.ViewModels
         [NotifyCanExecuteChangedFor(nameof(BatchPrintLabelsCommand))]
         [NotifyCanExecuteChangedFor(nameof(BatchExportSelectedCommand))]
         [NotifyCanExecuteChangedFor(nameof(BatchDeleteCommand))]
+        [NotifyCanExecuteChangedFor(nameof(BatchCopyIpsCommand))]
         private int multiSelectedCount;
 
         /// <summary>是否处于多选状态（>1 台）</summary>
@@ -461,6 +463,7 @@ namespace ITAssetManager.Wpf.ViewModels
             DetailsNetwork.Add(new FieldItem("IP 地址", a.IPAddress));
             DetailsNetwork.Add(new FieldItem("MAC 地址", a.MacAddress));
             DetailsNetwork.Add(new FieldItem("购买日期", a.BuyDate));
+            DetailsNetwork.Add(new FieldItem("设备役龄", a.AgeBadgeText + (a.AgeYears.HasValue ? $" ({a.AgeCategoryText})" : "")));
             DetailsNetwork.Add(new FieldItem("楼层", a.Floor));
             DetailsNetwork.Add(new FieldItem("上次开机", a.LastBoot));
             DetailsNetwork.Add(new FieldItem("采集比对", a.DiscoveryCompare));
@@ -1195,6 +1198,13 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
         private void CopyIp(Asset? asset)
         {
+            if (HasMultiSelection && MultiSelectedAssets.Count > 1)
+            {
+                BatchCopyIps();
+                return;
+            }
+
+            asset ??= SelectedAsset;
             if (asset == null) return;
             string ip = (asset.IPAddress ?? "").Trim();
             if (string.IsNullOrEmpty(ip))
@@ -1206,6 +1216,68 @@ namespace ITAssetManager.Wpf.ViewModels
 
             Clipboard.SetText(ip);
             StatusText = $"已复制设备【{asset.SwNo}】IP 地址：{ip}";
+        }
+
+        /// <summary>批量复制所选设备的 IP 地址（换行分隔，去重并过滤空值）</summary>
+        [RelayCommand(CanExecute = nameof(HasMultiSelection))]
+        private void BatchCopyIps()
+        {
+            if (MultiSelectedAssets.Count == 0) return;
+
+            var ipList = MultiSelectedAssets
+                .Select(a => (a.IPAddress ?? "").Trim())
+                .Where(ip => !string.IsNullOrEmpty(ip))
+                .SelectMany(ip => ip.Split(new[] { ',', ';', ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (ipList.Count == 0)
+            {
+                MessageBox.Show("所选设备均未登记或采集到有效的 IP 地址！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string text = string.Join(Environment.NewLine, ipList);
+            Clipboard.SetText(text);
+            StatusText = $"已批量复制 {ipList.Count} 个唯一 IP 地址至剪贴板（换行分隔）";
+        }
+
+        /// <summary>对所选设备发起即时 ICMP Ping 连通性测试并反馈 RTT / TTL</summary>
+        [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
+        private async Task PingAssetAsync(Asset? asset)
+        {
+            asset ??= SelectedAsset;
+            if (asset == null) return;
+            string rawIp = (asset.IPAddress ?? "").Trim();
+            if (string.IsNullOrEmpty(rawIp))
+            {
+                MessageBox.Show($"设备【{asset.SwNo}】未登记或采集到 IP 地址，无法执行 Ping 探测！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var target = rawIp.Split(new[] { ',', ';', ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (string.IsNullOrEmpty(target)) return;
+
+            StatusText = $"正在 Ping 探测 {target} ({asset.SwNo})...";
+            try
+            {
+                using var ping = new System.Net.NetworkInformation.Ping();
+                var reply = await ping.SendPingAsync(target, 2000);
+                if (reply.Status == System.Net.NetworkInformation.IPStatus.Success)
+                {
+                    StatusText = $"✓ Ping {target} ({asset.SwNo}) 连通正常：往返延时 = {reply.RoundtripTime} ms，TTL = {reply.Options?.Ttl}";
+                }
+                else
+                {
+                    StatusText = $"✕ Ping {target} ({asset.SwNo}) 探测失败：{reply.Status}";
+                }
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"✕ Ping {target} ({asset.SwNo}) 异常：{ex.Message}";
+            }
         }
 
         [RelayCommand(CanExecute = nameof(HasSelectedAsset))]

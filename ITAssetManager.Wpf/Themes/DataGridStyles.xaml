@@ -467,4 +467,46 @@
         </Setter>
     </Style>
 
+    <!-- ============ 设备役龄胶囊模板（依服役年限分级：绿<3年 / 黄3-5年 / 红>=5年） ============ -->
+    <DataTemplate x:Key="AgeBadgeTemplate">
+        <Border x:Name="Badge"
+                CornerRadius="10"
+                Padding="8,3"
+                Background="{DynamicResource BrushStatusDefaultBg}"
+                VerticalAlignment="Center" HorizontalAlignment="Left"
+                ToolTip="{Binding AgeCategoryText}"
+                Margin="6,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3"
+                        Background="{DynamicResource BrushStatusDefaultDot}"
+                        VerticalAlignment="Center" Margin="0,0,5,0" />
+                <TextBlock x:Name="Txt" Text="{Binding AgeBadgeText}"
+                           FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                           FontFamily="Consolas"
+                           Foreground="{DynamicResource BrushStatusDefaultFg}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="New">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="Medium">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusSpareBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusSpareDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusSpareFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="Old">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="Unknown">
+                <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
 </ResourceDictionary>

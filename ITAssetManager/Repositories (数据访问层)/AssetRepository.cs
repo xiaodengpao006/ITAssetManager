@@ -2241,7 +2241,12 @@ namespace ITAssetManager
             { "楼层", "Floor" },
             { "UpdatedAt", "UpdatedAt" },
             { "最后修改时间", "UpdatedAt" },
-            { "报废时间", "UpdatedAt" }
+            { "报废时间", "UpdatedAt" },
+            { "BuyDate", "购买日期" },
+            { "购买日期", "购买日期" },
+            { "Age", "购买日期" },
+            { "AgeYears", "购买日期" },
+            { "役龄", "购买日期" }
         };
 
         /// <summary>把外部传入的排序列解析为白名单内的物理列名（属性名或物理列名均可，不区分大小写；非法/空值回退为默认列）</summary>

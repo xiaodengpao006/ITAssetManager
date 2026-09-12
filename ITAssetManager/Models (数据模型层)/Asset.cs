@@ -158,6 +158,68 @@ namespace ITAssetManager
         [Browsable(false)]
         public DateTime? DeletedAt { get; set; }
 
+        /// <summary>
+        /// 设备役龄（年）：根据购买日期计算实际服役年限；若无法解析购买日期则为 null
+        /// </summary>
+        [Browsable(false)]
+        public double? AgeYears
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(BuyDate)) return null;
+                string s = BuyDate.Trim();
+                if (DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime dt) ||
+                    DateTime.TryParse(s, out dt) ||
+                    (s.Length == 8 && int.TryParse(s, out _) && DateTime.TryParseExact(s, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out dt)))
+                {
+                    if (dt.Year >= 1970 && dt.Year <= 2099)
+                    {
+                        return Math.Max(0, (DateTime.Today - dt.Date).TotalDays / 365.25);
+                    }
+                }
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 役龄徽章文本（如 "2.3年" 或 "-"）
+        /// </summary>
+        [Browsable(false)]
+        public string AgeBadgeText => AgeYears.HasValue ? $"{AgeYears.Value:F1}年" : "-";
+
+        /// <summary>
+        /// 役龄评级分类：New (<3年), Medium (3-5年), Old (>=5年), Unknown
+        /// </summary>
+        [Browsable(false)]
+        public string AgeCategory
+        {
+            get
+            {
+                if (!AgeYears.HasValue) return "Unknown";
+                if (AgeYears.Value < 3.0) return "New";
+                if (AgeYears.Value < 5.0) return "Medium";
+                return "Old";
+            }
+        }
+
+        /// <summary>
+        /// 役龄评级语义（用于 ToolTip / 详情展示）
+        /// </summary>
+        [Browsable(false)]
+        public string AgeCategoryText
+        {
+            get
+            {
+                return AgeCategory switch
+                {
+                    "New" => "黄金服役期 (保内稳态)",
+                    "Medium" => "关注期 (接近折旧)",
+                    "Old" => "超期服役 (建议评估淘汰/置换)",
+                    _ => "未登记购买日期"
+                };
+            }
+        }
+
         [Browsable(false)]
         public string DeviceTag => AssetDeviceTypes.NetworkTypes.Contains(DeviceType)
             ? $"【{DeviceType} {Model} | 名称:{AssetName} | IP:{IPAddress}】"
