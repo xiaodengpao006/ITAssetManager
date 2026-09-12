@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Windows.Data;
 using ClosedXML.Excel;
 using ITAssetManager;
 using ITAssetManager.Wpf.Utils;
@@ -35,11 +36,12 @@ namespace ITAssetManager.Wpf
         private int _maxConcurrency = 4;
         private string _collectMode = AssetDiscoveryService.CollectModeStandard;
 
-        // P3 定时巡检：DispatcherTimer 驱动，防重入 + 关窗取消
-        private readonly System.Windows.Threading.DispatcherTimer _patrolTimer = new();
-        private CancellationTokenSource? _patrolCts;
-        private bool _patrolRunning;
-        private bool _patrolStarted;
+        // 顶部配置看板折叠状态
+        private bool _configExpanded = true;
+
+        // 交互式过滤状态（状态徽章过滤 + 即时关键词检索）
+        private string _activeBadgeFilter = string.Empty;
+        private string _quickSearchKeyword = string.Empty;
 
         // 凭据模板：占位项 + 用户保存的模板（选择即自动填充 域/账号/密码）
         private readonly CredentialTemplate _placeholderTemplate = new() { Name = "（选择凭据模板…）" };
@@ -50,7 +52,6 @@ namespace ITAssetManager.Wpf
         {
             InitializeComponent();
             dgvResults.ItemsSource = _results;
-            _patrolTimer.Tick += PatrolTimer_Tick;
             RestoreWindowGeometry();
         }
 
@@ -111,13 +112,6 @@ namespace ITAssetManager.Wpf
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            // 定时巡检：停表 + 取消在途巡检（防后台线程经 CTS 残留引用本窗口）
-            _patrolTimer.Stop();
-            _patrolStarted = false;
-            _patrolCts?.Cancel();
-            _patrolCts?.Dispose();
-            _patrolCts = null;
-
             _cts?.Cancel();
             _scanCts?.Cancel();
             // 保存结果表格列布局（列宽/列序/冻结列）
@@ -175,8 +169,6 @@ namespace ITAssetManager.Wpf
             chkItemMonitor.IsChecked = settings.CustomMonitor;
             chkItemBattery.IsChecked = settings.CustomBattery;
 
-            // P3 定时巡检周期（分钟；非法值回退 60）
-            SelectComboByContent(cmbPatrolInterval, MinutesToLabel(Math.Max(settings.PatrolIntervalMinutes, 30)));
             UpdateCredentialState();
             UpdateItemCheckboxVisibility();
         }
@@ -312,10 +304,179 @@ namespace ITAssetManager.Wpf
                 CustomAntivirus = chkItemAntivirus.IsChecked == true,
                 CustomMonitor = chkItemMonitor.IsChecked == true,
                 CustomBattery = chkItemBattery.IsChecked == true,
-                PatrolIntervalMinutes = LabelToMinutes(ComboText(cmbPatrolInterval)),
+                PatrolIntervalMinutes = 60,
                 ArpOnlineOnly = chkArpOnlineOnly.IsChecked != false,
                 CredentialTemplates = _credTemplates.Where(t => !ReferenceEquals(t, _placeholderTemplate)).ToList()
             });
+        }
+
+        // ==================== 顶部配置看板折叠/展开 ====================
+
+        private void BtnToggleConfig_Click(object sender, RoutedEventArgs e)
+        {
+            _configExpanded = !_configExpanded;
+            ApplyConfigPanelVisibility();
+        }
+
+        private void ApplyConfigPanelVisibility()
+        {
+            if (_configExpanded)
+            {
+                pnlConfigExpanded.Visibility = Visibility.Visible;
+                pnlConfigCollapsed.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                pnlConfigExpanded.Visibility = Visibility.Collapsed;
+                pnlConfigCollapsed.Visibility = Visibility.Visible;
+                UpdateConfigSummary();
+            }
+        }
+
+        private void UpdateConfigSummary()
+        {
+            int count = Hosts().Count;
+            string cred = rbCurrentUser.IsChecked == true
+                ? "当前用户凭据"
+                : (string.IsNullOrWhiteSpace(txtAccount.Text) ? "未指定账号" : txtAccount.Text.Trim());
+            string mode = _collectMode;
+            int concurrency = _maxConcurrency;
+            lblConfigSummary.Text = $"目标：{count} 台 ｜ 凭据：{cred} ｜ 模式：{mode} ｜ 并发：{concurrency}（点击「修改配置」随时调整）";
+        }
+
+        // ==================== 交互式分面徽章过滤与即时搜索 ====================
+
+        private void Badge_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is Border border && border.Tag is string tag)
+            {
+                // 再次点击相同标签则清空，切回全量
+                if (_activeBadgeFilter == tag && !string.IsNullOrEmpty(tag))
+                {
+                    _activeBadgeFilter = string.Empty;
+                }
+                else
+                {
+                    _activeBadgeFilter = tag;
+                }
+                ApplyFilter();
+            }
+        }
+
+        private void TxtQuickSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            _quickSearchKeyword = txtQuickSearch.Text.Trim();
+            ApplyFilter();
+        }
+
+        private void BtnResetSearch_Click(object sender, RoutedEventArgs e)
+        {
+            txtQuickSearch.Clear();
+            _quickSearchKeyword = string.Empty;
+            _activeBadgeFilter = string.Empty;
+            ApplyFilter();
+        }
+
+        private void ApplyFilter()
+        {
+            UpdateBadgeHighlight();
+            var view = CollectionViewSource.GetDefaultView(_results);
+            if (view == null) return;
+
+            if (string.IsNullOrEmpty(_activeBadgeFilter) && string.IsNullOrWhiteSpace(_quickSearchKeyword))
+            {
+                view.Filter = null;
+                return;
+            }
+
+            view.Filter = obj =>
+            {
+                if (obj is not MachineDiscoveryResult item) return false;
+
+                // 1. 状态分类过滤
+                if (!string.IsNullOrEmpty(_activeBadgeFilter))
+                {
+                    switch (_activeBadgeFilter)
+                    {
+                        case "成功":
+                            if (item.StatusText != "成功" && item.StatusText != "在线") return false;
+                            break;
+                        case "离线":
+                            if (item.StatusText != "离线" && item.FailureCategory != "离线/网络") return false;
+                            break;
+                        case "RPC不可达":
+                            if (item.FailureCategory != "RPC不可达") return false;
+                            break;
+                        case "权限不足":
+                            if (item.FailureCategory != "权限不足") return false;
+                            break;
+                        case "超时":
+                            if (item.FailureCategory != "超时") return false;
+                            break;
+                        case "其他":
+                            if (item.FailureCategory != "其他") return false;
+                            break;
+                        case "硬件变更":
+                            if (!item.HasHardwareChange) return false;
+                            break;
+                    }
+                }
+
+                // 2. 关键词即时匹配
+                if (!string.IsNullOrWhiteSpace(_quickSearchKeyword))
+                {
+                    string kw = _quickSearchKeyword;
+                    bool match = (item.Host?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.SwNo?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.HostName?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.IPAddress?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.HostSN?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.OwnerName?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.AdLoginDisplay?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.OS?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.Brand?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.Model?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                        || (item.HardwareChange?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true);
+                    if (!match) return false;
+                }
+
+                return true;
+            };
+        }
+
+        private void UpdateBadgeHighlight()
+        {
+            var badges = new (Border? Bd, string Tag)[]
+            {
+                (bdBadgeTotal, ""),
+                (bdBadgeOk, "成功"),
+                (bdBadgeRpc, "RPC不可达"),
+                (bdBadgeDenied, "权限不足"),
+                (bdBadgeTimeout, "超时"),
+                (bdBadgeOther, "其他"),
+                (bdOfflineBadge, "离线"),
+                (bdBadgeDiff, "硬件变更")
+            };
+
+            foreach (var (bd, tag) in badges)
+            {
+                if (bd == null) continue;
+                bool active = (_activeBadgeFilter == tag);
+                if (active)
+                {
+                    bd.BorderThickness = new Thickness(2);
+                    bd.BorderBrush = (Brush)FindResource("BrushPrimary");
+                }
+                else
+                {
+                    bd.BorderThickness = new Thickness(0);
+                    bd.BorderBrush = null;
+                }
+            }
+
+            btnResetSearch.Visibility = (string.IsNullOrEmpty(_activeBadgeFilter) && string.IsNullOrWhiteSpace(_quickSearchKeyword))
+                ? Visibility.Collapsed
+                : Visibility.Visible;
         }
 
         // ==================== 工具栏下拉菜单 ====================
@@ -678,6 +839,13 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
+            // 工业级自适应：开始采集时自动收起配置面板，最大化表格监控空间
+            if (_configExpanded)
+            {
+                _configExpanded = false;
+                ApplyConfigPanelVisibility();
+            }
+
             SetCollectingState(true);
             _results.Clear();
             txtLog.Clear();
@@ -920,12 +1088,13 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        /// <summary>刷新状态栏统计徽章：总计 / 成功 / RPC不可达 / 离线 / 权限不足 / 超时 / 其他（失败分类计数与报告口径一致）</summary>
+        /// <summary>刷新状态栏统计徽章：总计 / 成功 / RPC不可达 / 离线 / 权限不足 / 超时 / 其他 / 硬件变更</summary>
         private void UpdateStatBadges()
         {
             int total = _results.Count;
             int ok = _results.Count(x => x.Success);
             var f = AssetDiscoveryService.CountFailures(_results);
+            int diff = _results.Count(x => x.HasHardwareChange);
             lblBadgeTotal.Text = "总计 " + total;
             lblBadgeOk.Text = "成功 " + ok;
             lblBadgeRpc.Text = "RPC不可达 " + f.Rpc;
@@ -933,7 +1102,14 @@ namespace ITAssetManager.Wpf
             lblBadgeTimeout.Text = "超时 " + f.Timeout;
             lblBadgeOther.Text = "其他 " + f.Other;
             lblBadgeOffline.Text = "离线 " + f.Offline;
+            lblBadgeDiff.Text = "硬件变更 " + diff;
             bdOfflineBadge.Visibility = f.Offline > 0 ? Visibility.Visible : Visibility.Collapsed;
+            bdBadgeDiff.Visibility = diff > 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateBadgeHighlight();
+            if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
+            {
+                ApplyFilter();
+            }
         }
 
         /// <summary>打开采集结果统计图表（硬盘类型/显示器品牌/设备类型/操作系统/电池健康）</summary>
@@ -982,138 +1158,7 @@ namespace ITAssetManager.Wpf
             btnHardwareDiff.IsEnabled = !collecting;
         }
 
-        // ==================== 定时巡检 ====================
 
-        private void BtnPatrol_Click(object sender, RoutedEventArgs e)
-        {
-            if (_patrolStarted)
-            {
-                StopPatrol();
-                return;
-            }
-
-            List<string> hosts = Hosts();
-            if (hosts.Count == 0)
-            {
-                MessageBox.Show("主机列表为空，无法启动定时巡检。请先填写目标主机或扫描局域网。",
-                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            int intervalMinutes = LabelToMinutes(ComboText(cmbPatrolInterval));
-            _patrolTimer.Interval = TimeSpan.FromMinutes(intervalMinutes);
-            _patrolStarted = true;
-            btnPatrol.IsEnabled = true;
-            txtPatrol.Text = "停止巡检";
-            cmbPatrolInterval.IsEnabled = false;
-            lblNextRun.Text = "下次巡检：" + DateTime.Now.Add(_patrolTimer.Interval).ToString("HH:mm");
-            AppendLog($"[巡检] 定时巡检已启动：每 {intervalMinutes} 分钟巡检 {hosts.Count} 台主机（并发 {_maxConcurrency}，模式 {_collectMode}）。");
-            _patrolTimer.Start();
-
-            // 启动后立即执行首次巡检（及时反馈，而非空等一个周期）
-            _ = RunPatrolAsync(hosts);
-        }
-
-        private void StopPatrol()
-        {
-            _patrolTimer.Stop();
-            _patrolStarted = false;
-            _patrolCts?.Cancel();
-            txtPatrol.Text = "开始巡检";
-            cmbPatrolInterval.IsEnabled = true;
-            lblNextRun.Text = string.Empty;
-            AppendLog("[巡检] 定时巡检已停止。");
-        }
-
-        private void PatrolTimer_Tick(object? sender, EventArgs e)
-        {
-            // 防重入：上一次巡检未结束则跳过本次；手动采集/扫描进行中也跳过，避免并发 WMI 压力
-            if (_patrolRunning || _cts != null || _scanCts != null) return;
-            _ = RunPatrolAsync(Hosts());
-        }
-
-        /// <summary>
-        /// 执行一轮定时巡检：采集主机列表 → 与台账自动比对 → 匹配成功写比对结果与变更履历、
-        /// 回填硬件信息；未匹配的新设备只记录不自动入库（避免幽灵资产）；整轮写入 Discovery_Tasks。
-        /// 全程 try/catch 兜底，异常不影响后续轮次。
-        /// </summary>
-        private async Task RunPatrolAsync(List<string> hosts)
-        {
-            if (hosts.Count == 0 || _patrolRunning) return;
-            _patrolRunning = true;
-            _patrolCts?.Dispose();
-            _patrolCts = new CancellationTokenSource();
-            CancellationToken token = _patrolCts.Token;
-            int taskId = 0;
-            try
-            {
-                string operatorName = CurrentUser.RealName ?? "Admin";
-                taskId = await _assetRepository.CreateDiscoveryTaskAsync(
-                    $"定时巡检 {DateTime.Now:yyyy-MM-dd HH:mm}（{hosts.Count} 台）", hosts.Count,
-                    string.Join(", ", hosts), operatorName);
-                AppendLog($"[巡检] 开始巡检 {hosts.Count} 台（并发 {_maxConcurrency}，模式 {_collectMode}）…");
-                List<MachineDiscoveryResult> collected = await CollectRangeAsync(hosts, BuildCredentials(), token, BuildCollectOptions());
-
-                int matched = 0, unmatched = 0, failed = 0;
-                foreach (MachineDiscoveryResult r in collected)
-                {
-                    if (!r.Success) { failed++; continue; }
-
-                    r.CompareResult = await CompareWithLedgerAsync(r);
-                    if (r.CompareResult == "新资产" || r.CompareResult.StartsWith("比对失败", StringComparison.Ordinal))
-                    {
-                        unmatched++;
-                        AppendLog($"[巡检] 未匹配台账（新设备候选，不自动入库）: {r.Host}（{r.SwNo}）");
-                        continue;
-                    }
-
-                    Asset? existing = await _assetRepository.GetAssetByHostKeyAsync(r.HostName, r.HostSN, r.MacAddress)
-                        ?? await _assetRepository.GetAssetBySwNoAsync(r.SwNo);
-                    if (existing == null) { unmatched++; continue; }
-
-                    matched++;
-                    await _assetRepository.ApplyCompareResultAsync(existing.SwNo, r.CompareResult, operatorName);
-                    // 新信息替换旧信息：用本次巡检结果更新已有资产（保留人工管理字段），变更明细写入履历
-                    await _assetRepository.UpdateAssetFromDiscoveryAsync(existing.SwNo, r, operatorName);
-                }
-
-                if (taskId > 0)
-                {
-                    int ok = collected.Count(x => x.Success);
-                    var failures = AssetDiscoveryService.CountFailures(collected);
-                    string summary = $"匹配 {matched} 台 · 未匹配 {unmatched} 台 · 失败 {failed} 台（RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}）";
-                    string failedHosts = string.Join(", ", collected.Where(x => !x.Success)
-                        .Select(x => x.Host).Distinct(StringComparer.OrdinalIgnoreCase));
-                    await _assetRepository.CompleteDiscoveryTaskAsync(taskId, ok, failed,
-                        token.IsCancellationRequested ? "已取消" : "已完成", summary, failedHosts);
-                }
-                AppendLog($"[巡检] 完成：匹配 {matched} 台 · 未匹配 {unmatched} 台 · 失败 {failed} 台。");
-                SaveSessionLog("patrol");
-            }
-            catch (Exception ex)
-            {
-                AppendLog("[巡检] 异常: " + ex.Message);
-            }
-            finally
-            {
-                _patrolRunning = false;
-                _patrolCts?.Dispose();
-                _patrolCts = null;
-                UpdateNextRun();
-            }
-        }
-
-        private void UpdateNextRun()
-        {
-            if (!_patrolStarted) return;
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (_patrolTimer.IsEnabled)
-                {
-                    lblNextRun.Text = "下次巡检：" + DateTime.Now.Add(_patrolTimer.Interval).ToString("HH:mm");
-                }
-            }));
-        }
 
         // ==================== 采集历史 ====================
 

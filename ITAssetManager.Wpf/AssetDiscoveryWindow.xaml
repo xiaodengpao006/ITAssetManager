@@ -27,6 +27,7 @@
             <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+            <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style x:Key="StatBadgeText" TargetType="TextBlock">
             <Setter Property="FontSize" Value="{StaticResource FontSizeTiny}" />
@@ -83,12 +84,31 @@
             <RowDefinition Height="Auto" />  <!-- 日志（可折叠） -->
         </Grid.RowDefinitions>
 
-        <!-- ==================== 顶部：双卡片 ==================== -->
+        <!-- ==================== 顶部：探测与凭据配置看板（支持折叠/展开） ==================== -->
         <Grid Grid.Row="0" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="3*" />
-            </Grid.ColumnDefinitions>
+            <!-- 展开态配置面板 -->
+            <Grid x:Name="pnlConfigExpanded">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <!-- 展开态顶栏辅助操作（含收起按钮） -->
+                <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="⚙ 探测目标与凭据配置" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="（启动采集时将自动收起以最大化监视视野；可随时展开调整）" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button x:Name="btnCollapseConfig" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
+                            Padding="10,4" FontSize="{StaticResource FontSizeTiny}" Click="BtnToggleConfig_Click"
+                            Content="收起配置 ▲" ToolTip="收起配置面板，最大化表格显示空间" />
+                </DockPanel>
+
+                <!-- 内部双卡片 -->
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="3*" />
+                    </Grid.ColumnDefinitions>
 
             <!-- 左卡片【采集目标】 -->
             <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -274,6 +294,25 @@
                 </Grid>
             </Border>
         </Grid>
+    </Grid>
+
+    <!-- 折叠态紧凑摘要条 -->
+    <Border x:Name="pnlConfigCollapsed" Visibility="Collapsed" Background="{DynamicResource CardBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,6">
+        <DockPanel LastChildFill="True">
+            <Button x:Name="btnExpandConfig" DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}"
+                    Padding="12,5" FontSize="{StaticResource FontSizeSmall}" Click="BtnToggleConfig_Click"
+                    Content="展开配置 ▾" Margin="0,0,12,0" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
+                    Padding="10,5" FontSize="{StaticResource FontSizeTiny}" Click="BtnToggleConfig_Click"
+                    Content="修改配置" Margin="12,0,0,0" />
+            <TextBlock x:Name="lblConfigSummary" VerticalAlignment="Center"
+                       FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}"
+                       TextTrimming="CharacterEllipsis"
+                       Text="目标：0 台 ｜ 凭据：当前用户 ｜ 模式：标准 ｜ 并发：4" />
+        </DockPanel>
+    </Border>
+</Grid>
 
         <!-- ==================== 操作工具栏：分组 + 下拉菜单 + 定时巡检 ==================== -->
         <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -365,7 +404,8 @@
                     <Button x:Name="btnSelectAll" Style="{StaticResource SecondaryButton}"
                             Padding="12,7" Margin="0,0,6,0" Click="BtnSelectAll_Click" Content="全选" />
                     <Button x:Name="btnClearAll" Style="{StaticResource SecondaryButton}"
-                            Padding="12,7" Margin="0,0,6,0" Click="BtnClearAll_Click" Content="清空" />
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnClearAll_Click" Content="清选"
+                            ToolTip="取消列表中所有行的勾选标记" />
                     <Button x:Name="btnImport" Style="{StaticResource SecondaryButton}"
                             Padding="12,7" Margin="0,0,6,0" Click="BtnImport_Click" Content="批量入库" />
                     <Button x:Name="btnDetail" Style="{StaticResource SecondaryButton}"
@@ -376,26 +416,22 @@
                             Content="变更明细" />
                 </StackPanel>
 
-                <!-- 定时巡检：右侧紧凑附加组件 -->
+                <!-- 实时快速过滤搜索框 -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
-                    <TextBlock Text="定时巡检" Margin="0,0,8,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
-                               ToolTip="按固定周期自动采集主机列表并比对台账：匹配资产自动写变更履历与回填硬件信息，新设备仅记录不自动入库" />
-                    <ComboBox x:Name="cmbPatrolInterval" Width="84" Height="30" Margin="0,0,8,0"
-                              FontSize="{StaticResource FontSizeSmall}" SelectedIndex="1">
-                        <ComboBoxItem Content="30 分钟" />
-                        <ComboBoxItem Content="1 小时" />
-                        <ComboBoxItem Content="3 小时" />
-                        <ComboBoxItem Content="6 小时" />
-                        <ComboBoxItem Content="12 小时" />
-                        <ComboBoxItem Content="每天" />
-                    </ComboBox>
-                    <Button x:Name="btnPatrol" Style="{StaticResource SecondaryButton}"
-                            Padding="12,7" Click="BtnPatrol_Click">
-                        <TextBlock x:Name="txtPatrol" Text="开始巡检" />
-                    </Button>
-                    <TextBlock x:Name="lblNextRun" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
-                               Foreground="{DynamicResource MutedTextBrush}" Margin="8,0,0,0" />
+                    <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Height="30" Padding="8,0" VerticalAlignment="Center">
+                        <DockPanel LastChildFill="True">
+                            <TextBlock Text="🔍" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                            <TextBox x:Name="txtQuickSearch" Width="170" BorderThickness="0" Background="Transparent"
+                                     VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
+                                     Foreground="{DynamicResource TextBrush}"
+                                     ToolTip="实时快速搜索：支持主机名 / IP / 资产编号 / 序列号 / 负责人 / 操作系统"
+                                     TextChanged="TxtQuickSearch_TextChanged" />
+                        </DockPanel>
+                    </Border>
+                    <Button x:Name="btnResetSearch" Style="{StaticResource SecondaryButton}" Padding="8,4" Margin="6,0,0,0"
+                            Height="30" Content="✕" Click="BtnResetSearch_Click" Visibility="Collapsed"
+                            ToolTip="清除搜索关键词与状态过滤，显示全部" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -567,31 +603,43 @@
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="lblStatus" Text="就绪" VerticalAlignment="Center"
                            Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                <Border Style="{StaticResource StatBadge}" Margin="12,0,6,0">
+                <Border x:Name="bdBadgeTotal" Style="{StaticResource StatBadge}" Margin="12,0,6,0" Tag=""
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击显示全部">
                     <TextBlock x:Name="lblBadgeTotal" Style="{StaticResource StatBadgeText}" Text="总计 0" />
                 </Border>
-                <Border Style="{StaticResource StatBadge}" Background="{DynamicResource BrushStatusInUseBg}">
+                <Border x:Name="bdBadgeOk" Style="{StaticResource StatBadge}" Background="{DynamicResource BrushStatusInUseBg}" Tag="成功"
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看成功采集项">
                     <TextBlock x:Name="lblBadgeOk" Style="{StaticResource StatBadgeText}"
                                Foreground="{DynamicResource BrushStatusInUseFg}" Text="成功 0" />
                 </Border>
-                <Border Style="{StaticResource StatBadge}" Background="{StaticResource FailureRpcBgBrush}">
+                <Border x:Name="bdBadgeRpc" Style="{StaticResource StatBadge}" Background="{StaticResource FailureRpcBgBrush}" Tag="RPC不可达"
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看 RPC 不可达项（防火墙/服务未开启）">
                     <TextBlock x:Name="lblBadgeRpc" Style="{StaticResource StatBadgeText}"
                                Foreground="{StaticResource FailureRpcFgBrush}" Text="RPC不可达 0" />
                 </Border>
-                <Border Style="{StaticResource StatBadge}" Background="{StaticResource FailureAccessBgBrush}">
+                <Border x:Name="bdBadgeDenied" Style="{StaticResource StatBadge}" Background="{StaticResource FailureAccessBgBrush}" Tag="权限不足"
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看凭据权限不足项">
                     <TextBlock x:Name="lblBadgeDenied" Style="{StaticResource StatBadgeText}"
                                Foreground="{StaticResource FailureAccessFgBrush}" Text="权限不足 0" />
                 </Border>
-                <Border Style="{StaticResource StatBadge}" Background="{StaticResource FailureTimeoutBgBrush}">
+                <Border x:Name="bdBadgeTimeout" Style="{StaticResource StatBadge}" Background="{StaticResource FailureTimeoutBgBrush}" Tag="超时"
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看超时项">
                     <TextBlock x:Name="lblBadgeTimeout" Style="{StaticResource StatBadgeText}"
                                Foreground="{StaticResource FailureTimeoutFgBrush}" Text="超时 0" />
                 </Border>
-                <Border Style="{StaticResource StatBadge}">
+                <Border x:Name="bdBadgeOther" Style="{StaticResource StatBadge}" Tag="其他"
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看其他失败项">
                     <TextBlock x:Name="lblBadgeOther" Style="{StaticResource StatBadgeText}" Text="其他 0" />
                 </Border>
-                <Border x:Name="bdOfflineBadge" Style="{StaticResource StatBadge}" Visibility="Collapsed">
+                <Border x:Name="bdOfflineBadge" Style="{StaticResource StatBadge}" Visibility="Collapsed" Tag="离线"
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看离线项">
                     <TextBlock x:Name="lblBadgeOffline" Style="{StaticResource StatBadgeText}"
                                Foreground="{StaticResource FailureOfflineFgBrush}" Text="离线 0" />
+                </Border>
+                <Border x:Name="bdBadgeDiff" Style="{StaticResource StatBadge}" Background="{DynamicResource BrushSemanticDangerDim}" Tag="硬件变更"
+                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看存在硬件变动（换件/拔插）的资产">
+                    <TextBlock x:Name="lblBadgeDiff" Style="{StaticResource StatBadgeText}"
+                               Foreground="{DynamicResource BrushSemanticDangerFg}" Text="硬件变更 0" />
                 </Border>
                 <ProgressBar x:Name="pgProgress" Width="200" Height="8" Minimum="0"
                              VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed"
