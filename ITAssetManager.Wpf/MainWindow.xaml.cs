@@ -70,10 +70,11 @@ namespace ITAssetManager.Wpf
             DataContext = _viewModel;
             InitializeSidebar();
 
-            // 首次加载：恢复上次保存的表格列布局（列宽/列序/冻结列），再自动补列、筛选项、KPI、台账
+            // 首次加载：恢复上次保存的表格列布局（列宽/列序/冻结列），再应用当前情境列显隐，最后自动补列、筛选项、KPI、台账
             Loaded += async (_, _) =>
             {
                 GridLayoutStore.Apply(DgvAssets, CurrentUser.Username ?? "Default");
+                ApplyColumnVisibilityForViewMode(_viewModel.CurrentViewMode);
                 await _viewModel.InitializeAsync();
             };
 
@@ -134,6 +135,91 @@ namespace ITAssetManager.Wpf
             if (e.PropertyName == nameof(MainViewModel.IsDrawerOpen))
             {
                 AnimateWidth(DetailDrawer, _viewModel.IsDrawerOpen ? DrawerWidth : 0, 0.22);
+            }
+            else if (e.PropertyName == nameof(MainViewModel.CurrentViewMode))
+            {
+                ApplyColumnVisibilityForViewMode(_viewModel.CurrentViewMode);
+            }
+        }
+
+        /// <summary>
+        /// 根据当前台账业务情境模式（在用、库存备用、报废归档、异常稽核、全生命周期）
+        /// 自适应切换表格列显示、隐藏及语义列头文案。
+        /// </summary>
+        private void ApplyColumnVisibilityForViewMode(LedgerViewMode mode)
+        {
+            if (colOwner == null || colStatus == null || colDept == null || colIp == null ||
+                colFloor == null || colHardware == null || colCompare == null || colUpdatedAt == null)
+            {
+                return;
+            }
+
+            switch (mode)
+            {
+                case LedgerViewMode.InUse:
+                    colOwner.Visibility = Visibility.Visible;
+                    colOwner.Header = "负责人";
+                    colStatus.Visibility = Visibility.Collapsed; // 状态全是在用，隐藏避免冗余
+                    colDept.Visibility = Visibility.Visible;
+                    colDept.Header = "使用部门";
+                    colIp.Visibility = Visibility.Visible;
+                    colFloor.Visibility = Visibility.Visible;
+                    colHardware.Visibility = Visibility.Visible;
+                    colCompare.Visibility = Visibility.Visible;
+                    colUpdatedAt.Visibility = Visibility.Collapsed;
+                    break;
+
+                case LedgerViewMode.InStockSpare:
+                    colOwner.Visibility = Visibility.Collapsed; // 无人在用
+                    colStatus.Visibility = Visibility.Visible; // 区分"闲置"与"备用"
+                    colDept.Visibility = Visibility.Collapsed; // 入库无所属部门
+                    colIp.Visibility = Visibility.Collapsed; // 离线入库无需看IP
+                    colFloor.Visibility = Visibility.Visible; // 关键展示：库房货架位置
+                    colHardware.Visibility = Visibility.Visible; // 关键展示：配置用于领用调拨
+                    colCompare.Visibility = Visibility.Collapsed;
+                    colUpdatedAt.Visibility = Visibility.Collapsed;
+                    break;
+
+                case LedgerViewMode.Retired:
+                    colOwner.Visibility = Visibility.Visible;
+                    colOwner.Header = "原负责人";
+                    colStatus.Visibility = Visibility.Collapsed; // 状态全为已报废
+                    colDept.Visibility = Visibility.Visible;
+                    colDept.Header = "原部门";
+                    colIp.Visibility = Visibility.Collapsed; // 已下网
+                    colFloor.Visibility = Visibility.Collapsed; // 已物理清退
+                    colHardware.Visibility = Visibility.Collapsed;
+                    colCompare.Visibility = Visibility.Collapsed;
+                    colUpdatedAt.Visibility = Visibility.Visible;
+                    colUpdatedAt.Header = "报废时间";
+                    break;
+
+                case LedgerViewMode.Suspicious:
+                    colOwner.Visibility = Visibility.Visible;
+                    colOwner.Header = "负责人";
+                    colStatus.Visibility = Visibility.Visible;
+                    colDept.Visibility = Visibility.Visible;
+                    colDept.Header = "使用部门";
+                    colIp.Visibility = Visibility.Visible;
+                    colFloor.Visibility = Visibility.Visible;
+                    colHardware.Visibility = Visibility.Visible;
+                    colCompare.Visibility = Visibility.Visible;
+                    colUpdatedAt.Visibility = Visibility.Visible;
+                    colUpdatedAt.Header = "最近发现时间";
+                    break;
+
+                default: // LedgerViewMode.All
+                    colOwner.Visibility = Visibility.Visible;
+                    colOwner.Header = "负责人";
+                    colStatus.Visibility = Visibility.Visible;
+                    colDept.Visibility = Visibility.Visible;
+                    colDept.Header = "使用部门";
+                    colIp.Visibility = Visibility.Visible;
+                    colFloor.Visibility = Visibility.Visible;
+                    colHardware.Visibility = Visibility.Visible;
+                    colCompare.Visibility = Visibility.Visible;
+                    colUpdatedAt.Visibility = Visibility.Collapsed;
+                    break;
             }
         }
 

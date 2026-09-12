@@ -629,10 +629,8 @@
                             <ComboBox Width="85" Height="28" Margin="4,0,8,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}" />
                             <TextBlock Text="状态" Style="{StaticResource FilterLabel}" VerticalAlignment="Center" />
-                            <ComboBox Width="90" Height="28" Margin="4,0,10,0" VerticalAlignment="Center"
+                            <ComboBox Width="90" Height="28" Margin="4,0,0,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding SelectedStatus}" />
-                            <CheckBox Content="仅看可疑" IsChecked="{Binding OnlySuspicious}" VerticalAlignment="Center" Margin="2,0,0,0" />
-                            <CheckBox Content="含已报废" IsChecked="{Binding ShowRetired}" VerticalAlignment="Center" Margin="8,0,0,0" />
                         </StackPanel>
                     </DockPanel>
 
@@ -641,12 +639,6 @@
                         <!-- 左侧 A：单选/未选操作区（多选时隐藏） -->
                         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
                                     Visibility="{Binding HasMultiSelection, Converter={StaticResource InverseBoolToVis}}">
-                            <!-- 未选提示徽章 -->
-                            <Border Background="{DynamicResource BrushWindowBg}" CornerRadius="6"
-                                    Padding="8,4" VerticalAlignment="Center" Margin="0,0,8,0"
-                                    Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVis}}">
-                                <TextBlock Text="未选设备" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushTextLow}" />
-                            </Border>
                             <!-- 已选设备徽章 -->
                             <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6"
                                     Padding="8,4" VerticalAlignment="Center" Margin="0,0,8,0"
@@ -817,7 +809,7 @@
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>
                             <!-- 1. 资产编号 -->
-                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110"
+                            <DataGridTextColumn x:Name="colSwNo" Header="资产编号" Binding="{Binding SwNo}" Width="110"
                                                 SortMemberPath="SW_No">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextPrimary}">
@@ -826,7 +818,7 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTextColumn Header="名称" Binding="{Binding Converter={StaticResource AssetNameFallback}}" Width="160" MinWidth="120" MaxWidth="280"
+                            <DataGridTextColumn x:Name="colName" Header="名称" Binding="{Binding Converter={StaticResource AssetNameFallback}}" Width="160" MinWidth="120" MaxWidth="280"
                                                 SortMemberPath="Asset_Name">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
@@ -834,7 +826,7 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceType}" Width="100"
+                            <DataGridTextColumn x:Name="colType" Header="设备类型" Binding="{Binding DeviceType}" Width="100"
                                                 SortMemberPath="Device_Type">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
@@ -842,7 +834,7 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTextColumn Header="负责人" Binding="{Binding OwnerName}" Width="90"
+                            <DataGridTextColumn x:Name="colOwner" Header="负责人" Binding="{Binding OwnerName}" Width="90"
                                                 SortMemberPath="Owner_Chinese_Name">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
@@ -850,10 +842,10 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTemplateColumn Header="状态" Width="110"
+                            <DataGridTemplateColumn x:Name="colStatus" Header="状态" Width="110"
                                                     SortMemberPath="STATUS"
                                                     CellTemplate="{StaticResource StatusBadgeTemplate}" />
-                            <DataGridTextColumn Header="使用部门" Binding="{Binding Department}" Width="110"
+                            <DataGridTextColumn x:Name="colDept" Header="使用部门" Binding="{Binding Department}" Width="110"
                                                 SortMemberPath="Department">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
@@ -862,7 +854,7 @@
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
                             <!-- 7. IP 地址 -->
-                            <DataGridTextColumn Header="IP 地址" Binding="{Binding IPAddress}" Width="130"
+                            <DataGridTextColumn x:Name="colIp" Header="IP 地址" Binding="{Binding IPAddress}" Width="130"
                                                 SortMemberPath="IP_Address">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
@@ -872,7 +864,17 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTemplateColumn Header="主要配置" Width="260" MinWidth="120" MaxWidth="800" CanUserResize="True"
+                            <!-- 8. 位置 / 楼层 -->
+                            <DataGridTextColumn x:Name="colFloor" Header="位置 / 楼层" Binding="{Binding Floor}" Width="110"
+                                                SortMemberPath="Floor">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                        <Setter Property="ToolTip" Value="{Binding Floor}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <!-- 9. 主要配置 -->
+                            <DataGridTemplateColumn x:Name="colHardware" Header="主要配置" Width="260" MinWidth="120" MaxWidth="800" CanUserResize="True"
                                                     SortMemberPath="Processor">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -895,9 +897,20 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="采集比对" Width="150"
+                            <!-- 10. 采集比对 -->
+                            <DataGridTemplateColumn x:Name="colCompare" Header="采集比对" Width="150"
                                                     SortMemberPath="Discovery_Compare"
                                                     CellTemplate="{StaticResource CompareStatusTemplate}" />
+                            <!-- 11. 更新 / 报废时间 -->
+                            <DataGridTextColumn x:Name="colUpdatedAt" Header="更新时间" Binding="{Binding UpdatedAt, StringFormat='yyyy-MM-dd HH:mm'}" Width="140"
+                                                SortMemberPath="UpdatedAt" Visibility="Collapsed">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                        <Setter Property="FontFamily" Value="Consolas" />
+                                        <Setter Property="ToolTip" Value="{Binding UpdatedAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
 

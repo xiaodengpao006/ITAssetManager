@@ -110,6 +110,10 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private bool showRetired;
 
+        /// <summary>当前台账情境化视图模式（控制表格列自适应显示）</summary>
+        [ObservableProperty]
+        private LedgerViewMode currentViewMode = LedgerViewMode.All;
+
         // ==================== 表格 ====================
 
         public ObservableCollection<Asset> Assets { get; } = new();
@@ -339,24 +343,29 @@ namespace ITAssetManager.Wpf.ViewModels
                 case "inUse":
                     SelectedStatus = AssetStatus.InUse;
                     OnlySuspicious = false;
+                    CurrentViewMode = LedgerViewMode.InUse;
                     break;
                 case "inStock":
                 case "inStockSpare":
                     SelectedStatus = StatusOptions.Contains("闲置 / 备用") ? "闲置 / 备用" : AssetStatus.InStock;
                     OnlySuspicious = false;
+                    CurrentViewMode = LedgerViewMode.InStockSpare;
                     break;
                 case "retired":
                     ShowRetired = true;
                     SelectedStatus = AssetStatus.Retired;
                     OnlySuspicious = false;
+                    CurrentViewMode = LedgerViewMode.Retired;
                     break;
                 case "suspicious":
                     SelectedStatus = "全部状态";
                     OnlySuspicious = true;
+                    CurrentViewMode = LedgerViewMode.Suspicious;
                     break;
                 default: // "all"
                     SelectedStatus = "全部状态";
                     OnlySuspicious = false;
+                    CurrentViewMode = LedgerViewMode.All;
                     break;
             }
         }
@@ -910,9 +919,45 @@ namespace ITAssetManager.Wpf.ViewModels
         partial void OnSelectedSiteChanged(string value) => OnFilterChanged();
         partial void OnSelectedDeptChanged(string value) => OnFilterChanged();
         partial void OnSelectedTypeChanged(string value) => OnFilterChanged();
-        partial void OnSelectedStatusChanged(string value) => OnFilterChanged();
-        partial void OnOnlySuspiciousChanged(bool value) => OnFilterChanged();
+        partial void OnSelectedStatusChanged(string value)
+        {
+            if (value == AssetStatus.Retired)
+            {
+                ShowRetired = true;
+            }
+            UpdateViewModeFromFilters();
+            OnFilterChanged();
+        }
+        partial void OnOnlySuspiciousChanged(bool value)
+        {
+            UpdateViewModeFromFilters();
+            OnFilterChanged();
+        }
         partial void OnShowRetiredChanged(bool value) => OnFilterChanged();
+
+        private void UpdateViewModeFromFilters()
+        {
+            if (OnlySuspicious)
+            {
+                CurrentViewMode = LedgerViewMode.Suspicious;
+            }
+            else if (SelectedStatus == AssetStatus.Retired)
+            {
+                CurrentViewMode = LedgerViewMode.Retired;
+            }
+            else if (SelectedStatus == "闲置 / 备用" || SelectedStatus == AssetStatus.InStock || SelectedStatus == AssetStatus.Spare)
+            {
+                CurrentViewMode = LedgerViewMode.InStockSpare;
+            }
+            else if (SelectedStatus == AssetStatus.InUse)
+            {
+                CurrentViewMode = LedgerViewMode.InUse;
+            }
+            else
+            {
+                CurrentViewMode = LedgerViewMode.All;
+            }
+        }
 
         private void OnFilterChanged()
         {
@@ -1457,5 +1502,15 @@ namespace ITAssetManager.Wpf.ViewModels
         public string DeviceType { get; set; } = "";
         public string OwnerName { get; set; } = "";
         public string RelationType { get; set; } = "";
+    }
+
+    /// <summary>台账情境化视图模式（由 KPI 卡片或状态选择驱动，自适应表格列展示）</summary>
+    public enum LedgerViewMode
+    {
+        All,          // 全生命周期标准全景视图
+        InUse,        // 在用终端视图（突出人员、部门、IP、楼层）
+        InStockSpare, // 闲置/备用发机视图（突出库存位置、硬件配置，隐藏无意义的使用人和IP）
+        Retired,      // 报废残值视图（突出原使用人、原部门、报废时间，隐藏IP和硬件）
+        Suspicious    // 比对异常视图（突出采集比对变动与最新发现时间）
     }
 }

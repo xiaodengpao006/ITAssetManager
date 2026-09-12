@@ -2236,7 +2236,12 @@ namespace ITAssetManager
             { "IP_Address", "IP_Address" },
             { "IP地址", "IP_Address" },
             { "DiscoveryCompare", "Discovery_Compare" },
-            { "Discovery_Compare", "Discovery_Compare" }
+            { "Discovery_Compare", "Discovery_Compare" },
+            { "Floor", "Floor" },
+            { "楼层", "Floor" },
+            { "UpdatedAt", "UpdatedAt" },
+            { "最后修改时间", "UpdatedAt" },
+            { "报废时间", "UpdatedAt" }
         };
 
         /// <summary>把外部传入的排序列解析为白名单内的物理列名（属性名或物理列名均可，不区分大小写；非法/空值回退为默认列）</summary>
