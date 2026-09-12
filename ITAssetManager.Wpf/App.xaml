@@ -1,4 +1,4 @@
-<Application x:Class="ITAssetManager.Wpf.App"
+﻿<Application x:Class="ITAssetManager.Wpf.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:conv="clr-namespace:ITAssetManager.Wpf.Converters"
@@ -55,7 +55,13 @@
             <SolidColorBrush x:Key="FailureTimeoutBgBrush" Color="{StaticResource ColorFailureTimeoutBg}" />
             <SolidColorBrush x:Key="FailureTimeoutFgBrush" Color="{StaticResource ColorFailureTimeoutFg}" />
             <SolidColorBrush x:Key="FailureOtherBgBrush" Color="{StaticResource ColorFailureOtherBg}" />
-            <SolidColorBrush x:Key="FailureOtherFgBrush" Color="{StaticResource ColorFailureOtherFg}" />
+            <SolidColorBrush x:Key="FailureOtherFgBrush" Color="{StaticResource ColorFailureOtherFg}" />
+            <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="{StaticResource ColorPrimarySurface}" />
+            <SolidColorBrush x:Key="SemanticSuccessBrush" Color="{StaticResource ColorSemanticSuccess}" />
+            <SolidColorBrush x:Key="AccentDarkBrush" Color="{StaticResource ColorAccentDark}" />
+            <SolidColorBrush x:Key="BrushPrimarySurface" Color="{StaticResource ColorPrimarySurface}" />
+            <SolidColorBrush x:Key="BrushSemanticSuccess" Color="{StaticResource ColorSemanticSuccess}" />
+            <SolidColorBrush x:Key="BrushAccentDark" Color="{StaticResource ColorAccentDark}" />
 
             <!-- 关键：覆盖系统“窗口底色”绘制，默认弹层/列表自动变暗 -->
             <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="{StaticResource ColorSurfaceCard}" />            <!-- ============================================================
@@ -92,7 +98,7 @@
                             <Border x:Name="bd" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="10"
+                                    CornerRadius="8"
                                     Padding="{TemplateBinding Padding}"
                                     SnapsToDevicePixels="True">
                                 <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
@@ -146,7 +152,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10">
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
@@ -210,7 +216,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10"
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8"
                                     Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="Center" />
@@ -242,7 +248,7 @@
 
             <!-- 主按钮 -->
 <Style x:Key="PrimaryButton" TargetType="Button">
-                <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Padding" Value="16,8" />
@@ -252,7 +258,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10"
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8"
                                     Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
@@ -287,7 +293,7 @@
                             <Border x:Name="bd" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="10" Padding="{TemplateBinding Padding}">
+                                    CornerRadius="8" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
@@ -319,7 +325,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10"
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8"
                                     Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
@@ -346,7 +352,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10"
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8"
                                     Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
@@ -486,7 +492,7 @@
                             <Border x:Name="bd" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="14"
+                                    CornerRadius="10"
                                     Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
                             </Border>
@@ -570,7 +576,7 @@
                             <Border Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="14"
+                                    CornerRadius="10"
                                     Padding="{TemplateBinding Padding}">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top"
@@ -648,7 +654,7 @@
                             <Border x:Name="bd" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="10">
+                                    CornerRadius="8">
                                 <ScrollViewer x:Name="PART_ContentHost" Focusable="false"
                                               HorizontalScrollBarVisibility="Hidden"
                                               VerticalScrollBarVisibility="Hidden"
@@ -685,7 +691,7 @@
                             <Border x:Name="bd" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="10">
+                                    CornerRadius="8">
                                 <ScrollViewer x:Name="PART_ContentHost" Focusable="false"
                                               HorizontalScrollBarVisibility="Hidden"
                                               VerticalScrollBarVisibility="Hidden"
@@ -734,7 +740,7 @@
                                                     Background="{TemplateBinding Background}"
                                                     BorderBrush="{TemplateBinding BorderBrush}"
                                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                                    CornerRadius="10">
+                                                    CornerRadius="8">
                                                 <Path Data="{StaticResource IconChevronDownSmall}"
                                                       Width="10" Height="6" Stretch="Uniform"
                                                       HorizontalAlignment="Right" Margin="8"
@@ -775,7 +781,7 @@
                                        Placement="Bottom" VerticalOffset="2" PopupAnimation="Slide">
                                     <Border Background="{DynamicResource CardBrush}"
                                             BorderBrush="{DynamicResource BorderBrush}"
-                                            BorderThickness="1" CornerRadius="10"
+                                            BorderThickness="1" CornerRadius="8"
                                             MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
                                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                                             <ItemsPresenter />
@@ -962,7 +968,7 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="10">
+                                    CornerRadius="8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -1074,7 +1080,7 @@
                             <Border Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="10"
+                                    CornerRadius="8"
                                     Padding="{TemplateBinding Padding}"
                                     SnapsToDevicePixels="True">
                                 <ItemsPresenter />

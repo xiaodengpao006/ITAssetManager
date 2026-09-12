@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -140,6 +140,9 @@ namespace ITAssetManager.Wpf.Themes
                 "BrushPrimaryActive" => "PrimaryDarkBrush",
                 "BrushPrimaryHover" => "AccentBrush",
                 "BrushSelectionBg" => "SelectionBgBrush",
+                "BrushPrimarySurface" => "PrimarySurfaceBrush",
+                "BrushSemanticSuccess" => "SemanticSuccessBrush",
+                "BrushAccentDark" => "AccentDarkBrush",
                 _ => ""
             };
         }
