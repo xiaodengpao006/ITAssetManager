@@ -46,18 +46,13 @@ namespace ITAssetManager.Wpf
 
             // 运维与服务台
             ["dashboard"] = ("图表分析", "多维度资产统计分析看板", false, "IconChart"),
-            ["workOrder"] = ("维修工单", "硬件故障报修与工单流转", false, "IconWorkOrder"),
             ["opsNavigation"] = ("运维导航", "IT 运维导航与服务入口", false, "IconPortal"),
             ["serviceMonitor"] = ("服务监控", "服务连通性与可用率监控", false, "IconPulse"),
             ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
 
             // 基础配置
             ["dictManager"] = ("字典维护", "系统下拉选项与基础数据字典", true, "IconDict"),
-            ["userManagement"] = ("用户管理", "系统登录账号与角色权限管理", true, "IconUsers"),
-            ["import"] = ("批量导入", "从 Excel 批量导入资产台账", true, "IconImport"),
-            ["logHistory"] = ("变更履历", "选定资产的历史变更记录", false, "IconHistory"),
-            ["qrCode"] = ("二维码标签", "资产二维码与条码标签打印", false, "IconQr"),
-            ["transfer"] = ("设备转移", "资产领用、退库与跨部门转移", false, "IconTransfer")
+            ["userManagement"] = ("用户管理", "系统登录账号与角色权限管理", true, "IconUsers")
         };
 
         /// <summary>侧边栏展开 / 折叠宽度</summary>
@@ -228,7 +223,27 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        // ==================== 表格自定义列配置 (⚙ 列配置浮层) ====================
+        // ==================== 主工具栏「数据与工具 ▾」与表格列配置 ====================
+
+        /// <summary>主工具栏「数据与工具 ▾」下拉菜单唤起</summary>
+        private void BtnDataTools_Click(object sender, RoutedEventArgs e)
+        {
+            if (btnDataTools?.ContextMenu != null)
+            {
+                btnDataTools.ContextMenu.PlacementTarget = btnDataTools;
+                btnDataTools.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                btnDataTools.ContextMenu.IsOpen = true;
+            }
+        }
+
+        /// <summary>从「数据与工具 ▾」菜单唤起表格自定义列配置浮层</summary>
+        private void MenuItemColumnConfig_Click(object sender, RoutedEventArgs e)
+        {
+            if (popupColumnConfig == null) return;
+            SyncColumnCheckboxes();
+            popupColumnConfig.PlacementTarget = btnDataTools;
+            popupColumnConfig.IsOpen = true;
+        }
 
         private void BtnColumnConfig_Click(object sender, RoutedEventArgs e)
         {

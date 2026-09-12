@@ -1066,6 +1066,16 @@ namespace ITAssetManager.Wpf.ViewModels
             new DuplicateSerialsWindow().ShowDialogCentered();
         }
 
+        /// <summary>批量导入：打开 Excel 批量导入资产台账向导并在完成后刷新台账</summary>
+        [RelayCommand]
+        private async Task ImportAsync()
+        {
+            if (new ImportWindow().ShowDialogCentered() == true)
+            {
+                await ReloadAsync();
+            }
+        }
+
         /// <summary>导出报表：按当前筛选条件导出全量 CSV（与 WinForms 版口径一致）</summary>
         [RelayCommand]
         private async Task ExportReportAsync()
