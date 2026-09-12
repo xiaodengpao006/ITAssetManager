@@ -115,11 +115,26 @@ namespace ITAssetManager.Wpf.ViewModels
 
         /// <summary>设备类型是否为网络设备 → 控制"名称/IP/楼层"分组显隐（DeviceType 变化时联动通知）</summary>
         [NotifyPropertyChangedFor(nameof(IsNetworkDevice))]
+        [NotifyPropertyChangedFor(nameof(IsComputeDevice))]
+        [NotifyPropertyChangedFor(nameof(RequiresOwnerName))]
+        [NotifyPropertyChangedFor(nameof(OwnerFieldLabel))]
         [ObservableProperty]
         private string deviceType = "";
 
         public bool IsNetworkDevice
             => AssetDeviceTypes.NetworkTypes.Contains(DeviceType);
+
+        /// <summary>是否为计算/电脑类设备（台式电脑/笔记本电脑/一体机/服务器等）：需要展示硬件规格与操作系统</summary>
+        public bool IsComputeDevice
+            => !IsNetworkDevice && DeviceType != "显示器";
+
+        /// <summary>是否必须登记个人使用人姓名（仅个人终端电脑强制必填，网络设备/公共打印机/服务器等免除）</summary>
+        public bool RequiresOwnerName
+            => IsComputeDevice && DeviceType != "服务器";
+
+        /// <summary>动态姓名标签：电脑显示“姓名 *”，网络设备/公用设备显示“责任人 (选填)”</summary>
+        public string OwnerFieldLabel
+            => RequiresOwnerName ? "姓名 *" : "责任人 (选填)";
 
         // ==================== 下拉选项（ItemsSource） ====================
 
@@ -272,9 +287,10 @@ namespace ITAssetManager.Wpf.ViewModels
                 MessageBox.Show("请输入资产编号！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            if (string.IsNullOrEmpty(OwnerName.Trim()))
+            // 姓名必填仅对电脑/计算终端生效；网络设备、打印机、服务器等基础设施彻底免除！
+            if (RequiresOwnerName && string.IsNullOrEmpty(OwnerName.Trim()))
             {
-                MessageBox.Show("请输入姓名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("电脑终端设备必须登记使用人姓名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -290,10 +306,10 @@ namespace ITAssetManager.Wpf.ViewModels
                 }
             }
 
-            // 业务不变量：在用设备必须登记使用部门（使用人已有全局必填校验）
-            if (Status == AssetStatus.InUse && string.IsNullOrEmpty(Department.Trim()))
+            // 业务不变量：在用电脑设备必须登记使用部门（网络基础设施归属机房/公共区域，不强求）
+            if (RequiresOwnerName && Status == AssetStatus.InUse && string.IsNullOrEmpty(Department.Trim()))
             {
-                MessageBox.Show("【在用】状态的设备必须填写使用部门！", "校验失败",
+                MessageBox.Show("【在用】状态的电脑终端设备必须填写使用部门！", "校验失败",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

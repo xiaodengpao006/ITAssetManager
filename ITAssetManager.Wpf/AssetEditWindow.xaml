@@ -82,7 +82,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="姓名" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="{Binding OwnerFieldLabel}" Style="{StaticResource FieldLabel}" />
                             <TextBox Text="{Binding OwnerName, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource FieldInput}" />
                         </StackPanel>
@@ -110,11 +110,54 @@
                                      Style="{StaticResource FieldInput}" />
                         </StackPanel>
                     </Grid>
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="购买日期" Style="{StaticResource FieldLabel}" />
+                            <DatePicker SelectedDate="{Binding BuyDate}" Height="32" FontSize="{StaticResource FontSizeBody}" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </GroupBox>
 
-            <!-- 硬件配置 -->
-            <GroupBox Header="硬件与系统配置" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
+            <!-- 网络与部署信息（路由器/交换机/防火墙/打印机/AP 等网络设备）：置顶呈现 -->
+            <GroupBox Header="网络与部署信息（名称/IP/楼层）"
+                      Visibility="{Binding IsNetworkDevice, Converter={StaticResource BoolToVis}}"
+                      Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
+                <StackPanel Margin="10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="设备/资产名称" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding AssetName, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FieldInput}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="IP 地址" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding IpAddress, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FieldInput}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Margin="0,10,0,0">
+                        <TextBlock Text="部署位置 / 楼层 / 弱电间" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Floor, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource FieldInput}" />
+                    </StackPanel>
+                </StackPanel>
+            </GroupBox>
+
+            <!-- 硬件配置（仅台式电脑/笔记本电脑/一体机/服务器等计算类终端显示） -->
+            <GroupBox Header="硬件与系统配置"
+                      Visibility="{Binding IsComputeDevice, Converter={StaticResource BoolToVis}}"
+                      Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
                 <StackPanel Margin="10">
                     <TextBlock Text="处理器" Style="{StaticResource FieldLabel}" />
                     <TextBox Text="{Binding Processor, UpdateSourceTrigger=PropertyChanged}"
@@ -154,23 +197,12 @@
                                       IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
                         </StackPanel>
                     </Grid>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="购买日期" Style="{StaticResource FieldLabel}" />
-                            <DatePicker SelectedDate="{Binding BuyDate}" Height="32" FontSize="{StaticResource FontSizeBody}" />
-                        </StackPanel>
-                    </Grid>
                 </StackPanel>
             </GroupBox>
 
-            <!-- 终端管理与 Windows 11 就绪（母版与管控要求） -->
+            <!-- 终端管理与 Windows 11 就绪（仅计算类终端显示） -->
             <GroupBox Header="终端管理与 Windows 11 就绪"
-                      Visibility="{Binding IsNetworkDevice, Converter={StaticResource InverseBoolToVis}}"
+                      Visibility="{Binding IsComputeDevice, Converter={StaticResource BoolToVis}}"
                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
                 <StackPanel Margin="10">
                     <Grid>
@@ -215,36 +247,6 @@
                                      Style="{StaticResource FieldInput}" />
                         </StackPanel>
                     </Grid>
-                </StackPanel>
-            </GroupBox>
-
-            <!-- 网络设备字段（打印机/路由器/交换机）：DeviceType 变化时自动显隐 -->
-            <GroupBox Header="网络设备信息（名称/IP/楼层）"
-                      Visibility="{Binding IsNetworkDevice, Converter={StaticResource BoolToVis}}"
-                      Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
-                <StackPanel Margin="10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="名称" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding AssetName, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="IP 地址" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding IpAddress, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-                    <StackPanel Margin="0,10,0,0">
-                        <TextBlock Text="楼层" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding Floor, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FieldInput}" />
-                    </StackPanel>
                 </StackPanel>
             </GroupBox>
 
