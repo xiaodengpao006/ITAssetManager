@@ -66,6 +66,9 @@ namespace ITAssetManager.Wpf.ViewModels
         private string spareCount = "-";
 
         [ObservableProperty]
+        private string inStockSpareCount = "-";
+
+        [ObservableProperty]
         private string retiredCount = "-";
 
         [ObservableProperty]
@@ -269,8 +272,14 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private bool hasMoreLogs;
 
-        /// <summary>状态分布条数据（在用/闲置/备用/报废）</summary>
-        public ObservableCollection<KpiSegment> Distribution { get; } = new();
+        /// <summary>状态分布条数据（在用/闲置/备用/报废，预置 4 项避免 XAML 绑定索引越界）</summary>
+        public ObservableCollection<KpiSegment> Distribution { get; } = new()
+        {
+            new KpiSegment("在用", 0, 0),
+            new KpiSegment("闲置", 0, 0),
+            new KpiSegment("备用", 0, 0),
+            new KpiSegment("报废", 0, 0)
+        };
 
         // ==================== 多选 / 批量操作 ====================
 
@@ -318,7 +327,7 @@ namespace ITAssetManager.Wpf.ViewModels
         // ==================== 抽屉数据 ====================
 
         /// <summary>
-        /// KPI 卡片点击筛选：在用 / 闲置 / 疑似异常 / 全部。
+        /// KPI 卡片点击筛选：在用 / 闲置备用 / 报废归档 / 疑似异常 / 全部。
         /// 直接改筛选状态（触发 OnFilterChanged 自动重载），并主动刷新一次兜底（重复点击同卡片时值未变也要重载）。
         /// </summary>
         [RelayCommand]
@@ -331,10 +340,17 @@ namespace ITAssetManager.Wpf.ViewModels
                     OnlySuspicious = false;
                     break;
                 case "inStock":
-                    SelectedStatus = AssetStatus.InStock;
+                case "inStockSpare":
+                    SelectedStatus = StatusOptions.Contains("闲置 / 备用") ? "闲置 / 备用" : AssetStatus.InStock;
+                    OnlySuspicious = false;
+                    break;
+                case "retired":
+                    ShowRetired = true;
+                    SelectedStatus = AssetStatus.Retired;
                     OnlySuspicious = false;
                     break;
                 case "suspicious":
+                    SelectedStatus = "全部状态";
                     OnlySuspicious = true;
                     break;
                 default: // "all"
@@ -438,6 +454,12 @@ namespace ITAssetManager.Wpf.ViewModels
             DetailsNetwork.Add(new FieldItem("楼层", a.Floor));
             DetailsNetwork.Add(new FieldItem("上次开机", a.LastBoot));
             DetailsNetwork.Add(new FieldItem("采集比对", a.DiscoveryCompare));
+            if (!string.IsNullOrEmpty(a.InTune))
+                DetailsNetwork.Add(new FieldItem("InTune纳管", a.InTune));
+            if (!string.IsNullOrEmpty(a.Automox))
+                DetailsNetwork.Add(new FieldItem("Automox", a.Automox + (!string.IsNullOrEmpty(a.AutomoxRemark) ? $" ({a.AutomoxRemark})" : "")));
+            if (!string.IsNullOrEmpty(a.CanupgradeToWin11))
+                DetailsNetwork.Add(new FieldItem("Win11就绪", a.CanupgradeToWin11 + (!string.IsNullOrEmpty(a.UpgradeToWin11Remark) ? $" ({a.UpgradeToWin11Remark})" : "")));
         }
 
         /// <summary>加载下一页变更履历（“加载更多”按钮）</summary>
@@ -708,12 +730,12 @@ namespace ITAssetManager.Wpf.ViewModels
                 Microsoft.Win32.SaveFileDialog sfd = new()
                 {
                     Filter = "Excel 工作簿 (*.xlsx)|*.xlsx|CSV 表格文件 (*.csv)|*.csv",
-                    FileName = $"IT_Inventory_BGX_选中导出_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx"
+                    FileName = $"ComputerList_选中导出_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx"
                 };
                 if (sfd.ShowDialog() != true) return;
 
                 InventoryExcelExporter.Export(MultiSelectedAssets.ToList(), sfd.FileName);
-                MessageBox.Show($"选中的 {MultiSelectedAssets.Count} 台设备已成功导出！\n已完全对齐《IT Inventory - BGX》企业标准双层表头模板！", "导出成功",
+                MessageBox.Show($"选中的 {MultiSelectedAssets.Count} 台设备已成功导出！\n已采用《ComputerList》标准模板！", "导出成功",
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -758,11 +780,21 @@ namespace ITAssetManager.Wpf.ViewModels
         private void RebuildDistribution(DataRow row)
         {
             double total = ParseDouble(row["Total"]);
-            Distribution.Clear();
-            Distribution.Add(new KpiSegment("在用", ParseDouble(row["InUseCount"]), total));
-            Distribution.Add(new KpiSegment("闲置", ParseDouble(row["InStockCount"]), total));
-            Distribution.Add(new KpiSegment("备用", ParseDouble(row["SpareCount"]), total));
-            Distribution.Add(new KpiSegment("报废", ParseDouble(row["RetiredCount"]), total));
+            if (Distribution.Count >= 4)
+            {
+                Distribution[0] = new KpiSegment("在用", ParseDouble(row["InUseCount"]), total);
+                Distribution[1] = new KpiSegment("闲置", ParseDouble(row["InStockCount"]), total);
+                Distribution[2] = new KpiSegment("备用", ParseDouble(row["SpareCount"]), total);
+                Distribution[3] = new KpiSegment("报废", ParseDouble(row["RetiredCount"]), total);
+            }
+            else
+            {
+                Distribution.Clear();
+                Distribution.Add(new KpiSegment("在用", ParseDouble(row["InUseCount"]), total));
+                Distribution.Add(new KpiSegment("闲置", ParseDouble(row["InStockCount"]), total));
+                Distribution.Add(new KpiSegment("备用", ParseDouble(row["SpareCount"]), total));
+                Distribution.Add(new KpiSegment("报废", ParseDouble(row["RetiredCount"]), total));
+            }
         }
 
         private static double ParseDouble(object? value)
@@ -828,7 +860,14 @@ namespace ITAssetManager.Wpf.ViewModels
                 SiteOptions = await LoadOptionsAsync(DictRepository.TypeSite, "Site", "全部厂区");
                 DeptOptions = await LoadOptionsAsync(DictRepository.TypeDepartment, "Department", "全部部门");
                 TypeOptions = await LoadOptionsAsync(DictRepository.TypeDeviceType, "Device_Type", "全部类型");
-                StatusOptions = await LoadOptionsAsync(DictRepository.TypeStatus, "STATUS", "全部状态");
+                var statusList = (await LoadOptionsAsync(DictRepository.TypeStatus, "STATUS", "全部状态")).ToList();
+                if (!statusList.Contains("闲置 / 备用"))
+                {
+                    int idleIdx = statusList.IndexOf("闲置");
+                    if (idleIdx >= 0) statusList.Insert(idleIdx + 1, "闲置 / 备用");
+                    else statusList.Add("闲置 / 备用");
+                }
+                StatusOptions = statusList.ToArray();
 
                 SelectedSite = "全部厂区";
                 SelectedDept = "全部部门";
@@ -893,6 +932,16 @@ namespace ITAssetManager.Wpf.ViewModels
                 InUseCount = row["InUseCount"]?.ToString() ?? "0";
                 InStockCount = row["InStockCount"]?.ToString() ?? "0";
                 SpareCount = row["SpareCount"]?.ToString() ?? "0";
+                if (dt.Columns.Contains("InStockSpareCount") && row["InStockSpareCount"] != DBNull.Value)
+                {
+                    InStockSpareCount = row["InStockSpareCount"]?.ToString() ?? "0";
+                }
+                else
+                {
+                    int inStock = int.TryParse(InStockCount, out int s) ? s : 0;
+                    int spare = int.TryParse(SpareCount, out int sp) ? sp : 0;
+                    InStockSpareCount = (inStock + spare).ToString();
+                }
                 RetiredCount = row["RetiredCount"]?.ToString() ?? "0";
                 SuspiciousCount = row["SuspiciousCount"]?.ToString() ?? "0";
 
@@ -989,13 +1038,13 @@ namespace ITAssetManager.Wpf.ViewModels
                 Microsoft.Win32.SaveFileDialog sfd = new()
                 {
                     Filter = "Excel 工作簿 (*.xlsx)|*.xlsx|CSV 表格文件 (*.csv)|*.csv",
-                    FileName = $"IT_Inventory_BGX_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx"
+                    FileName = $"ComputerList_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx"
                 };
 
                 if (sfd.ShowDialog() != true) return;
 
                 InventoryExcelExporter.Export(list, sfd.FileName);
-                MessageBox.Show($"台账数据导出成功！共导出 {list.Count} 条记录。\n已完全对齐《IT Inventory - BGX》企业标准双层表头模板！", "导出成功",
+                MessageBox.Show($"台账数据导出成功！共导出 {list.Count} 条记录。\n已采用《ComputerList》标准模板！", "导出成功",
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)

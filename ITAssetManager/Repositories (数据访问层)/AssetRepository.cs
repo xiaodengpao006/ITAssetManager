@@ -47,7 +47,12 @@ namespace ITAssetManager
                 Monitor = reader["显示器"]?.ToString() ?? string.Empty,
                 Battery = reader["电池健康"]?.ToString() ?? string.Empty,
                 LastBoot = reader["上次开机"]?.ToString() ?? string.Empty,
-                Floor = reader["楼层"]?.ToString() ?? string.Empty
+                Floor = reader["楼层"]?.ToString() ?? string.Empty,
+                InTune = reader["InTune"]?.ToString() ?? string.Empty,
+                Automox = reader["Automox"]?.ToString() ?? string.Empty,
+                AutomoxRemark = reader["Automox备注"]?.ToString() ?? string.Empty,
+                CanupgradeToWin11 = reader["Win11就绪"]?.ToString() ?? string.Empty,
+                UpgradeToWin11Remark = reader["Win11评估备注"]?.ToString() ?? string.Empty
             }, parameters);
         }
 
@@ -57,12 +62,13 @@ namespace ITAssetManager
         private const string KpiStatisticsSql = @"
             SELECT 
                 COUNT(*) AS Total,
-                ISNULL(SUM(CASE WHEN STATUS IN ('In Use', '在使用', '在用') THEN 1 ELSE 0 END), 0) AS InUseCount,
-                ISNULL(SUM(CASE WHEN STATUS IN ('In Stock', '闲置', '库存') THEN 1 ELSE 0 END), 0) AS InStockCount,
-                ISNULL(SUM(CASE WHEN STATUS IN ('Spare', '备用') THEN 1 ELSE 0 END), 0) AS SpareCount,
-                ISNULL(SUM(CASE WHEN STATUS IN ('In Repair', '维修中') THEN 1 ELSE 0 END), 0) AS InRepairCount,
-                ISNULL(SUM(CASE WHEN STATUS IN ('Borrowed', '借出') THEN 1 ELSE 0 END), 0) AS BorrowedCount,
-                ISNULL(SUM(CASE WHEN STATUS IN ('Retired', '报废') THEN 1 ELSE 0 END), 0) AS RetiredCount,
+                ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('In Use', '在使用', '在用') THEN 1 ELSE 0 END), 0) AS InUseCount,
+                ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('In Stock', '闲置', '库存') THEN 1 ELSE 0 END), 0) AS InStockCount,
+                ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('Spare', '备用') THEN 1 ELSE 0 END), 0) AS SpareCount,
+                ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('In Stock', '闲置', '库存', 'Spare', '备用') THEN 1 ELSE 0 END), 0) AS InStockSpareCount,
+                ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('In Repair', '维修中') THEN 1 ELSE 0 END), 0) AS InRepairCount,
+                ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('Borrowed', '借出') THEN 1 ELSE 0 END), 0) AS BorrowedCount,
+                ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('Retired', '报废') THEN 1 ELSE 0 END), 0) AS RetiredCount,
                 ISNULL(SUM(CASE WHEN Discovery_Compare LIKE '%疑似换机%' OR Discovery_Compare LIKE '%新机%' OR Discovery_Compare LIKE '%新资产%' OR Discovery_Compare LIKE '%配置变化%' OR Discovery_Compare LIKE '%比对失败%' THEN 1 ELSE 0 END), 0) AS SuspiciousCount
             FROM Assets_Master
             WHERE IsDeleted IS NULL OR IsDeleted = 0";
@@ -105,9 +111,14 @@ namespace ITAssetManager
                         ISNULL(SUM(CASE WHEN name = 'Dns_Servers' THEN 1 ELSE 0 END), 0) AS HasDnsServers,
                         ISNULL(SUM(CASE WHEN name = 'Cabinet' THEN 1 ELSE 0 END), 0) AS HasCabinet,
                         ISNULL(SUM(CASE WHEN name = 'Disk_Serials' THEN 1 ELSE 0 END), 0) AS HasDiskSerials,
-                        ISNULL(SUM(CASE WHEN name = 'Video_Controller' THEN 1 ELSE 0 END), 0) AS HasVideoController
+                        ISNULL(SUM(CASE WHEN name = 'Video_Controller' THEN 1 ELSE 0 END), 0) AS HasVideoController,
+                        ISNULL(SUM(CASE WHEN name = 'InTune' THEN 1 ELSE 0 END), 0) AS HasInTune,
+                        ISNULL(SUM(CASE WHEN name = 'Automox' THEN 1 ELSE 0 END), 0) AS HasAutomox,
+                        ISNULL(SUM(CASE WHEN name = 'Automox_Remark' THEN 1 ELSE 0 END), 0) AS HasAutomoxRemark,
+                        ISNULL(SUM(CASE WHEN name = 'CanupgradeToWin11' THEN 1 ELSE 0 END), 0) AS HasCanupgradeToWin11,
+                        ISNULL(SUM(CASE WHEN name = 'UpgradeToWin11_Remark' THEN 1 ELSE 0 END), 0) AS HasUpgradeToWin11Remark
                       FROM sys.columns
-                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller')");
+                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller', 'InTune', 'Automox', 'Automox_Remark', 'CanupgradeToWin11', 'UpgradeToWin11_Remark')");
 
                 bool hasIsDeleted = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasIsDeleted"]) > 0;
                 bool hasDeletedAt = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDeletedAt"]) > 0;
@@ -130,6 +141,11 @@ namespace ITAssetManager
                 bool hasCabinet = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasCabinet"]) > 0;
                 bool hasDiskSerials = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDiskSerials"]) > 0;
                 bool hasVideoController = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasVideoController"]) > 0;
+                bool hasInTune = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasInTune"]) > 0;
+                bool hasAutomox = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasAutomox"]) > 0;
+                bool hasAutomoxRemark = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasAutomoxRemark"]) > 0;
+                bool hasCanupgradeToWin11 = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasCanupgradeToWin11"]) > 0;
+                bool hasUpgradeToWin11Remark = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasUpgradeToWin11Remark"]) > 0;
 
                 if (!hasIsDeleted)
                 {
@@ -237,6 +253,32 @@ namespace ITAssetManager
                 if (!hasVideoController)
                 {
                     await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Video_Controller NVARCHAR(500) NULL");
+                }
+
+                // —— 终端管理与 Windows 11 升级评估（对齐标准企业资产 ComputerList 母版字段）——
+                if (!hasInTune)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD InTune NVARCHAR(50) NULL");
+                }
+
+                if (!hasAutomox)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Automox NVARCHAR(50) NULL");
+                }
+
+                if (!hasAutomoxRemark)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Automox_Remark NVARCHAR(255) NULL");
+                }
+
+                if (!hasCanupgradeToWin11)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD CanupgradeToWin11 NVARCHAR(50) NULL");
+                }
+
+                if (!hasUpgradeToWin11Remark)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD UpgradeToWin11_Remark NVARCHAR(255) NULL");
                 }
 
                 // 网络检测历史表（幂等）：追加型日志，为 Phase 6 监控预置数据源
@@ -1172,7 +1214,8 @@ namespace ITAssetManager
                 OwnerName = row["Owner_Chinese_Name"]?.ToString() ?? string.Empty,
                 Status = row["STATUS"]?.ToString() ?? string.Empty,
                 BuyDate = row["Buy_Date"]?.ToString() ?? string.Empty,
-                UpdatedAt = row["UpdatedAt"] == DBNull.Value ? null : Convert.ToDateTime(row["UpdatedAt"]),                    AssetName = row["Asset_Name"]?.ToString() ?? string.Empty,
+                UpdatedAt = row["UpdatedAt"] == DBNull.Value ? null : Convert.ToDateTime(row["UpdatedAt"]),
+                AssetName = row["Asset_Name"]?.ToString() ?? string.Empty,
                 IPAddress = row["IP_Address"]?.ToString() ?? string.Empty,
                 MacAddress = row["MAC_Address"]?.ToString() ?? string.Empty,
                 DiskType = row["Disk_Type"]?.ToString() ?? string.Empty,
@@ -1182,7 +1225,13 @@ namespace ITAssetManager
                 Floor = row["Floor"]?.ToString() ?? string.Empty,
                 // 硬件变更比对基线（老库未迁移时列不存在，防御性跳过）
                 DiskSerials = row.Table.Columns.Contains("Disk_Serials") ? row["Disk_Serials"]?.ToString() ?? string.Empty : string.Empty,
-                VideoController = row.Table.Columns.Contains("Video_Controller") ? row["Video_Controller"]?.ToString() ?? string.Empty : string.Empty
+                VideoController = row.Table.Columns.Contains("Video_Controller") ? row["Video_Controller"]?.ToString() ?? string.Empty : string.Empty,
+                // 终端管控与 Win11 升级评估（老库未迁移时列不存在，防御性跳过）
+                InTune = SafeRowValue(row, "InTune"),
+                Automox = SafeRowValue(row, "Automox"),
+                AutomoxRemark = SafeRowValue(row, "Automox_Remark"),
+                CanupgradeToWin11 = SafeRowValue(row, "CanupgradeToWin11"),
+                UpgradeToWin11Remark = SafeRowValue(row, "UpgradeToWin11_Remark")
             };
         }
 
@@ -1211,6 +1260,11 @@ namespace ITAssetManager
                     IP_Address = @ipAddress,
                     Floor = @floor,
                     Buy_Date = @buyDate,
+                    InTune = @inTune,
+                    Automox = @automox,
+                    Automox_Remark = @automoxRemark,
+                    CanupgradeToWin11 = @canupgradeToWin11,
+                    UpgradeToWin11_Remark = @upgradeToWin11Remark,
                     UpdatedAt = GETDATE()
                 WHERE SW_No = @swNo
                   -- 状态机守卫：报废为终态，禁止从报废改回其他状态（仓储层兜底，防绕过 UI 校验）
@@ -1239,6 +1293,11 @@ namespace ITAssetManager
                 new SqlParameter("@ipAddress", SafeTruncate(asset.IPAddress, 255)),
                 new SqlParameter("@floor", SafeTruncate(asset.Floor, 50)),
                 new SqlParameter("@buyDate", string.IsNullOrWhiteSpace(Asset.NormalizeDate(asset.BuyDate)) ? (object)DBNull.Value : Asset.NormalizeDate(asset.BuyDate)),
+                new SqlParameter("@inTune", SafeTruncate(asset.InTune, 50)),
+                new SqlParameter("@automox", SafeTruncate(asset.Automox, 50)),
+                new SqlParameter("@automoxRemark", SafeTruncate(asset.AutomoxRemark, 255)),
+                new SqlParameter("@canupgradeToWin11", SafeTruncate(asset.CanupgradeToWin11, 50)),
+                new SqlParameter("@upgradeToWin11Remark", SafeTruncate(asset.UpgradeToWin11Remark, 255)),
                 new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value)
             };
 
@@ -1417,11 +1476,13 @@ namespace ITAssetManager
                 INSERT INTO Assets_Master 
                 (SW_No, Site, Department, Device_Type, Brand, Model, Owner_Chinese_Name, [Host_SN], Host_Name,
                  Processor, RAM, Hard_disk, OS, Antivirus, Buy_Date, STATUS, Asset_Name, IP_Address, MAC_Address,
-                 Disk_Type, Monitor, Battery, Last_Boot, Floor, Disk_Serials, Video_Controller, UpdatedAt)
+                 Disk_Type, Monitor, Battery, Last_Boot, Floor, Disk_Serials, Video_Controller,
+                 InTune, Automox, Automox_Remark, CanupgradeToWin11, UpgradeToWin11_Remark, UpdatedAt)
                 VALUES 
                 (@swNo, @site, @department, @deviceType, @brand, @model, @ownerCN, @hostSN, @hostName,
                  @cpu, @ram, @disk, @os, @antivirus, @buyDate, @status, @assetName, @ipAddress, @macAddress,
-                 @diskType, @monitor, @battery, @lastBoot, @floor, @diskSerials, @videoController, GETDATE())";
+                 @diskType, @monitor, @battery, @lastBoot, @floor, @diskSerials, @videoController,
+                 @inTune, @automox, @automoxRemark, @canupgradeToWin11, @upgradeToWin11Remark, GETDATE())";
 
             SqlParameter[] parameters = new SqlParameter[]
             {
@@ -1450,7 +1511,12 @@ namespace ITAssetManager
                 new SqlParameter("@lastBoot", SafeTruncate(asset.LastBoot, 50)),
                 new SqlParameter("@floor", SafeTruncate(asset.Floor, 50)),
                 new SqlParameter("@diskSerials", SafeTruncate(asset.DiskSerials, 500)),
-                new SqlParameter("@videoController", SafeTruncate(asset.VideoController, 500))
+                new SqlParameter("@videoController", SafeTruncate(asset.VideoController, 500)),
+                new SqlParameter("@inTune", SafeTruncate(asset.InTune, 50)),
+                new SqlParameter("@automox", SafeTruncate(asset.Automox, 50)),
+                new SqlParameter("@automoxRemark", SafeTruncate(asset.AutomoxRemark, 255)),
+                new SqlParameter("@canupgradeToWin11", SafeTruncate(asset.CanupgradeToWin11, 50)),
+                new SqlParameter("@upgradeToWin11Remark", SafeTruncate(asset.UpgradeToWin11Remark, 255))
             };
             return (sql, parameters);
         }
@@ -1566,6 +1632,11 @@ namespace ITAssetManager
             AddDiscoveryChange(changes, "上次开机", old["Last_Boot"], result.LastBootTime);
             AddDiscoveryChange(changes, "硬盘序列号", SafeRowValue(old, "Disk_Serials"), result.DiskSerials);
             AddDiscoveryChange(changes, "显卡", SafeRowValue(old, "Video_Controller"), result.VideoController);
+            AddDiscoveryChange(changes, "InTune", SafeRowValue(old, "InTune"), result.InTune);
+            AddDiscoveryChange(changes, "Automox", SafeRowValue(old, "Automox"), result.Automox);
+            AddDiscoveryChange(changes, "Automox备注", SafeRowValue(old, "Automox_Remark"), result.AutomoxRemark);
+            AddDiscoveryChange(changes, "Win11就绪", SafeRowValue(old, "CanupgradeToWin11"), result.CanupgradeToWin11);
+            AddDiscoveryChange(changes, "Win11评估备注", SafeRowValue(old, "UpgradeToWin11_Remark"), result.UpgradeToWin11Remark);
 
             // 负责人/部门/厂区更新逻辑：
             // 1. 负责人优先使用 AD 真实姓名 (AdDisplayName)；若无 AD 或 AD 为空则使用当前登录账号/用户编辑值 (OwnerName)；
@@ -1599,6 +1670,8 @@ namespace ITAssetManager
                     IP_Address = @ipAddress, MAC_Address = @macAddress,
                     Disk_Type = @diskType, Monitor = @monitor, Battery = @battery, Last_Boot = @lastBoot,
                     Disk_Serials = @diskSerials, Video_Controller = @videoController,
+                    InTune = @inTune, Automox = @automox, Automox_Remark = @automoxRemark,
+                    CanupgradeToWin11 = @canupgradeToWin11, UpgradeToWin11_Remark = @upgradeToWin11Remark,
                     UpdatedAt = GETDATE()";
             if (syncOwner) sql += ",\n                    Owner_Chinese_Name = @ownerCN";
             if (syncDept) sql += ",\n                    Department = @department";
@@ -1627,6 +1700,11 @@ namespace ITAssetManager
                 new SqlParameter("@lastBoot", result.LastBootTime ?? string.Empty),
                 new SqlParameter("@diskSerials", SafeTruncate(result.DiskSerials, 500)),
                 new SqlParameter("@videoController", SafeTruncate(result.VideoController, 500)),
+                new SqlParameter("@inTune", SafeTruncate(result.InTune, 50)),
+                new SqlParameter("@automox", SafeTruncate(result.Automox, 50)),
+                new SqlParameter("@automoxRemark", SafeTruncate(result.AutomoxRemark, 255)),
+                new SqlParameter("@canupgradeToWin11", SafeTruncate(result.CanupgradeToWin11, 50)),
+                new SqlParameter("@upgradeToWin11Remark", SafeTruncate(result.UpgradeToWin11Remark, 255)),
                 new SqlParameter("@swNo", swNo)
             };
             if (syncOwner) updateParams.Add(new SqlParameter("@ownerCN", effectiveOwner));
@@ -2080,8 +2158,15 @@ namespace ITAssetManager
 
             if (!string.IsNullOrEmpty(status) && status != "全部状态")
             {
-                whereSql += " AND STATUS = @status";
-                paramList.Add(new SqlParameter("@status", status));
+                if (status == "闲置 / 备用" || status == "闲置/备用" || string.Equals(status, "inStockSpare", StringComparison.OrdinalIgnoreCase))
+                {
+                    whereSql += " AND LTRIM(RTRIM(STATUS)) IN ('In Stock', '闲置', '库存', 'Spare', '备用')";
+                }
+                else
+                {
+                    whereSql += " AND STATUS = @status";
+                    paramList.Add(new SqlParameter("@status", status));
+                }
             }
             else if (showRetired.HasValue && showRetired.Value == false)
             {
@@ -2094,8 +2179,10 @@ namespace ITAssetManager
                 whereSql += @" AND (
                     Owner_Chinese_Name LIKE @search 
                     OR SW_No LIKE @search 
+                    OR Asset_Name LIKE @search
                     OR Host_Name LIKE @search 
                     OR Host_SN LIKE @search 
+                    OR IP_Address LIKE @search
                     OR Brand LIKE @search 
                     OR Model LIKE @search
                 )";
@@ -2190,7 +2277,12 @@ namespace ITAssetManager
                 Monitor AS '显示器',
                 Battery AS '电池健康',
                 Last_Boot AS '上次开机',
-                Floor AS '楼层'
+                Floor AS '楼层',
+                InTune AS 'InTune',
+                Automox AS 'Automox',
+                Automox_Remark AS 'Automox备注',
+                CanupgradeToWin11 AS 'Win11就绪',
+                UpgradeToWin11_Remark AS 'Win11评估备注'
             FROM Assets_Master {whereSql}";
 
             // 解析出白名单内的物理排序列（非法/空值回退为 SW_No）

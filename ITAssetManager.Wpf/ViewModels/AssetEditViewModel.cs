@@ -98,6 +98,21 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private string floor = "";
 
+        [ObservableProperty]
+        private string inTune = "";
+
+        [ObservableProperty]
+        private string automox = "";
+
+        [ObservableProperty]
+        private string automoxRemark = "";
+
+        [ObservableProperty]
+        private string canupgradeToWin11 = "";
+
+        [ObservableProperty]
+        private string upgradeToWin11Remark = "";
+
         /// <summary>设备类型是否为网络设备 → 控制"名称/IP/楼层"分组显隐（DeviceType 变化时联动通知）</summary>
         [NotifyPropertyChangedFor(nameof(IsNetworkDevice))]
         [ObservableProperty]
@@ -125,6 +140,12 @@ namespace ITAssetManager.Wpf.ViewModels
 
         [ObservableProperty]
         private ObservableCollection<string> antivirusOptions = new();
+
+        [ObservableProperty]
+        private ObservableCollection<string> yesNoOptions = new() { "", "Yes", "No" };
+
+        [ObservableProperty]
+        private ObservableCollection<string> win11Options = new() { "", "Already Win 11", "Yes", "No" };
 
         // ==================== 加载数据 ====================
 
@@ -188,6 +209,11 @@ namespace ITAssetManager.Wpf.ViewModels
             AssetName = asset.AssetName ?? "";
             IpAddress = asset.IPAddress ?? "";
             Floor = asset.Floor ?? "";
+            InTune = asset.InTune ?? "";
+            Automox = asset.Automox ?? "";
+            AutomoxRemark = asset.AutomoxRemark ?? "";
+            CanupgradeToWin11 = asset.CanupgradeToWin11 ?? "";
+            UpgradeToWin11Remark = asset.UpgradeToWin11Remark ?? "";
 
             // 台账购买日期为空时保持 null（绝不能回退到初始的“今天”，否则编辑一次就把空日期写成今天）
             BuyDate = DateTime.TryParse(asset.BuyDate, out DateTime buy) ? buy : (DateTime?)null;
@@ -292,7 +318,12 @@ namespace ITAssetManager.Wpf.ViewModels
                 BuyDate = BuyDate?.ToString("yyyy-MM-dd") ?? "",
                 AssetName = (AssetName ?? "").Trim(),
                 IPAddress = (IpAddress ?? "").Trim(),
-                Floor = (Floor ?? "").Trim()
+                Floor = (Floor ?? "").Trim(),
+                InTune = (InTune ?? "").Trim(),
+                Automox = (Automox ?? "").Trim(),
+                AutomoxRemark = (AutomoxRemark ?? "").Trim(),
+                CanupgradeToWin11 = (CanupgradeToWin11 ?? "").Trim(),
+                UpgradeToWin11Remark = (UpgradeToWin11Remark ?? "").Trim()
             };
 
             try
@@ -335,6 +366,11 @@ namespace ITAssetManager.Wpf.ViewModels
                     AddChange(changeList, "名称", oldAsset.AssetName, newAsset.AssetName);
                     AddChange(changeList, "IP地址", oldAsset.IPAddress, newAsset.IPAddress);
                     AddChange(changeList, "楼层", oldAsset.Floor, newAsset.Floor);
+                    AddChange(changeList, "InTune", oldAsset.InTune, newAsset.InTune);
+                    AddChange(changeList, "Automox", oldAsset.Automox, newAsset.Automox);
+                    AddChange(changeList, "Automox备注", oldAsset.AutomoxRemark, newAsset.AutomoxRemark);
+                    AddChange(changeList, "Win11就绪", oldAsset.CanupgradeToWin11, newAsset.CanupgradeToWin11);
+                    AddChange(changeList, "Win11升级备注", oldAsset.UpgradeToWin11Remark, newAsset.UpgradeToWin11Remark);
 
                     string logDetails = changeList.Count > 0
                         ? $"{oldAsset.DeviceTag} 修改项：" + string.Join("; ", changeList)

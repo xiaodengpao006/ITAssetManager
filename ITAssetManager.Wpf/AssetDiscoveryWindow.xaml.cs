@@ -320,30 +320,30 @@ namespace ITAssetManager.Wpf
 
         // ==================== 工具栏下拉菜单 ====================
 
-        private void BtnNetDiag_Click(object sender, RoutedEventArgs e)
+        private void BtnHostSources_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            popNetDiag.IsOpen = !popNetDiag.IsOpen;
+            popHostSources.IsOpen = !popHostSources.IsOpen;
         }
 
-        private void BtnIo_Click(object sender, RoutedEventArgs e)
+        private void BtnExport_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            popIo.IsOpen = !popIo.IsOpen;
+            popExport.IsOpen = !popExport.IsOpen;
         }
 
-        private void BtnMore_Click(object sender, RoutedEventArgs e)
+        private void BtnStatsHistory_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            popMore.IsOpen = !popMore.IsOpen;
+            popStatsHistory.IsOpen = !popStatsHistory.IsOpen;
         }
 
         /// <summary>关闭全部下拉菜单（点菜单项执行操作前调用，避免弹层残留）</summary>
         private void ClosePopups()
         {
-            popNetDiag.IsOpen = false;
-            popIo.IsOpen = false;
-            popMore.IsOpen = false;
+            popHostSources.IsOpen = false;
+            popExport.IsOpen = false;
+            popStatsHistory.IsOpen = false;
         }
 
         private void CmbMode_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -542,7 +542,6 @@ namespace ITAssetManager.Wpf
             }
 
             btnScanLan.IsEnabled = false;
-            btnTest.IsEnabled = false;
             btnPreCheck.IsEnabled = false;
             btnCollect.IsEnabled = false;
             btnCancel.IsEnabled = true;
@@ -597,7 +596,6 @@ namespace ITAssetManager.Wpf
             finally
             {
                 btnScanLan.IsEnabled = true;
-                btnTest.IsEnabled = true;
                 btnPreCheck.IsEnabled = true;
                 btnCollect.IsEnabled = true;
                 btnCancel.IsEnabled = false;
@@ -614,34 +612,7 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        // ==================== 测试 / 预检 ====================
-
-        private async void BtnTest_Click(object sender, RoutedEventArgs e)
-        {
-            ClosePopups();
-            string? host = Hosts().FirstOrDefault();
-            if (string.IsNullOrWhiteSpace(host))
-            {
-                MessageBox.Show("请先输入主机或 IP 地址！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            btnTest.IsEnabled = false;
-            try
-            {
-                MachineDiscoveryResult result = await AssetDiscoveryService.TestConnectionWithTimeoutAsync(host, BuildCredentials());
-                MessageBox.Show(result.Success ? "连接成功！" : "连接失败：" + result.ErrorMessage,
-                    "连接测试", MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "连接测试", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                btnTest.IsEnabled = true;
-            }
-        }
+        // ==================== 连通性预检 ====================
 
         private async void BtnPreCheck_Click(object sender, RoutedEventArgs e)
         {
@@ -655,7 +626,6 @@ namespace ITAssetManager.Wpf
 
             btnPreCheck.IsEnabled = false;
             btnCollect.IsEnabled = false;
-            btnTest.IsEnabled = false;
             txtLog.Clear();
 
             try
@@ -692,7 +662,6 @@ namespace ITAssetManager.Wpf
             {
                 btnPreCheck.IsEnabled = true;
                 btnCollect.IsEnabled = true;
-                btnTest.IsEnabled = true;
             }
         }
 
@@ -763,7 +732,6 @@ namespace ITAssetManager.Wpf
                 string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
                 lblStatus.Text = $"采集完成：{ok} 台成功，{_results.Count - ok} 台失败（{stats}）" +
                     (reportPath != null ? $"｜报告已保存：{reportPath}" : string.Empty);
-                btnWmiScript.IsEnabled = failures.Rpc > 0;
                 SaveSessionLog("collect");
             }
             catch (Exception ex)
@@ -902,7 +870,6 @@ namespace ITAssetManager.Wpf
                 var failures = AssetDiscoveryService.CountFailures(_results);
                 string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
                 lblStatus.Text = $"重采完成：共 {_results.Count} 台，成功 {ok} 台（{stats}）";
-                btnWmiScript.IsEnabled = failures.Rpc > 0;
                 SaveSessionLog("retry");
             }
             catch (Exception ex)
@@ -1008,7 +975,6 @@ namespace ITAssetManager.Wpf
             btnImport.IsEnabled = false;
             btnExportCsv.IsEnabled = false;
             btnExportExcel.IsEnabled = false;
-            btnTest.IsEnabled = !collecting;
             btnPreCheck.IsEnabled = !collecting;
             btnScanLan.IsEnabled = !collecting;
             btnRetryFailed.IsEnabled = !collecting && _results.Any(x => !x.Success);
@@ -1411,6 +1377,11 @@ namespace ITAssetManager.Wpf
                             LastBoot = result.LastBootTime,
                             DiskSerials = result.DiskSerials,
                             VideoController = result.VideoController,
+                            InTune = result.InTune,
+                            Automox = result.Automox,
+                            AutomoxRemark = result.AutomoxRemark,
+                            CanupgradeToWin11 = result.CanupgradeToWin11,
+                            UpgradeToWin11Remark = result.UpgradeToWin11Remark,
                             BuyDate = string.Empty,
                             // 新采集设备默认「闲置」：未分配负责人/部门，规避“在用必填人/部门”不变量；与网络扫描入库默认口径一致
                             Status = AssetStatus.InStock

@@ -441,9 +441,22 @@ namespace ITAssetManager
                 result.VideoController = QueryVideoController(scope);
                 (result.HardDisk, result.DiskFreePercent) = BuildDiskString(scope);
                 result.LastPatchDate = QueryLastPatchDate(scope);
-                result.SangforClient = QuerySangforClient(scope);
+
+                // —— 端点管理与准入检测（深信服、InTune、Automox）——
+                QuerySecurityAndManagementAgents(scope, host, local,
+                    out string sangfor, out string inTune, out string automox, out string automoxRemark);
+                result.SangforClient = sangfor;
+                result.InTune = inTune;
+                result.Automox = automox;
+                result.AutomoxRemark = automoxRemark;
+
                 result.PatchStale = IsPatchStale(result.LastPatchDate);
                 result.SecurityBaseline = BuildSecurityBaseline(result.LastPatchDate, result.PatchStale, result.SangforClient);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // —— Windows 11 升级硬件兼容性综合评估 ——
+                (result.CanupgradeToWin11, result.UpgradeToWin11Remark) = EvaluateWin11Compatibility(
+                    result.OS, result.Processor, result.RAM, result.HardDisk, host, connOptions, local);
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // 可选慢项按 CollectOptions 精确控制（快速/标准/完整由预设生成，自定义由用户勾选）
@@ -1071,35 +1084,381 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 深信服准入客户端检测：Win32_Service 中存在 Sangfor/深信服 相关服务即视为已安装。
-        /// 返回 “已安装（服务名）” 或空串（未检测到）。WMI 服务查询快速，不触发注册表全量枚举。
+        /// 统一检测端点安全与管控客户端（深信服准入、Microsoft Intune、Automox）：
+        /// 单次 WMI Win32_Service 枚举完成多服务判定，结合注册表辅助探测，避免重复查询。
         /// </summary>
-        private static string QuerySangforClient(ManagementScope scope)
+        private static void QuerySecurityAndManagementAgents(
+            ManagementScope scope, string host, bool local,
+            out string sangfor, out string inTune, out string automox, out string automoxRemark)
         {
+            sangfor = string.Empty;
+            inTune = "No";
+            automox = "No";
+            automoxRemark = string.Empty;
+
+            bool foundIntuneService = false;
+            bool foundAutomoxService = false;
+
             try
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
-                    scope, new ObjectQuery("SELECT Name, DisplayName FROM Win32_Service")))
+                    scope, new ObjectQuery("SELECT Name, DisplayName, State FROM Win32_Service")))
                 using (ManagementObjectCollection results = searcher.Get())
                 {
                     foreach (ManagementObject obj in results)
                     {
                         using (obj)
                         {
-                            string? name = obj["Name"]?.ToString() ?? string.Empty;
-                            string? display = obj["DisplayName"]?.ToString() ?? string.Empty;
-                            if (name.Contains("sangfor", StringComparison.OrdinalIgnoreCase) ||
-                                display.Contains("sangfor", StringComparison.OrdinalIgnoreCase) ||
-                                display.Contains("深信服", StringComparison.OrdinalIgnoreCase))
+                            string name = obj["Name"]?.ToString() ?? string.Empty;
+                            string display = obj["DisplayName"]?.ToString() ?? string.Empty;
+                            string state = obj["State"]?.ToString() ?? string.Empty;
+
+                            // 1. 深信服准入
+                            if (string.IsNullOrEmpty(sangfor) &&
+                                (name.Contains("sangfor", StringComparison.OrdinalIgnoreCase) ||
+                                 display.Contains("sangfor", StringComparison.OrdinalIgnoreCase) ||
+                                 display.Contains("深信服", StringComparison.OrdinalIgnoreCase)))
                             {
-                                return "已安装（" + (string.IsNullOrWhiteSpace(display) ? name : display) + "）";
+                                sangfor = "已安装（" + (string.IsNullOrWhiteSpace(display) ? name : display) + "）";
+                            }
+
+                            // 2. Microsoft Intune
+                            if (!foundIntuneService &&
+                                (name.Equals("IntuneManagementExtension", StringComparison.OrdinalIgnoreCase) ||
+                                 name.Contains("intunewindowsagent", StringComparison.OrdinalIgnoreCase) ||
+                                 display.Contains("Microsoft Intune", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                foundIntuneService = true;
+                                inTune = "Yes";
+                            }
+
+                            // 3. Automox
+                            if (!foundAutomoxService &&
+                                (name.Equals("amagent", StringComparison.OrdinalIgnoreCase) ||
+                                 name.Contains("Automox", StringComparison.OrdinalIgnoreCase) ||
+                                 display.Contains("Automox", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                foundAutomoxService = true;
+                                automox = "Yes";
+                                automoxRemark = state.Equals("Running", StringComparison.OrdinalIgnoreCase) ? "运行中" : state;
                             }
                         }
                     }
                 }
             }
-            catch { /* 检测失败视为未安装 */ }
-            return string.Empty;
+            catch { /* 服务查询失败视为未检测到 */ }
+
+            // 注册表辅助校验与版本号提取
+            try
+            {
+                using (RegistryKey? hklm = local
+                    ? RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)
+                    : RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine, host, RegistryView.Registry64))
+                {
+                    if (hklm != null)
+                    {
+                        // 若服务未命中 Intune，检查注册表 MDM 注册
+                        if (!foundIntuneService)
+                        {
+                            using (var enrollments = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Enrollments"))
+                            {
+                                if (enrollments != null && enrollments.GetSubKeyNames().Length > 0)
+                                {
+                                    foreach (var sub in enrollments.GetSubKeyNames())
+                                    {
+                                        using var subKey = enrollments.OpenSubKey(sub);
+                                        var prov = subKey?.GetValue("ProviderID")?.ToString() ?? string.Empty;
+                                        if (prov.Contains("MS DM Server", StringComparison.OrdinalIgnoreCase) ||
+                                            prov.Contains("Intune", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            inTune = "Yes";
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Automox 注册表版本号提取
+                        using (var axKey = hklm.OpenSubKey(@"SOFTWARE\Automox"))
+                        {
+                            if (axKey != null)
+                            {
+                                automox = "Yes";
+                                var ver = axKey.GetValue("Version")?.ToString();
+                                if (!string.IsNullOrWhiteSpace(ver))
+                                {
+                                    automoxRemark = string.IsNullOrWhiteSpace(automoxRemark)
+                                        ? $"v{ver}"
+                                        : $"v{ver} ({automoxRemark})";
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (automox == "No" && string.IsNullOrEmpty(automoxRemark))
+            {
+                automoxRemark = "未安装";
+            }
+            else if (automox == "Yes" && string.IsNullOrEmpty(automoxRemark))
+            {
+                automoxRemark = "已安装";
+            }
+        }
+
+        /// <summary>
+        /// Windows 11 硬件兼容性智能评估：
+        /// 综合评估当前系统版本、CPU 代际、TPM 2.0、内存/磁盘容量及微软官方升级指示器，
+        /// 输出精准判定 (Yes / No / Already Win 11) 及阻碍瓶颈归因。
+        /// </summary>
+        public static (string CanUpgrade, string Remark) EvaluateWin11Compatibility(
+            string? os, string? processor, string? ram, string? hardDisk,
+            string host, ConnectionOptions connOptions, bool local)
+        {
+            // 1. 若当前本身已是 Windows 11
+            if (!string.IsNullOrWhiteSpace(os) &&
+                (os.Contains("Windows 11", StringComparison.OrdinalIgnoreCase) ||
+                 os.Contains("Win 11", StringComparison.OrdinalIgnoreCase)))
+            {
+                return ("Already Win 11", "当前已运行 Windows 11");
+            }
+
+            // 2. 检查微软官方 Upgrade Experience Indicators 注册表评估缓存
+            try
+            {
+                using (RegistryKey? hklm = local
+                    ? RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)
+                    : RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine, host, RegistryView.Registry64))
+                {
+                    if (hklm != null)
+                    {
+                        string[] indicatorPaths = new[]
+                        {
+                            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\TargetVersionUpgradeExperienceIndicators\NI22H2",
+                            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\TargetVersionUpgradeExperienceIndicators\CO21H2",
+                            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\TargetVersionUpgradeExperienceIndicators\22H2"
+                        };
+
+                        foreach (var path in indicatorPaths)
+                        {
+                            using var key = hklm.OpenSubKey(path);
+                            if (key != null)
+                            {
+                                object? upgradableVal = key.GetValue("Upgradable");
+                                if (upgradableVal != null && int.TryParse(upgradableVal.ToString(), out int up))
+                                {
+                                    if (up == 1)
+                                    {
+                                        return ("Yes", "满足微软官方 Win11 升级标准 (系统评估)");
+                                    }
+                                    else
+                                    {
+                                        string redReason = key.GetValue("RedReason")?.ToString() ?? string.Empty;
+                                        string friendlyReason = ParseRedReason(redReason);
+                                        return ("No", !string.IsNullOrEmpty(friendlyReason) ? friendlyReason : "未通过微软官方升级兼容性评估");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // 3. 硬件指标多维自主评估（CPU、RAM、硬盘、TPM）
+            List<string> blockers = new List<string>();
+
+            // 3.1 CPU 检查
+            bool cpuOk = EvaluateCpuForWin11(processor, out string cpuDetail);
+            if (!cpuOk)
+            {
+                blockers.Add(cpuDetail);
+            }
+
+            // 3.2 内存检查 (≥ 4 GB)
+            if (!string.IsNullOrWhiteSpace(ram))
+            {
+                double ramGb = ParseMemoryGb(ram);
+                if (ramGb > 0 && ramGb < 3.8)
+                {
+                    blockers.Add($"内存不足 4GB (当前 {ramGb:0.#}GB)");
+                }
+            }
+
+            // 3.3 硬盘容量检查 (≥ 64 GB)
+            if (!string.IsNullOrWhiteSpace(hardDisk))
+            {
+                double diskGb = ParseDiskGb(hardDisk);
+                if (diskGb > 0 && diskGb < 60)
+                {
+                    blockers.Add($"磁盘容量不足 64GB (当前 {diskGb:0.#}GB)");
+                }
+            }
+
+            // 3.4 TPM 2.0 检查
+            bool tpmOk = CheckTpm2(host, connOptions, local, out string tpmDetail);
+            if (!tpmOk)
+            {
+                blockers.Add(tpmDetail);
+            }
+
+            if (blockers.Count == 0)
+            {
+                return ("Yes", "满足 TPM 2.0 / 8代+ CPU / 硬件门槛");
+            }
+            else
+            {
+                return ("No", string.Join("；", blockers));
+            }
+        }
+
+        public static bool EvaluateCpuForWin11(string? cpu, out string reason)
+        {
+            reason = string.Empty;
+            if (string.IsNullOrWhiteSpace(cpu))
+            {
+                reason = "CPU 型号未知";
+                return false;
+            }
+
+            string c = cpu.ToUpperInvariant();
+
+            // Core Ultra 架构 -> 兼容
+            if (c.Contains("CORE") && c.Contains("ULTRA"))
+            {
+                return true;
+            }
+
+            // Intel Core 系列：I3/I5/I7/I9-8xxx 及以上
+            var intelMatch = System.Text.RegularExpressions.Regex.Match(c, @"I[3579]-(\d{1,2})(\d{3})");
+            if (intelMatch.Success)
+            {
+                string genStr = intelMatch.Groups[1].Value;
+                if (int.TryParse(genStr, out int gen))
+                {
+                    if (gen >= 8) return true;
+                    reason = $"CPU 不支持 (Intel {gen}代 {intelMatch.Value}，低于8代门槛)";
+                    return false;
+                }
+            }
+
+            // Intel Core 系列空格写法 (如 i5 6500)
+            var intelSpaceMatch = System.Text.RegularExpressions.Regex.Match(c, @"I[3579]\s+(\d{1,2})(\d{3})");
+            if (intelSpaceMatch.Success)
+            {
+                string genStr = intelSpaceMatch.Groups[1].Value;
+                if (int.TryParse(genStr, out int gen))
+                {
+                    if (gen >= 8) return true;
+                    reason = $"CPU 不支持 (Intel {gen}代，低于8代门槛)";
+                    return false;
+                }
+            }
+
+            // AMD Ryzen 系列：Ryzen 3000 及以上
+            var ryzenMatch = System.Text.RegularExpressions.Regex.Match(c, @"RYZEN\s+[3579]\s+(\d)(\d{3})");
+            if (ryzenMatch.Success)
+            {
+                string genStr = ryzenMatch.Groups[1].Value;
+                if (int.TryParse(genStr, out int gen))
+                {
+                    if (gen >= 3) return true;
+                    if (gen == 2) return true;
+                    reason = $"CPU 不支持 (AMD 锐龙 1代 {ryzenMatch.Value})";
+                    return false;
+                }
+            }
+
+            // 老架构 CPU
+            if (c.Contains("PENTIUM") || c.Contains("CELERON") || c.Contains("CORE(TM)2") || c.Contains("ATHLON"))
+            {
+                reason = $"CPU 架构过老不满足 Win11 门槛 ({cpu.Trim()})";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool CheckTpm2(string host, ConnectionOptions connOptions, bool local, out string detail)
+        {
+            detail = string.Empty;
+            try
+            {
+                string path = local ? @"\\.\root\CIMV2\Security\MicrosoftTpm" : $@"\\{host}\root\CIMV2\Security\MicrosoftTpm";
+                ManagementScope tpmScope = local ? new ManagementScope(path) : new ManagementScope(path, connOptions);
+                tpmScope.Connect();
+
+                using var searcher = new ManagementObjectSearcher(tpmScope, new ObjectQuery("SELECT SpecVersion FROM Win32_Tpm"));
+                using var results = searcher.Get();
+                foreach (ManagementObject obj in results)
+                {
+                    using (obj)
+                    {
+                        string spec = obj["SpecVersion"]?.ToString() ?? string.Empty;
+                        if (spec.Contains("2.0"))
+                        {
+                            return true;
+                        }
+                        if (spec.Contains("1.2"))
+                        {
+                            detail = "缺少 TPM 2.0 (当前为 TPM 1.2)";
+                            return false;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            detail = "缺少或未启用 TPM 2.0 安全芯片";
+            return false;
+        }
+
+        private static string ParseRedReason(string redReason)
+        {
+            if (string.IsNullOrWhiteSpace(redReason)) return string.Empty;
+            List<string> items = new List<string>();
+            if (redReason.Contains("Cpu", StringComparison.OrdinalIgnoreCase)) items.Add("CPU 不支持");
+            if (redReason.Contains("TPM", StringComparison.OrdinalIgnoreCase)) items.Add("缺少或未启用 TPM 2.0");
+            if (redReason.Contains("SystemDrive", StringComparison.OrdinalIgnoreCase)) items.Add("系统盘空间不足");
+            if (redReason.Contains("Memory", StringComparison.OrdinalIgnoreCase)) items.Add("内存不足 4GB");
+            if (redReason.Contains("SecureBoot", StringComparison.OrdinalIgnoreCase)) items.Add("未启用安全启动 (Secure Boot)");
+            if (redReason.Contains("Uefi", StringComparison.OrdinalIgnoreCase) || redReason.Contains("Gpt", StringComparison.OrdinalIgnoreCase)) items.Add("未启用 UEFI / GPT 引导");
+
+            return items.Count > 0 ? string.Join("；", items) : $"未达升级标准 ({redReason})";
+        }
+
+        private static double ParseMemoryGb(string ramStr)
+        {
+            try
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(ramStr, @"(\d+(\.\d+)?)");
+                if (m.Success && double.TryParse(m.Value, out double val))
+                {
+                    if (ramStr.Contains("MB", StringComparison.OrdinalIgnoreCase)) return val / 1024.0;
+                    return val;
+                }
+            }
+            catch { }
+            return 0;
+        }
+
+        private static double ParseDiskGb(string diskStr)
+        {
+            try
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(diskStr, @"(\d+(\.\d+)?)\s*(GB|TB|G|T)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (m.Success && double.TryParse(m.Groups[1].Value, out double val))
+                {
+                    string unit = m.Groups[3].Value.ToUpperInvariant();
+                    if (unit.StartsWith("T")) return val * 1024.0;
+                    return val;
+                }
+            }
+            catch { }
+            return 0;
         }
 
         /// <summary>

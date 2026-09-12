@@ -35,7 +35,16 @@
   <!-- 内置中文字体（SIL OFL 许可）：随构建复制到输出目录，供 ScottPlot 兜底注册（绕过系统字体枚举），
        并供 WPF 以「文件路径#族名」形式加入复合 FontFamily 回退链殿后 -->
   <ItemGroup>
-    <None Include="Fonts\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fonts\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+    <Content Include="Templates\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
   </ItemGroup>
 
 </Project>

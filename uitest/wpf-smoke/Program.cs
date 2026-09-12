@@ -77,11 +77,24 @@ namespace WpfSmoke
             {
                 var vm = (MainViewModel)win.DataContext;
                 vm.InitializeAsync().GetAwaiter().GetResult();
-                Console.WriteLine($"KPI: total={vm.Total} inUse={vm.InUseCount} retired={vm.RetiredCount}");
+                Console.WriteLine($"KPI: total={vm.Total} inUse={vm.InUseCount} inStockSpare={vm.InStockSpareCount} retired={vm.RetiredCount}");
                 Console.WriteLine($"Filter options: site={vm.SiteOptions.Length} dept={vm.DeptOptions.Length} type={vm.TypeOptions.Length} status={vm.StatusOptions.Length}");
                 Console.WriteLine($"Assets loaded: {vm.Assets.Count}");
                 Console.WriteLine($"StatusText: {vm.StatusText}");
                 Console.WriteLine($"IsAdmin: {vm.IsAdmin}");
+
+                // 验证 KPI 点击筛选命令是否全覆盖（inStockSpare, retired, suspicious, all）
+                vm.KpiFilterCommand.Execute("inStockSpare");
+                if (vm.SelectedStatus != "闲置 / 备用" && vm.SelectedStatus != "闲置") failures++;
+                vm.KpiFilterCommand.Execute("retired");
+                if (!vm.ShowRetired || vm.SelectedStatus != "报废") failures++;
+                vm.KpiFilterCommand.Execute("suspicious");
+                if (!vm.OnlySuspicious) failures++;
+                vm.KpiFilterCommand.Execute("all");
+                if (vm.SelectedStatus != "全部状态" || vm.OnlySuspicious) failures++;
+
+                // 验证中文字体回退链首选西文 Segoe UI，确保数字/英文端正
+                if (CjkFontResolver.FallbackChain[0] != "Segoe UI") failures++;
 
                 if (!string.IsNullOrEmpty(SqlHelper.ConnectionString) && (vm.Assets.Count == 0 || vm.Total == "-" || vm.SiteOptions.Length == 0)) failures++;
             }
@@ -250,6 +263,84 @@ namespace WpfSmoke
                 if (!ok) failures++;
             }
             catch (Exception ex) { Console.WriteLine("ClosedXML FAIL: " + ex.Message); failures++; }
+
+            // 3.4) ComputerList 导出母版与计算校验
+            try
+            {
+                string tmpExport = Path.Combine(Path.GetTempPath(), $"smoke-computerlist-{Guid.NewGuid():N}.xlsx");
+                var testAssets = new System.Collections.Generic.List<Asset>
+                {
+                    new Asset
+                    {
+                        SwNo = "SW-TEST-001",
+                        Site = "BPS",
+                        AssetName = "IT-NB-001",
+                        DeviceType = "Laptop",
+                        Status = "In Use",
+                        Department = "IT",
+                        OwnerEnglishName = "Zhang San",
+                        OwnerName = "张三",
+                        HostName = "NB-ZHANGS",
+                        HostSN = "SN123456",
+                        Brand = "Dell",
+                        Model = "Latitude 5420",
+                        Processor = "i7-1185G7",
+                        RAM = "16G",
+                        HardDisk = "512G SSD",
+                        OS = "WIN 11",
+                        BuyDate = DateTime.Today.AddYears(-2).ToString("yyyy-MM-dd"),
+                        InTune = "Yes",
+                        Automox = "Yes",
+                        AutomoxRemark = "v1.0.48 (运行中)",
+                        CanupgradeToWin11 = "Already Win 11",
+                        UpgradeToWin11Remark = "当前已是 Windows 11"
+                    }
+                };
+
+                ITAssetManager.Wpf.Services.InventoryExcelExporter.Export(testAssets, tmpExport);
+                if (!File.Exists(tmpExport))
+                {
+                    Console.WriteLine("InventoryExcelExporter: Export file not created FAIL");
+                    failures++;
+                }
+                else
+                {
+                    using var wb = new ClosedXML.Excel.XLWorkbook(tmpExport);
+                    var ws = wb.Worksheet("Sheet1");
+                    bool colCountOk = ws.LastColumnUsed()?.ColumnNumber() == 34;
+                    bool h1Ok = ws.Cell(1, 1).GetString() == "SW_No";
+                    bool h34Ok = ws.Cell(1, 34).GetString() == "UpgradeToWin11_Remark";
+                    bool dataOk = ws.Cell(2, 1).GetString() == "SW-TEST-001";
+                    bool ageOk = ws.Cell(2, 23).GetDouble() > 1.8 && ws.Cell(2, 23).GetDouble() < 2.2;
+                    bool ageClassOk = ws.Cell(2, 24).GetString() == "A:<5Y";
+                    bool intuneOk = ws.Cell(2, 30).GetString() == "Yes";
+                    bool automoxOk = ws.Cell(2, 31).GetString() == "Yes";
+                    bool automoxRmOk = ws.Cell(2, 32).GetString() == "v1.0.48 (运行中)";
+                    bool win11Ok = ws.Cell(2, 33).GetString() == "Already Win 11";
+                    bool win11RmOk = ws.Cell(2, 34).GetString() == "当前已是 Windows 11";
+                    bool vlOk = wb.Worksheets.Contains("ValueList");
+
+                    if (colCountOk && h1Ok && h34Ok && dataOk && ageOk && ageClassOk && intuneOk && automoxOk && automoxRmOk && win11Ok && win11RmOk && vlOk)
+                    {
+                        Console.WriteLine("InventoryExcelExporter (ComputerList Template): OK (34 cols, InTune/Automox/Win11 values, ValueList, Age/AgeClass verified)");
+                    }
+                    else
+                    {
+                        Console.WriteLine($"InventoryExcelExporter FAIL: cols={colCountOk}, h1={h1Ok}, h34={h34Ok}, data={dataOk}, age={ageOk}, ageClass={ageClassOk}, intune={intuneOk}, automox={automoxOk}, automoxRm={automoxRmOk}, win11={win11Ok}, win11Rm={win11RmOk}, vl={vlOk}");
+                        failures++;
+                    }
+                }
+
+                if (File.Exists(tmpExport))
+                {
+                    File.Delete(tmpExport);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("InventoryExcelExporter FAIL: " + ex.ToString());
+                failures++;
+            }
 
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;

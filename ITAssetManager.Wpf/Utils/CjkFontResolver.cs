@@ -20,26 +20,29 @@ namespace ITAssetManager.Wpf
     /// </summary>
     public static class CjkFontResolver
     {
-        public const string BundledFontFileName = "AlibabaPuHuiTi-3-55-Regular.ttf";
-        public const string BundledBoldFontFileName = "AlibabaPuHuiTi-3-85-Bold.ttf";
+        public const string BundledFontFileName = "NotoSansSC-Regular.otf";
 
         /// <summary>内置字体族名（ScottPlot 注册名 = 字体内部族名 = WPF 文件引用“#族名”的 # 名）。</summary>
-        public const string BundledFontFamilyName = "Alibaba PuHuiTi 3.0";
+        public const string BundledFontFamilyName = "Noto Sans SC";
 
         /// <summary>
-        /// 回退链（单点维护）：Windows 原生高清晰度 ClearType 字体（Microsoft YaHei UI / Segoe UI）优先，
-        /// 随软件内置的阿里巴巴普惠体 3.0 兜底，确保在所有 Windows 平台上获得极限清晰度的像素对齐与字形表现。
+        /// 回退链（单点维护）：
+        /// 1. 西文字体：Segoe UI（比例端正、清晰利落、数字与英文字母现代规范）
+        /// 2. 中文黑体：Microsoft YaHei UI / Microsoft YaHei（Windows 原生 ClearType 高清黑体，横平竖直、端正典雅）
+        /// 3. 保底字体：Noto Sans SC、PingFang SC 等无衬线黑体
+        /// 坚决剔除 SimSun（宋体）、KaiTi（楷体）等非黑体/书法衬线体，杜绝字符毛刺、变形与视觉撕裂。
         /// </summary>
         public static readonly string[] FallbackChain =
         {
+            "Segoe UI",
             "Microsoft YaHei UI",
             "Microsoft YaHei",
-            "Segoe UI",
-            BundledFontFamilyName,
-            "Alibaba PuHuiTi 3.0 65 Medium", "Alibaba PuHuiTi 3.0 55 Regular", "Alibaba PuHuiTi", "Alibaba-PuHuiTi", "阿里巴巴普惠体 3.0", "阿里巴巴普惠体",
-            "Segoe UI Symbol", "Segoe UI Emoji",
+            "Noto Sans SC",
             "PingFang SC",
-            "SimSun", "SimHei", "DengXian", "KaiTi", "宋体", "黑体", "NSimSun"
+            "HarmonyOS Sans SC",
+            "Segoe UI Variable Text",
+            "Segoe UI Symbol",
+            "Segoe UI Emoji"
         };
 
         private static string? _chartFont;
@@ -48,10 +51,6 @@ namespace ITAssetManager.Wpf
         /// <summary>内置正文字体文件绝对路径（随构建复制到输出目录，ScottPlot 与 WPF 共用同一文件）。</summary>
         public static string BundledFontPath =>
             Path.Combine(AppContext.BaseDirectory, "Fonts", BundledFontFileName);
-
-        /// <summary>内置粗体字体文件绝对路径（随构建复制到输出目录）。</summary>
-        public static string BundledBoldFontPath =>
-            Path.Combine(AppContext.BaseDirectory, "Fonts", BundledBoldFontFileName);
 
         /// <summary>内置字体目录绝对路径。</summary>
         public static string BundledFontsDirectory =>
@@ -65,25 +64,14 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     ScottPlot.Fonts.AddFontFile(BundledFontFamilyName, BundledFontPath);
-                    ScottPlot.Fonts.AddFontFile("Alibaba PuHuiTi 3.0 65 Medium", BundledFontPath);
-                    ScottPlot.Fonts.AddFontFile("阿里巴巴普惠体 3.0", BundledFontPath);
                 }
                 catch { /* 注册失败静默：候选链仍可走系统字体 */ }
-            }
-
-            if (File.Exists(BundledBoldFontPath))
-            {
-                try
-                {
-                    ScottPlot.Fonts.AddFontFile("Alibaba PuHuiTi 3.0 85 Bold", BundledBoldFontPath);
-                }
-                catch { }
             }
         }
 
         /// <summary>
-        /// 图表字体名（ScottPlot）：优先解析已注册的“Alibaba PuHuiTi 3.0”，
-        /// 由 FileFontResolver 解析，不受系统枚举影响，确保图表无中文字形缺失。
+        /// 图表字体名（ScottPlot）：优先解析清晰端正的微软雅黑 / 微软雅黑 UI，
+        /// 确保图表无中文字形缺失且字形规整端正。
         /// </summary>
         public static string ChartFontName
         {
@@ -93,22 +81,18 @@ namespace ITAssetManager.Wpf
 
                 string[] chartCandidates = new[]
                 {
-                    BundledFontFamilyName,
-                    "Alibaba PuHuiTi 3.0 65 Medium",
-                    "Alibaba PuHuiTi 3.0 55 Regular",
-                    "阿里巴巴普惠体 3.0",
                     "Microsoft YaHei UI",
-                    "Microsoft YaHei"
+                    "Microsoft YaHei",
+                    BundledFontFamilyName,
+                    "PingFang SC",
+                    "SimHei"
                 };
 
                 foreach (string name in chartCandidates)
                 {
                     try
                     {
-                        bool bundled = string.Equals(name, BundledFontFamilyName, StringComparison.OrdinalIgnoreCase) ||
-                                       string.Equals(name, "Alibaba PuHuiTi 3.0 65 Medium", StringComparison.OrdinalIgnoreCase) ||
-                                       string.Equals(name, "Alibaba PuHuiTi 3.0 55 Regular", StringComparison.OrdinalIgnoreCase) ||
-                                       string.Equals(name, "阿里巴巴普惠体 3.0", StringComparison.OrdinalIgnoreCase);
+                        bool bundled = string.Equals(name, BundledFontFamilyName, StringComparison.OrdinalIgnoreCase);
 
                         if (!bundled && !SKFontManager.Default.FontFamilies.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
 
@@ -136,9 +120,8 @@ namespace ITAssetManager.Wpf
         }
 
         /// <summary>
-        /// WPF 复合 FontFamily：完整回退链 + 内置阿里巴巴普惠体 3.0 优先解析与兜底。
-        /// 内置字体以「文件路径#族名」形式注入，
-        /// 即使当前 Windows 系统未安装该字体，WPF 也可直接从软件目录加载渲染，确保跨设备零缺字。
+        /// WPF 复合 FontFamily：完整回退链（西文 Segoe UI + 中文 Microsoft YaHei UI 黄金组合）
+        /// 确保跨设备获得极佳的清晰度、端正的排印布局与零缺字渲染。
         /// </summary>
         public static FontFamily WpfFontFamily
         {
@@ -150,7 +133,7 @@ namespace ITAssetManager.Wpf
                 if (File.Exists(BundledFontPath))
                 {
                     string localEntry = BundledFontPath + "#" + BundledFontFamilyName;
-                    chain = localEntry + ", " + chain;
+                    chain = chain + ", " + localEntry;
                 }
 
                 _wpfFamily = new FontFamily(chain);

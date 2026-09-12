@@ -105,6 +105,22 @@ namespace ITAssetManager
         [DisplayName("显卡")]
         public string VideoController { get; set; } = string.Empty;
 
+        // —— 终端管理与 Windows 11 升级评估 ——
+        [DisplayName("InTune纳管")]
+        public string InTune { get; set; } = string.Empty;
+
+        [DisplayName("Automox")]
+        public string Automox { get; set; } = string.Empty;
+
+        [DisplayName("Automox备注")]
+        public string AutomoxRemark { get; set; } = string.Empty;
+
+        [DisplayName("Win11就绪")]
+        public string CanupgradeToWin11 { get; set; } = string.Empty;
+
+        [DisplayName("Win11评估备注")]
+        public string UpgradeToWin11Remark { get; set; } = string.Empty;
+
         /// <summary>
         /// 购买日期智能归一化（统一存为 yyyy-MM-dd 标准格式）：
         /// 兼容解析 "2026-8-1", "2026/08/01", "2026.08.01", "20260801" 等常见输入；

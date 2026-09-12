@@ -30,9 +30,11 @@
             <StackPanel Orientation="Horizontal">
                 <Path Data="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
                       Style="{StaticResource IconPath}" />
-                <TextBlock Text="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding}" Margin="10,0,0,0" VerticalAlignment="Center"
+                           FontFamily="{DynamicResource CjkFontFamily}"
+                           FontSize="{StaticResource FontSizeBody}">
                     <TextBlock.Style>
-                        <Style TargetType="TextBlock">
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -494,6 +496,7 @@
                         <DockPanel LastChildFill="False">
                             <TextBlock DockPanel.Dock="Left" Text="在用设备" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding InUseCount}" FontSize="18" FontWeight="Bold"
+                                       Typography.NumeralAlignment="Tabular"
                                        Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" />
                         </DockPanel>
                     </Button>
@@ -501,10 +504,11 @@
                     <!-- 卡片 2：闲置 / 备用 -->
                     <Button Grid.Column="1" Style="{StaticResource KpiCardCapsule}"
                             Command="{Binding KpiFilterCommand}" CommandParameter="inStockSpare"
-                            ToolTip="闲置与备用总数；点击快速筛选【闲置】设备" Focusable="False">
+                            ToolTip="闲置与备用总数；点击快速筛选【闲置 / 备用】设备" Focusable="False">
                         <DockPanel LastChildFill="False">
                             <TextBlock DockPanel.Dock="Left" Text="闲置 / 备用" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding InStockSpareCount}" FontSize="18" FontWeight="Bold"
+                                       Typography.NumeralAlignment="Tabular"
                                        Foreground="{DynamicResource BrushSemanticIdle}" VerticalAlignment="Center" />
                         </DockPanel>
                     </Button>
@@ -516,6 +520,7 @@
                         <DockPanel LastChildFill="False">
                             <TextBlock DockPanel.Dock="Left" Text="报废归档" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding RetiredCount}" FontSize="18" FontWeight="Bold"
+                                       Typography.NumeralAlignment="Tabular"
                                        Foreground="{DynamicResource BrushSemanticRetired}" VerticalAlignment="Center" />
                         </DockPanel>
                     </Button>
@@ -527,6 +532,7 @@
                         <DockPanel LastChildFill="False">
                             <TextBlock DockPanel.Dock="Left" Text="比对异常" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                             <TextBlock DockPanel.Dock="Right" Text="{Binding SuspiciousCount}" FontSize="18" FontWeight="Bold"
+                                       Typography.NumeralAlignment="Tabular"
                                        Foreground="{DynamicResource BrushSemanticWarning}" VerticalAlignment="Center" />
                         </DockPanel>
                     </Button>
@@ -543,6 +549,7 @@
                             <DockPanel Grid.Row="0" LastChildFill="False">
                                 <TextBlock DockPanel.Dock="Left" Text="全生命周期总数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Total}" FontSize="16" FontWeight="Bold"
+                                           Typography.NumeralAlignment="Tabular"
                                            Foreground="{DynamicResource BrushTextHigh}" Margin="8,0,0,0" />
                             </DockPanel>
                             <Grid Grid.Row="1" Margin="0,4,0,0">
@@ -786,6 +793,7 @@
                                           Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                                 <MenuItem Header="复制设备信息" Command="{Binding CopyAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <Separator />
                                 <MenuItem Header="登记设备报修" Command="{Binding ReportWorkOrderCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <MenuItem Header="查看变更履历" Command="{Binding ShowLogHistoryCommand}"

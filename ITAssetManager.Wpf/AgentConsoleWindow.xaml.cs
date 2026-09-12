@@ -142,6 +142,11 @@ namespace ITAssetManager.Wpf
                             LastBoot = result.LastBootTime,
                             DiskSerials = result.DiskSerials,
                             VideoController = result.VideoController,
+                            InTune = result.InTune,
+                            Automox = result.Automox,
+                            AutomoxRemark = result.AutomoxRemark,
+                            CanupgradeToWin11 = result.CanupgradeToWin11,
+                            UpgradeToWin11Remark = result.UpgradeToWin11Remark,
                             BuyDate = string.Empty,
                             // 新采集设备默认「闲置」：与采集窗口/网络扫描入库默认口径一致
                             Status = AssetStatus.InStock

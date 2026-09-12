@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,50 +9,55 @@ namespace ITAssetManager.Wpf.Services
 {
     /// <summary>
     /// 资产台账 Excel 导出引擎：
-    /// 100% 对齐企业标准模板《IT Inventory - BGX.xlsx》的双层表头结构与 38 个标准字段定义。
+    /// 采用《ComputerList_202607-更新.xlsx》标准企业模板为母版，
+    /// 继承 34 项核心/扩展字段、黄底高亮样式、Age/Age_Class 智能年限折算及 ValueList 字典页。
     /// </summary>
     public static class InventoryExcelExporter
     {
         public static readonly string[] Headers = new[]
         {
-            "STATUS",                       // 1 (A)
-            "Usage",                        // 2 (B)
-            "Job Grade",                    // 3 (C)
-            "二级部门",                     // 4 (D)
-            "所属部门",                     // 5 (E)
-            "位置",                         // 6 (F)
-            "Owner(English Name)",          // 7 (G)
-            "使用者姓名",                   // 8 (H)
-            "Comment",                      // 9 (I)
-            "HOST NAME",                    // 10 (J)
-            "Login Account",                // 11 (K)
-            "Host S/N",                     // 12 (L)
-            "Asset Number",                 // 13 (M)
-            "Buy Date",                     // 14 (N)
-            "Warranty",                     // 15 (O)
-            "Maintennance Plan",            // 16 (P)
-            "Update Date",                  // 17 (Q)
-            "Desktop/Laptop",               // 18 (R)
-            "Brand",                        // 19 (S)
-            "Model",                        // 20 (T)
-            "Processor",                    // 21 (U)
-            "RAM",                          // 22 (V)
-            "Hard disk",                    // 23 (W)
-            "Monitor",                      // 24 (X)
-            "OS",                           // 25 (Y)
-            "Admin",                        // 26 (Z)
-            "Domain",                       // 27 (AA)
-            "Network",                      // 28 (AB)
-            "Lock",                         // 29 (AC)
-            "IP Address",                   // 30 (AD)
-            "MAC Address",                  // 31 (AE)
-            "Wireless MAC",                 // 32 (AF)
-            "Local Admin",                  // 33 (AG)
-            "Antivirus",                    // 34 (AH)
-            "MS Office",                    // 35 (AI)
-            "MS Project",                   // 36 (AJ)
-            "MS Visio",                     // 37 (AK)
-            "User Level Password Of HD"     // 38 (AL)
+            "SW_No",                    // 1 (A)
+            "Site",                     // 2 (B)
+            "Asset_Number",             // 3 (C)
+            "D365_Asset_Number",        // 4 (D)
+            "Device_Type",              // 5 (E)
+            "STATUS",                   // 6 (F)
+            "Usage",                    // 7 (G)
+            "Department",               // 8 (H)
+            "Owner(English_Name)",      // 9 (I)
+            "Owner(Chinese_Name)",      // 10 (J)
+            "Host_Name",                // 11 (K)
+            "Host_SN",                  // 12 (L)
+            "Brand",                    // 13 (M)
+            "Model",                    // 14 (N)
+            "Processor",                // 15 (O)
+            "RAM",                      // 16 (P)
+            "Hard_disk",                // 17 (Q)
+            "Monitor",                  // 18 (R)
+            "OS",                       // 19 (S)
+            "Antivirus",                // 20 (T)
+            "Buy_Date",                 // 21 (U)
+            "Buy_Price",                // 22 (V)
+            "Age",                      // 23 (W)
+            "Age_Class",                // 24 (X)
+            "Warranty",                 // 25 (Y)
+            "Upgrade_Year",             // 26 (Z)
+            "Maintennance_History",     // 27 (AA)
+            "Remark",                   // 28 (AB)
+            "CreatedDate",              // 29 (AC)
+            "InTune",                   // 30 (AD)
+            "Automox",                  // 31 (AE)
+            "Automox_Remark",           // 32 (AF)
+            "CanupgradeToWin11",        // 33 (AG)
+            "UpgradeToWin11_Remark"     // 34 (AH)
+        };
+
+        private static readonly double[] ColumnWidths = new double[]
+        {
+            12.0, 10.0, 16.0, 20.0, 14.0, 10.0, 16.0, 12.0, 22.0, 14.0,
+            18.0, 24.0, 12.0, 24.0, 45.0, 12.0, 15.0, 14.0, 14.0, 16.0,
+            16.0, 10.0, 12.0, 14.0, 12.0, 14.0, 18.0, 24.0, 16.0, 12.0,
+            12.0, 16.0, 18.0, 24.0
         };
 
         public static void Export(IList<Asset> assets, string filePath)
@@ -67,153 +72,367 @@ namespace ITAssetManager.Wpf.Services
             }
         }
 
+        /// <summary>
+        /// 多级定位模板文件：
+        /// 1. 主目录原件：D:\Antigravity\ITAssetManager\ComputerList_202607-更新.xlsx
+        /// 2. 程序运行目录 Templates/
+        /// 3. 程序基目录与工作目录
+        /// </summary>
+        public static string? ResolveTemplatePath()
+        {
+            string[] candidates = new[]
+            {
+                @"D:\Antigravity\ITAssetManager\ComputerList_202607-更新.xlsx",
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates", "ComputerList_202607-更新.xlsx"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ComputerList_202607-更新.xlsx"),
+                Path.Combine(Environment.CurrentDirectory, "ComputerList_202607-更新.xlsx")
+            };
+
+            return candidates.FirstOrDefault(File.Exists);
+        }
+
         private static void ExportXlsx(IList<Asset> assets, string filePath)
         {
-            using var workbook = new XLWorkbook();
-            var ws = workbook.Worksheets.Add("Sheet1");
+            string? templatePath = ResolveTemplatePath();
 
-            // ==================== 第 1 行：大类分组标题 (带合并单元格与企业配色) ====================
-            ws.Row(1).Height = 26;
-            ws.Row(2).Height = 24;
-
-            // 1. PC Inventory - Key I (A1:I1)
-            ws.Range("A1:I1").Merge().Value = "PC Inventory - Key I";
-            StyleGroupHeader(ws.Range("A1:I1"), XLColor.FromHtml("#4F81BD")); // 柔和商务蓝
-
-            // 2. PC Inventory - Key II (J1:Q1)
-            ws.Range("J1:Q1").Merge().Value = "PC Inventory - Key II";
-            StyleGroupHeader(ws.Range("J1:Q1"), XLColor.FromHtml("#366092")); // 深商务蓝
-
-            // 3. Hard Ware Configuration (R1:AG1)
-            ws.Range("R1:AG1").Merge().Value = "Hard Ware Configuration";
-            StyleGroupHeader(ws.Range("R1:AG1"), XLColor.FromHtml("#1F497D")); // 科技蓝
-
-            // 4. Software Installation Record (AH1:AK1)
-            ws.Range("AH1:AK1").Merge().Value = "Software Installation Record";
-            StyleGroupHeader(ws.Range("AH1:AK1"), XLColor.FromHtml("#595959")); // 质感灰
-
-            // 5. User Level Password Of HD (AL1)
-            ws.Cell("AL1").Value = "User Level Password Of HD";
-            StyleGroupHeader(ws.Range("AL1:AL1"), XLColor.FromHtml("#404040")); // 深灰
-
-            // ==================== 第 2 行：38 个标准字段明细列头 ====================
-            for (int col = 1; col <= Headers.Length; col++)
+            if (!string.IsNullOrEmpty(templatePath))
             {
-                var cell = ws.Cell(2, col);
-                cell.Value = Headers[col - 1];
-                cell.Style.Font.Bold = true;
-                cell.Style.Font.FontSize = 10;
-                cell.Style.Font.FontName = "Calibri";
-                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F2F4F8");
-                cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                cell.Style.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
+                // 使用 FileShare.ReadWrite 安全将母版流式复制至目标路径，确保即使模板在 Excel 中处于打开状态也不冲突
+                using (var sourceStream = new FileStream(templatePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var destStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    sourceStream.CopyTo(destStream);
+                }
+
+                using var workbook = new XLWorkbook(filePath);
+                ProcessWorkbookData(workbook, assets);
+                workbook.Save();
+            }
+            else
+            {
+                using var workbook = CreateWorkbookFromScratch();
+                ProcessWorkbookData(workbook, assets);
+                workbook.SaveAs(filePath);
+            }
+        }
+
+        private static void ProcessWorkbookData(XLWorkbook workbook, IList<Asset> assets)
+        {
+            var ws = workbook.Worksheets.FirstOrDefault(w => w.Name == "Sheet1") ?? workbook.Worksheets.First();
+
+            // 若加载自模板，清空原模板内自带的旧数据行（保留第 1 行表头和样式、ValueList sheet）
+            int lastRow = ws.LastRowUsed()?.RowNumber() ?? 1;
+            if (lastRow >= 2)
+            {
+                ws.Rows(2, lastRow).Delete();
             }
 
-            // ==================== 第 3 行起：填充数据行 ====================
-            int rowIdx = 3;
+            int rowIdx = 2;
             foreach (var a in assets)
             {
-                var rowVals = GetAssetRowValues(a);
-                for (int col = 1; col <= rowVals.Length; col++)
-                {
-                    var cell = ws.Cell(rowIdx, col);
-                    cell.Value = rowVals[col - 1];
-                    cell.Style.Font.FontSize = 9.5;
-                    cell.Style.Font.FontName = "Calibri";
-                    cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-                    cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
-                    cell.Style.Border.OutsideBorderColor = XLColor.FromHtml("#E2E8F0");
-
-                    // 状态、日期、居中列
-                    if (col == 1 || col == 2 || col == 6 || col == 14 || col == 17 || col == 28)
-                    {
-                        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                    }
-                }
-                ws.Row(rowIdx).Height = 20;
+                PopulateAssetRow(ws, rowIdx, a);
                 rowIdx++;
             }
 
-            // 视图配置：冻结前 2 行、开启自动筛选、自适应列宽
-            ws.SheetView.FreezeRows(2);
+            // 筛选器与冻结首行
             if (assets.Count > 0)
             {
-                ws.Range(2, 1, 2, Headers.Length).SetAutoFilter();
+                ws.Range(1, 1, Math.Max(2, rowIdx - 1), Headers.Length).SetAutoFilter();
             }
+            ws.SheetView.FreezeRows(1);
 
-            // 自适应列宽，并设置合理最小值与最大值
-            ws.Columns().AdjustToContents(8, 45);
+            // 清理旧打印区域与可能残留的 #REF 定义名称（避免因删行产生 Sheet1!#REF 导致二次读取异常）
+            try
+            {
+                ws.PageSetup.PrintAreas.Clear();
+            }
+            catch { }
 
-            workbook.SaveAs(filePath);
+            try
+            {
+                var namesToDelete = workbook.DefinedNames
+                    .Where(n => n.Name == "_xlnm.Print_Area" || n.RefersTo.Contains("#REF"))
+                    .Select(n => n.Name)
+                    .Distinct()
+                    .ToList();
+                foreach (var name in namesToDelete)
+                {
+                    workbook.DefinedNames.Delete(name);
+                }
+            }
+            catch { }
         }
 
-        private static void StyleGroupHeader(IXLRange range, XLColor bgColor)
+        private static void PopulateAssetRow(IXLWorksheet ws, int rowIdx, Asset a)
         {
-            range.Style.Font.Bold = true;
-            range.Style.Font.FontSize = 11;
-            range.Style.Font.FontName = "Calibri";
-            range.Style.Font.FontColor = XLColor.White;
-            range.Style.Fill.BackgroundColor = bgColor;
-            range.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-            range.Style.Border.OutsideBorder = XLBorderStyleValues.Medium;
-            range.Style.Border.OutsideBorderColor = XLColor.White;
+            var row = ws.Row(rowIdx);
+            row.Height = 20;
+
+            DateTime? buyDate = TryParseDate(a.BuyDate);
+            double? age = buyDate.HasValue
+                ? Math.Max(0, (DateTime.Today - buyDate.Value).TotalDays / 365.0)
+                : null;
+            string ageClass = age.HasValue ? GetAgeClass(age.Value) : string.Empty;
+            DateTime createdDate = a.UpdatedAt?.Date ?? DateTime.Today;
+
+            // 1. SW_No
+            SetCell(ws, rowIdx, 1, a.SwNo, XLAlignmentHorizontalValues.Center);
+            // 2. Site
+            SetCell(ws, rowIdx, 2, a.Site, XLAlignmentHorizontalValues.Center);
+            // 3. Asset_Number
+            SetCell(ws, rowIdx, 3, a.AssetName);
+            // 4. D365_Asset_Number
+            SetCell(ws, rowIdx, 4, string.Empty);
+            // 5. Device_Type
+            SetCell(ws, rowIdx, 5, a.DeviceType, XLAlignmentHorizontalValues.Center);
+            // 6. STATUS
+            SetCell(ws, rowIdx, 6, a.Status, XLAlignmentHorizontalValues.Center);
+            // 7. Usage
+            SetCell(ws, rowIdx, 7, !string.IsNullOrWhiteSpace(a.Usage) ? a.Usage : "Office", XLAlignmentHorizontalValues.Center);
+            // 8. Department
+            SetCell(ws, rowIdx, 8, a.Department);
+            // 9. Owner(English_Name)
+            SetCell(ws, rowIdx, 9, a.OwnerEnglishName);
+            // 10. Owner(Chinese_Name)
+            SetCell(ws, rowIdx, 10, a.OwnerName);
+            // 11. Host_Name
+            SetCell(ws, rowIdx, 11, a.HostName);
+            // 12. Host_SN
+            SetCell(ws, rowIdx, 12, a.HostSN);
+            // 13. Brand
+            SetCell(ws, rowIdx, 13, a.Brand, XLAlignmentHorizontalValues.Center);
+            // 14. Model
+            SetCell(ws, rowIdx, 14, a.Model);
+            // 15. Processor
+            SetCell(ws, rowIdx, 15, a.Processor);
+            // 16. RAM
+            SetCell(ws, rowIdx, 16, a.RAM, XLAlignmentHorizontalValues.Center);
+            // 17. Hard_disk
+            SetCell(ws, rowIdx, 17, a.HardDisk);
+            // 18. Monitor
+            SetCell(ws, rowIdx, 18, a.Monitor);
+            // 19. OS
+            SetCell(ws, rowIdx, 19, a.OS);
+            // 20. Antivirus
+            SetCell(ws, rowIdx, 20, a.Antivirus);
+
+            // 21. Buy_Date
+            var cBuyDate = ws.Cell(rowIdx, 21);
+            if (buyDate.HasValue)
+            {
+                cBuyDate.Value = buyDate.Value;
+                cBuyDate.Style.DateFormat.Format = "yyyy-MM-dd";
+            }
+            else
+            {
+                cBuyDate.Value = a.BuyDate ?? string.Empty;
+            }
+            ApplyDataStyle(cBuyDate, XLAlignmentHorizontalValues.Center);
+
+            // 22. Buy_Price
+            SetCell(ws, rowIdx, 22, string.Empty, XLAlignmentHorizontalValues.Center);
+
+            // 23. Age
+            var cAge = ws.Cell(rowIdx, 23);
+            if (age.HasValue)
+            {
+                cAge.Value = age.Value;
+                cAge.Style.NumberFormat.Format = "0.0";
+            }
+            else
+            {
+                cAge.Value = string.Empty;
+            }
+            ApplyDataStyle(cAge, XLAlignmentHorizontalValues.Center);
+
+            // 24. Age_Class
+            SetCell(ws, rowIdx, 24, ageClass, XLAlignmentHorizontalValues.Center);
+            // 25. Warranty
+            SetCell(ws, rowIdx, 25, a.Warranty, XLAlignmentHorizontalValues.Center);
+            // 26. Upgrade_Year
+            SetCell(ws, rowIdx, 26, string.Empty, XLAlignmentHorizontalValues.Center);
+            // 27. Maintennance_History
+            SetCell(ws, rowIdx, 27, string.Empty);
+            // 28. Remark
+            SetCell(ws, rowIdx, 28, a.Remark);
+
+            // 29. CreatedDate
+            var cCreated = ws.Cell(rowIdx, 29);
+            cCreated.Value = createdDate;
+            cCreated.Style.DateFormat.Format = "yyyy-MM-dd";
+            ApplyDataStyle(cCreated, XLAlignmentHorizontalValues.Center);
+
+            // 30. InTune
+            SetCell(ws, rowIdx, 30, a.InTune, XLAlignmentHorizontalValues.Center);
+            // 31. Automox
+            SetCell(ws, rowIdx, 31, a.Automox, XLAlignmentHorizontalValues.Center);
+            // 32. Automox_Remark
+            SetCell(ws, rowIdx, 32, a.AutomoxRemark);
+            // 33. CanupgradeToWin11
+            SetCell(ws, rowIdx, 33, a.CanupgradeToWin11, XLAlignmentHorizontalValues.Center);
+            // 34. UpgradeToWin11_Remark
+            SetCell(ws, rowIdx, 34, a.UpgradeToWin11Remark);
+        }
+
+        private static void SetCell(IXLWorksheet ws, int row, int col, string? val, XLAlignmentHorizontalValues align = XLAlignmentHorizontalValues.Left)
+        {
+            var cell = ws.Cell(row, col);
+            cell.Value = val ?? string.Empty;
+            ApplyDataStyle(cell, align);
+        }
+
+        private static void ApplyDataStyle(IXLCell cell, XLAlignmentHorizontalValues align)
+        {
+            cell.Style.Font.FontName = "Calibri";
+            cell.Style.Font.FontSize = 10;
+            cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            cell.Style.Alignment.Horizontal = align;
+            cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            cell.Style.Border.OutsideBorderColor = XLColor.FromHtml("#E2E8F0");
+        }
+
+        /// <summary>设备年限自动分级</summary>
+        public static string GetAgeClass(double age)
+        {
+            if (age < 5.0) return "A:<5Y";
+            if (age < 10.0) return "B:5-9Y";
+            if (age < 15.0) return "C:10-14Y";
+            return "D:>=15Y";
+        }
+
+        private static DateTime? TryParseDate(string? input)
+        {
+            if (string.IsNullOrWhiteSpace(input)) return null;
+            string s = input.Trim();
+            if (DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime dt) ||
+                DateTime.TryParse(s, out dt))
+            {
+                if (dt.Year >= 1970 && dt.Year <= 2099) return dt.Date;
+            }
+            if (s.Length == 8 && int.TryParse(s, out _) &&
+                DateTime.TryParseExact(s, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out dt))
+            {
+                return dt.Date;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 兜底容错：当磁盘上完全缺失模板文件时，编程方式重建 100% 对齐的 34 列母版及 ValueList 页
+        /// </summary>
+        public static XLWorkbook CreateWorkbookFromScratch()
+        {
+            var wb = new XLWorkbook();
+            var ws = wb.Worksheets.Add("Sheet1");
+
+            ws.Row(1).Height = 22;
+            int[] yellowCols = new[] { 2, 5, 6, 7, 11, 12, 13, 19, 20, 21, 29 };
+
+            for (int i = 0; i < Headers.Length; i++)
+            {
+                var cell = ws.Cell(1, i + 1);
+                cell.Value = Headers[i];
+                cell.Style.Font.Bold = true;
+                cell.Style.Font.FontName = "Calibri";
+                cell.Style.Font.FontSize = 10.5;
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                cell.Style.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
+
+                if (yellowCols.Contains(i + 1))
+                {
+                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#FFFF00");
+                }
+                else
+                {
+                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
+                }
+
+                if (i < ColumnWidths.Length)
+                {
+                    ws.Column(i + 1).Width = ColumnWidths[i];
+                }
+            }
+
+            // ValueList 页
+            var vl = wb.Worksheets.Add("ValueList");
+            string[][] vlData = new[]
+            {
+                new[] { "Site", "STATUS", "Usage", "Device_Type", "OS", "Antivirus" },
+                new[] { "BPS", "In Use", "Office", "Desktop", "WIN 11", "CheckPoint" },
+                new[] { "TRP", "On-Loan", "Test", "Tablet", "WIN 10", "ESET" },
+                new[] { "BGX", "Spare - Non Office", "MES&Prod", "Laptop", "WIN 7", "E8860" },
+                new[] { "HK", "Spare", "Server", "Workstation", "WIN XP", "Other" },
+                new[] { "MC", "Retired", "Spare - Non Office", "Server", "WIN 8", "N/A" },
+                new[] { "HZ", "", "Spare", "Others", "WIN 2012", "" },
+                new[] { "TW", "", "Retired", "", "WIN 2022", "" },
+                new[] { "Others", "", "", "", "WIN 2008", "" },
+                new[] { "", "", "", "", "Android", "" },
+                new[] { "", "", "", "", "Other", "" }
+            };
+
+            for (int r = 0; r < vlData.Length; r++)
+            {
+                for (int c = 0; c < vlData[r].Length; c++)
+                {
+                    var cell = vl.Cell(r + 1, c + 1);
+                    cell.Value = vlData[r][c];
+                    if (r == 0) cell.Style.Font.Bold = true;
+                }
+            }
+            vl.Columns().AdjustToContents();
+
+            return wb;
         }
 
         public static string[] GetAssetRowValues(Asset a)
         {
-            // Login Account 规范：BELF\Louis.Tse 或 BELF\HostName
-            string loginAcc = !string.IsNullOrWhiteSpace(a.OwnerEnglishName)
-                ? "BELF\\" + a.OwnerEnglishName.Trim().Replace(" ", ".")
-                : (!string.IsNullOrWhiteSpace(a.HostName) ? "BELF\\" + a.HostName.Trim() : "");
-
-            string usage = !string.IsNullOrWhiteSpace(a.Usage) ? a.Usage : "Office";
-            string comment = !string.IsNullOrWhiteSpace(a.Remark) ? a.Remark : a.DiscoveryCompare;
-            string updateDate = a.UpdatedAt?.ToString("yyyy/M/d") ?? DateTime.Now.ToString("yyyy/M/d");
-            string domain = !string.IsNullOrWhiteSpace(a.HostName) ? "CN" : "";
+            DateTime? buyDate = TryParseDate(a.BuyDate);
+            double? age = buyDate.HasValue
+                ? Math.Max(0, (DateTime.Today - buyDate.Value).TotalDays / 365.0)
+                : null;
+            string ageClass = age.HasValue ? GetAgeClass(age.Value) : string.Empty;
+            string buyDateStr = buyDate.HasValue ? buyDate.Value.ToString("yyyy-MM-dd") : (a.BuyDate ?? string.Empty);
+            string createdDateStr = (a.UpdatedAt?.Date ?? DateTime.Today).ToString("yyyy-MM-dd");
+            string ageStr = age.HasValue ? age.Value.ToString("0.0") : string.Empty;
 
             return new[]
             {
-                a.Status ?? "",                                 // 1: STATUS
-                usage,                                          // 2: Usage
-                "",                                             // 3: Job Grade
-                a.Department ?? "",                             // 4: 二级部门
-                !string.IsNullOrWhiteSpace(a.Site) ? a.Site : (a.Department ?? ""), // 5: 所属部门
-                a.Floor ?? "",                                  // 6: 位置
-                a.OwnerEnglishName ?? "",                       // 7: Owner(English Name)
-                a.OwnerName ?? "",                              // 8: 使用者姓名
-                comment ?? "",                                  // 9: Comment
-                a.HostName ?? "",                               // 10: HOST NAME
-                loginAcc,                                       // 11: Login Account
-                a.HostSN ?? "",                                 // 12: Host S/N
-                a.SwNo ?? "",                                   // 13: Asset Number
-                a.BuyDate ?? "",                                // 14: Buy Date
-                a.Warranty ?? "",                               // 15: Warranty
-                "",                                             // 16: Maintennance Plan
-                updateDate,                                     // 17: Update Date
-                a.DeviceType ?? "",                             // 18: Desktop/Laptop
-                a.Brand ?? "",                                  // 19: Brand
-                a.Model ?? "",                                  // 20: Model
-                a.Processor ?? "",                              // 21: Processor
-                a.RAM ?? "",                                    // 22: RAM
-                a.HardDisk ?? "",                               // 23: Hard disk
-                a.Monitor ?? "",                                // 24: Monitor
-                a.OS ?? "",                                     // 25: OS
-                "",                                             // 26: Admin
-                domain,                                         // 27: Domain
-                "Y",                                            // 28: Network
-                "",                                             // 29: Lock
-                a.IPAddress ?? "",                              // 30: IP Address
-                a.MacAddress ?? "",                             // 31: MAC Address
-                "",                                             // 32: Wireless MAC
-                "",                                             // 33: Local Admin
-                a.Antivirus ?? "",                              // 34: Antivirus
-                "Office365",                                    // 35: MS Office
-                "",                                             // 36: MS Project
-                "",                                             // 37: MS Visio
-                ""                                              // 38: User Level Password Of HD
+                a.SwNo ?? "",                                       // 1. SW_No
+                a.Site ?? "",                                       // 2. Site
+                a.AssetName ?? "",                                  // 3. Asset_Number
+                "",                                                 // 4. D365_Asset_Number
+                a.DeviceType ?? "",                                 // 5. Device_Type
+                a.Status ?? "",                                     // 6. STATUS
+                !string.IsNullOrWhiteSpace(a.Usage) ? a.Usage : "Office", // 7. Usage
+                a.Department ?? "",                                 // 8. Department
+                a.OwnerEnglishName ?? "",                           // 9. Owner(English_Name)
+                a.OwnerName ?? "",                                  // 10. Owner(Chinese_Name)
+                a.HostName ?? "",                                   // 11. Host_Name
+                a.HostSN ?? "",                                     // 12. Host_SN
+                a.Brand ?? "",                                      // 13. Brand
+                a.Model ?? "",                                      // 14. Model
+                a.Processor ?? "",                                  // 15. Processor
+                a.RAM ?? "",                                        // 16. RAM
+                a.HardDisk ?? "",                                   // 17. Hard_disk
+                a.Monitor ?? "",                                    // 18. Monitor
+                a.OS ?? "",                                         // 19. OS
+                a.Antivirus ?? "",                                  // 20. Antivirus
+                buyDateStr,                                         // 21. Buy_Date
+                "",                                                 // 22. Buy_Price
+                ageStr,                                             // 23. Age
+                ageClass,                                           // 24. Age_Class
+                a.Warranty ?? "",                                   // 25. Warranty
+                "",                                                 // 26. Upgrade_Year
+                "",                                                 // 27. Maintennance_History
+                a.Remark ?? "",                                     // 28. Remark
+                createdDateStr,                                     // 29. CreatedDate
+                a.InTune ?? "",                                     // 30. InTune
+                a.Automox ?? "",                                    // 31. Automox
+                a.AutomoxRemark ?? "",                              // 32. Automox_Remark
+                a.CanupgradeToWin11 ?? "",                          // 33. CanupgradeToWin11
+                a.UpgradeToWin11Remark ?? ""                        // 34. UpgradeToWin11_Remark
             };
         }
 

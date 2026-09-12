@@ -111,7 +111,7 @@
                         </StackPanel>
                         <TextBlock Grid.Column="1" Style="{StaticResource HelpIcon}" Text="?">
                             <TextBlock.ToolTip>
-                                <ToolTip>每行一个主机名或 IP，可同时采集多台。&#10;Ctrl+Enter 快捷开始采集。&#10;右侧「凭据与参数配置」可保存常用凭据模板；&#10;「更多 ▾ → 从 DHCP 租约导入」可批量拉取在线目标。</ToolTip>
+                                <ToolTip>每行一个主机名或 IP，可同时采集多台。&#10;Ctrl+Enter 快捷开始采集。&#10;右侧「凭据与参数配置」可保存常用凭据模板；&#10;「添加目标 ▾ → 从 DHCP 租约导入」可批量拉取在线目标。</ToolTip>
                             </TextBlock.ToolTip>
                         </TextBlock>
                     </Grid>
@@ -220,10 +220,10 @@
                                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeTiny}" />
                         </StackPanel>
 
-                        <!-- 行4：扫描网段 + 采集模式 + 并发数 -->
+                        <!-- 行4：扫描网段 + 采集模式 + 并发数 + ARP跳过残留 -->
                         <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FormLabel}" Text="扫描网段" />
                         <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
-                            <TextBox x:Name="txtExtraSubnets" Width="170" Height="30" VerticalContentAlignment="Center"
+                            <TextBox x:Name="txtExtraSubnets" Width="150" Height="30" VerticalContentAlignment="Center"
                                      FontSize="{StaticResource FontSizeTiny}" Padding="6,3"
                                      ToolTip="跨 VLAN 扫描网段（CIDR，逗号分隔）。留空则仅扫描本机网卡所在网段。"
                                      BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" />
@@ -250,6 +250,10 @@
                                 <ComboBoxItem Content="24" />
                                 <ComboBoxItem Content="32" />
                             </ComboBox>
+                            <CheckBox x:Name="chkArpOnlineOnly" Content="跳过 ARP 缓存残留" IsChecked="True"
+                                      VerticalAlignment="Center" Margin="12,0,0,0"
+                                      FontSize="{StaticResource FontSizeSmall}"
+                                      ToolTip="勾选后探测仅采纳活跃邻居设备，跳过离线残留缓存，减少幽灵主机；取消勾选可纳入静默在线设备。" />
                         </StackPanel>
 
                         <!-- 行5：自定义采集项 -->
@@ -275,7 +279,37 @@
         <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,0,10">
             <DockPanel LastChildFill="False" VerticalAlignment="Center">
-                <!-- 主操作区 -->
+                <!-- 目标探测与预检区 -->
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnHostSources" Style="{StaticResource SecondaryButton}" Padding="12,7"
+                            Margin="0,0,8,0" Click="BtnHostSources_Click" Content="添加目标 ▾" />
+                    <Popup x:Name="popHostSources" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnHostSources}">
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="220">
+                            <StackPanel>
+                                <Button x:Name="btnScanLan" Style="{StaticResource DropMenuItem}" Click="BtnScanLan_Click"
+                                        Content="局域网网段探测 (自动嗅探)" />
+                                <Button x:Name="btnAdSync" Style="{StaticResource DropMenuItem}" Click="BtnAdSync_Click"
+                                        Content="从 AD 域同步 (按 OU 勾选)" />
+                                <Button x:Name="btnDhcpImport" Style="{StaticResource DropMenuItem}" Click="BtnDhcpImport_Click"
+                                        Content="从 DHCP 租约导入在线目标" />
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnLoadHosts_Click"
+                                        Content="从文本文件载入 (hosts.txt)" />
+                                <Button Style="{StaticResource DropMenuItem}" Click="BtnSaveHosts_Click"
+                                        Content="保存当前目标列表到文件" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+
+                    <Button x:Name="btnPreCheck" Style="{StaticResource SecondaryButton}" Padding="12,7"
+                            Margin="0,0,8,0" Click="BtnPreCheck_Click" Content="连通性预检"
+                            ToolTip="四探针并发体检：Ping / TCP 135 / WMI 连接 / 查询权限" />
+                </StackPanel>
+
+                <Separator DockPanel.Dock="Left" Style="{StaticResource ToolSep}" />
+
+                <!-- 主采集操作区 -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="btnCollect" Style="{StaticResource PrimaryButton}"
                             Padding="20,9" Margin="0,0,8,0" Click="BtnCollect_Click"
@@ -290,71 +324,35 @@
 
                 <Separator DockPanel.Dock="Left" Style="{StaticResource ToolSep}" />
 
-                <!-- 工具下拉区 -->
+                <!-- 数据导出与历史统计 -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="btnNetDiag" Style="{StaticResource SecondaryButton}" Padding="12,7"
-                            Margin="0,0,8,0" Click="BtnNetDiag_Click" Content="网络诊断 ▾" />
-                    <Popup x:Name="popNetDiag" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnNetDiag}">
-                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="220">
-                            <StackPanel>
-                                <Button x:Name="btnTest" Style="{StaticResource DropMenuItem}" Click="BtnTest_Click"
-                                        Content="测试连接（首台）" />
-                                <Button x:Name="btnPreCheck" Style="{StaticResource DropMenuItem}" Click="BtnPreCheck_Click"
-                                        Content="连通性预检（Ping/135/WMI/权限）" />
-                                <Button x:Name="btnScanLan" Style="{StaticResource DropMenuItem}" Click="BtnScanLan_Click"
-                                        Content="扫描局域网" />
-                                <CheckBox x:Name="chkArpOnlineOnly" Content="ARP 跳过缓存残留" IsChecked="True"
-                                          FontSize="{StaticResource FontSizeSmall}" Margin="10,5,0,5"
-                                          ToolTip="勾选后 ARP 补充仅采纳活跃邻居（Reachable/Delay/Probe/Permanent），跳过 Stale/Unreachable/Incomplete 缓存残留，减少幽灵主机；取消勾选可纳入静默但在线的设备（Stale 条目）。" />
-                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
-                                <Button x:Name="btnWmiScript" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnWmiScript_Click"
-                                        Content="WMI 放行脚本（失败主机）" />
-                                <Button Style="{StaticResource DropMenuItem}" Click="BtnWmiScriptAudit_Click"
-                                        Content="脚本审计" />
-                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
-                                <Button Style="{StaticResource DropMenuItem}" Click="BtnAdSync_Click"
-                                        Content="从 AD 域同步（按 OU 勾选）" />
-                            </StackPanel>
-                        </Border>
-                    </Popup>
-
-                    <Button x:Name="btnIo" Style="{StaticResource SecondaryButton}" Padding="12,7"
-                            Margin="0,0,8,0" Click="BtnIo_Click" Content="数据导入/导出 ▾" />
-                    <Popup x:Name="popIo" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnIo}">
+                    <Button x:Name="btnExport" Style="{StaticResource SecondaryButton}" Padding="12,7"
+                            Margin="0,0,8,0" Click="BtnExport_Click" Content="数据导出 ▾" />
+                    <Popup x:Name="popExport" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnExport}">
                         <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="190">
                             <StackPanel>
-                                <Button x:Name="btnImport" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnImport_Click"
-                                        Content="导入台账（勾选行入库）" />
-                                <Button x:Name="btnExportCsv" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnExportCsv_Click"
-                                        Content="导出 CSV" />
                                 <Button x:Name="btnExportExcel" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnExportExcel_Click"
-                                        Content="导出 Excel" />
+                                        Content="导出采集台账 (Excel)" />
+                                <Button x:Name="btnExportCsv" Style="{StaticResource DropMenuItem}" IsEnabled="False" Click="BtnExportCsv_Click"
+                                        Content="导出采集台账 (CSV)" />
+                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
                                 <Button Style="{StaticResource DropMenuItem}" Click="BtnExportReport_Click"
-                                        Content="导出报告（含失败原因）" />
+                                        Content="导出完整巡检报告 (含失败原因)" />
                             </StackPanel>
                         </Border>
                     </Popup>
 
-                    <Button x:Name="btnMore" Style="{StaticResource SecondaryButton}" Padding="12,7"
-                            Click="BtnMore_Click" Content="更多 ▾" />
-                    <Popup x:Name="popMore" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnMore}">
+                    <Button x:Name="btnStatsHistory" Style="{StaticResource SecondaryButton}" Padding="12,7"
+                            Margin="0,0,8,0" Click="BtnStatsHistory_Click" Content="历史与统计 ▾" />
+                    <Popup x:Name="popStatsHistory" Style="{StaticResource DropMenuPopup}" PlacementTarget="{Binding ElementName=btnStatsHistory}">
                         <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="6" MinWidth="180">
                             <StackPanel>
                                 <Button Style="{StaticResource DropMenuItem}" Click="BtnStats_Click"
-                                        Content="采集统计" />
+                                        Content="采集统计大盘" />
                                 <Button Style="{StaticResource DropMenuItem}" Click="BtnHistory_Click"
-                                        Content="采集历史" />
-                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
-                                <Button Style="{StaticResource DropMenuItem}" Click="BtnSaveHosts_Click"
-                                        Content="保存主机列表" />
-                                <Button Style="{StaticResource DropMenuItem}" Click="BtnLoadHosts_Click"
-                                        Content="载入主机列表" />
-                                <Separator Background="{DynamicResource BorderBrush}" Margin="4,4" />
-                                <Button Style="{StaticResource DropMenuItem}" Click="BtnDhcpImport_Click"
-                                        Content="从 DHCP 租约导入在线目标" />
+                                        Content="采集任务历史" />
                             </StackPanel>
                         </Border>
                     </Popup>
@@ -368,7 +366,7 @@
                             Padding="12,7" Margin="0,0,6,0" Click="BtnSelectAll_Click" Content="全选" />
                     <Button x:Name="btnClearAll" Style="{StaticResource SecondaryButton}"
                             Padding="12,7" Margin="0,0,6,0" Click="BtnClearAll_Click" Content="清空" />
-                    <Button x:Name="btnBatchImport" Style="{StaticResource SecondaryButton}"
+                    <Button x:Name="btnImport" Style="{StaticResource SecondaryButton}"
                             Padding="12,7" Margin="0,0,6,0" Click="BtnImport_Click" Content="批量入库" />
                     <Button x:Name="btnDetail" Style="{StaticResource SecondaryButton}"
                             Padding="12,7" Margin="0,0,6,0" Click="BtnDetail_Click" Content="详情" />

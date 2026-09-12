@@ -83,6 +83,13 @@ namespace ITAssetManager
         public string SangforClient { get; set; } = string.Empty;  // 深信服准入客户端（已安装/未安装）
         public string SecurityBaseline { get; set; } = string.Empty; // 安全基线摘要（补丁时间 + 准入客户端）
 
+        // —— 终端管理与 Windows 11 升级评估 ——
+        public string InTune { get; set; } = string.Empty;          // InTune 纳管（Yes/No）
+        public string Automox { get; set; } = string.Empty;         // Automox 客户端（Yes/No）
+        public string AutomoxRemark { get; set; } = string.Empty;   // Automox 备注/版本
+        public string CanupgradeToWin11 { get; set; } = string.Empty; // 能否升级 Win11 (Yes/No/Already Win 11)
+        public string UpgradeToWin11Remark { get; set; } = string.Empty; // Win11 评估备注/阻碍瓶颈
+
         // —— 表格显示辅助 ——
         public int SoftwareCount => Software.Count;
 
