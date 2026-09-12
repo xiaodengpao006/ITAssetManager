@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
@@ -42,9 +42,11 @@ namespace ITAssetManager
         public static async Task<SnmpDiscoveryResult> QueryDeviceAsync(string ip, string community = "public", int timeoutMs = 1200, CancellationToken ct = default)
         {
             var result = new SnmpDiscoveryResult();
-            if (!IPAddress.TryParse(ip, out IPAddress? targetIp) || targetIp == null)
+            if (!IPAddress.TryParse(ip, out IPAddress? targetIp) || targetIp == null ||
+                targetIp.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
             {
-                result.ErrorMessage = "无效的目标 IP 地址";
+                // [未来升级预留] 若后续升级支持 IPv6 SNMP 探测，可在此扩展 AddressFamily.InterNetworkV6
+                result.ErrorMessage = "无效的目标 IPv4 地址";
                 return result;
             }
 

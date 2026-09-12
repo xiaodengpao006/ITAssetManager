@@ -80,6 +80,9 @@ namespace ITAssetManager
 
         [DisplayName("IP地址")]
         public string IPAddress { get; set; } = string.Empty;
+        // [未来升级预留] 支持 IPv6 地址独立存储
+        // [DisplayName("IPv6地址")]
+        // public string IPv6Address { get; set; } = string.Empty;
 
         [DisplayName("MAC地址")]
         public string MacAddress { get; set; } = string.Empty;

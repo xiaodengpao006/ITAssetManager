@@ -48,8 +48,11 @@ namespace ITAssetManager.Wpf
             }
 
             if (!IPAddress.TryParse(txtStart.Text.Trim(), out IPAddress? start) ||
-                !IPAddress.TryParse(txtEnd.Text.Trim(), out IPAddress? end) || start == null || end == null)
+                !IPAddress.TryParse(txtEnd.Text.Trim(), out IPAddress? end) || start == null || end == null ||
+                start.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+                end.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
             {
+                // [未来升级预留] 若后续升级支持 IPv6 网段扫描，可在此扩展 AddressFamily.InterNetworkV6 校验分支
                 MessageBox.Show("请输入合法的 IPv4 开始/结束地址！", "提示",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;

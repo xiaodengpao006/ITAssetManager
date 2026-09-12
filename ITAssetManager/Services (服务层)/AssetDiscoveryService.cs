@@ -262,9 +262,23 @@ namespace ITAssetManager
                 // 1) Ping（主机名先做正向 DNS 解析）
                 try
                 {
-                    System.Net.IPAddress? ip = System.Net.IPAddress.TryParse(host, out System.Net.IPAddress? parsed)
-                        ? parsed
-                        : (await System.Net.Dns.GetHostAddressesAsync(host).ConfigureAwait(false)).FirstOrDefault();
+                    System.Net.IPAddress? ip = null;
+                    if (System.Net.IPAddress.TryParse(host, out System.Net.IPAddress? parsed))
+                    {
+                        if (parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                        {
+                            ip = parsed;
+                        }
+                        // [未来升级预留] 支持 IPv6 探测
+                        // else if (parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6) { ip = parsed; }
+                    }
+                    else
+                    {
+                        var addresses = await System.Net.Dns.GetHostAddressesAsync(host).ConfigureAwait(false);
+                        ip = addresses.FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
+                        // [未来升级预留] 支持 IPv6 双栈解析回退
+                        // ip ??= addresses.FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6);
+                    }
                     if (ip != null)
                     {
                         (bool alive, int? ms) = await LanScanner.PingOnceAsync(ip, timeoutCts.Token).ConfigureAwait(false);
@@ -1490,9 +1504,18 @@ namespace ITAssetManager
                             {
                                 foreach (string ip in arr)
                                 {
-                                    if (System.Net.IPAddress.TryParse(ip, out _) && !ips.Contains(ip))
+                                    if (System.Net.IPAddress.TryParse(ip, out System.Net.IPAddress? parsedIp) && !ips.Contains(ip))
                                     {
-                                        ips.Add(ip);
+                                        // 仅采集 IPv4 地址（排除链路本地与公网 IPv6 地址）
+                                        if (parsedIp.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                                        {
+                                            ips.Add(ip);
+                                        }
+                                        // [未来升级预留] IPv6 地址暂不采集入库，待后续网络基础设施升级 IPv6 时启用
+                                        // else if (parsedIp.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+                                        // {
+                                        //     // 可在后续升级中保存到独立字段（如 IPv6Address）或双栈合并存储
+                                        // }
                                     }
                                 }
                             }

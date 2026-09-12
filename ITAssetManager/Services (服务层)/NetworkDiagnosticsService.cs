@@ -74,13 +74,19 @@ namespace ITAssetManager
             IPAddress? targetIp = null;
             if (IPAddress.TryParse(host, out IPAddress? parsed))
             {
-                targetIp = parsed;
+                if (parsed.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    targetIp = parsed;
+                }
+                // [未来升级预留] 支持 IPv6 目标探测
+                // else if (parsed.AddressFamily == AddressFamily.InterNetworkV6) { targetIp = parsed; }
+
                 // IP 场景：DNS 正向/反向解析探测（带超时，不阻塞主结果）
                 result.DnsOk = await ResolveDnsAsync(host, cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                // 主机名场景：通过 DNS 解析出实际目标 IP
+                // 主机名场景：通过 DNS 解析出实际目标 IPv4
                 try
                 {
                     IPHostEntry entry = await Dns.GetHostEntryAsync(host)
@@ -89,7 +95,9 @@ namespace ITAssetManager
                     if (entry.AddressList != null && entry.AddressList.Length > 0)
                     {
                         result.DnsOk = true;
-                        targetIp = entry.AddressList.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? entry.AddressList[0];
+                        targetIp = entry.AddressList.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+                        // [未来升级预留] 支持 IPv6 探测回退
+                        // targetIp ??= entry.AddressList.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetworkV6);
                     }
                     else
                     {
@@ -189,14 +197,19 @@ namespace ITAssetManager
             return string.Join(";", ports.Select(p => $"{p.Port}:{(p.Open ? "开放" : "关闭")}"));
         }
 
-        /// <summary>从可能含分号的 IP 字段中取第一个有效地址（网络设备管理 IP；多 IP 分号拼接时取首个）</summary>
+        /// <summary>从可能含分号的 IP 字段中取第一个有效 IPv4 地址（网络设备管理 IP；多 IP 分号拼接时取首个有效 IPv4）</summary>
         public static string FirstIp(string? ipField)
         {
             if (string.IsNullOrWhiteSpace(ipField)) return string.Empty;
             foreach (string part in ipField.Split(';'))
             {
                 string ip = part.Trim();
-                if (IPAddress.TryParse(ip, out _)) return ip;
+                if (IPAddress.TryParse(ip, out IPAddress? parsed) && parsed.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    return ip;
+                }
+                // [未来升级预留] 支持 IPv6 地址提取
+                // else if (parsed?.AddressFamily == AddressFamily.InterNetworkV6) { ... }
             }
             return string.Empty;
         }

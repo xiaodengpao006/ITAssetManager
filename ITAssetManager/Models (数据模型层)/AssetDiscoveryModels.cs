@@ -66,7 +66,9 @@ namespace ITAssetManager
         public List<SoftwareInfo> Software { get; set; } = new List<SoftwareInfo>();
 
         // —— 网络 / 电池 / 硬盘 / 开机 / 显示器（新增采集）——
-        public string IPAddress { get; set; } = string.Empty;      // 本机 IPv4 列表（分号分隔，过滤虚拟网卡）
+        public string IPAddress { get; set; } = string.Empty;      // 本机 IPv4 列表（分号分隔，过滤虚拟网卡与 IPv6）
+        // [未来升级预留] 支持 IPv6 地址采集与展示字段
+        // public string IPv6Address { get; set; } = string.Empty;
         public string MacAddress { get; set; } = string.Empty;     // 本机 MAC 列表（分号分隔，过滤虚拟网卡）
         public string BatteryHealth { get; set; } = string.Empty;  // 电池健康度（笔记本；台式机为空）
         public string DiskInterfaceType { get; set; } = string.Empty; // 硬盘接口/介质类型（SATA SSD / NVMe / SATA HDD）
