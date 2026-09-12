@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -46,8 +46,8 @@ namespace ITAssetManager.Wpf
 
             // 运维与服务台
             ["dashboard"] = ("图表分析", "多维度资产统计分析看板", false, "IconChart"),
-            ["opsNavigation"] = ("运维导航", "IT 运维导航与服务入口", false, "IconPortal"),
-            ["serviceMonitor"] = ("服务监控", "服务连通性与可用率监控", false, "IconPulse"),
+            ["opsNavigation"] = ("运维与监控", "IT 运维门户直达 · 服务健康可用性与脉冲心跳监控", false, "IconPortal"),
+            ["serviceMonitor"] = ("运维与监控 (心跳)", "核心服务可用性与脉冲心跳监控", false, "IconPulse"),
             ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
 
             // 基础配置

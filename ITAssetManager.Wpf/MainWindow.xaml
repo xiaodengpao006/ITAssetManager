@@ -1,4 +1,4 @@
-<Window x:Class="ITAssetManager.Wpf.MainWindow"
+﻿<Window x:Class="ITAssetManager.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="IT 资产管理系统"
@@ -320,24 +320,14 @@
                                 </Button>
                             </Grid>
 
-                            <!-- 运维门户导航 -->
+                            <!-- 运维门户与服务监控 (已融合) -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="opsNavigation" ToolTip="IT 运维导航与常用服务入口直达" Content="运维导航"
+                                        CommandParameter="opsNavigation" ToolTip="IT 运维门户直达 · 服务健康可用性与脉冲心跳监控" Content="运维与监控"
                                         Tag="{StaticResource IconPortal}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starOpsNavigation" Style="{StaticResource SidebarStarButton}" Tag="opsNavigation"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
                                     <TextBlock x:Name="starGlyphOpsNavigation" Text="☆" />
-                                </Button>
-                            </Grid>
-                            <!-- 服务监控 -->
-                            <Grid Margin="0,1,8,1">
-                                <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="serviceMonitor" ToolTip="服务可用性监测与实时脉冲探活" Content="服务监控"
-                                        Tag="{StaticResource IconPulse}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
-                                <Button x:Name="starServiceMonitor" Style="{StaticResource SidebarStarButton}" Tag="serviceMonitor"
-                                        Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
-                                    <TextBlock x:Name="starGlyphServiceMonitor" Text="☆" />
                                 </Button>
                             </Grid>
                             <!-- 知识库 -->

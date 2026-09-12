@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -37,6 +37,8 @@ namespace ITAssetManager.Wpf
         private string _currentCategory = "全部";
         private CancellationTokenSource? _pingCts;
         private bool _isChecking = false;
+        private int _intervalSeconds = 30;
+        private int _countdown = 30;
 
         private int _navColumns = 3;
         public int NavColumns
@@ -81,6 +83,7 @@ namespace ITAssetManager.Wpf
             InitializeComponent();
             GridLayoutStore.Register(this);
             icNavList.ItemsSource = _items;
+            icPulseMonitors.ItemsSource = _items;
             dgvSla.ItemsSource = _items;
 
             _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -90,10 +93,23 @@ namespace ITAssetManager.Wpf
                 await LoadDataAsync();
             };
 
-            // 1 秒秒级计时器：实时更新掉线持续时间显示，不产生数据库开销
+            // 1 秒秒级计时器：实时更新掉线持续时间显示与巡检倒计时
             _secondTicker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _secondTicker.Tick += (_, _) =>
             {
+                if (_countdown > 0)
+                {
+                    _countdown--;
+                    if (chkAutoPing.IsChecked == true && lblCountdown != null)
+                    {
+                        lblCountdown.Text = $"下次巡检: {_countdown}秒";
+                    }
+                    else if (lblCountdown != null)
+                    {
+                        lblCountdown.Text = "";
+                    }
+                }
+
                 foreach (var item in _items)
                 {
                     if (item.NetStatus == "离线")
@@ -108,6 +124,7 @@ namespace ITAssetManager.Wpf
             {
                 if (chkAutoPing.IsChecked == true && !_isChecking)
                 {
+                    _countdown = _intervalSeconds;
                     await RunHealthCheckBatchAsync();
                 }
             };
@@ -116,6 +133,21 @@ namespace ITAssetManager.Wpf
             if (Content is FrameworkElement rootElement)
             {
                 rootElement.IsVisibleChanged += RootElement_IsVisibleChanged;
+            }
+        }
+
+        /// <summary>
+        /// 支持以指定初始视图模式打开（card / pulse / grid）
+        /// </summary>
+        public OpsNavigationWindow(string defaultView) : this()
+        {
+            if (string.Equals(defaultView, "pulse", StringComparison.OrdinalIgnoreCase))
+            {
+                rbViewPulse.IsChecked = true;
+            }
+            else if (string.Equals(defaultView, "grid", StringComparison.OrdinalIgnoreCase))
+            {
+                rbViewGrid.IsChecked = true;
             }
         }
 
@@ -172,6 +204,7 @@ namespace ITAssetManager.Wpf
                 _items.Clear();
                 foreach (var item in list)
                 {
+                    item.InitializeHeartbeats(28);
                     _items.Add(item);
                 }
 
@@ -192,6 +225,8 @@ namespace ITAssetManager.Wpf
             int pinned = _items.Count(x => x.IsPinned);
 
             double avgSla = total > 0 ? _items.Average(x => x.UptimePercent) : 100.0;
+            var onlineWithLatency = _items.Where(x => x.NetStatus == "在线" && x.PingLatency.HasValue).ToList();
+            double avgLatency = onlineWithLatency.Count > 0 ? onlineWithLatency.Average(x => x.PingLatency!.Value) : 12.0;
 
             lblTotal.Text = $"{total} 个";
             lblOnline.Text = $"{online} 个";
@@ -199,20 +234,71 @@ namespace ITAssetManager.Wpf
             lblAvgSla.Text = $"{avgSla:F2}%";
 
             lblSummary.Text = $"共收录 {total} 个运维直达系统 · 在线 {online} 个 · 故障离线 {offline} 个 · 置顶 {pinned} 个 · 全网平均 SLA {avgSla:F2}%";
+
+            UpdateGlobalStatusBanner(total, online, offline, avgSla, avgLatency);
+        }
+
+        private void UpdateGlobalStatusBanner(int total, int online, int offline, double avgSla, double avgLatency)
+        {
+            if (bdGlobalStatus == null) return;
+            BrushConverter conv = new();
+            lblPulseOverallSla.Text = $"{avgSla:F2}%";
+            lblPulseAvgLatency.Text = $"{Math.Round(avgLatency)} ms";
+
+            if (offline > 0)
+            {
+                bdGlobalStatus.Background = (Brush)conv.ConvertFrom("#18EF4444")!;
+                bdGlobalStatus.BorderBrush = (Brush)conv.ConvertFrom("#44EF4444")!;
+                ringPulseOuter.Fill = (Brush)conv.ConvertFrom("#EF4444")!;
+                dotPulseCore.Fill = (Brush)conv.ConvertFrom("#EF4444")!;
+
+                txtGlobalStatusTitle.Text = $"发现 {offline} 个服务状态异常";
+                txtGlobalStatusTitle.Foreground = (Brush)conv.ConvertFrom("#EF4444")!;
+
+                var offlineNames = _items.Where(x => x.NetStatus == "离线").Select(x => x.Title).Take(3);
+                txtGlobalStatusSubtitle.Text = $"异常节点：{string.Join("、", offlineNames)}{(offline > 3 ? " 等" : "")} 响应超时 · 请及时排查修复";
+                txtGlobalStatusSubtitle.Foreground = (Brush)conv.ConvertFrom("#EF4444")!;
+                lblPulseOverallSla.Foreground = (Brush)conv.ConvertFrom("#EF4444")!;
+            }
+            else
+            {
+                bdGlobalStatus.Background = (Brush)conv.ConvertFrom("#1210B981")!;
+                bdGlobalStatus.BorderBrush = (Brush)conv.ConvertFrom("#3310B981")!;
+                ringPulseOuter.Fill = (Brush)conv.ConvertFrom("#10B981")!;
+                dotPulseCore.Fill = (Brush)conv.ConvertFrom("#10B981")!;
+
+                txtGlobalStatusTitle.Text = "所有监控服务运行正常";
+                txtGlobalStatusTitle.Foreground = (Brush)conv.ConvertFrom("#10B981")!;
+                txtGlobalStatusSubtitle.Text = $"服务状态检测运行中 · {total} 个监控节点在线 · 运行状态良好";
+                txtGlobalStatusSubtitle.Foreground = (Brush)conv.ConvertFrom("#64748B")!;
+                lblPulseOverallSla.Foreground = (Brush)conv.ConvertFrom("#10B981")!;
+            }
         }
 
         private void ViewMode_Checked(object sender, RoutedEventArgs e)
         {
-            if (svCardView == null || bdGridView == null) return;
+            if (svCardView == null || svPulseView == null || bdGridView == null) return;
 
             if (rbViewCard.IsChecked == true)
             {
                 svCardView.Visibility = Visibility.Visible;
+                svPulseView.Visibility = Visibility.Collapsed;
                 bdGridView.Visibility = Visibility.Collapsed;
             }
-            else
+            else if (rbViewPulse.IsChecked == true)
             {
                 svCardView.Visibility = Visibility.Collapsed;
+                svPulseView.Visibility = Visibility.Visible;
+                bdGridView.Visibility = Visibility.Collapsed;
+                foreach (var item in _items)
+                {
+                    item.InitializeHeartbeats(28);
+                }
+            }
+            else if (rbViewGrid.IsChecked == true)
+            {
+                svCardView.Visibility = Visibility.Collapsed;
+                svPulseView.Visibility = Visibility.Collapsed;
                 bdGridView.Visibility = Visibility.Visible;
             }
         }
@@ -242,15 +328,18 @@ namespace ITAssetManager.Wpf
             bool isEnabled = chkAutoPing.IsChecked == true;
             if (isEnabled)
             {
+                _countdown = _intervalSeconds;
                 _autoPingTimer.Start();
                 dotAutoPing.Fill = (SolidColorBrush)new BrushConverter().ConvertFrom("#10B981")!;
                 lblAutoPingStatus.Text = GetIntervalText();
+                if (lblCountdown != null) lblCountdown.Text = $"下次巡检: {_countdown}秒";
             }
             else
             {
                 _autoPingTimer.Stop();
                 dotAutoPing.Fill = (SolidColorBrush)new BrushConverter().ConvertFrom("#94A3B8")!;
                 lblAutoPingStatus.Text = "巡检已暂停";
+                if (lblCountdown != null) lblCountdown.Text = "";
             }
         }
 
@@ -260,10 +349,13 @@ namespace ITAssetManager.Wpf
 
             if (int.TryParse(item.Tag.ToString(), out int seconds))
             {
+                _intervalSeconds = seconds;
+                _countdown = seconds;
                 _autoPingTimer.Interval = TimeSpan.FromSeconds(seconds);
                 if (chkAutoPing.IsChecked == true)
                 {
                     lblAutoPingStatus.Text = GetIntervalText();
+                    if (lblCountdown != null) lblCountdown.Text = $"下次巡检: {_countdown}秒";
                 }
             }
         }
@@ -333,6 +425,7 @@ namespace ITAssetManager.Wpf
             {
                 _isChecking = false;
                 btnCheckAll.Content = "⚡ 立即全检";
+                _countdown = _intervalSeconds;
             }
         }
 
@@ -434,6 +527,7 @@ namespace ITAssetManager.Wpf
                     item.PingLatency = null;
                     item.LastErrorReason = errorReason ?? "探测失败";
                 }
+                item.RecordHeartbeat(isSuccess, latencyMs ?? 0, now, errorReason);
                 item.RefreshDuration();
             });
         }

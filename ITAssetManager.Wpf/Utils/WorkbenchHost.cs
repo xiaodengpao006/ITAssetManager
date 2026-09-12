@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -46,7 +46,7 @@ namespace ITAssetManager.Wpf.Utils
                 "dashboard" => new DashboardWindow(),
                 "networkDevices" => new NetworkDevicesWindow(),
                 "opsNavigation" => new OpsNavigationWindow(),
-                "serviceMonitor" => new ServiceMonitorWindow(),
+                "serviceMonitor" => new OpsNavigationWindow("pulse"),
                 "inventory" => new InventoryWindow(),
                 "knowledgeBase" => new KnowledgeBaseWindow(),
                 "recycleBin" => new RecycleBinWindow(),

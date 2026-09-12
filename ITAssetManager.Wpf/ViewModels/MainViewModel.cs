@@ -1,4 +1,4 @@
-using ITAssetManager.Wpf.Services;
+﻿using ITAssetManager.Wpf.Services;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Linq;
@@ -1514,13 +1514,13 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentModuleIcon = "IconNetwork";
                     break;
                 case "opsNavigation":
-                    CurrentModuleTitle = "IT 运维门户导航";
-                    CurrentModuleSubtitle = "企业内部系统、运维控制台与服务入口集中直达";
+                    CurrentModuleTitle = "运维导航与服务监控";
+                    CurrentModuleSubtitle = "企业内部系统直达 · 服务健康可用性探测 · 实时心跳脉冲监控 · SLA 可用率看板";
                     CurrentModuleIcon = "IconPortal";
                     break;
                 case "serviceMonitor":
-                    CurrentModuleTitle = "服务连通性监控";
-                    CurrentModuleSubtitle = "核心业务系统与网络服务连通性监控 · 实时状态探测 · 延迟测量 · SLA 可用率";
+                    CurrentModuleTitle = "运维导航与服务监控";
+                    CurrentModuleSubtitle = "企业内部系统直达 · 服务健康可用性探测 · 实时心跳脉冲监控 · SLA 可用率看板";
                     CurrentModuleIcon = "IconPulse";
                     break;
                 case "inventory":
