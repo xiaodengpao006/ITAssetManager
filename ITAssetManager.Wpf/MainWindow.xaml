@@ -608,7 +608,7 @@
                                         <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
                                     </TextBox.InputBindings>
                                 </TextBox>
-                                <TextBlock Grid.Column="1" Text="搜索编号/名称/负责人/SN"
+                                <TextBlock Grid.Column="1" Text="搜索编号/名称/负责人/IP/SN"
                                            Foreground="{DynamicResource MutedTextBrush}"
                                            FontSize="{StaticResource FontSizeSmall}"
                                            VerticalAlignment="Center" Margin="2,0,0,0"
@@ -793,6 +793,8 @@
                                           Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                                 <MenuItem Header="复制设备信息" Command="{Binding CopyAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="复制 IP 地址" Command="{Binding CopyIpCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <Separator />
                                 <MenuItem Header="登记设备报修" Command="{Binding ReportWorkOrderCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -856,6 +858,17 @@
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
                                         <Setter Property="ToolTip" Value="{Binding Department}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <!-- 7. IP 地址 -->
+                            <DataGridTextColumn Header="IP 地址" Binding="{Binding IPAddress}" Width="130"
+                                                SortMemberPath="IP_Address">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                        <Setter Property="FontFamily" Value="Consolas" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="ToolTip" Value="{Binding IPAddress}" />
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>

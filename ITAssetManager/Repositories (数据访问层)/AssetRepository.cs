@@ -2232,6 +2232,9 @@ namespace ITAssetManager
             { "Brand", "Brand" },
             { "Model", "Model" },
             { "Processor", "Processor" },
+            { "IPAddress", "IP_Address" },
+            { "IP_Address", "IP_Address" },
+            { "IP地址", "IP_Address" },
             { "DiscoveryCompare", "Discovery_Compare" },
             { "Discovery_Compare", "Discovery_Compare" }
         };

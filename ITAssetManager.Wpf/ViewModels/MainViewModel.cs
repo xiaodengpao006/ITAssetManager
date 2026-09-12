@@ -125,6 +125,7 @@ namespace ITAssetManager.Wpf.ViewModels
         [NotifyCanExecuteChangedFor(nameof(NavigateCommand))]
         [NotifyCanExecuteChangedFor(nameof(EditAssetCommand))]
         [NotifyCanExecuteChangedFor(nameof(CopyAssetCommand))]
+        [NotifyCanExecuteChangedFor(nameof(CopyIpCommand))]
         [NotifyCanExecuteChangedFor(nameof(ShowLogHistoryCommand))]
         [NotifyCanExecuteChangedFor(nameof(TransferAssetCommand))]
         [NotifyCanExecuteChangedFor(nameof(ShowQrCodeCommand))]
@@ -1144,6 +1145,22 @@ namespace ITAssetManager.Wpf.ViewModels
 
             Clipboard.SetText(sb.ToString().TrimEnd());
             MessageBox.Show("设备信息已复制到剪贴板！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
+        private void CopyIp(Asset? asset)
+        {
+            if (asset == null) return;
+            string ip = (asset.IPAddress ?? "").Trim();
+            if (string.IsNullOrEmpty(ip))
+            {
+                MessageBox.Show($"设备【{asset.SwNo}】尚未登记或采集到 IP 地址！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            Clipboard.SetText(ip);
+            StatusText = $"已复制设备【{asset.SwNo}】IP 地址：{ip}";
         }
 
         [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
