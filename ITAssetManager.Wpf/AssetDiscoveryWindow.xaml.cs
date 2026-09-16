@@ -910,18 +910,19 @@ namespace ITAssetManager.Wpf
                     ApplyFilter();
                 }
                 AutoFitResultColumns();
-                int ok = _results.Count(x => x.Success);
-                var failures = AssetDiscoveryService.CountFailures(_results);
+                var snapshot = _results.ToList();
+                int ok = snapshot.Count(x => x.Success);
+                var failures = AssetDiscoveryService.CountFailures(snapshot);
 
                 // P1-4 回填任务摘要（已完成/已取消 + 成功/失败计数 + 分类明细）；失败不影响采集主流程
                 if (taskId > 0)
                 {
                     try
                     {
-                        string summary = $"成功 {ok} 台，失败 {_results.Count - ok} 台（RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}）";
-                        string failedHosts = string.Join(", ", _results.Where(x => !x.Success)
+                        string summary = $"成功 {ok} 台，失败 {snapshot.Count - ok} 台（RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}）";
+                        string failedHosts = string.Join(", ", snapshot.Where(x => !x.Success)
                             .Select(x => x.Host).Distinct(StringComparer.OrdinalIgnoreCase));
-                        await _assetRepository.CompleteDiscoveryTaskAsync(taskId, ok, _results.Count - ok,
+                        await _assetRepository.CompleteDiscoveryTaskAsync(taskId, ok, snapshot.Count - ok,
                             token.IsCancellationRequested ? "已取消" : "已完成", summary, failedHosts);
                     }
                     catch (Exception ex)
@@ -933,7 +934,7 @@ namespace ITAssetManager.Wpf
                 string? reportPath = null;
                 try { reportPath = AutoSaveReport(); } catch (Exception ex) { AppendLog("报告自动保存失败: " + ex.Message); }
                 string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
-                lblStatus.Text = $"采集完成：{ok} 台成功，{_results.Count - ok} 台失败（{stats}）";
+                lblStatus.Text = $"采集完成：{ok} 台成功，{snapshot.Count - ok} 台失败（{stats}）";
                 if (!string.IsNullOrEmpty(reportPath))
                 {
                     lblReportLink.Tag = reportPath;
@@ -1015,35 +1016,39 @@ namespace ITAssetManager.Wpf
                         // 采集结果立即存入线程安全容器，确保 Task.WhenAll 完成后数据完整无竞态
                         collected.Add(result);
 
-                        // 流式实时上屏：每完成一台立即追加到表格（非阻塞派发，防 UI 拖拽时工作线程同步死锁）
+                        // 流式实时上屏：每完成一台追加到表格（异步等待 UI 执行，形成背压，防止消息队列积压导致尾部并发冲突）
                         int number = Interlocked.Increment(ref completed);
-                        _ = Dispatcher.BeginInvoke(new Action(() =>
+                        try
                         {
-                            try
+                            await Dispatcher.InvokeAsync(() =>
                             {
-                                var view = CollectionViewSource.GetDefaultView(_results);
-                                if (view is IEditableCollectionView editableView)
+                                try
                                 {
-                                    if (editableView.IsAddingNew)
+                                    var view = CollectionViewSource.GetDefaultView(_results);
+                                    if (view is IEditableCollectionView editableView)
                                     {
-                                        try { editableView.CommitNew(); } catch { try { editableView.CancelNew(); } catch { } }
+                                        if (editableView.IsAddingNew)
+                                        {
+                                            try { editableView.CommitNew(); } catch { try { editableView.CancelNew(); } catch { } }
+                                        }
+                                        if (editableView.IsEditingItem)
+                                        {
+                                            try { editableView.CommitEdit(); } catch { try { editableView.CancelEdit(); } catch { } }
+                                        }
                                     }
-                                    if (editableView.IsEditingItem)
-                                    {
-                                        try { editableView.CommitEdit(); } catch { try { editableView.CancelEdit(); } catch { } }
-                                    }
+                                    _results.Add(result);
                                 }
-                                _results.Add(result);
-                            }
-                            catch (Exception ex)
-                            {
-                                AppendLog("结果上屏异常: " + ex.Message);
-                            }
+                                catch (Exception ex)
+                                {
+                                    AppendLog("结果上屏异常: " + ex.Message);
+                                }
 
-                            pgProgress.Value = number;
-                            lblProgressText.Text = number + " / " + hosts.Count;
-                            UpdateStatBadges();
-                        }));
+                                pgProgress.Value = number;
+                                lblProgressText.Text = number + " / " + hosts.Count;
+                                UpdateStatBadges();
+                            });
+                        }
+                        catch { }
                         AppendLog((result.Success ? "成功 " : "失败 ") + host + " [" + number + "/" + hosts.Count + "]");
                     }
                     catch (OperationCanceledException) { AppendLog("已取消: " + host); }
@@ -1055,13 +1060,10 @@ namespace ITAssetManager.Wpf
                 catch (OperationCanceledException) { AppendLog("采集已取消。"); }
             }
 
-            // 全部结束（含取消）后收起进度条
-            _ = Dispatcher.BeginInvoke(new Action(() =>
-            {
-                pgProgress.Visibility = Visibility.Collapsed;
-                lblProgressText.Visibility = Visibility.Collapsed;
-                UpdateStatBadges();
-            }));
+            // 全部结束（含取消）后收起进度条（此时已回到 UI 线程，直接安全更新）
+            pgProgress.Visibility = Visibility.Collapsed;
+            lblProgressText.Visibility = Visibility.Collapsed;
+            UpdateStatBadges();
             return collected.ToList();
         }
 
@@ -1104,10 +1106,11 @@ namespace ITAssetManager.Wpf
                     ApplyFilter();
                 }
                 AutoFitResultColumns();
-                int ok = _results.Count(x => x.Success);
-                var failures = AssetDiscoveryService.CountFailures(_results);
+                var snapshot = _results.ToList();
+                int ok = snapshot.Count(x => x.Success);
+                var failures = AssetDiscoveryService.CountFailures(snapshot);
                 string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
-                lblStatus.Text = $"重采完成：共 {_results.Count} 台，成功 {ok} 台（{stats}）";
+                lblStatus.Text = $"重采完成：共 {snapshot.Count} 台，成功 {ok} 台（{stats}）";
                 SaveSessionLog("retry");
             }
             catch (Exception ex)
@@ -1203,11 +1206,12 @@ namespace ITAssetManager.Wpf
         /// <summary>采集完成后自动把完整报告写入日志目录（%LOCALAPPDATA%\ITAssetManager\reports），返回文件路径</summary>
         private string? AutoSaveReport()
         {
-            if (_results.Count == 0) return null;
+            var snapshot = _results.ToList();
+            if (snapshot.Count == 0) return null;
             string dir = DiscoverySettingsStore.ReportsDirectory;
             Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, $"asset-report-{DateTime.Now:yyyyMMdd_HHmmss}.csv");
-            File.WriteAllText(path, AssetDiscoveryService.BuildReportCsv(_results), CsvUtils.Utf8Bom);
+            File.WriteAllText(path, AssetDiscoveryService.BuildReportCsv(snapshot), CsvUtils.Utf8Bom);
             AppendLog("采集报告已自动保存: " + path);
             return path;
         }
@@ -1352,11 +1356,12 @@ namespace ITAssetManager.Wpf
         /// <summary>与台账比对：新机 / 配置变化 / 一致</summary>
         private async Task CompareAllAsync()
         {
-            foreach (MachineDiscoveryResult result in _results.Where(x => x.Success))
+            List<MachineDiscoveryResult> targets = _results.Where(x => x.Success).ToList();
+            foreach (MachineDiscoveryResult result in targets)
             {
                 result.CompareResult = await CompareWithLedgerAsync(result);
             }
-            dgvResults.Items.Refresh();
+            try { dgvResults.Items.Refresh(); } catch { }
         }
 
         private async Task<string> CompareWithLedgerAsync(MachineDiscoveryResult result)
@@ -1437,14 +1442,14 @@ namespace ITAssetManager.Wpf
 
         private void BtnSelectAll_Click(object sender, RoutedEventArgs e)
         {
-            foreach (MachineDiscoveryResult r in _results) r.IsSelected = true;
-            dgvResults.Items.Refresh();
+            foreach (MachineDiscoveryResult r in _results.ToList()) r.IsSelected = true;
+            try { dgvResults.Items.Refresh(); } catch { }
         }
 
         private void BtnClearAll_Click(object sender, RoutedEventArgs e)
         {
-            foreach (MachineDiscoveryResult r in _results) r.IsSelected = false;
-            dgvResults.Items.Refresh();
+            foreach (MachineDiscoveryResult r in _results.ToList()) r.IsSelected = false;
+            try { dgvResults.Items.Refresh(); } catch { }
         }
 
         private async void BtnShowSoftware_Click(object sender, RoutedEventArgs e)
@@ -1705,7 +1710,7 @@ namespace ITAssetManager.Wpf
                 using (StreamWriter sw = new StreamWriter(dialog.FileName, false, CsvUtils.Utf8Bom))
                 {
                     sw.WriteLine(string.Join(",", AssetDiscoveryService.ReportHeaders.Select(CsvEscape)));
-                    foreach (MachineDiscoveryResult row in _results.OrderBy(x => x.Host))
+                    foreach (MachineDiscoveryResult row in _results.ToList().OrderBy(x => x.Host))
                     {
                         sw.WriteLine(string.Join(",", AssetDiscoveryService.BuildReportRow(row).Select(CsvEscape)));
                     }
