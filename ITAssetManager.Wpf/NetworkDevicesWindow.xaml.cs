@@ -846,7 +846,6 @@ namespace ITAssetManager.Wpf
         private void BtnOpenTopology_Click(object sender, RoutedEventArgs e)
         {
             var topWin = new NetworkTopologyWindow();
-            topWin.Owner = this;
             topWin.ShowDialogCentered();
         }
 

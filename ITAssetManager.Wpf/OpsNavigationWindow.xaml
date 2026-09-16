@@ -268,18 +268,18 @@
             <!-- 视图 1：自适应响应式无留白卡片大厅 -->
             <ScrollViewer x:Name="svCardView" VerticalScrollBarVisibility="Auto" Visibility="Visible"
                           SizeChanged="SvCardView_SizeChanged" Padding="0,0,4,0">
-                <ItemsControl x:Name="icNavList">
+                <ItemsControl x:Name="icNavList" VerticalAlignment="Top">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <!-- 自适应响应式 UniformGrid，Columns 由 C# 动态设置与联动控制 -->
-                            <UniformGrid x:Name="ugNavGrid" Columns="4" />
+                            <!-- 自适应响应式 UniformGrid，Columns 由 C# 动态设置与联动控制，VerticalAlignment Top 防止全屏纵向异常拉伸 -->
+                            <UniformGrid x:Name="ugNavGrid" Columns="4" VerticalAlignment="Top" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource CardBrush}"
-                                    BorderThickness="1.2" CornerRadius="12"
-                                    Margin="0,0,10,10" Padding="14,12" MinHeight="146" SnapsToDevicePixels="True"
+                                    BorderThickness="1.2" CornerRadius="12" VerticalAlignment="Top"
+                                    Margin="0,0,10,10" Padding="14,12" MinHeight="172" SnapsToDevicePixels="True"
                                     ContextMenu="{StaticResource OpsItemContextMenu}" Tag="{Binding}">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -302,7 +302,7 @@
                                         <RowDefinition Height="Auto" /> <!-- 1: 协议与URL -->
                                         <RowDefinition Height="Auto" /> <!-- 2: 心跳与延迟 -->
                                         <RowDefinition Height="Auto" /> <!-- 3: 故障离线告警条 (仅离线展开) -->
-                                        <RowDefinition Height="*" />    <!-- 4: 凭据小胶囊 (弹性留白) -->
+                                        <RowDefinition Height="Auto" /> <!-- 4: 凭据小胶囊 (高度自适应紧凑) -->
                                         <RowDefinition Height="Auto" /> <!-- 5: 底部描述与操作 -->
                                     </Grid.RowDefinitions>
 
@@ -379,8 +379,8 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <!-- 行 4: 极简轻量凭据小胶囊 (若有账号或密码) -->
-                                    <DockPanel Grid.Row="4" Margin="0,0,0,6" LastChildFill="False">
+                                    <!-- 行 4: 极简轻量凭据小胶囊 (若有账号或密码，统一 MinHeight 对齐底栏) -->
+                                    <DockPanel Grid.Row="4" MinHeight="24" Margin="0,0,0,8" LastChildFill="False">
                                         <!-- 账号小胶囊 -->
                                         <Border Visibility="{Binding HasUsername, Converter={StaticResource BoolToVis}}"
                                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
