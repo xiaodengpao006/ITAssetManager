@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -391,65 +392,87 @@ namespace ITAssetManager.Wpf
             var view = CollectionViewSource.GetDefaultView(_results);
             if (view == null) return;
 
-            if (string.IsNullOrEmpty(_activeBadgeFilter) && string.IsNullOrWhiteSpace(_quickSearchKeyword))
+            // 安全防御：若当前正在处理 AddNew 或 EditItem 事务，先提交或取消事务，避免触发 InvalidOperationException
+            if (view is IEditableCollectionView editableView)
             {
-                view.Filter = null;
-                return;
+                if (editableView.IsAddingNew)
+                {
+                    try { editableView.CommitNew(); }
+                    catch { try { editableView.CancelNew(); } catch { } }
+                }
+                if (editableView.IsEditingItem)
+                {
+                    try { editableView.CommitEdit(); }
+                    catch { try { editableView.CancelEdit(); } catch { } }
+                }
             }
 
-            view.Filter = obj =>
+            try
             {
-                if (obj is not MachineDiscoveryResult item) return false;
-
-                // 1. 状态分类过滤
-                if (!string.IsNullOrEmpty(_activeBadgeFilter))
+                if (string.IsNullOrEmpty(_activeBadgeFilter) && string.IsNullOrWhiteSpace(_quickSearchKeyword))
                 {
-                    switch (_activeBadgeFilter)
+                    view.Filter = null;
+                    return;
+                }
+
+                view.Filter = obj =>
+                {
+                    if (obj is not MachineDiscoveryResult item) return false;
+
+                    // 1. 状态分类过滤
+                    if (!string.IsNullOrEmpty(_activeBadgeFilter))
                     {
-                        case "成功":
-                            if (item.StatusText != "成功" && item.StatusText != "在线") return false;
-                            break;
-                        case "离线":
-                            if (item.StatusText != "离线" && item.FailureCategory != "离线/网络") return false;
-                            break;
-                        case "RPC不可达":
-                            if (item.FailureCategory != "RPC不可达") return false;
-                            break;
-                        case "权限不足":
-                            if (item.FailureCategory != "权限不足") return false;
-                            break;
-                        case "超时":
-                            if (item.FailureCategory != "超时") return false;
-                            break;
-                        case "其他":
-                            if (item.FailureCategory != "其他") return false;
-                            break;
-                        case "硬件变更":
-                            if (!item.HasHardwareChange) return false;
-                            break;
+                        switch (_activeBadgeFilter)
+                        {
+                            case "成功":
+                                if (item.StatusText != "成功" && item.StatusText != "在线") return false;
+                                break;
+                            case "离线":
+                                if (item.StatusText != "离线" && item.FailureCategory != "离线/网络") return false;
+                                break;
+                            case "RPC不可达":
+                                if (item.FailureCategory != "RPC不可达") return false;
+                                break;
+                            case "权限不足":
+                                if (item.FailureCategory != "权限不足") return false;
+                                break;
+                            case "超时":
+                                if (item.FailureCategory != "超时") return false;
+                                break;
+                            case "其他":
+                                if (item.FailureCategory != "其他") return false;
+                                break;
+                            case "硬件变更":
+                                if (!item.HasHardwareChange) return false;
+                                break;
+                        }
                     }
-                }
 
-                // 2. 关键词即时匹配
-                if (!string.IsNullOrWhiteSpace(_quickSearchKeyword))
-                {
-                    string kw = _quickSearchKeyword;
-                    bool match = (item.Host?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.SwNo?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.HostName?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.IPAddress?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.HostSN?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.OwnerName?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.AdLoginDisplay?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.OS?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.Brand?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.Model?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
-                        || (item.HardwareChange?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true);
-                    if (!match) return false;
-                }
+                    // 2. 关键词即时匹配
+                    if (!string.IsNullOrWhiteSpace(_quickSearchKeyword))
+                    {
+                        string kw = _quickSearchKeyword;
+                        bool match = (item.Host?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.SwNo?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.HostName?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.IPAddress?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.HostSN?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.OwnerName?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.AdLoginDisplay?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.OS?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.Brand?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.Model?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true)
+                            || (item.HardwareChange?.Contains(kw, StringComparison.OrdinalIgnoreCase) == true);
+                        if (!match) return false;
+                    }
 
-                return true;
-            };
+                    return true;
+                };
+            }
+            catch (InvalidOperationException)
+            {
+                // 防御式捕获并发流式上屏或编辑中的偶发事务冲突
+            }
         }
 
         private void UpdateBadgeHighlight()
@@ -882,6 +905,10 @@ namespace ITAssetManager.Wpf
 
                 await CompareAllAsync();
                 UpdateStatBadges();
+                if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
+                {
+                    ApplyFilter();
+                }
                 AutoFitResultColumns();
                 int ok = _results.Count(x => x.Success);
                 var failures = AssetDiscoveryService.CountFailures(_results);
@@ -992,7 +1019,27 @@ namespace ITAssetManager.Wpf
                         int number = Interlocked.Increment(ref completed);
                         _ = Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            _results.Add(result);
+                            try
+                            {
+                                var view = CollectionViewSource.GetDefaultView(_results);
+                                if (view is IEditableCollectionView editableView)
+                                {
+                                    if (editableView.IsAddingNew)
+                                    {
+                                        try { editableView.CommitNew(); } catch { try { editableView.CancelNew(); } catch { } }
+                                    }
+                                    if (editableView.IsEditingItem)
+                                    {
+                                        try { editableView.CommitEdit(); } catch { try { editableView.CancelEdit(); } catch { } }
+                                    }
+                                }
+                                _results.Add(result);
+                            }
+                            catch (Exception ex)
+                            {
+                                AppendLog("结果上屏异常: " + ex.Message);
+                            }
+
                             pgProgress.Value = number;
                             lblProgressText.Text = number + " / " + hosts.Count;
                             UpdateStatBadges();
@@ -1052,6 +1099,10 @@ namespace ITAssetManager.Wpf
 
                 await CompareAllAsync();
                 UpdateStatBadges();
+                if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
+                {
+                    ApplyFilter();
+                }
                 AutoFitResultColumns();
                 int ok = _results.Count(x => x.Success);
                 var failures = AssetDiscoveryService.CountFailures(_results);
@@ -1135,10 +1186,6 @@ namespace ITAssetManager.Wpf
             bdOfflineBadge.Visibility = f.Offline > 0 ? Visibility.Visible : Visibility.Collapsed;
             bdBadgeDiff.Visibility = diff > 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdateBadgeHighlight();
-            if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
-            {
-                ApplyFilter();
-            }
         }
 
         /// <summary>打开采集结果统计图表（硬盘类型/显示器品牌/设备类型/操作系统/电池健康）</summary>

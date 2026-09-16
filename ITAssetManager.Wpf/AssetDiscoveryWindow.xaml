@@ -446,6 +446,7 @@
                 BorderThickness="1" CornerRadius="10">
             <Grid>
                 <DataGrid x:Name="dgvResults" AutoGenerateColumns="False" IsReadOnly="False"
+                          CanUserAddRows="False" CanUserDeleteRows="False"
                           SelectionMode="Single" SelectionUnit="FullRow"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
