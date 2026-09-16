@@ -43,7 +43,7 @@ namespace ITAssetManager.Wpf
         private int _intervalSeconds = 30;
         private int _countdown = 30;
 
-        private int _navColumns = 3;
+        private int _navColumns = 4;
         public int NavColumns
         {
             get => _navColumns;
@@ -61,16 +61,48 @@ namespace ITAssetManager.Wpf
         private void OnPropertyChanged(string propertyName)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
-        private void SvCardView_SizeChanged(object sender, SizeChangedEventArgs e)
+        private string _cardDensityMode = "auto"; // "auto", "4", "5"
+
+        /// <summary>
+        /// 4-5 列自适应与固定列数重算逻辑（聚焦 1080p 标准分辨率打造最佳信息密度）
+        /// </summary>
+        private void RecalculateColumns(double width)
         {
-            double w = e.NewSize.Width - 36;
-            int cols = 3;
-            if (w >= 1600) cols = 4;
-            else if (w >= 1050) cols = 3;
-            else if (w >= 650) cols = 2;
-            else cols = 1;
+            if (_cardDensityMode == "4")
+            {
+                NavColumns = 4;
+                return;
+            }
+            if (_cardDensityMode == "5")
+            {
+                NavColumns = 5;
+                return;
+            }
+
+            // 自适应断点：标准 1080p 窗口/全屏下稳定呈现 4 到 5 列，彻底消除松散与过大留白
+            double w = width - 36;
+            int cols = 4;
+            if (w >= 1480) cols = 5;
+            else if (w >= 1140) cols = 4;
+            else if (w >= 820) cols = 3;
+            else cols = 2;
 
             NavColumns = cols;
+        }
+
+        private void SvCardView_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            RecalculateColumns(e.NewSize.Width);
+        }
+
+        private void Density_Checked(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioButton rb && rb.Tag is string tag)
+            {
+                _cardDensityMode = tag;
+                double w = (svCardView != null && svCardView.ActualWidth > 0) ? svCardView.ActualWidth : ActualWidth;
+                RecalculateColumns(w > 0 ? w : 1280);
+            }
         }
 
         private static readonly HttpClient _httpClient = new(new HttpClientHandler
@@ -141,18 +173,33 @@ namespace ITAssetManager.Wpf
         }
 
         /// <summary>
+        /// 平滑切换当前视图模式（card / pulse / grid）
+        /// </summary>
+        public void SwitchToView(string viewMode)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (string.Equals(viewMode, "pulse", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (rbViewPulse != null) rbViewPulse.IsChecked = true;
+                }
+                else if (string.Equals(viewMode, "grid", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (rbViewGrid != null) rbViewGrid.IsChecked = true;
+                }
+                else
+                {
+                    if (rbViewCard != null) rbViewCard.IsChecked = true;
+                }
+            });
+        }
+
+        /// <summary>
         /// 支持以指定初始视图模式打开（card / pulse / grid）
         /// </summary>
         public OpsNavigationWindow(string defaultView) : this()
         {
-            if (string.Equals(defaultView, "pulse", StringComparison.OrdinalIgnoreCase))
-            {
-                rbViewPulse.IsChecked = true;
-            }
-            else if (string.Equals(defaultView, "grid", StringComparison.OrdinalIgnoreCase))
-            {
-                rbViewGrid.IsChecked = true;
-            }
+            SwitchToView(defaultView);
         }
 
         private void RootElement_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -207,10 +254,26 @@ namespace ITAssetManager.Wpf
 
                 List<OpsNavigationItem> list = await _repo.GetNavItemsAsync(category, searchKey, onlyPinned);
 
+                var existingMap = _allItems.GroupBy(x => x.NavId).ToDictionary(g => g.Key, g => g.First());
                 _allItems.Clear();
                 foreach (var item in list)
                 {
-                    item.InitializeHeartbeats(28);
+                    if (existingMap.TryGetValue(item.NavId, out var prev))
+                    {
+                        item.ConsecutiveFailures = prev.ConsecutiveFailures;
+                        item.HasAlertedThisOutage = prev.HasAlertedThisOutage;
+
+                        // 继承已有心跳波形记录，避免刷新被清空
+                        item.Heartbeats.Clear();
+                        foreach (var tick in prev.Heartbeats)
+                        {
+                            item.Heartbeats.Add(tick);
+                        }
+                    }
+                    else
+                    {
+                        item.InitializeHeartbeats(28);
+                    }
                     _allItems.Add(item);
                 }
 
@@ -385,12 +448,14 @@ namespace ITAssetManager.Wpf
                 svCardView.Visibility = Visibility.Visible;
                 svPulseView.Visibility = Visibility.Collapsed;
                 bdGridView.Visibility = Visibility.Collapsed;
+                if (bdDensitySelector != null) bdDensitySelector.Visibility = Visibility.Visible;
             }
             else if (rbViewPulse.IsChecked == true)
             {
                 svCardView.Visibility = Visibility.Collapsed;
                 svPulseView.Visibility = Visibility.Visible;
                 bdGridView.Visibility = Visibility.Collapsed;
+                if (bdDensitySelector != null) bdDensitySelector.Visibility = Visibility.Collapsed;
                 foreach (var item in _items)
                 {
                     item.InitializeHeartbeats(28);
@@ -401,6 +466,7 @@ namespace ITAssetManager.Wpf
                 svCardView.Visibility = Visibility.Collapsed;
                 svPulseView.Visibility = Visibility.Collapsed;
                 bdGridView.Visibility = Visibility.Visible;
+                if (bdDensitySelector != null) bdDensitySelector.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -512,6 +578,7 @@ namespace ITAssetManager.Wpf
                 });
 
                 await Task.WhenAll(tasks);
+                ProcessBatchAlerts();
                 ApplyFilter();
                 UpdateKpiDisplay();
             }
@@ -531,7 +598,49 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private async Task CheckSingleItemAsync(OpsNavigationItem item, CancellationToken token)
+        private void ProcessBatchAlerts()
+        {
+            var newlyFailed = _allItems
+                .Where(x => x.ConsecutiveFailures >= 2 && !x.HasAlertedThisOutage)
+                .ToList();
+
+            if (newlyFailed.Count == 0) return;
+
+            foreach (var item in newlyFailed)
+            {
+                item.HasAlertedThisOutage = true;
+            }
+
+            Dispatcher.Invoke(() =>
+            {
+                if (chkSoundAlarm?.IsChecked == true)
+                {
+                    try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
+                }
+
+                if (chkDesktopToast?.IsChecked == true)
+                {
+                    if (newlyFailed.Count == 1)
+                    {
+                        var single = newlyFailed[0];
+                        string failTarget = !string.IsNullOrWhiteSpace(single.EffectiveUrl) ? single.EffectiveUrl : single.IpAddress;
+                        OpsAlertToastWindow.ShowAlert(
+                            single.Title,
+                            $"目标 [{failTarget}] 连续 2 次探测异常（{single.LastErrorReason ?? "响应超时"}），已标记为离线故障状态！");
+                    }
+                    else
+                    {
+                        string names = string.Join("、", newlyFailed.Take(3).Select(x => x.Title));
+                        if (newlyFailed.Count > 3) names += $" 等 {newlyFailed.Count} 个";
+                        OpsAlertToastWindow.ShowAlert(
+                            $"⚠️ 批量服务离线预警 ({newlyFailed.Count} 个节点)",
+                            $"系统巡检发现 {newlyFailed.Count} 个服务/设备连接异常（包含 {names}），已自动标记为离线状态！");
+                    }
+                }
+            });
+        }
+
+        private async Task CheckSingleItemAsync(OpsNavigationItem item, CancellationToken token, bool triggerImmediateAlert = false)
         {
             bool isSuccess = false;
             int? latencyMs = null;
@@ -550,15 +659,16 @@ namespace ITAssetManager.Wpf
                     {
                         using var client = new System.Net.Sockets.TcpClient();
                         var sw = Stopwatch.StartNew();
-                        var connectTask = client.ConnectAsync(host, port.Value);
-                        if (await Task.WhenAny(connectTask, Task.Delay(2000, token)) == connectTask)
+                        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        timeoutCts.CancelAfter(2000);
+                        try
                         {
-                            await connectTask;
+                            await client.ConnectAsync(host, port.Value, timeoutCts.Token);
                             sw.Stop();
                             isSuccess = true;
                             latencyMs = (int)sw.ElapsedMilliseconds;
                         }
-                        else
+                        catch (OperationCanceledException)
                         {
                             client.Close();
                             errorReason = $"TCP 端口 {port.Value} 连接超时 (2000ms)";
@@ -664,24 +774,29 @@ namespace ITAssetManager.Wpf
             string targetAddress = !string.IsNullOrWhiteSpace(item.EffectiveUrl) ? item.EffectiveUrl : item.IpAddress;
             await _repo.RecordCheckResultAsync(item.NavId, item.Title, targetAddress, isSuccess, latencyMs, errorReason);
 
-            // 5. 异常离线防抖桌面告警：连续失败 2 次才触发告警（防单次网络抖动误报）
+            // 5. 异常离线防抖与告警状态更新（单节点手动检测支持立即弹窗，批量巡检交由 ProcessBatchAlerts 聚合）
             if (isSuccess)
             {
                 item.ConsecutiveFailures = 0;
+                item.HasAlertedThisOutage = false;
             }
             else
             {
                 item.ConsecutiveFailures++;
-                if (item.ConsecutiveFailures == 2)
+                if (triggerImmediateAlert && item.ConsecutiveFailures >= 2 && !item.HasAlertedThisOutage)
                 {
+                    item.HasAlertedThisOutage = true;
                     Dispatcher.Invoke(() =>
                     {
                         if (chkSoundAlarm?.IsChecked == true)
                         {
                             try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
                         }
-                        string failTarget = !string.IsNullOrWhiteSpace(item.EffectiveUrl) ? item.EffectiveUrl : item.IpAddress;
-                        OpsAlertToastWindow.ShowAlert(item.Title, $"目标 [{failTarget}] 连续 2 次探测异常（{errorReason ?? "响应超时"}），已标记为离线故障状态！");
+                        if (chkDesktopToast?.IsChecked == true)
+                        {
+                            string failTarget = !string.IsNullOrWhiteSpace(item.EffectiveUrl) ? item.EffectiveUrl : item.IpAddress;
+                            OpsAlertToastWindow.ShowAlert(item.Title, $"目标 [{failTarget}] 连续 2 次探测异常（{errorReason ?? "响应超时"}），已标记为离线故障状态！");
+                        }
                     });
                 }
             }
@@ -730,7 +845,7 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     using CancellationTokenSource cts = new(5000);
-                    await CheckSingleItemAsync(item, cts.Token);
+                    await CheckSingleItemAsync(item, cts.Token, triggerImmediateAlert: true);
                     UpdateKpiDisplay();
                 }
                 finally
@@ -840,6 +955,58 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private CancellationTokenSource? _inAppToastCts;
+
+        /// <summary>
+        /// 站内轻量微通知（居中悬浮条展示 1.5 秒后自动隐退，彻底取代阻塞式 MessageBox）
+        /// </summary>
+        public void ShowInAppNotification(string message, bool isSuccess = true)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (bdInAppToast == null || txtInAppToastMessage == null || txtInAppToastIcon == null) return;
+
+                _inAppToastCts?.Cancel();
+                _inAppToastCts = new CancellationTokenSource();
+                var token = _inAppToastCts.Token;
+
+                txtInAppToastIcon.Text = isSuccess ? "✓" : "⚠️";
+                txtInAppToastIcon.Foreground = new SolidColorBrush(isSuccess ? Color.FromRgb(0x38, 0xBD, 0xF8) : Color.FromRgb(0xF5, 0x9E, 0x0B));
+                txtInAppToastMessage.Text = message;
+                bdInAppToast.Visibility = Visibility.Visible;
+
+                _ = Task.Delay(1500, token).ContinueWith(t =>
+                {
+                    if (!t.IsCanceled)
+                    {
+                        Dispatcher.Invoke(() =>
+                        {
+                            if (bdInAppToast != null) bdInAppToast.Visibility = Visibility.Collapsed;
+                        });
+                    }
+                }, TaskScheduler.Default);
+            });
+        }
+
+        /// <summary>
+        /// 按钮原地文字微反馈（展示「已复制 ✓」1.4 秒后自动恢复原状）
+        /// </summary>
+        private async Task ShowButtonCopyFeedback(Button btn, string feedbackText = "已复制 ✓")
+        {
+            var originalContent = btn.Content;
+            btn.Content = feedbackText;
+            btn.IsEnabled = false;
+            try
+            {
+                await Task.Delay(1400);
+            }
+            finally
+            {
+                btn.Content = originalContent;
+                btn.IsEnabled = true;
+            }
+        }
+
         private void BtnCopyUsername_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is string username && !string.IsNullOrWhiteSpace(username))
@@ -847,12 +1014,12 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     Clipboard.SetText(username);
-                    MessageBox.Show($"账号已复制到剪贴板：{username}", "复制成功",
-                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    _ = ShowButtonCopyFeedback(btn, "已复制 ✓");
+                    ShowInAppNotification($"账号已复制：{username}");
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("复制失败：" + ex.Message);
+                    ShowInAppNotification("复制失败：" + ex.Message, false);
                 }
             }
         }
@@ -864,12 +1031,12 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     Clipboard.SetText(password);
-                    MessageBox.Show("密码已成功复制到剪贴板！可直接粘贴登录。", "复制成功",
-                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    _ = ShowButtonCopyFeedback(btn, "已复制 ✓");
+                    ShowInAppNotification("密码已复制到剪贴板，可直接粘贴登录！");
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("复制失败：" + ex.Message);
+                    ShowInAppNotification("复制失败：" + ex.Message, false);
                 }
             }
         }
@@ -1054,7 +1221,7 @@ namespace ITAssetManager.Wpf
             try
             {
                 using CancellationTokenSource cts = new(5000);
-                await CheckSingleItemAsync(item, cts.Token);
+                await CheckSingleItemAsync(item, cts.Token, triggerImmediateAlert: true);
                 ApplyFilter();
                 UpdateKpiDisplay();
             }
@@ -1083,11 +1250,11 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     Clipboard.SetText(addr);
-                    MessageBox.Show($"目标地址已复制到剪贴板：{addr}", "复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    ShowInAppNotification($"目标地址已复制：{addr}");
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("复制失败: " + ex.Message);
+                    ShowInAppNotification("复制失败: " + ex.Message, false);
                 }
             }
         }
@@ -1100,16 +1267,16 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     Clipboard.SetText(item.Username);
-                    MessageBox.Show($"管理账号已复制：{item.Username}", "复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    ShowInAppNotification($"管理账号已复制：{item.Username}");
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("复制失败: " + ex.Message);
+                    ShowInAppNotification("复制失败: " + ex.Message, false);
                 }
             }
             else
             {
-                MessageBox.Show("该节点未配置管理账号凭据。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowInAppNotification("该节点未配置管理账号凭据", false);
             }
         }
 
@@ -1121,16 +1288,16 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     Clipboard.SetText(item.Password);
-                    MessageBox.Show("管理密码已复制到剪贴板！可直接粘贴登录。", "复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    ShowInAppNotification("管理密码已复制到剪贴板！可直接粘贴登录");
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("复制失败: " + ex.Message);
+                    ShowInAppNotification("复制失败: " + ex.Message, false);
                 }
             }
             else
             {
-                MessageBox.Show("该节点未配置管理密码凭据。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowInAppNotification("该节点未配置管理密码凭据", false);
             }
         }
 

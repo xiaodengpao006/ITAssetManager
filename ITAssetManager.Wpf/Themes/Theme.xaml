@@ -175,7 +175,9 @@
     <SolidColorBrush x:Key="BrushStatusDefaultFg" Color="{StaticResource ColorStatusDefaultFg}" />
     <SolidColorBrush x:Key="BrushStatusDefaultDot" Color="{StaticResource ColorStatusDefaultDot}" />
 
+    <SolidColorBrush x:Key="BrushFailureAccessBg" Color="{StaticResource ColorFailureAccessBg}" />
     <SolidColorBrush x:Key="BrushFailureAccessFg" Color="{StaticResource ColorFailureAccessFg}" />
+    <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurfaceCard}" />
 
     <SolidColorBrush x:Key="BrushSidebarText" Color="{StaticResource ColorSidebarText}" />
     <SolidColorBrush x:Key="BrushSidebarHover" Color="{StaticResource ColorSidebarHover}" />

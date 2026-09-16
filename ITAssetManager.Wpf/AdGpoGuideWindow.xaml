@@ -1,0 +1,143 @@
+<Window x:Class="ITAssetManager.Wpf.AdGpoGuideWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="企业 AD 域 GPO 快速放行指引（域管理员集中部署方案）" Width="820" Height="640" MinWidth="680" MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />  <!-- 顶部标题与核心优势卡片 -->
+            <RowDefinition Height="*" />     <!-- 选项卡内容区 -->
+            <RowDefinition Height="Auto" />  <!-- 底部操作按钮 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部卡片 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+            <DockPanel LastChildFill="True">
+                <Border Width="40" Height="40" CornerRadius="8" Background="{DynamicResource BrushPrimarySurface}" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <TextBlock Text="🛡️" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="企业 AD 域 GPO 组策略集中放行方案" FontSize="{StaticResource FontSizeMedium}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="在域控制器（DC）上一次性配置组策略，全域所有计算机自动放行 WMI、RPC 与远程注册表，告别任何单机批处理脚本。"
+                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 主体 TabControl -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="14">
+            <TabControl BorderThickness="0" Background="Transparent">
+                <!-- Tab 1: 图形化 GPO 配置步骤 -->
+                <TabItem Header="📋 图形化 GPO 配置流程 (推荐)" FontSize="{StaticResource FontSizeSmall}" Padding="12,6">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                        <StackPanel Margin="4,0,12,0">
+                            <!-- 步骤 1 -->
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="步骤 1：在域控打开组策略管理" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource BrushPrimary}" />
+                                    <TextBlock Text="登录 Windows Server 域控制器（Domain Controller），按快捷键 Win + R，输入 gpmc.msc 回车打开「组策略管理」控制台。"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 步骤 2 -->
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="步骤 2：创建并链接专用 GPO 策略" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource BrushPrimary}" />
+                                    <TextBlock Text="展开「林 → 域 → 您的域名」，在包含所有客户端电脑的 OU（如 Workstations / 计算机）或 Default Domain Policy 上右键，选择「在这个域中创建 GPO 并在此处链接」，命名为：GPO_ITAM_RemoteManage。"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 步骤 3 -->
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="步骤 3：配置入站防火墙例外规则 (放行 135 端口与 DCOM 动态高端口)" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource BrushPrimary}" />
+                                    <TextBlock Text="右键编辑刚建的 GPO，展开路径：&#10;计算机配置 → 策略 → Windows 设置 → 安全设置 → 高级安全 Windows Defender 防火墙 → 入站规则&#10;&#10;右键选择「新建规则」：&#10;1. 规则类型选「预定义」→ 下拉选择【Windows 管理规范 (WMI)】，点击下一步全部勾选，操作选「允许连接」；&#10;2. 再次新建规则选「预定义」→ 下拉选择【文件和打印机共享】（包含 TCP 445 与 RPC 端点），操作选「允许连接」。"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 步骤 4 -->
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="步骤 4：配置系统服务自动启动 (Remote Registry)" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource BrushPrimary}" />
+                                    <TextBlock Text="在同一个 GPO 编辑器中，展开路径：&#10;计算机配置 → 策略 → Windows 设置 → 安全设置 → 系统服务&#10;&#10;在右侧列表中找到「Remote Registry」，双击打开：&#10;1. 勾选「定义此策略设置」；&#10;2. 选择启动模式为「自动」；&#10;3. 点击确定保存。（注：Winmgmt 基础 WMI 服务在 Windows 中默认即为自动启动，无需额外配置）。"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 步骤 5 -->
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+                                <StackPanel>
+                                    <TextBlock Text="步骤 5：策略生效与验证" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource BrushSemanticSuccess}" />
+                                    <TextBlock Text="配置完成后：&#10;• 域内客户端电脑开机或在 90~120 分钟内将自动同步组策略；&#10;• 若要单机立即生效，可在客户端以管理员身份运行：gpupdate /force&#10;• 生效后，资产管理系统即可直接并发采集，无需在目标机执行任何单机脚本！"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Tab 2: PowerShell 域控一键创建 GPO 脚本 -->
+                <TabItem Header="⚡ PowerShell 域控一键配置脚本" FontSize="{StaticResource FontSizeSmall}" Padding="12,6">
+                    <Grid Margin="0,10,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="域管理员可在域控制器（DC）上以管理员身份打开 PowerShell，执行以下脚本建立组策略与服务设置："
+                                   FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,8" />
+                        <TextBox x:Name="txtPsScript" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="{StaticResource FontSizeSmall}"
+                                 Padding="10" Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                 BorderThickness="1" />
+                    </Grid>
+                </TabItem>
+
+                <!-- Tab 3: 常见错误码与排查要点 -->
+                <TabItem Header="🔍 常见错误码与排查对照" FontSize="{StaticResource FontSizeSmall}" Padding="12,6">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                        <StackPanel Margin="4,0,12,0">
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="0x800706BA（RPC 服务器不可用）" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" FontSize="{StaticResource FontSizeBody}" />
+                                    <TextBlock Text="原因：目标机离线、或者目标机防火墙未开放入站 TCP 135 端口及动态高端口(49152-65535)。&#10;解决：检查目标机是否在线并已应用上述 GPO 防火墙规则；若是未加域的工作组单机，可在资产收集列表右键「导出单机 WMI 修复脚本」单点放行。"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="0x80070005（拒绝访问 / Access Denied）" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" FontSize="{StaticResource FontSizeBody}" />
+                                    <TextBlock Text="原因：当前扫描使用的账号不是目标机的本地管理员。&#10;解决：确保使用的域账号在「Domain Admins」组中（加域电脑默认包含域管在本地管理员组），或在目标机本地 Administrators 组添加该运维账号。"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+                                <StackPanel>
+                                    <TextBlock Text="硬件正常但已安装软件清单为空" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" FontSize="{StaticResource FontSizeBody}" />
+                                    <TextBlock Text="原因：目标机未启动 Remote Registry 服务，或 TCP 445 端口受阻。&#10;解决：在 GPO 策略中将 Remote Registry 服务设置为「自动启动」，并放行「文件和打印机共享」规则。"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Border>
+
+        <!-- 底部按钮 -->
+        <DockPanel Grid.Row="2" Margin="0,12,0,0" LastChildFill="False">
+            <Button x:Name="btnCopyPs" DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}"
+                    Padding="14,7" Click="BtnCopyPs_Click" Content="📋 复制 PowerShell 域控脚本" />
+            <Button x:Name="btnClose" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
+                    Padding="20,7" Click="BtnClose_Click" Content="知道了，关闭" />
+        </DockPanel>
+    </Grid>
+</Window>

@@ -277,7 +277,7 @@
                                                     <DataTemplate>
                                                         <Grid Margin="4,2">
                                                             <ProgressBar Value="{Binding Percentage}" Maximum="100" Height="14"
-                                                                         Background="{DynamicResource BrushSurface}"
+                                                                         Background="{DynamicResource BrushSurfaceCard}"
                                                                          Foreground="{DynamicResource BrushPrimary}" BorderThickness="0" />
                                                         </Grid>
                                                     </DataTemplate>
@@ -381,7 +381,7 @@
 
                             <!-- 可折叠新增/编辑许可证表单 -->
                             <Border x:Name="borderLicenseEditPanel" Grid.Row="1" Visibility="Collapsed"
-                                    Background="{DynamicResource BrushSurface}" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                                    Background="{DynamicResource BrushSurfaceCard}" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
                                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
                                         <TextBlock Text="软件名称：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />

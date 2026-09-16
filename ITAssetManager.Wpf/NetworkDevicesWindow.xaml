@@ -165,17 +165,88 @@
                                 Click="BtnAdd_Click" Content="+ 新增设备" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
                                 Click="BtnExport_Click" Content="导出台账" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                ToolTip="通过 SNMP 协议并发采集网络打印机最新累计总印量（RFC 3805 抄表）与耗材余量，导出月度对账 Excel 报表"
+                                Click="BtnExportPrinterMeter_Click" Content="🖨️ 打印机抄表报表" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                ToolTip="通过 SNMP RFC 2863 IF-MIB 并发轮询所有交换机与路由器物理端口状态、在用/空闲端口数及利用率，导出网口规划 Excel 报表"
+                                Click="BtnExportSwitchPorts_Click" Content="🔌 交换机端口报表" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                ToolTip="打开全网物理链路与邻居发现全景图 (IEEE 802.1AB LLDP / CDP)"
+                                Click="BtnOpenTopology_Click" Content="🌐 链路拓扑" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                ToolTip="执行 Zabbix 触发器全网非电脑设备综合智能体检与健康评分，发现硬件故障、低碳粉、错包并支持一键转工单"
+                                Click="BtnRunAudit_Click" Content="⚡ 智能体检" />
                         <Button Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
-                                ToolTip="打开资产发现中心（局域网外设快扫模式）：自动识别交换机/路由器/打印机/DHCP 租约并入库"
-                                Click="BtnOpenDiscovery_Click" Content="🔍 发现与入库" />
+                                ToolTip="打开局域网网络设备扫描与发现：自动识别交换机/路由器/打印机/DHCP 租约并一键入库"
+                                Click="BtnOpenDiscovery_Click" Content="🔍 网络设备扫描" />
                     </StackPanel>
                 </DockPanel>
             </StackPanel>
         </Border>
 
-        <!-- 汇总提示栏 -->
-        <TextBlock Grid.Row="2" x:Name="lblSummary" Text="" Margin="4,0,4,8"
-                   Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+        <!-- 汇总提示与全网智能体检面板 -->
+        <StackPanel Grid.Row="2">
+            <TextBlock x:Name="lblSummary" Text="" Margin="4,0,4,8"
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+
+            <!-- Zabbix 触发器全网智能体检与告警面板 -->
+            <Border x:Name="bdAuditPanel" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10" Visibility="Collapsed">
+                <StackPanel>
+                    <!-- 标头与评分 -->
+                    <DockPanel Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button Content="收起体检报告" Style="{StaticResource SecondaryButton}" Height="26" Padding="10,0"
+                                    Click="BtnCloseAudit_Click" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="⚡" FontSize="{DynamicResource FontSizeBody}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="全网非电脑设备 Zabbix 触发器体检报告" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                       FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
+                            <Border x:Name="bdHealthBadge" Background="#10B981" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="txtHealthScore" Text="健康度: 100 分 (健康良好)" FontWeight="Bold" FontSize="{DynamicResource FontSizeTiny}" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="txtAuditStats" Text="" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- 告警清单表格 -->
+                    <DataGrid x:Name="dgvAuditAlerts" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                              BorderThickness="1" BorderBrush="{DynamicResource BrushBorder}"
+                              Background="Transparent" EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="级别" Width="85">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="4" Padding="4,1" HorizontalAlignment="Center"
+                                                Background="{Binding SeverityColor, Converter={StaticResource HexToBrush}}">
+                                            <TextBlock Text="{Binding Severity}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="White" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="90" FontWeight="SemiBold" />
+                            <DataGridTextColumn Header="设备名称" Binding="{Binding DeviceName}" Width="130" FontWeight="Bold" />
+                            <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="115" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                            <DataGridTextColumn Header="故障诊断与详细描述" Binding="{Binding Description}" Width="*" />
+                            <DataGridTemplateColumn Header="操作" Width="105">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="🔧 转报修工单" Style="{StaticResource SecondaryButton}"
+                                                Height="22" Padding="6,0" FontSize="{DynamicResource FontSizeTiny}"
+                                                Visibility="{Binding CanCreateWorkOrder, Converter={StaticResource BoolToVis}}"
+                                                Click="BtnCreateWorkOrderFromAudit_Click" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <!-- 表格卡片容器（圆角 12px，对齐主界面 DataGrid） -->
         <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -193,6 +264,8 @@
                             <MenuItem Header="打开 Web 管理页面" Click="ContextMenu_OpenWeb_Click" FontWeight="Bold" />
                             <MenuItem Header="Ping 实时检测" Click="ContextMenu_Ping_Click" />
                             <MenuItem Header="SNMP 资产采集" Click="ContextMenu_Snmp_Click" />
+                            <MenuItem Header="🖨️ 打印机耗材与印量 (SNMP)" Click="ContextMenu_PrinterSnmp_Click" />
+                            <MenuItem Header="🔌 交换机端口面板 (SNMP)" Click="ContextMenu_SwitchPorts_Click" />
                             <Separator />
                             <MenuItem Header="SSH 终端连接" Click="ContextMenu_Ssh_Click" />
                             <MenuItem Header="Telnet 终端连接" Click="ContextMenu_Telnet_Click" />

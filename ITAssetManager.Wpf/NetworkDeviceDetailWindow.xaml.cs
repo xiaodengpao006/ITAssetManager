@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using ITAssetManager;
 using ITAssetManager.Wpf.Utils;
 
@@ -18,6 +21,9 @@ namespace ITAssetManager.Wpf
         private readonly string _swNo;
         private readonly AssetRepository _assetRepository = new();
         private readonly WorkOrderRepository _workOrderRepository = new();
+        private List<SwitchPortItem> _switchPorts = new();
+
+        public NetworkDeviceDetailWindow() : this("") { }
 
         public NetworkDeviceDetailWindow(string swNo)
         {
@@ -88,6 +94,34 @@ namespace ITAssetManager.Wpf
 
                 DataTable checks = await _assetRepository.GetNetworkCheckHistoryAsync(_swNo);
                 dgvChecks.ItemsSource = checks?.DefaultView;
+
+                // 打印机专属 SNMP 智能耗材与印量看板检查
+                string devType = lblType.Text ?? "";
+                string devName = lblName.Text ?? "";
+                string ip = NetworkDiagnosticsService.FirstIp(lblIp.Text);
+                bool isPrinter = devType.Contains("打印") || devName.Contains("打印");
+                if (isPrinter && !string.IsNullOrEmpty(ip))
+                {
+                    bdPrinterSnmpCard.Visibility = Visibility.Visible;
+                    _ = LoadPrinterSnmpAsync(ip);
+                }
+                else
+                {
+                    bdPrinterSnmpCard.Visibility = Visibility.Collapsed;
+                }
+
+                // 交换机与路由器专属 SNMP 端口与设备监控看板检查
+                bool isSwitchOrRouter = devType.Contains("交换") || devType.Contains("路由") || devType.Contains("防火墙") ||
+                                        devName.Contains("交换") || devName.Contains("路由") || devName.Contains("防火墙");
+                if (isSwitchOrRouter && !string.IsNullOrEmpty(ip))
+                {
+                    bdSwitchSnmpCard.Visibility = Visibility.Visible;
+                    _ = LoadSwitchSnmpAsync(ip);
+                }
+                else
+                {
+                    bdSwitchSnmpCard.Visibility = Visibility.Collapsed;
+                }
             }
             catch (Exception ex)
             {
@@ -157,6 +191,195 @@ namespace ITAssetManager.Wpf
                 btnCheckNow.IsEnabled = true;
                 btnCheckNow.Content = "立即检测";
             }
+        }
+
+        private async Task LoadPrinterSnmpAsync(string ip)
+        {
+            btnRefreshPrinterSnmp.IsEnabled = false;
+            btnRefreshPrinterSnmp.Content = "⏳ 采集 SNMP 中...";
+
+            try
+            {
+                var snmp = await Task.Run(() => PrinterSnmpService.QueryPrinterAsync(ip, "public", 161, 2500));
+
+                if (snmp.Success)
+                {
+                    lblPrinterStatusText.Text = snmp.StatusText;
+                    try
+                    {
+                        if (new BrushConverter().ConvertFromString(snmp.StatusColor ?? "#10B981") is Brush brush)
+                        {
+                            dotPrinterStatus.Fill = brush;
+                        }
+                    }
+                    catch
+                    {
+                        dotPrinterStatus.Fill = Brushes.Green;
+                    }
+
+                    lblPrinterTotalPages.Text = snmp.TotalPages.HasValue
+                        ? $"{snmp.TotalPages.Value:N0} 张"
+                        : "暂不支持";
+
+                    lblPrinterUptime.Text = string.IsNullOrEmpty(snmp.SysUpTime) ? "—" : snmp.SysUpTime;
+                    lblPrinterScreenText.Text = string.IsNullOrEmpty(snmp.ScreenText) ? "就绪" : snmp.ScreenText;
+
+                    if (snmp.Alerts != null && snmp.Alerts.Count > 0)
+                    {
+                        bdPrinterAlertBanner.Visibility = Visibility.Visible;
+                        txtPrinterAlerts.Text = string.Join("； ", snmp.Alerts);
+                    }
+                    else
+                    {
+                        bdPrinterAlertBanner.Visibility = Visibility.Collapsed;
+                    }
+
+                    icPrinterSupplies.ItemsSource = snmp.Supplies;
+
+                    if (snmp.Trays != null && snmp.Trays.Count > 0)
+                    {
+                        dpTraysPanel.Visibility = Visibility.Visible;
+                        icPrinterTrays.ItemsSource = snmp.Trays;
+                    }
+                    else
+                    {
+                        dpTraysPanel.Visibility = Visibility.Collapsed;
+                    }
+                }
+                else
+                {
+                    lblPrinterStatusText.Text = "SNMP 未响应";
+                    dotPrinterStatus.Fill = Brushes.OrangeRed;
+                    lblPrinterTotalPages.Text = "—";
+                    lblPrinterUptime.Text = "—";
+                    lblPrinterScreenText.Text = string.IsNullOrEmpty(snmp.ErrorMessage) ? "未开启 SNMP 或不可达" : snmp.ErrorMessage;
+
+                    bdPrinterAlertBanner.Visibility = Visibility.Visible;
+                    txtPrinterAlerts.Text = "SNMP 协议探测超时 (UDP 161)。请确认该打印机已在后台开启 SNMP 协议（团体名：public），或网络防火墙未阻断 161 端口。";
+                    icPrinterSupplies.ItemsSource = null;
+                    dpTraysPanel.Visibility = Visibility.Collapsed;
+                }
+            }
+            catch (Exception ex)
+            {
+                lblPrinterStatusText.Text = "采集异常";
+                dotPrinterStatus.Fill = Brushes.Red;
+                lblPrinterScreenText.Text = ex.Message;
+                bdPrinterAlertBanner.Visibility = Visibility.Visible;
+                txtPrinterAlerts.Text = "SNMP 采集异常：" + ex.Message;
+            }
+            finally
+            {
+                btnRefreshPrinterSnmp.IsEnabled = true;
+                btnRefreshPrinterSnmp.Content = "🔄 刷新 SNMP 耗材与印量";
+            }
+        }
+
+        private async void BtnRefreshPrinterSnmp_Click(object sender, RoutedEventArgs e)
+        {
+            string ip = NetworkDiagnosticsService.FirstIp(lblIp.Text);
+            if (string.IsNullOrEmpty(ip))
+            {
+                MessageBox.Show("该设备未填写有效的管理 IP，无法采集 SNMP 数据！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            await LoadPrinterSnmpAsync(ip);
+        }
+
+        private async Task LoadSwitchSnmpAsync(string ip)
+        {
+            btnRefreshSwitchSnmp.IsEnabled = false;
+            btnRefreshSwitchSnmp.Content = "⏳ 采集端口中...";
+
+            try
+            {
+                var snmp = await Task.Run(() => SwitchSnmpService.QuerySwitchAsync(ip, "public", 161, 3000));
+
+                if (snmp.Success)
+                {
+                    lblSwitchPortUtil.Text = snmp.PortUtilizationDisplay;
+                    lblSwitchUpCount.Text = $"{snmp.UpPorts} 口已连接";
+                    lblSwitchDownCount.Text = $"{snmp.DownPorts} 口空闲";
+                    lblSwitchUptime.Text = string.IsNullOrEmpty(snmp.SysUpTime) ? "—" : snmp.SysUpTime;
+
+                    _switchPorts = snmp.Ports;
+                    icSwitchPorts.ItemsSource = _switchPorts;
+                    ApplyPortFilter();
+                }
+                else
+                {
+                    lblSwitchPortUtil.Text = "SNMP 未响应";
+                    lblSwitchUpCount.Text = "—";
+                    lblSwitchDownCount.Text = "—";
+                    lblSwitchUptime.Text = string.IsNullOrEmpty(snmp.ErrorMessage) ? "端口未响应" : snmp.ErrorMessage;
+                    _switchPorts = new List<SwitchPortItem>();
+                    icSwitchPorts.ItemsSource = null;
+                    dgvSwitchPorts.ItemsSource = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                lblSwitchPortUtil.Text = "采集异常";
+                lblSwitchUptime.Text = ex.Message;
+            }
+            finally
+            {
+                btnRefreshSwitchSnmp.IsEnabled = true;
+                btnRefreshSwitchSnmp.Content = "🔄 刷新 SNMP 端口状态";
+            }
+        }
+
+        private async void BtnRefreshSwitchSnmp_Click(object sender, RoutedEventArgs e)
+        {
+            string ip = NetworkDiagnosticsService.FirstIp(lblIp.Text);
+            if (string.IsNullOrEmpty(ip))
+            {
+                MessageBox.Show("该设备未填写有效的管理 IP，无法采集 SNMP 数据！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            await LoadSwitchSnmpAsync(ip);
+        }
+
+        private void RbPortFilter_Checked(object sender, RoutedEventArgs e)
+        {
+            ApplyPortFilter();
+        }
+
+        private void TxtSwitchPortSearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            ApplyPortFilter();
+        }
+
+        private void ApplyPortFilter()
+        {
+            if (dgvSwitchPorts == null || _switchPorts == null) return;
+
+            string keyword = txtSwitchPortSearch?.Text?.Trim().ToLowerInvariant() ?? "";
+            bool onlyUp = rbPortFilterUp?.IsChecked == true;
+            bool onlyDown = rbPortFilterDown?.IsChecked == true;
+
+            var filtered = _switchPorts.Where(p =>
+            {
+                if (onlyUp && !p.IsUp) return false;
+                if (onlyDown && p.IsUp) return false;
+
+                if (!string.IsNullOrEmpty(keyword))
+                {
+                    bool matchName = p.PortName.ToLowerInvariant().Contains(keyword);
+                    bool matchAlias = p.Alias.ToLowerInvariant().Contains(keyword);
+                    bool matchMac = p.ConnectedMac.ToLowerInvariant().Contains(keyword) || p.MacAddress.ToLowerInvariant().Contains(keyword);
+                    bool matchIndex = p.PortIndex.ToString() == keyword;
+                    return matchName || matchAlias || matchMac || matchIndex;
+                }
+
+                return true;
+            }).ToList();
+
+            dgvSwitchPorts.ItemsSource = filtered;
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)

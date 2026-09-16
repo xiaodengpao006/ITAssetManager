@@ -50,6 +50,7 @@ namespace ITAssetManager
         }
 
         public int ConsecutiveFailures { get; set; } = 0;
+        public bool HasAlertedThisOutage { get; set; } = false;
 
         private bool _isPinned;
         public bool IsPinned
@@ -333,27 +334,35 @@ namespace ITAssetManager
         {
             if (Heartbeats.Count > 0) return;
             DateTime baseTime = DateTime.Now.AddSeconds(-count * 30);
-            bool isCurrentlyOffline = NetStatus == "离线";
             for (int i = 0; i < count; i++)
             {
                 DateTime t = baseTime.AddSeconds(i * 30);
-                bool up = true;
-                if (isCurrentlyOffline && i >= count - 3)
+                if (i == count - 1 && LastCheckTime.HasValue && NetStatus != "未知")
                 {
-                    up = false;
+                    bool up = NetStatus == "在线";
+                    int lat = PingLatency ?? (up ? 15 : 0);
+                    Heartbeats.Add(new HeartbeatTick
+                    {
+                        IsPending = false,
+                        IsUp = up,
+                        LatencyMs = lat,
+                        Timestamp = LastCheckTime.Value,
+                        ToolTipText = up
+                            ? $"[{LastCheckTime.Value:HH:mm:ss}] 正常在线 · 响应时间 {lat}ms"
+                            : $"[{LastCheckTime.Value:HH:mm:ss}] 离线异常 · {(string.IsNullOrWhiteSpace(LastErrorReason) ? "响应超时" : LastErrorReason)}"
+                    });
                 }
-                else if (UptimePercent < 95.0 && i % 7 == 0)
+                else
                 {
-                    up = false;
+                    Heartbeats.Add(new HeartbeatTick
+                    {
+                        IsPending = true,
+                        IsUp = true,
+                        LatencyMs = 0,
+                        Timestamp = t,
+                        ToolTipText = $"[{t:HH:mm:ss}] 等待巡检采样"
+                    });
                 }
-                int lat = up ? (PingLatency ?? 12) + (i % 5) : 0;
-                Heartbeats.Add(new HeartbeatTick
-                {
-                    IsUp = up,
-                    LatencyMs = lat,
-                    Timestamp = t,
-                    ToolTipText = up ? $"[{t:HH:mm:ss}] 正常在线 · 响应时间 {lat}ms" : $"[{t:HH:mm:ss}] 掉线异常 · 响应超时"
-                });
             }
         }
 
@@ -361,6 +370,7 @@ namespace ITAssetManager
         {
             var tick = new HeartbeatTick
             {
+                IsPending = false,
                 IsUp = isUp,
                 LatencyMs = latencyMs,
                 Timestamp = time,
@@ -370,7 +380,7 @@ namespace ITAssetManager
             };
 
             Heartbeats.Add(tick);
-            while (Heartbeats.Count > 30)
+            while (Heartbeats.Count > 28)
             {
                 Heartbeats.RemoveAt(0);
             }
@@ -450,14 +460,57 @@ namespace ITAssetManager
     /// </summary>
     public class HeartbeatTick : INotifyPropertyChanged
     {
-        public bool IsUp { get; set; } = true;
-        public int LatencyMs { get; set; } = 10;
+        private bool _isPending = false;
+        public bool IsPending
+        {
+            get => _isPending;
+            set
+            {
+                if (_isPending != value)
+                {
+                    _isPending = value;
+                    OnPropertyChanged(nameof(IsPending));
+                    OnPropertyChanged(nameof(FillColor));
+                }
+            }
+        }
+
+        private bool _isUp = true;
+        public bool IsUp
+        {
+            get => _isUp;
+            set
+            {
+                if (_isUp != value)
+                {
+                    _isUp = value;
+                    OnPropertyChanged(nameof(IsUp));
+                    OnPropertyChanged(nameof(FillColor));
+                }
+            }
+        }
+
+        private int _latencyMs = 10;
+        public int LatencyMs
+        {
+            get => _latencyMs;
+            set
+            {
+                if (_latencyMs != value)
+                {
+                    _latencyMs = value;
+                    OnPropertyChanged(nameof(LatencyMs));
+                    OnPropertyChanged(nameof(FillColor));
+                }
+            }
+        }
+
         public DateTime Timestamp { get; set; } = DateTime.Now;
         public string ToolTipText { get; set; } = string.Empty;
 
-        public string FillColor => IsUp
-            ? (LatencyMs > 400 ? "#F59E0B" : "#10B981")
-            : "#EF4444";
+        public string FillColor => IsPending
+            ? "#CBD5E1" // 中性现代浅灰（Slate-300），表示尚未采样的占位刻度
+            : (IsUp ? (LatencyMs > 400 ? "#F59E0B" : "#10B981") : "#EF4444");
 
         public event PropertyChangedEventHandler? PropertyChanged;
         public void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

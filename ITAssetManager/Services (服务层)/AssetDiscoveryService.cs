@@ -629,6 +629,18 @@ namespace ITAssetManager
         {
             List<string> hosts = GetRpcFailedHosts(results);
             if (hosts.Count == 0) return string.Empty;
+            return BuildWmiEnableScriptForHosts(hosts);
+        }
+
+        public static string BuildWmiEnableScriptForHosts(IEnumerable<string>? targetHosts)
+        {
+            List<string> hosts = (targetHosts ?? Enumerable.Empty<string>())
+                .Select(h => h?.Trim() ?? string.Empty)
+                .Where(h => h.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(h => h, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (hosts.Count == 0) return string.Empty;
 
             string hostList = string.Join(" ", hosts);
             System.Text.StringBuilder sb = new System.Text.StringBuilder();

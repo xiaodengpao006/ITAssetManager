@@ -29,6 +29,8 @@
             <conv:StringMatchToVisibilityConverter x:Key="StringMatchToVis" />
             <conv:StringNotMatchToVisibilityConverter x:Key="StringNotMatchToVis" />
             <conv:ResourceKeyToGeometryConverter x:Key="KeyToGeometry" />
+            <conv:HeartbeatsToSparklineConverter x:Key="HeartbeatsToSparkline" />
+            <conv:HexToBrushConverter x:Key="HexToBrush" />
 
             <!--============================================================
                  旧版资源表名（兼容旧 18 个窗口，映射到新设计令牌）
@@ -62,6 +64,8 @@
             <SolidColorBrush x:Key="BrushPrimarySurface" Color="{StaticResource ColorPrimarySurface}" />
             <SolidColorBrush x:Key="BrushSemanticSuccess" Color="{StaticResource ColorSemanticSuccess}" />
             <SolidColorBrush x:Key="BrushAccentDark" Color="{StaticResource ColorAccentDark}" />
+            <SolidColorBrush x:Key="BrushFailureAccessBg" Color="{StaticResource ColorFailureAccessBg}" />
+            <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurfaceCard}" />
 
             <!-- 关键：覆盖系统“窗口底色”绘制，默认弹层/列表自动变暗 -->
             <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="{StaticResource ColorSurfaceCard}" />

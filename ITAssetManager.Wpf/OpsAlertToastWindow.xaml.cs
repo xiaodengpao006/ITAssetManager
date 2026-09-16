@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -22,12 +22,24 @@ namespace ITAssetManager.Wpf
             };
         }
 
+        private static OpsAlertToastWindow? _activeToast;
+
         public static void ShowAlert(string title, string message)
         {
             try
             {
                 Application.Current?.Dispatcher.Invoke(() =>
                 {
+                    if (_activeToast != null && _activeToast.IsLoaded)
+                    {
+                        _activeToast.txtTitle.Text = title;
+                        _activeToast.txtMessage.Text = message;
+                        _activeToast._closeTimer.Stop();
+                        _activeToast._closeTimer.Start();
+                        _activeToast.Activate();
+                        return;
+                    }
+
                     var toast = new OpsAlertToastWindow();
                     toast.txtTitle.Text = title;
                     toast.txtMessage.Text = message;
@@ -36,6 +48,12 @@ namespace ITAssetManager.Wpf
                     toast.Left = Math.Max(0, wa.Right - 396);
                     toast.Top = Math.Max(0, wa.Bottom - 110);
 
+                    toast.Closed += (_, _) =>
+                    {
+                        if (_activeToast == toast) _activeToast = null;
+                    };
+
+                    _activeToast = toast;
                     toast.Show();
                     toast._closeTimer.Start();
                 });

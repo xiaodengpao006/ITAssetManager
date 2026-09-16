@@ -73,6 +73,44 @@ namespace WpfSmoke
                 }
             }
 
+            // 1.6) OpsNavigationWindow 三大子视图（Card / Pulse / Grid）模板展开与测量深度校验
+            try
+            {
+                var opsWin = new OpsNavigationWindow();
+                var sampleItem = new OpsNavigationItem
+                {
+                    NavId = 9999,
+                    Title = "测试核心服务",
+                    Url = "http://127.0.0.1:8080",
+                    IpAddress = "127.0.0.1",
+                    NetStatus = "在线",
+                    PingLatency = 25,
+                    TotalChecks = 1000,
+                    SuccessChecks = 998
+                };
+                sampleItem.InitializeHeartbeats(28);
+                var itemsField = typeof(OpsNavigationWindow).GetField("_items", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                if (itemsField?.GetValue(opsWin) is System.Collections.ObjectModel.ObservableCollection<OpsNavigationItem> itemsColl)
+                {
+                    itemsColl.Add(sampleItem);
+                }
+
+                foreach (var mode in new[] { "card", "pulse", "grid" })
+                {
+                    opsWin.SwitchToView(mode);
+                    opsWin.Measure(new Size(1280, 800));
+                    opsWin.Arrange(new Rect(0, 0, 1280, 800));
+                    opsWin.UpdateLayout();
+                }
+                Console.WriteLine("OpsNavigationWindow SubViews & DataTemplate Measure: OK (Card, Pulse, Grid)");
+                opsWin.Close();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("OpsNavigationWindow SubViews FAIL: " + (ex.InnerException?.Message ?? ex.Message));
+                failures++;
+            }
+
             // 2) ViewModel 初始化（真实数据库）
             try
             {
@@ -163,6 +201,9 @@ namespace WpfSmoke
                     }
                     else
                     {
+                        workbench.Measure(new Size(1280, 800));
+                        workbench.Arrange(new Rect(0, 0, 1280, 800));
+                        workbench.UpdateLayout();
                         Console.WriteLine($"SPA Workbench: {tag} -> OK (Title={mainVm.CurrentModuleTitle}, Icon={mainVm.CurrentModuleIcon})");
                     }
                 }
@@ -443,6 +484,157 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine("AssetDiscoveryService Error Classification FAIL: " + ex.Message);
+                failures++;
+            }
+
+            // 3.8) 打印机 SNMP 数据模型、HexToBrush 转换器及看板窗体回归
+            try
+            {
+                var conv = new HexToBrushConverter();
+                var brushBlack = conv.Convert("#1E293B", typeof(Brush), string.Empty, System.Globalization.CultureInfo.InvariantCulture) as SolidColorBrush;
+                var brushFallback = conv.Convert("invalid-hex", typeof(Brush), string.Empty, System.Globalization.CultureInfo.InvariantCulture) as SolidColorBrush;
+
+                var supplyItem = new PrinterSupplyItem
+                {
+                    Name = "Black Toner",
+                    ColorCode = "#1E293B",
+                    CurrentLevel = 10,
+                    MaxCapacity = 100,
+                    Percent = 10
+                };
+
+                bool convOk = brushBlack != null && brushFallback != null;
+                bool isLowOk = supplyItem.IsLow == true && supplyItem.Percent == 10;
+                bool displayOk = supplyItem.LevelDisplay.Contains("10%");
+
+                var printerSnmp = new PrinterSnmpData
+                {
+                    Success = true,
+                    IpAddress = "192.168.1.50",
+                    TotalPages = 12580,
+                    StatusText = "空闲就绪"
+                };
+                printerSnmp.Supplies.Add(supplyItem);
+
+                bool modelOk = printerSnmp.TotalPages == 12580 && printerSnmp.Supplies.Count == 1;
+
+                var detailWin = new NetworkDeviceDetailWindow("TEST_PRINTER_01");
+                detailWin.Close();
+
+                if (convOk && isLowOk && displayOk && modelOk)
+                {
+                    Console.WriteLine("Printer SNMP Model, HexToBrushConverter & DetailWindow BAML: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Printer SNMP FAIL: conv={convOk}, isLow={isLowOk}, display={displayOk}, model={modelOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Printer SNMP Test FAIL: " + ex);
+                failures++;
+            }
+
+            // 3.9) 交换机与路由器 SNMP 端口数据模型、利用率计算与前面板回归
+            try
+            {
+                var p1 = new SwitchPortItem
+                {
+                    PortIndex = 1,
+                    PortName = "GigabitEthernet0/0/1",
+                    IsUp = true,
+                    SpeedBps = 1_000_000_000L,
+                    SpeedDisplay = "1000 Mbps (千兆)",
+                    Alias = "To Core-SW"
+                };
+
+                var p2 = new SwitchPortItem
+                {
+                    PortIndex = 2,
+                    PortName = "GigabitEthernet0/0/2",
+                    IsUp = false,
+                    SpeedBps = 0,
+                    SpeedDisplay = "—"
+                };
+
+                bool p1ColorOk = p1.StatusColor == "#10B981" && p1.RowIndex == 1;
+                bool p2ColorOk = p2.StatusColor == "#475569" && p2.RowIndex == 2;
+                bool tipOk = p1.ToolTipText.Contains("Link UP") && p1.ToolTipText.Contains("千兆");
+
+                var swData = new SwitchSnmpData
+                {
+                    Success = true,
+                    IpAddress = "192.168.1.1",
+                    TotalPorts = 2,
+                    UpPorts = 1,
+                    DownPorts = 1
+                };
+                swData.Ports.Add(p1);
+                swData.Ports.Add(p2);
+
+                bool utilOk = swData.PortUtilization == 50.0 && swData.PortUtilizationDisplay.Contains("50%");
+
+                if (p1ColorOk && p2ColorOk && tipOk && utilOk)
+                {
+                    Console.WriteLine("Switch SNMP Model, Port Faceplate & Utilization: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Switch SNMP FAIL: p1={p1ColorOk}, p2={p2ColorOk}, tip={tipOk}, util={utilOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Switch SNMP Test FAIL: " + ex);
+                failures++;
+            }
+
+            // 3.10) 网络链路拓扑、层级坐标引擎与 Zabbix 风格智能体检引擎回归
+            try
+            {
+                var mockDevices = new System.Collections.Generic.List<NetworkDeviceTarget>
+                {
+                    new NetworkDeviceTarget { SwNo = "CORE-SW-01", AssetName = "核心交换机 01", DeviceType = "交换机", IpAddress = "192.168.1.1", NetStatus = "在线" },
+                    new NetworkDeviceTarget { SwNo = "ACC-SW-01", AssetName = "1F-接入交换机", DeviceType = "交换机", IpAddress = "192.168.1.11", NetStatus = "在线" },
+                    new NetworkDeviceTarget { SwNo = "PRN-01", AssetName = "前台彩色打印机", DeviceType = "网络打印机", IpAddress = "192.168.1.50", NetStatus = "在线" },
+                    new NetworkDeviceTarget { SwNo = "DISCONN-01", AssetName = "离线备用交换机", DeviceType = "交换机", IpAddress = "192.168.1.200", NetStatus = "离线" }
+                };
+
+                // 拓扑图生成与层级布局测试
+                var graph = NetworkTopologyService.BuildTopologyGraphAsync(mockDevices, 1160, 680).GetAwaiter().GetResult();
+                bool nodesOk = graph.Nodes.Count == 4;
+                var coreNode = graph.Nodes.FirstOrDefault(n => n.SwNo == "CORE-SW-01");
+                var prnNode = graph.Nodes.FirstOrDefault(n => n.SwNo == "PRN-01");
+                bool layerOk = coreNode != null && coreNode.Layer == 1 && prnNode != null && prnNode.Layer == 4;
+                bool coordsOk = graph.Nodes.All(n => n.X > 0 && n.Y > 0);
+                bool linksOk = graph.Links.Count > 0; // 智能推导补全层级链路
+
+                // Zabbix 体检引擎测试
+                var auditReport = NetworkAuditService.RunAuditAsync(mockDevices).GetAwaiter().GetResult();
+                bool auditTotalOk = auditReport.TotalDevices == 4;
+                bool auditScoreOk = auditReport.HealthScore >= 0 && auditReport.HealthScore <= 100;
+                bool alertFound = auditReport.Alerts.Any(a => a.SwNo == "DISCONN-01" && (a.Category == "通信失联" || a.Category.Contains("失联")));
+
+                // 拓扑窗口实例化
+                var topoWin = new NetworkTopologyWindow();
+                topoWin.Close();
+
+                if (nodesOk && layerOk && coordsOk && linksOk && auditTotalOk && auditScoreOk && alertFound)
+                {
+                    Console.WriteLine("Network Topology Graph & Zabbix Health Audit Engine: OK (Nodes, Layers, Coords, Auto-Links, Audit Trigger verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"Network Topology & Audit FAIL: nodes={nodesOk}, layer={layerOk}, coords={coordsOk}, links={linksOk}, auditTotal={auditTotalOk}, auditScore={auditScoreOk}, alertFound={alertFound}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Network Topology & Audit FAIL: " + ex);
                 failures++;
             }
 

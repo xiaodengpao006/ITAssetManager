@@ -370,6 +370,8 @@ DbConnStr.local.txt
 repomix-output.txt
 tree.txt
 test_*.xlsx
+ComputerList_*.xlsx
+PixPin_*.png
 *.tmp
 *.dump
 .freebuff/

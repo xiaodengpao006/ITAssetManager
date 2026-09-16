@@ -503,11 +503,33 @@ namespace ITAssetManager.Wpf.Converters
 
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-
             => throw new NotSupportedException();
-
     }
 
+    /// <summary>十六进制颜色字符串（如 #0EA5E9）→ SolidColorBrush</summary>
+    public class HexToBrushConverter : IValueConverter
+    {
+        private static readonly BrushConverter _brushConverter = new();
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (value is string hex && !string.IsNullOrWhiteSpace(hex))
+            {
+                try
+                {
+                    return (SolidColorBrush)_brushConverter.ConvertFromString(hex)!;
+                }
+                catch
+                {
+                    // 格式异常时回退
+                }
+            }
+            return Brushes.SlateGray;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => throw new NotSupportedException();
+    }
 }
 
 

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using ITAssetManager.Wpf.Utils;
 
 namespace ITAssetManager.Wpf
 {
@@ -302,6 +303,11 @@ namespace ITAssetManager.Wpf
         {
             foreach (AdOuNode root in _rootNodes) SetOuChecked(root, false);
             UpdateSelectedCount();
+        }
+
+        private void BtnGpoGuide_Click(object sender, RoutedEventArgs e)
+        {
+            new AdGpoGuideWindow().ShowDialogCentered(this);
         }
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)

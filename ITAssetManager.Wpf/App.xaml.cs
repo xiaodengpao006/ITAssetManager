@@ -125,12 +125,25 @@ namespace ITAssetManager.Wpf
             win.Close();
         }
 
+        private static bool _isShowingUnhandledError = false;
+
         private void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             AppLogger.Error("未捕获异常", e.Exception); // 落盘保留堆栈，弹窗只给用户摘要
-            MessageBox.Show($"系统发生未捕获异常：\n{e.Exception.Message}\n（错误详情已记录到 Logs\\error.log）", "系统防护",
-                MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
+
+            // 防重入互斥锁：防止在 MeasureOverride/Layout 渲染异常时模态消息泵引发阶梯式连续级联弹窗
+            if (_isShowingUnhandledError) return;
+            _isShowingUnhandledError = true;
+            try
+            {
+                MessageBox.Show($"系统发生未捕获异常：\n{e.Exception.Message}\n（错误详情已记录到 Logs\\error.log）", "系统防护",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _ = System.Threading.Tasks.Task.Delay(1000).ContinueWith(_ => _isShowingUnhandledError = false);
+            }
         }
 
         private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)

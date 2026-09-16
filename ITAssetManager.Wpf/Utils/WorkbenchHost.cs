@@ -35,6 +35,17 @@ namespace ITAssetManager.Wpf.Utils
         /// <summary>获取或创建指定工作台视图（内存缓存）</summary>
         public static FrameworkElement GetOrCreateWorkbench(string tag)
         {
+            if (string.Equals(tag, "serviceMonitor", StringComparison.OrdinalIgnoreCase))
+            {
+                // 路由单例收敛：复用 opsNavigation 视图实例并切至脉冲心跳监控大厅，避免重复后台定时器与双重网络探测
+                var opsElement = GetOrCreateWorkbench("opsNavigation");
+                if (_windowCache.TryGetValue("opsNavigation", out var cachedWin) && cachedWin is OpsNavigationWindow opsWin)
+                {
+                    opsWin.SwitchToView("pulse");
+                }
+                return opsElement;
+            }
+
             if (_cache.TryGetValue(tag, out var cached))
             {
                 return cached;

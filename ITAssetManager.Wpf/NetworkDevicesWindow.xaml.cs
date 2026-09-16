@@ -249,17 +249,7 @@ namespace ITAssetManager.Wpf
 
         private void BtnOpenDiscovery_Click(object sender, RoutedEventArgs e)
         {
-            // 若在主工作台 SPA 模式下，平滑切换至资产发现工作台并激活外设快扫标签；否则弹窗打开
-            var mainWin = Application.Current.MainWindow as MainWindow;
-            if (mainWin?.DataContext is ViewModels.MainViewModel vm)
-            {
-                vm.SwitchToWorkbench("discovery");
-                var discoveryWin = WorkbenchHost.GetWorkbenchWindow<AssetDiscoveryWindow>("discovery");
-                discoveryWin?.SelectPeripheralScanTab();
-                return;
-            }
-
-            AssetDiscoveryWindow win = new("peripheral");
+            NetworkScanWindow win = new NetworkScanWindow();
             win.ShowDialogCentered();
             _ = LoadAsync();
         }
@@ -347,6 +337,582 @@ namespace ITAssetManager.Wpf
             catch (Exception ex)
             {
                 MessageBox.Show("导出失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void BtnExportPrinterMeter_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 1. 查找网络打印机（优先从当前已加载列表，若无则从全库检索）
+                List<NetworkDeviceItem> printers = _allRows
+                    .Where(x => (x.DeviceType.Contains("打印") || x.AssetName.Contains("打印")) && !string.IsNullOrWhiteSpace(x.IpAddress))
+                    .ToList();
+
+                if (printers.Count == 0)
+                {
+                    DataTable dtPrinters = await _assetRepository.GetNetworkDevicesAsync("", "", "打印机", "", "", "", "", "");
+                    if (dtPrinters != null && dtPrinters.Rows.Count > 0)
+                    {
+                        foreach (DataRow row in dtPrinters.Rows)
+                        {
+                            string ip = row["IP地址"]?.ToString() ?? "";
+                            if (!string.IsNullOrWhiteSpace(ip))
+                            {
+                                printers.Add(new NetworkDeviceItem
+                                {
+                                    Site = row["厂区"]?.ToString() ?? "",
+                                    Floor = row["楼层"]?.ToString() ?? "",
+                                    AssetName = row["名称"]?.ToString() ?? "",
+                                    DeviceType = row["设备类型"]?.ToString() ?? "打印机",
+                                    Model = row["型号"]?.ToString() ?? "",
+                                    IpAddress = ip,
+                                    MacAddress = row["MAC地址"]?.ToString() ?? "",
+                                    OwnerName = row["负责人"]?.ToString() ?? "",
+                                    Department = row["部门"]?.ToString() ?? "",
+                                    Brand = row["品牌"]?.ToString() ?? "",
+                                    SwNo = row["资产编号"]?.ToString() ?? "",
+                                    HostSn = row["序列号"]?.ToString() ?? ""
+                                });
+                            }
+                        }
+                    }
+                }
+
+                if (printers.Count == 0)
+                {
+                    MessageBox.Show("系统中暂未登记具有管理 IP 的网络打印机。\n请先在资产台账或外设管理中登记打印机及其 IP 地址。", "未找到打印机",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                SaveFileDialog dlg = new()
+                {
+                    Title = "保存打印机月度抄表与耗材统计对账单",
+                    Filter = "Excel 工作簿 (*.xlsx)|*.xlsx",
+                    FileName = $"网络打印机月度抄表与耗材统计表_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx"
+                };
+
+                if (dlg.ShowDialog() != true) return;
+
+                IsEnabled = false;
+                Cursor = Cursors.Wait;
+
+                // 2. 并发通过 SNMP RFC 3805 采集所有打印机的最新印量与耗材
+                using SemaphoreSlim semaphore = new(8);
+                var snmpResults = new Dictionary<string, PrinterSnmpData>();
+
+                var tasks = printers.Select(async p =>
+                {
+                    await semaphore.WaitAsync();
+                    try
+                    {
+                        string ip = NetworkDiagnosticsService.FirstIp(p.IpAddress);
+                        if (!string.IsNullOrEmpty(ip))
+                        {
+                            var data = await PrinterSnmpService.QueryPrinterAsync(ip, "public", 161, 2500);
+                            lock (snmpResults)
+                            {
+                                snmpResults[p.SwNo] = data;
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                    }
+                });
+
+                await Task.WhenAll(tasks);
+
+                // 3. 构建专业 Excel 报表
+                using (var wb = new XLWorkbook())
+                {
+                    var ws = wb.Worksheets.Add("打印机自动抄表对账单");
+                    ws.ShowGridLines = true;
+
+                    // 报表大标题
+                    ws.Range("A1:M1").Merge();
+                    var titleCell = ws.Cell("A1");
+                    titleCell.Value = "企业办公网络打印机 SNMP 智能耗材与月度抄表统计台账";
+                    titleCell.Style.Font.Bold = true;
+                    titleCell.Style.Font.FontSize = 15;
+                    titleCell.Style.Font.FontColor = XLColor.White;
+                    titleCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
+                    titleCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    titleCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    ws.Row(1).Height = 36;
+
+                    // 报表副标题与统计元数据
+                    ws.Range("A2:M2").Merge();
+                    var subCell = ws.Cell("A2");
+                    subCell.Value = $"制表时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    打印机总台数：{printers.Count} 台    采集标准：RFC 3805 Printer-MIB / RFC 2790    制表操作人：{CurrentUser.RealName ?? "管理员"}";
+                    subCell.Style.Font.FontSize = 10;
+                    subCell.Style.Font.FontColor = XLColor.FromHtml("#64748B");
+                    subCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
+                    subCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+                    subCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    ws.Row(2).Height = 22;
+
+                    // 表头定义
+                    string[] headers = new[]
+                    {
+                        "资产编号", "设备名称", "品牌", "型号", "管理 IP", "物理位置", "负责人 / 部门",
+                        "SNMP状态", "累计总印量(张/抄表)", "黑色碳粉余量", "彩色碳粉状态(CMY)", "硬件/耗材告警", "液晶屏提示"
+                    };
+
+                    for (int c = 1; c <= headers.Length; c++)
+                    {
+                        var cell = ws.Cell(3, c);
+                        cell.Value = headers[c - 1];
+                        cell.Style.Font.Bold = true;
+                        cell.Style.Font.FontSize = 11;
+                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#334155");
+                        cell.Style.Font.FontColor = XLColor.White;
+                        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                        cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    }
+                    ws.Row(3).Height = 26;
+
+                    // 填充数据行
+                    int row = 4;
+                    foreach (var item in printers)
+                    {
+                        snmpResults.TryGetValue(item.SwNo, out var snmp);
+
+                        ws.Cell(row, 1).Value = item.SwNo;
+                        ws.Cell(row, 2).Value = item.AssetName;
+                        ws.Cell(row, 3).Value = item.Brand;
+                        ws.Cell(row, 4).Value = item.Model;
+                        ws.Cell(row, 5).Value = item.IpAddress;
+                        ws.Cell(row, 6).Value = item.LocationDisplay;
+                        ws.Cell(row, 7).Value = string.IsNullOrWhiteSpace(item.OwnerName) ? item.Department : $"{item.OwnerName} ({item.Department})";
+
+                        if (snmp != null && snmp.Success)
+                        {
+                            ws.Cell(row, 8).Value = snmp.StatusText;
+                            if (snmp.StatusText.Contains("卡纸") || snmp.StatusText.Contains("缺纸"))
+                            {
+                                ws.Cell(row, 8).Style.Font.FontColor = XLColor.Red;
+                                ws.Cell(row, 8).Style.Font.Bold = true;
+                            }
+
+                            // 核心抄表印张
+                            if (snmp.TotalPages.HasValue)
+                            {
+                                ws.Cell(row, 9).Value = snmp.TotalPages.Value;
+                                ws.Cell(row, 9).Style.NumberFormat.Format = "#,##0";
+                                ws.Cell(row, 9).Style.Font.Bold = true;
+                                ws.Cell(row, 9).Style.Font.FontColor = XLColor.FromHtml("#0284C7");
+                                ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                            }
+                            else
+                            {
+                                ws.Cell(row, 9).Value = "不支持印量OID";
+                                ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                                ws.Cell(row, 9).Style.Font.FontColor = XLColor.FromHtml("#94A3B8");
+                            }
+
+                            // 碳粉分析
+                            var blackSupply = snmp.Supplies.FirstOrDefault(s => s.ColorCode == "#1E293B" || s.Name.Contains("Black") || s.Name.Contains("黑"));
+                            if (blackSupply != null)
+                            {
+                                ws.Cell(row, 10).Value = blackSupply.LevelDisplay;
+                                if (blackSupply.IsLow)
+                                {
+                                    ws.Cell(row, 10).Style.Font.FontColor = XLColor.Red;
+                                    ws.Cell(row, 10).Style.Font.Bold = true;
+                                }
+                            }
+                            else if (snmp.Supplies.Count > 0)
+                            {
+                                ws.Cell(row, 10).Value = snmp.Supplies[0].LevelDisplay;
+                            }
+                            else
+                            {
+                                ws.Cell(row, 10).Value = "—";
+                            }
+
+                            // 彩色碳粉分析
+                            var colorSupplies = snmp.Supplies.Where(s => s != blackSupply).ToList();
+                            if (colorSupplies.Count > 0)
+                            {
+                                ws.Cell(row, 11).Value = string.Join(" | ", colorSupplies.Select(s => $"{s.Name}: {s.LevelDisplay}"));
+                            }
+                            else
+                            {
+                                ws.Cell(row, 11).Value = "黑白机型 (无彩粉)";
+                                ws.Cell(row, 11).Style.Font.FontColor = XLColor.FromHtml("#94A3B8");
+                            }
+
+                            // 告警与液晶屏
+                            ws.Cell(row, 12).Value = snmp.Alerts.Count > 0 ? string.Join("； ", snmp.Alerts) : "无硬件告警";
+                            if (snmp.Alerts.Count > 0)
+                            {
+                                ws.Cell(row, 12).Style.Font.FontColor = XLColor.Red;
+                            }
+
+                            ws.Cell(row, 13).Value = string.IsNullOrWhiteSpace(snmp.ScreenText) ? "—" : snmp.ScreenText;
+                        }
+                        else
+                        {
+                            ws.Cell(row, 8).Value = "SNMP 未响应";
+                            ws.Cell(row, 8).Style.Font.FontColor = XLColor.Red;
+                            ws.Cell(row, 9).Value = "—";
+                            ws.Cell(row, 10).Value = "—";
+                            ws.Cell(row, 11).Value = "—";
+                            ws.Cell(row, 12).Value = snmp != null && !string.IsNullOrEmpty(snmp.ErrorMessage) ? snmp.ErrorMessage : "UDP 161 未响应";
+                            ws.Cell(row, 13).Value = "—";
+                        }
+
+                        // 斑马条纹背景
+                        if (row % 2 == 1)
+                        {
+                            ws.Range(row, 1, row, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
+                        }
+
+                        ws.Row(row).Height = 20;
+                        row++;
+                    }
+
+                    // 边框设置
+                    var dataRange = ws.Range(3, 1, row - 1, headers.Length);
+                    dataRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                    dataRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                    dataRange.Style.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
+                    dataRange.Style.Border.InsideBorderColor = XLColor.FromHtml("#E2E8F0");
+
+                    ws.Columns().AdjustToContents(10, 48);
+                    wb.SaveAs(dlg.FileName);
+                }
+
+                var mbr = MessageBox.Show(
+                    $"网络打印机抄表与耗材统计报表导出成功！\n共并发抓取 {printers.Count} 台打印机最新实时印量。\n\n保存路径：\n{dlg.FileName}\n\n是否立即打开该 Excel 报表？",
+                    "导出成功", MessageBoxButton.YesNo, MessageBoxImage.Information);
+
+                if (mbr == MessageBoxResult.Yes)
+                {
+                    Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("导出打印机抄表对账单失败：" + ex.Message, "系统错误",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                IsEnabled = true;
+                Cursor = Cursors.Arrow;
+            }
+        }
+
+        private async void BtnExportSwitchPorts_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // 1. 查找网络交换机与路由器（优先从当前加载列表，若无则从全库检索）
+                List<NetworkDeviceItem> switches = _allRows
+                    .Where(x => (x.DeviceType.Contains("交换") || x.DeviceType.Contains("路由") || x.DeviceType.Contains("防火墙") ||
+                                 x.AssetName.Contains("交换") || x.AssetName.Contains("路由") || x.AssetName.Contains("防火墙")) &&
+                                 !string.IsNullOrWhiteSpace(x.IpAddress))
+                    .ToList();
+
+                if (switches.Count == 0)
+                {
+                    DataTable dtSwitches = await _assetRepository.GetNetworkDevicesAsync("", "", "", "", "", "", "", "");
+                    if (dtSwitches != null && dtSwitches.Rows.Count > 0)
+                    {
+                        foreach (DataRow row in dtSwitches.Rows)
+                        {
+                            string dType = row["设备类型"]?.ToString() ?? "";
+                            string aName = row["名称"]?.ToString() ?? "";
+                            string ip = row["IP地址"]?.ToString() ?? "";
+                            if (!string.IsNullOrWhiteSpace(ip) && (dType.Contains("交换") || dType.Contains("路由") || dType.Contains("防火墙") || aName.Contains("交换") || aName.Contains("路由")))
+                            {
+                                switches.Add(new NetworkDeviceItem
+                                {
+                                    Site = row["厂区"]?.ToString() ?? "",
+                                    Floor = row["楼层"]?.ToString() ?? "",
+                                    AssetName = aName,
+                                    DeviceType = dType,
+                                    Model = row["型号"]?.ToString() ?? "",
+                                    IpAddress = ip,
+                                    MacAddress = row["MAC地址"]?.ToString() ?? "",
+                                    OwnerName = row["负责人"]?.ToString() ?? "",
+                                    Department = row["部门"]?.ToString() ?? "",
+                                    Brand = row["品牌"]?.ToString() ?? "",
+                                    SwNo = row["资产编号"]?.ToString() ?? "",
+                                    HostSn = row["序列号"]?.ToString() ?? ""
+                                });
+                            }
+                        }
+                    }
+                }
+
+                if (switches.Count == 0)
+                {
+                    MessageBox.Show("系统中暂未登记具有管理 IP 的交换机或路由器。\n请先在网络设备中心添加交换机及其管理 IP 地址。", "提示",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                SaveFileDialog dlg = new()
+                {
+                    Title = "保存网络交换机端口容量与利用率规划表",
+                    Filter = "Excel 工作簿 (*.xlsx)|*.xlsx",
+                    FileName = $"网络交换机端口容量与利用率规划表_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx"
+                };
+
+                if (dlg.ShowDialog() != true) return;
+
+                IsEnabled = false;
+                Cursor = Cursors.Wait;
+
+                // 2. 并发通过 SNMP RFC 2863 IF-MIB 采集所有交换机端口数据
+                using SemaphoreSlim semaphore = new(8);
+                var snmpResults = new Dictionary<string, SwitchSnmpData>();
+
+                var tasks = switches.Select(async s =>
+                {
+                    await semaphore.WaitAsync();
+                    try
+                    {
+                        string ip = NetworkDiagnosticsService.FirstIp(s.IpAddress);
+                        if (!string.IsNullOrEmpty(ip))
+                        {
+                            var data = await SwitchSnmpService.QuerySwitchAsync(ip, "public", 161, 3000);
+                            lock (snmpResults)
+                            {
+                                snmpResults[s.SwNo] = data;
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                    }
+                });
+
+                await Task.WhenAll(tasks);
+
+                // 3. 构建专业 ClosedXML Excel 报表
+                using (var wb = new XLWorkbook())
+                {
+                    var ws = wb.Worksheets.Add("交换机端口容量汇总");
+                    ws.ShowGridLines = true;
+
+                    // 报表标题
+                    ws.Range("A1:M1").Merge();
+                    var titleCell = ws.Cell("A1");
+                    titleCell.Value = "企业网络交换机与路由器端口容量与利用率规划台账";
+                    titleCell.Style.Font.Bold = true;
+                    titleCell.Style.Font.FontSize = 15;
+                    titleCell.Style.Font.FontColor = XLColor.White;
+                    titleCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
+                    titleCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    titleCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    ws.Row(1).Height = 36;
+
+                    // 副标题
+                    ws.Range("A2:M2").Merge();
+                    var subCell = ws.Cell("A2");
+                    subCell.Value = $"统计时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    设备总台数：{switches.Count} 台    监控标准：RFC 2863 IF-MIB / Bridge-MIB    制表人：{CurrentUser.RealName ?? "管理员"}";
+                    subCell.Style.Font.FontSize = 10;
+                    subCell.Style.Font.FontColor = XLColor.FromHtml("#64748B");
+                    subCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
+                    subCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+                    subCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    ws.Row(2).Height = 22;
+
+                    // 表头
+                    string[] headers = new[]
+                    {
+                        "资产编号", "设备名称", "分类", "品牌型号", "管理 IP", "机房/楼层", "负责人",
+                        "SNMP状态", "总物理网口", "在用网口(UP)", "空闲网口(DOWN)", "端口利用率(%)", "连续开机时长"
+                    };
+
+                    for (int c = 1; c <= headers.Length; c++)
+                    {
+                        var cell = ws.Cell(3, c);
+                        cell.Value = headers[c - 1];
+                        cell.Style.Font.Bold = true;
+                        cell.Style.Font.FontSize = 11;
+                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#334155");
+                        cell.Style.Font.FontColor = XLColor.White;
+                        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                        cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                    }
+                    ws.Row(3).Height = 26;
+
+                    int row = 4;
+                    foreach (var item in switches)
+                    {
+                        snmpResults.TryGetValue(item.SwNo, out var snmp);
+
+                        ws.Cell(row, 1).Value = item.SwNo;
+                        ws.Cell(row, 2).Value = item.AssetName;
+                        ws.Cell(row, 3).Value = item.DeviceType;
+                        ws.Cell(row, 4).Value = $"{item.Brand} {item.Model}".Trim();
+                        ws.Cell(row, 5).Value = item.IpAddress;
+                        ws.Cell(row, 6).Value = item.LocationDisplay;
+                        ws.Cell(row, 7).Value = item.OwnerName;
+
+                        if (snmp != null && snmp.Success)
+                        {
+                            ws.Cell(row, 8).Value = "在线就绪";
+                            ws.Cell(row, 8).Style.Font.FontColor = XLColor.FromHtml("#10B981");
+
+                            ws.Cell(row, 9).Value = snmp.TotalPorts;
+                            ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                            ws.Cell(row, 10).Value = snmp.UpPorts;
+                            ws.Cell(row, 10).Style.Font.Bold = true;
+                            ws.Cell(row, 10).Style.Font.FontColor = XLColor.FromHtml("#0284C7");
+                            ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                            ws.Cell(row, 11).Value = snmp.DownPorts;
+                            ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                            ws.Cell(row, 12).Value = snmp.PortUtilization;
+                            ws.Cell(row, 12).Style.NumberFormat.Format = "0.0\"%\"";
+                            ws.Cell(row, 12).Style.Font.Bold = true;
+                            ws.Cell(row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                            if (snmp.PortUtilization >= 85.0)
+                            {
+                                ws.Cell(row, 12).Style.Font.FontColor = XLColor.FromHtml("#EF4444");
+                            }
+
+                            ws.Cell(row, 13).Value = string.IsNullOrWhiteSpace(snmp.SysUpTime) ? "—" : snmp.SysUpTime;
+                        }
+                        else
+                        {
+                            ws.Cell(row, 8).Value = "SNMP 未响应";
+                            ws.Cell(row, 8).Style.Font.FontColor = XLColor.Red;
+                            ws.Cell(row, 9).Value = "—";
+                            ws.Cell(row, 10).Value = "—";
+                            ws.Cell(row, 11).Value = "—";
+                            ws.Cell(row, 12).Value = "—";
+                            ws.Cell(row, 13).Value = "—";
+                        }
+
+                        if (row % 2 == 1)
+                        {
+                            ws.Range(row, 1, row, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
+                        }
+
+                        ws.Row(row).Height = 20;
+                        row++;
+                    }
+
+                    var dataRange = ws.Range(3, 1, row - 1, headers.Length);
+                    dataRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                    dataRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+                    dataRange.Style.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
+                    dataRange.Style.Border.InsideBorderColor = XLColor.FromHtml("#E2E8F0");
+
+                    ws.Columns().AdjustToContents(10, 48);
+                    wb.SaveAs(dlg.FileName);
+                }
+
+                var mbr = MessageBox.Show(
+                    $"网络交换机端口容量与利用率规划表导出成功！\n共并发采集 {switches.Count} 台交换机/路由器的最新端口数据。\n\n保存路径：\n{dlg.FileName}\n\n是否立即打开该 Excel 规划表？",
+                    "导出成功", MessageBoxButton.YesNo, MessageBoxImage.Information);
+
+                if (mbr == MessageBoxResult.Yes)
+                {
+                    Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("导出交换机端口报表失败：" + ex.Message, "系统错误",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                IsEnabled = true;
+                Cursor = Cursors.Arrow;
+            }
+        }
+
+        private void BtnOpenTopology_Click(object sender, RoutedEventArgs e)
+        {
+            var topWin = new NetworkTopologyWindow();
+            topWin.Owner = this;
+            topWin.ShowDialogCentered();
+        }
+
+        private async void BtnRunAudit_Click(object sender, RoutedEventArgs e)
+        {
+            if (_allRows == null || _allRows.Count == 0)
+            {
+                MessageBox.Show("当前列表中没有可供体检的网络设备！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            IsEnabled = false;
+            Cursor = Cursors.Wait;
+            try
+            {
+                var targets = _allRows.Select(x => new NetworkDeviceTarget
+                {
+                    SwNo = x.SwNo,
+                    AssetName = x.AssetName,
+                    DeviceType = x.DeviceType,
+                    Brand = x.Brand,
+                    Model = x.Model,
+                    IpAddress = x.IpAddress,
+                    LocationDisplay = x.LocationDisplay,
+                    NetStatus = x.NetStatus
+                }).ToList();
+
+                var report = await NetworkAuditService.RunAuditAsync(targets);
+
+                txtHealthScore.Text = $"健康度: {report.HealthScore} 分 ({report.HealthLevel})";
+                if (new BrushConverter().ConvertFromString(report.HealthColor) is Brush b)
+                {
+                    bdHealthBadge.Background = b;
+                }
+                txtAuditStats.Text = $"设备总数: {report.TotalDevices} 台 · 正常: {report.HealthyDevices} · 预警: {report.WarningDevices} · 故障: {report.CriticalDevices}";
+
+                dgvAuditAlerts.ItemsSource = report.Alerts;
+                bdAuditPanel.Visibility = Visibility.Visible;
+
+                if (report.Alerts.Count == 0)
+                {
+                    MessageBox.Show("全网设备综合体检通过！所有网络设备运行健康，未发现任何故障或风险指标。", "体检良好", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("体检执行异常：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                IsEnabled = true;
+                Cursor = Cursors.Arrow;
+            }
+        }
+
+        private void BtnCloseAudit_Click(object sender, RoutedEventArgs e)
+        {
+            bdAuditPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void BtnCreateWorkOrderFromAudit_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is NetworkAuditItem audit)
+            {
+                var win = new WorkOrderWindow(audit.SwNo);
+                win.ShowDialogCentered();
             }
         }
 
@@ -557,6 +1123,22 @@ namespace ITAssetManager.Wpf
                 {
                     MessageBox.Show("SNMP 采集无响应：" + snmp.ErrorMessage, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
+            }
+        }
+
+        private void ContextMenu_PrinterSnmp_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgv.SelectedItem is NetworkDeviceItem item)
+            {
+                OpenDetail(item.SwNo);
+            }
+        }
+
+        private void ContextMenu_SwitchPorts_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgv.SelectedItem is NetworkDeviceItem item)
+            {
+                OpenDetail(item.SwNo);
             }
         }
 
