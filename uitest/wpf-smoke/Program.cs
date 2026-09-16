@@ -392,6 +392,60 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.6) DiscoverySettings DPAPI 加密与向下兼容回归
+            try
+            {
+                string original = "Admin@Secure2026!";
+                string encrypted = ITAssetManager.DiscoverySettingsStore.EncryptSecret(original);
+                bool isEncrypted = encrypted.StartsWith("DPAPI:") && encrypted != original;
+                string decrypted = ITAssetManager.DiscoverySettingsStore.DecryptSecret(encrypted);
+                bool isRoundtripOk = decrypted == original;
+
+                // 验证旧版明文密码兼容性（不以 DPAPI: 开头时原样返回）
+                string legacyPlain = "OldPlainPassword123";
+                string legacyDecrypted = ITAssetManager.DiscoverySettingsStore.DecryptSecret(legacyPlain);
+                bool isLegacyOk = legacyDecrypted == legacyPlain;
+
+                if (isEncrypted && isRoundtripOk && isLegacyOk)
+                {
+                    Console.WriteLine("DiscoverySettingsStore DPAPI Encryption & Legacy Compatibility: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"DiscoverySettingsStore DPAPI FAIL: enc={isEncrypted}, roundtrip={isRoundtripOk}, legacy={isLegacyOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("DiscoverySettingsStore DPAPI FAIL: " + ex.Message);
+                failures++;
+            }
+
+            // 3.7) AssetDiscovery 错误分类与本地化 ClassifyFailure 回归
+            try
+            {
+                bool rpcCatOk = ITAssetManager.AssetDiscoveryService.ClassifyFailure("0x80010108: 断开连接") == ITAssetManager.AssetDiscoveryService.FailureRpc;
+                bool pwdCatOk = ITAssetManager.AssetDiscoveryService.ClassifyFailure("0x8007052E: Logon failure") == ITAssetManager.AssetDiscoveryService.FailureAccessDenied;
+                bool localCatOk = ITAssetManager.AssetDiscoveryService.ClassifyFailure("0x80041064: User credentials cannot be used") == ITAssetManager.AssetDiscoveryService.FailureAccessDenied;
+                bool timeCatOk = ITAssetManager.AssetDiscoveryService.ClassifyFailure("0x80070079: semaphore timeout") == ITAssetManager.AssetDiscoveryService.FailureTimeout;
+
+                if (rpcCatOk && pwdCatOk && localCatOk && timeCatOk)
+                {
+                    Console.WriteLine("AssetDiscoveryService ClassifyFailure: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"AssetDiscoveryService ClassifyFailure FAIL: rpc={rpcCatOk}, pwd={pwdCatOk}, local={localCatOk}, time={timeCatOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("AssetDiscoveryService Error Classification FAIL: " + ex.Message);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

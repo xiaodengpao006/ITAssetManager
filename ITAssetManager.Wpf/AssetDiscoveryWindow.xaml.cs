@@ -756,7 +756,7 @@ namespace ITAssetManager.Wpf
                     AppendLog("── " + group.Subnet + " ──");
                     foreach (LanScanEntry entry in group.Hosts)
                     {
-                        AppendLog("  OK " + entry.DisplayLine);
+                        AppendLog("  [在线] " + entry.DisplayLine);
                     }
                 }
 
@@ -928,8 +928,17 @@ namespace ITAssetManager.Wpf
                 string? reportPath = null;
                 try { reportPath = AutoSaveReport(); } catch (Exception ex) { AppendLog("报告自动保存失败: " + ex.Message); }
                 string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
-                lblStatus.Text = $"采集完成：{ok} 台成功，{_results.Count - ok} 台失败（{stats}）" +
-                    (reportPath != null ? $"｜报告已保存：{reportPath}" : string.Empty);
+                lblStatus.Text = $"采集完成：{ok} 台成功，{_results.Count - ok} 台失败（{stats}）";
+                if (!string.IsNullOrEmpty(reportPath))
+                {
+                    lblReportLink.Tag = reportPath;
+                    lblReportLink.ToolTip = $"报告已自动归档至：\n{reportPath}\n点击在文件资源管理器中定位";
+                    lblReportLink.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    lblReportLink.Visibility = Visibility.Collapsed;
+                }
                 SaveSessionLog("collect");
             }
             catch (Exception ex)
@@ -958,7 +967,7 @@ namespace ITAssetManager.Wpf
         private async Task<List<MachineDiscoveryResult>> CollectRangeAsync(
             List<string> hosts, DiscoveryCredentials credentials, CancellationToken token, CollectOptions options)
         {
-            List<MachineDiscoveryResult> collected = new();
+            System.Collections.Concurrent.ConcurrentBag<MachineDiscoveryResult> collected = new();
 
             // P3 #2 实时进度条：采集/重采/巡检共用（首次进入时显示并设定总量）
             _ = Dispatcher.BeginInvoke(new Action(() =>
@@ -998,17 +1007,19 @@ namespace ITAssetManager.Wpf
                                 result.HostName = lease.HostName;
                         }
 
+                        // 采集结果立即存入线程安全容器，确保 Task.WhenAll 完成后数据完整无竞态
+                        collected.Add(result);
+
                         // 流式实时上屏：每完成一台立即追加到表格（非阻塞派发，防 UI 拖拽时工作线程同步死锁）
                         int number = Interlocked.Increment(ref completed);
                         _ = Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            collected.Add(result);
                             _results.Add(result);
                             pgProgress.Value = number;
                             lblProgressText.Text = number + " / " + hosts.Count;
                             UpdateStatBadges();
                         }));
-                        AppendLog((result.Success ? "OK " : "FAIL ") + host + " [" + number + "/" + hosts.Count + "]");
+                        AppendLog((result.Success ? "成功 " : "失败 ") + host + " [" + number + "/" + hosts.Count + "]");
                     }
                     catch (OperationCanceledException) { AppendLog("已取消: " + host); }
                     catch (Exception ex) { AppendLog("失败: " + host + " - " + ex.Message); }
@@ -1026,7 +1037,7 @@ namespace ITAssetManager.Wpf
                 lblProgressText.Visibility = Visibility.Collapsed;
                 UpdateStatBadges();
             }));
-            return collected;
+            return collected.ToList();
         }
 
         /// <summary>P2-A1 失败批量重采：只对失败设备重新采集，成功后替换对应结果行</summary>
@@ -1092,21 +1103,31 @@ namespace ITAssetManager.Wpf
         {
             if (_results.Count == 0) return;
 
-            // 临时关闭行虚拟化让全部行参与测量，测完恢复；采集结果通常几十~几百行，代价可接受
+            // 临时关闭行虚拟化让全部行参与测量，测完恢复
             bool wasVirtual = dgvResults.EnableRowVirtualization;
             dgvResults.EnableRowVirtualization = false;
             try
             {
-                dgvResults.UpdateLayout();
+                // 第一步：批量将所有列设为 Auto 准备测量
                 foreach (DataGridColumn col in dgvResults.Columns)
                 {
                     if (col is DataGridCheckBoxColumn)
                     {
                         col.Width = new DataGridLength(45);
-                        continue;
                     }
-                    col.Width = DataGridLength.Auto;
-                    dgvResults.UpdateLayout();
+                    else
+                    {
+                        col.Width = DataGridLength.Auto;
+                    }
+                }
+
+                // 第二步：仅执行单次 UpdateLayout 统一计算所有列宽
+                dgvResults.UpdateLayout();
+
+                // 第三步：统一读取实际测量宽度，限幅在 60~380 像素，避免单次 UpdateLayout 多达数十次引发假死
+                foreach (DataGridColumn col in dgvResults.Columns)
+                {
+                    if (col is DataGridCheckBoxColumn) continue;
                     double desired = Math.Ceiling(col.ActualWidth) + 12;
                     col.Width = new DataGridLength(Math.Clamp(desired, 60, 380));
                 }
@@ -1186,6 +1207,46 @@ namespace ITAssetManager.Wpf
             btnRetryFailed.IsEnabled = !collecting && _results.Any(x => !x.Success);
             btnDetail.IsEnabled = !collecting;
             btnHardwareDiff.IsEnabled = !collecting;
+            if (collecting)
+            {
+                lblReportLink.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>点击状态栏报告链接，打开 Windows 资源管理器并自动定位选中该报告文件</summary>
+        private void LblReportLink_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is FrameworkElement elem && elem.Tag is string path && !string.IsNullOrEmpty(path))
+            {
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = "explorer.exe",
+                            Arguments = $"/select,\"{path}\"",
+                            UseShellExecute = true
+                        });
+                    }
+                    else
+                    {
+                        var dir = Path.GetDirectoryName(path);
+                        if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                        {
+                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                            {
+                                FileName = dir,
+                                UseShellExecute = true
+                            });
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"打开报告目录失败：{ex.Message}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
         }
 
 
@@ -1452,6 +1513,10 @@ namespace ITAssetManager.Wpf
                             IPAddress = result.IPAddress,
                             MacAddress = result.MacAddress,
                             DiskType = result.DiskInterfaceType,
+                            DiskModel = result.DiskModel,
+                            MemoryType = result.MemoryType,
+                            MemorySlots = result.MemorySlots,
+                            MemoryDetail = result.MemoryDetail,
                             Monitor = result.Monitor,
                             Battery = result.BatteryHealth,
                             LastBoot = result.LastBootTime,

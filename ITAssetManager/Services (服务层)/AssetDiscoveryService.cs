@@ -700,23 +700,30 @@ namespace ITAssetManager
 
             if (m.Contains("0x800706BA") || m.Contains("0x800706BE") ||
                 m.Contains("0x800706D3") || m.Contains("0x800706D8") ||
+                m.Contains("0x80010108") ||
                 m.IndexOf("RPC server is unavailable", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                m.Contains("RPC 服务器不可用") || m.Contains("RPC 服务器不可达"))
+                m.Contains("RPC 服务器不可用") || m.Contains("RPC 服务器不可达") ||
+                m.Contains("远程 RPC 连接中断"))
             {
                 return FailureRpc;
             }
-            if (m.Contains("0x80070005") || m.Contains("Access denied") || m.Contains("UnauthorizedAccess") ||
-                m.Contains("权限不足") || m.Contains("拒绝访问"))
+            if (m.Contains("0x80070005") || m.IndexOf("Access denied", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                m.Contains("UnauthorizedAccess") || m.Contains("0x8007052E") || m.Contains("0x80041064") ||
+                m.Contains("0x80041003") || m.Contains("用户名或密码错误") ||
+                m.Contains("本地连接无法指定远程凭据") || m.Contains("权限不足") || m.Contains("拒绝访问"))
             {
                 return FailureAccessDenied;
             }
-            if (m.Contains("0x80070035") || m.Contains("离线") || m.Contains("未开放") ||
-                m.Contains("不可达") || m.Contains("找不到网络路径") || m.Contains("network path"))
+            if (m.Contains("0x80070035") || m.Contains("0x80070033") || m.Contains("0x800704B3") ||
+                m.Contains("离线") || m.Contains("未开放") ||
+                m.Contains("不可达") || m.Contains("找不到网络路径") || m.Contains("找不到网络名") ||
+                m.IndexOf("network path", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 return FailureOffline;
             }
-            if (m.Contains("超时") || m.Contains("timed out") || m.Contains("Timeout") ||
-                m.Contains("0x80041064") || m.Contains("0x80041065"))
+            if (m.Contains("超时") || m.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                m.IndexOf("Timeout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                m.Contains("0x80070079") || m.Contains("0x80041065"))
             {
                 return FailureTimeout;
             }
@@ -2714,7 +2721,24 @@ namespace ITAssetManager
             bool localAccount = credentials != null && !credentials.UseCurrentUser
                 && string.IsNullOrWhiteSpace(credentials.Domain);
 
-            if (ex is UnauthorizedAccessException || msg.Contains("0x80070005") || msg.Contains("Access denied"))
+            if (msg.Contains("0x8007052E") ||
+                msg.IndexOf("Logon failure", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("登录失败") || msg.Contains("密码错误"))
+            {
+                return "用户名或密码错误，请检查凭据设置";
+            }
+
+            if (msg.Contains("0x80041064") ||
+                msg.IndexOf("User credentials cannot be used for local connections", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("本地连接"))
+            {
+                return "本地连接无法指定远程凭据（采集本机请勾选“使用当前登录身份”）";
+            }
+
+            if (ex is UnauthorizedAccessException || msg.Contains("0x80070005") ||
+                msg.IndexOf("Access is denied", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.IndexOf("Access denied", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("拒绝访问"))
             {
                 if (localAccount)
                 {
@@ -2724,14 +2748,74 @@ namespace ITAssetManager
                 }
                 return "权限不足（当前账号需对目标机有管理员权限）";
             }
-            if (msg.Contains("0x800706BA") || msg.Contains("0x800706BE"))
-                return "目标机离线或未开放 WMI（需开放 135/445 端口，建议域内 GPO 放开）";
-            if (msg.Contains("0x80070035"))
-                return "找不到网络路径（目标机不可达）";
-            if (msg.Contains("0x8004100E"))
-                return "命名空间无效（目标机非 Windows 系统）";
 
-            return msg;
+            if (msg.Contains("0x800706BA") || msg.Contains("0x800706BE") ||
+                msg.Contains("0x800706D3") || msg.Contains("0x800706D8") ||
+                msg.IndexOf("RPC server is unavailable", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("RPC 服务器不可用"))
+            {
+                return "目标机离线或未开放 WMI（需开放 135/445 端口，建议域内 GPO 放开）";
+            }
+
+            if (msg.Contains("0x80010108") ||
+                msg.IndexOf("disconnected from its clients", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("断开连接"))
+            {
+                return "远程 RPC 连接中断（目标机可能已关机、重启或服务中止）";
+            }
+
+            if (msg.Contains("0x80070079") ||
+                msg.IndexOf("semaphore timeout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("信号灯超时"))
+            {
+                return "网络连接响应超时（目标机网络延迟过高或被防火墙丢包）";
+            }
+
+            if (msg.Contains("0x80070035") ||
+                msg.IndexOf("network path was not found", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("找不到网络路径"))
+            {
+                return "找不到网络路径（目标机离线或不可达）";
+            }
+
+            if (msg.Contains("0x80070033") || msg.Contains("0x800704B3") ||
+                msg.IndexOf("network name cannot be found", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("找不到网络名"))
+            {
+                return "找不到网络名或路径不可达（请检查 DNS 解析与 IP 设置）";
+            }
+
+            if (msg.Contains("0x8004100E") ||
+                msg.IndexOf("Invalid namespace", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("命名空间无效"))
+            {
+                return "命名空间无效（目标机非 Windows 系统或 WMI 损坏）";
+            }
+
+            if (msg.Contains("0x80041010") ||
+                msg.IndexOf("Invalid class", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                msg.Contains("无效类"))
+            {
+                return "目标机 WMI 类缺失或损坏（可能需在目标机执行 winmgmt /salvagerepository）";
+            }
+
+            if (msg.Contains("0x80041003"))
+            {
+                return "WMI 命名空间访问拒绝（请检查目标机 DCOM 与 WMI 安全权限）";
+            }
+
+            if (ex is TaskCanceledException || ex is OperationCanceledException ||
+                msg.IndexOf("task was canceled", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "采集操作超时或已取消";
+            }
+
+            if (ex is TimeoutException || msg.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "采集响应超时";
+            }
+
+            return string.IsNullOrWhiteSpace(msg) ? "未知采集异常" : "采集失败: " + msg;
         }
     }
 }

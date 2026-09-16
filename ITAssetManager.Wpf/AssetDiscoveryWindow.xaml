@@ -659,54 +659,61 @@
 
         <!-- ==================== 状态栏：统计徽章 + 进度条 ==================== -->
         <StackPanel Grid.Row="3" Margin="4,8,4,0">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="lblStatus" Text="就绪" VerticalAlignment="Center"
-                           Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                <Border x:Name="bdBadgeTotal" Style="{StaticResource StatBadge}" Margin="12,0,6,0" Tag=""
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击显示全部">
-                    <TextBlock x:Name="lblBadgeTotal" Style="{StaticResource StatBadgeText}" Text="总计 0" />
-                </Border>
-                <Border x:Name="bdBadgeOk" Style="{StaticResource StatBadge}" Background="{DynamicResource BrushStatusInUseBg}" Tag="成功"
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看成功采集项">
-                    <TextBlock x:Name="lblBadgeOk" Style="{StaticResource StatBadgeText}"
-                               Foreground="{DynamicResource BrushStatusInUseFg}" Text="成功 0" />
-                </Border>
-                <Border x:Name="bdBadgeRpc" Style="{StaticResource StatBadge}" Background="{StaticResource FailureRpcBgBrush}" Tag="RPC不可达"
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看 RPC 不可达项（防火墙/服务未开启）">
-                    <TextBlock x:Name="lblBadgeRpc" Style="{StaticResource StatBadgeText}"
-                               Foreground="{StaticResource FailureRpcFgBrush}" Text="RPC不可达 0" />
-                </Border>
-                <Border x:Name="bdBadgeDenied" Style="{StaticResource StatBadge}" Background="{StaticResource FailureAccessBgBrush}" Tag="权限不足"
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看凭据权限不足项">
-                    <TextBlock x:Name="lblBadgeDenied" Style="{StaticResource StatBadgeText}"
-                               Foreground="{StaticResource FailureAccessFgBrush}" Text="权限不足 0" />
-                </Border>
-                <Border x:Name="bdBadgeTimeout" Style="{StaticResource StatBadge}" Background="{StaticResource FailureTimeoutBgBrush}" Tag="超时"
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看超时项">
-                    <TextBlock x:Name="lblBadgeTimeout" Style="{StaticResource StatBadgeText}"
-                               Foreground="{StaticResource FailureTimeoutFgBrush}" Text="超时 0" />
-                </Border>
-                <Border x:Name="bdBadgeOther" Style="{StaticResource StatBadge}" Tag="其他"
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看其他失败项">
-                    <TextBlock x:Name="lblBadgeOther" Style="{StaticResource StatBadgeText}" Text="其他 0" />
-                </Border>
-                <Border x:Name="bdOfflineBadge" Style="{StaticResource StatBadge}" Visibility="Collapsed" Tag="离线"
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看离线项">
-                    <TextBlock x:Name="lblBadgeOffline" Style="{StaticResource StatBadgeText}"
-                               Foreground="{StaticResource FailureOfflineFgBrush}" Text="离线 0" />
-                </Border>
-                <Border x:Name="bdBadgeDiff" Style="{StaticResource StatBadge}" Background="{DynamicResource BrushSemanticDangerDim}" Tag="硬件变更"
-                        MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看存在硬件变动（换件/拔插）的资产">
-                    <TextBlock x:Name="lblBadgeDiff" Style="{StaticResource StatBadgeText}"
-                               Foreground="{DynamicResource BrushSemanticDangerFg}" Text="硬件变更 0" />
-                </Border>
-                <ProgressBar x:Name="pgProgress" Width="200" Height="8" Minimum="0"
-                             VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed"
-                             ToolTip="采集进度：已完成 / 总数" />
-                <TextBlock x:Name="lblProgressText" FontSize="{StaticResource FontSizeTiny}"
-                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"
-                           VerticalAlignment="Center" Visibility="Collapsed" />
-            </StackPanel>
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblStatus" Text="就绪" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                    <TextBlock x:Name="lblReportLink" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="Collapsed"
+                               Foreground="{DynamicResource PrimaryBrush}" FontSize="{StaticResource FontSizeSmall}"
+                               Cursor="Hand" Text="📄 查看归档报告" MouseLeftButtonUp="LblReportLink_Click" />
+                    <ProgressBar x:Name="pgProgress" Width="160" Height="8" Minimum="0"
+                                 VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed"
+                                 ToolTip="采集进度：已完成 / 总数" />
+                    <TextBlock x:Name="lblProgressText" FontSize="{StaticResource FontSizeTiny}"
+                               Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"
+                               VerticalAlignment="Center" Visibility="Collapsed" />
+                </StackPanel>
+                <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Border x:Name="bdBadgeTotal" Style="{StaticResource StatBadge}" Margin="0,0,6,0" Tag=""
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击显示全部">
+                        <TextBlock x:Name="lblBadgeTotal" Style="{StaticResource StatBadgeText}" Text="总计 0" />
+                    </Border>
+                    <Border x:Name="bdBadgeOk" Style="{StaticResource StatBadge}" Background="{DynamicResource BrushStatusInUseBg}" Tag="成功"
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看成功采集项">
+                        <TextBlock x:Name="lblBadgeOk" Style="{StaticResource StatBadgeText}"
+                                   Foreground="{DynamicResource BrushStatusInUseFg}" Text="成功 0" />
+                    </Border>
+                    <Border x:Name="bdBadgeRpc" Style="{StaticResource StatBadge}" Background="{StaticResource FailureRpcBgBrush}" Tag="RPC不可达"
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看 RPC 不可达项（防火墙/服务未开启）">
+                        <TextBlock x:Name="lblBadgeRpc" Style="{StaticResource StatBadgeText}"
+                                   Foreground="{StaticResource FailureRpcFgBrush}" Text="RPC不可达 0" />
+                    </Border>
+                    <Border x:Name="bdBadgeDenied" Style="{StaticResource StatBadge}" Background="{StaticResource FailureAccessBgBrush}" Tag="权限不足"
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看凭据权限不足项">
+                        <TextBlock x:Name="lblBadgeDenied" Style="{StaticResource StatBadgeText}"
+                                   Foreground="{StaticResource FailureAccessFgBrush}" Text="权限不足 0" />
+                    </Border>
+                    <Border x:Name="bdBadgeTimeout" Style="{StaticResource StatBadge}" Background="{StaticResource FailureTimeoutBgBrush}" Tag="超时"
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看超时项">
+                        <TextBlock x:Name="lblBadgeTimeout" Style="{StaticResource StatBadgeText}"
+                                   Foreground="{StaticResource FailureTimeoutFgBrush}" Text="超时 0" />
+                    </Border>
+                    <Border x:Name="bdBadgeOther" Style="{StaticResource StatBadge}" Tag="其他"
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看其他失败项">
+                        <TextBlock x:Name="lblBadgeOther" Style="{StaticResource StatBadgeText}" Text="其他 0" />
+                    </Border>
+                    <Border x:Name="bdOfflineBadge" Style="{StaticResource StatBadge}" Visibility="Collapsed" Tag="离线"
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看离线项">
+                        <TextBlock x:Name="lblBadgeOffline" Style="{StaticResource StatBadgeText}"
+                                   Foreground="{StaticResource FailureOfflineFgBrush}" Text="离线 0" />
+                    </Border>
+                    <Border x:Name="bdBadgeDiff" Style="{StaticResource StatBadge}" Background="{DynamicResource BrushSemanticDangerDim}" Tag="硬件变更"
+                            MouseLeftButtonUp="Badge_Click" ToolTip="点击仅查看存在硬件变动（换件/拔插）的资产">
+                        <TextBlock x:Name="lblBadgeDiff" Style="{StaticResource StatBadgeText}"
+                                   Foreground="{DynamicResource BrushSemanticDangerFg}" Text="硬件变更 0" />
+                    </Border>
+                </WrapPanel>
+            </DockPanel>
         </StackPanel>
 
         <!-- ==================== 日志（可折叠） ==================== -->

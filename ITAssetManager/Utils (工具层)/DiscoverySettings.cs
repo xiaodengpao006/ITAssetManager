@@ -1,6 +1,9 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ITAssetManager
 {
@@ -50,14 +53,29 @@ namespace ITAssetManager
     /// <summary>
     /// 凭据配置模板：把常用的 域管/本地管理员/访客 账号组合保存下来，
     /// 采集时从下拉选择即自动填充域/账号/密码，避免每次手动输入。
-    /// 密码随设置 JSON 明文保存（与旧版台账明文密码同一约定，仅本机可读）。
+    /// 密码在持久化时采用 Windows DPAPI 加密存储，向下兼容旧版明文格式。
     /// </summary>
     public class CredentialTemplate
     {
         public string Name { get; set; } = string.Empty;
         public string Domain { get; set; } = string.Empty;
         public string Username { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 运行时的明文密码（采集交互时直接使用）
+        /// </summary>
+        [JsonIgnore]
         public string Password { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 磁盘持久化属性：保存时自动采用 Windows DPAPI 加密；加载时自适应解密（兼容旧版明文）
+        /// </summary>
+        [JsonPropertyName("Password")]
+        public string EncryptedPassword
+        {
+            get => DiscoverySettingsStore.EncryptSecret(Password);
+            set => Password = DiscoverySettingsStore.DecryptSecret(value);
+        }
     }
 
     /// <summary>
@@ -72,6 +90,51 @@ namespace ITAssetManager
 
         /// <summary>采集报告自动落盘目录（%LOCALAPPDATA%\ITAssetManager\reports）</summary>
         public static readonly string ReportsDirectory = Path.Combine(SettingsDir, "reports");
+
+        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ITAssetManager_Discovery_Entropy_2026");
+
+        /// <summary>
+        /// 使用 Windows DPAPI (CurrentUser 范围) 加密敏感字符串
+        /// </summary>
+        public static string EncryptSecret(string plainText)
+        {
+            if (string.IsNullOrEmpty(plainText)) return string.Empty;
+            try
+            {
+                byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
+                byte[] cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
+                return "DPAPI:" + Convert.ToBase64String(cipherBytes);
+            }
+            catch
+            {
+                return plainText; // 异常时安全兜底
+            }
+        }
+
+        /// <summary>
+        /// 解密 Windows DPAPI 密文字符串，兼容旧版本保存的明文字符串
+        /// </summary>
+        public static string DecryptSecret(string cipherText)
+        {
+            if (string.IsNullOrWhiteSpace(cipherText)) return string.Empty;
+            if (cipherText.StartsWith("DPAPI:", StringComparison.Ordinal))
+            {
+                try
+                {
+                    string b64 = cipherText.Substring("DPAPI:".Length);
+                    byte[] cipherBytes = Convert.FromBase64String(b64);
+                    byte[] plainBytes = ProtectedData.Unprotect(cipherBytes, Entropy, DataProtectionScope.CurrentUser);
+                    return Encoding.UTF8.GetString(plainBytes);
+                }
+                catch
+                {
+                    return string.Empty;
+                }
+            }
+
+            // 兼容历史版本明文存储
+            return cipherText;
+        }
 
         public static DiscoverySettings Load()
         {
