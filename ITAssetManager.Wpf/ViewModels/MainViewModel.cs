@@ -292,6 +292,14 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private string riskSoftwareSummary = string.Empty;
 
+        /// <summary>是否有硬件智能升级建议（如单通道、机械盘瓶颈等）</summary>
+        [ObservableProperty]
+        private bool hasHardwareUpgradeAdvice;
+
+        /// <summary>硬件智能升级建议内容</summary>
+        [ObservableProperty]
+        private string hardwareUpgradeAdvice = string.Empty;
+
         /// <summary>履历分页大小</summary>
         private const int LogPageSize = 8;
 
@@ -440,10 +448,13 @@ namespace ITAssetManager.Wpf.ViewModels
                 SoftwareTabHeader = "软件";
                 HasRiskSoftware = false;
                 RiskSoftwareSummary = string.Empty;
+                HasHardwareUpgradeAdvice = false;
+                HardwareUpgradeAdvice = string.Empty;
                 return;
             }
 
             RebuildSelectedDetails(value);
+            UpdateHardwareAdvice(value);
             _logOffset = 0;
             SelectedLogs.Clear();
             HasMoreLogs = false;
@@ -477,8 +488,16 @@ namespace ITAssetManager.Wpf.ViewModels
             DetailsHardware.Add(new FieldItem("序列号", a.HostSN));
             DetailsHardware.Add(new FieldItem("处理器", a.Processor));
             DetailsHardware.Add(new FieldItem("内存", a.RAM));
+            if (!string.IsNullOrWhiteSpace(a.MemoryType))
+                DetailsHardware.Add(new FieldItem("内存类型", a.MemoryType));
+            if (!string.IsNullOrWhiteSpace(a.MemorySlots))
+                DetailsHardware.Add(new FieldItem("内存插槽", a.MemorySlots));
+            if (!string.IsNullOrWhiteSpace(a.MemoryDetail))
+                DetailsHardware.Add(new FieldItem("内存明细", a.MemoryDetail));
             DetailsHardware.Add(new FieldItem("硬盘", a.HardDisk));
             DetailsHardware.Add(new FieldItem("硬盘类型", a.DiskType));
+            if (!string.IsNullOrWhiteSpace(a.DiskModel))
+                DetailsHardware.Add(new FieldItem("硬盘型号", a.DiskModel));
             DetailsHardware.Add(new FieldItem("显示器", a.Monitor));
             DetailsHardware.Add(new FieldItem("电池健康", a.Battery));
             DetailsHardware.Add(new FieldItem("操作系统", a.OS));
@@ -497,6 +516,76 @@ namespace ITAssetManager.Wpf.ViewModels
                 DetailsNetwork.Add(new FieldItem("Automox", a.Automox + (!string.IsNullOrEmpty(a.AutomoxRemark) ? $" ({a.AutomoxRemark})" : "")));
             if (!string.IsNullOrEmpty(a.CanupgradeToWin11))
                 DetailsNetwork.Add(new FieldItem("Win11就绪", a.CanupgradeToWin11 + (!string.IsNullOrEmpty(a.UpgradeToWin11Remark) ? $" ({a.UpgradeToWin11Remark})" : "")));
+        }
+
+        private void UpdateHardwareAdvice(Asset a)
+        {
+            var tips = new List<string>();
+
+            // 1. 硬盘瓶颈分析
+            var dt = a.DiskType ?? string.Empty;
+            var hd = a.HardDisk ?? string.Empty;
+            var dm = a.DiskModel ?? string.Empty;
+            bool hasSsd = dt.Contains("SSD", StringComparison.OrdinalIgnoreCase) || dt.Contains("NVMe", StringComparison.OrdinalIgnoreCase)
+                       || hd.Contains("SSD", StringComparison.OrdinalIgnoreCase) || hd.Contains("NVMe", StringComparison.OrdinalIgnoreCase)
+                       || dm.Contains("SSD", StringComparison.OrdinalIgnoreCase) || dm.Contains("NVMe", StringComparison.OrdinalIgnoreCase);
+            bool hasHdd = dt.Contains("HDD", StringComparison.OrdinalIgnoreCase) || hd.Contains("HDD", StringComparison.OrdinalIgnoreCase)
+                       || dm.Contains("HDD", StringComparison.OrdinalIgnoreCase);
+
+            if (hasHdd && !hasSsd)
+            {
+                tips.Add("⚠️ 硬盘瓶颈：当前仅搭载机械硬盘(HDD)，读写I/O为整机性能主要瓶颈。建议加装/升级 NVMe 或 SATA SSD 固态硬盘，系统响应与开机速度可大幅提升。");
+            }
+
+            // 2. 内存通道与插槽扩容分析
+            var ram = a.RAM ?? string.Empty;
+            var memDetail = a.MemoryDetail ?? string.Empty;
+            var memSlots = a.MemorySlots ?? string.Empty;
+
+            bool isSingleChannel = ram.Contains("1×", StringComparison.OrdinalIgnoreCase)
+                                || memDetail.Contains("1×", StringComparison.OrdinalIgnoreCase)
+                                || memSlots.Contains("1 / 2")
+                                || memSlots.Contains("1 / 4")
+                                || memSlots.StartsWith("已用 1");
+            bool hasFreeSlot = memSlots.Contains("/ 2")
+                            || memSlots.Contains("/ 4")
+                            || memSlots.Contains("2 插槽")
+                            || memSlots.Contains("4 插槽");
+
+            if (isSingleChannel && hasFreeSlot)
+            {
+                tips.Add("💡 通道扩容：当前检测为单通道内存且主板尚有空余插槽，建议加装同频内存条组建双通道，核显性能与数据吞吐可提升 20%~40%。");
+            }
+
+            // 容量建议
+            if (ram.StartsWith("4 GB", StringComparison.OrdinalIgnoreCase) || ram.StartsWith("4GB", StringComparison.OrdinalIgnoreCase))
+            {
+                tips.Add("⚠️ 内存偏小：当前整机内存仅 4GB，易出现多任务卡顿，建议扩容至 16GB 以上。");
+            }
+            else if (ram.StartsWith("8 GB", StringComparison.OrdinalIgnoreCase) || ram.StartsWith("8GB", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!tips.Any(t => t.Contains("通道扩容")))
+                {
+                    tips.Add("💡 内存容量：当前为 8GB 内存，如有重度多任务办公需求，建议升级至 16GB。");
+                }
+            }
+
+            // 3. 硬件安全与防盗/私拆审计提示
+            if (!string.IsNullOrEmpty(a.DiscoveryCompare) && (a.DiscoveryCompare.Contains("疑似硬件私拆") || a.DiscoveryCompare.Contains("调包")))
+            {
+                tips.Add($"🚨 安全审计：{a.DiscoveryCompare}");
+            }
+
+            if (tips.Count > 0)
+            {
+                HardwareUpgradeAdvice = string.Join("\n", tips);
+                HasHardwareUpgradeAdvice = true;
+            }
+            else
+            {
+                HardwareUpgradeAdvice = string.Empty;
+                HasHardwareUpgradeAdvice = false;
+            }
         }
 
         /// <summary>加载下一页变更履历（“加载更多”按钮）</summary>
@@ -855,7 +944,8 @@ namespace ITAssetManager.Wpf.ViewModels
             SetLoading(true, "正在连接数据库并加载台账数据...");
             try
             {
-                // 0. 优先确保软件表及相关字段与索引已就绪（抽屉与台账联动必需）
+                // 0. 优先确保数据库表与列结构微迁移已就绪（确保所有查询列存在）
+                await _assetRepository.EnsureSchemaAsync();
                 await _assetRepository.EnsureSoftwareTableAsync();
 
                 // 1. 先加载筛选项下拉框
@@ -863,16 +953,6 @@ namespace ITAssetManager.Wpf.ViewModels
 
                 // 2. 并行加载 KPI 仪表盘与台账列表数据（耗时减半）
                 await Task.WhenAll(LoadDashboardAsync(), LoadAssetsAsync());
-
-                // 3. 后台异步补全非阻塞的数据库结构微迁移
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        await _assetRepository.EnsureSchemaAsync();
-                    }
-                    catch { /* 静默 */ }
-                });
             }
             catch (Exception ex)
             {

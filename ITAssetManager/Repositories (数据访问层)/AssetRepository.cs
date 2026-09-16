@@ -44,6 +44,10 @@ namespace ITAssetManager
                 IPAddress = reader["IP地址"]?.ToString() ?? string.Empty,
                 MacAddress = reader["MAC地址"]?.ToString() ?? string.Empty,
                 DiskType = reader["硬盘类型"]?.ToString() ?? string.Empty,
+                DiskModel = reader["硬盘型号"]?.ToString() ?? string.Empty,
+                MemoryType = reader["内存类型"]?.ToString() ?? string.Empty,
+                MemoryDetail = reader["内存明细"]?.ToString() ?? string.Empty,
+                MemorySlots = reader["内存插槽"]?.ToString() ?? string.Empty,
                 Monitor = reader["显示器"]?.ToString() ?? string.Empty,
                 Battery = reader["电池健康"]?.ToString() ?? string.Empty,
                 LastBoot = reader["上次开机"]?.ToString() ?? string.Empty,
@@ -116,9 +120,13 @@ namespace ITAssetManager
                         ISNULL(SUM(CASE WHEN name = 'Automox' THEN 1 ELSE 0 END), 0) AS HasAutomox,
                         ISNULL(SUM(CASE WHEN name = 'Automox_Remark' THEN 1 ELSE 0 END), 0) AS HasAutomoxRemark,
                         ISNULL(SUM(CASE WHEN name = 'CanupgradeToWin11' THEN 1 ELSE 0 END), 0) AS HasCanupgradeToWin11,
-                        ISNULL(SUM(CASE WHEN name = 'UpgradeToWin11_Remark' THEN 1 ELSE 0 END), 0) AS HasUpgradeToWin11Remark
+                        ISNULL(SUM(CASE WHEN name = 'UpgradeToWin11_Remark' THEN 1 ELSE 0 END), 0) AS HasUpgradeToWin11Remark,
+                        ISNULL(SUM(CASE WHEN name = 'Memory_Type' THEN 1 ELSE 0 END), 0) AS HasMemoryType,
+                        ISNULL(SUM(CASE WHEN name = 'Memory_Detail' THEN 1 ELSE 0 END), 0) AS HasMemoryDetail,
+                        ISNULL(SUM(CASE WHEN name = 'Memory_Slots' THEN 1 ELSE 0 END), 0) AS HasMemorySlots,
+                        ISNULL(SUM(CASE WHEN name = 'Disk_Model' THEN 1 ELSE 0 END), 0) AS HasDiskModel
                       FROM sys.columns
-                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller', 'InTune', 'Automox', 'Automox_Remark', 'CanupgradeToWin11', 'UpgradeToWin11_Remark')");
+                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller', 'InTune', 'Automox', 'Automox_Remark', 'CanupgradeToWin11', 'UpgradeToWin11_Remark', 'Memory_Type', 'Memory_Detail', 'Memory_Slots', 'Disk_Model')");
 
                 bool hasIsDeleted = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasIsDeleted"]) > 0;
                 bool hasDeletedAt = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDeletedAt"]) > 0;
@@ -146,6 +154,10 @@ namespace ITAssetManager
                 bool hasAutomoxRemark = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasAutomoxRemark"]) > 0;
                 bool hasCanupgradeToWin11 = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasCanupgradeToWin11"]) > 0;
                 bool hasUpgradeToWin11Remark = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasUpgradeToWin11Remark"]) > 0;
+                bool hasMemoryType = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasMemoryType"]) > 0;
+                bool hasMemoryDetail = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasMemoryDetail"]) > 0;
+                bool hasMemorySlots = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasMemorySlots"]) > 0;
+                bool hasDiskModel = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDiskModel"]) > 0;
 
                 if (!hasIsDeleted)
                 {
@@ -279,6 +291,26 @@ namespace ITAssetManager
                 if (!hasUpgradeToWin11Remark)
                 {
                     await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD UpgradeToWin11_Remark NVARCHAR(255) NULL");
+                }
+
+                if (!hasMemoryType)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Memory_Type NVARCHAR(50) NULL");
+                }
+
+                if (!hasMemoryDetail)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Memory_Detail NVARCHAR(500) NULL");
+                }
+
+                if (!hasMemorySlots)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Memory_Slots NVARCHAR(100) NULL");
+                }
+
+                if (!hasDiskModel)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Disk_Model NVARCHAR(200) NULL");
                 }
 
                 // 网络检测历史表（幂等）：追加型日志，为 Phase 6 监控预置数据源
@@ -1219,6 +1251,10 @@ namespace ITAssetManager
                 IPAddress = row["IP_Address"]?.ToString() ?? string.Empty,
                 MacAddress = row["MAC_Address"]?.ToString() ?? string.Empty,
                 DiskType = row["Disk_Type"]?.ToString() ?? string.Empty,
+                DiskModel = SafeRowValue(row, "Disk_Model"),
+                MemoryType = SafeRowValue(row, "Memory_Type"),
+                MemoryDetail = SafeRowValue(row, "Memory_Detail"),
+                MemorySlots = SafeRowValue(row, "Memory_Slots"),
                 Monitor = row["Monitor"]?.ToString() ?? string.Empty,
                 Battery = row["Battery"]?.ToString() ?? string.Empty,
                 LastBoot = row["Last_Boot"]?.ToString() ?? string.Empty,
@@ -1253,6 +1289,11 @@ namespace ITAssetManager
                     Processor = @cpu, 
                     RAM = @ram, 
                     Hard_disk = @disk, 
+                    Memory_Type = @memoryType,
+                    Memory_Detail = @memoryDetail,
+                    Memory_Slots = @memorySlots,
+                    Disk_Model = @diskModel,
+                    Disk_Type = @diskType,
                     OS = @os, 
                     Antivirus = @antivirus,
                     STATUS = @status,
@@ -1286,6 +1327,11 @@ namespace ITAssetManager
                 new SqlParameter("@cpu", SafeTruncate(asset.Processor, 500)),
                 new SqlParameter("@ram", SafeTruncate(asset.RAM, 200)),
                 new SqlParameter("@disk", SafeTruncate(asset.HardDisk, 500)),
+                new SqlParameter("@memoryType", SafeTruncate(asset.MemoryType, 50)),
+                new SqlParameter("@memoryDetail", SafeTruncate(asset.MemoryDetail, 500)),
+                new SqlParameter("@memorySlots", SafeTruncate(asset.MemorySlots, 100)),
+                new SqlParameter("@diskModel", SafeTruncate(asset.DiskModel, 200)),
+                new SqlParameter("@diskType", SafeTruncate(asset.DiskType, 50)),
                 new SqlParameter("@os", SafeTruncate(asset.OS, 300)),
                 new SqlParameter("@antivirus", SafeTruncate(asset.Antivirus, 500)),
                 new SqlParameter("@status", SafeTruncate(asset.Status, 30)),
@@ -1476,12 +1522,12 @@ namespace ITAssetManager
                 INSERT INTO Assets_Master 
                 (SW_No, Site, Department, Device_Type, Brand, Model, Owner_Chinese_Name, [Host_SN], Host_Name,
                  Processor, RAM, Hard_disk, OS, Antivirus, Buy_Date, STATUS, Asset_Name, IP_Address, MAC_Address,
-                 Disk_Type, Monitor, Battery, Last_Boot, Floor, Disk_Serials, Video_Controller,
+                 Disk_Type, Disk_Model, Memory_Type, Memory_Detail, Memory_Slots, Monitor, Battery, Last_Boot, Floor, Disk_Serials, Video_Controller,
                  InTune, Automox, Automox_Remark, CanupgradeToWin11, UpgradeToWin11_Remark, UpdatedAt)
                 VALUES 
                 (@swNo, @site, @department, @deviceType, @brand, @model, @ownerCN, @hostSN, @hostName,
                  @cpu, @ram, @disk, @os, @antivirus, @buyDate, @status, @assetName, @ipAddress, @macAddress,
-                 @diskType, @monitor, @battery, @lastBoot, @floor, @diskSerials, @videoController,
+                 @diskType, @diskModel, @memoryType, @memoryDetail, @memorySlots, @monitor, @battery, @lastBoot, @floor, @diskSerials, @videoController,
                  @inTune, @automox, @automoxRemark, @canupgradeToWin11, @upgradeToWin11Remark, GETDATE())";
 
             SqlParameter[] parameters = new SqlParameter[]
@@ -1506,6 +1552,10 @@ namespace ITAssetManager
                 new SqlParameter("@ipAddress", SafeTruncate(asset.IPAddress, 255)),
                 new SqlParameter("@macAddress", SafeTruncate(asset.MacAddress, 100)),
                 new SqlParameter("@diskType", SafeTruncate(asset.DiskType, 50)),
+                new SqlParameter("@diskModel", SafeTruncate(asset.DiskModel, 200)),
+                new SqlParameter("@memoryType", SafeTruncate(asset.MemoryType, 50)),
+                new SqlParameter("@memoryDetail", SafeTruncate(asset.MemoryDetail, 500)),
+                new SqlParameter("@memorySlots", SafeTruncate(asset.MemorySlots, 100)),
                 new SqlParameter("@monitor", SafeTruncate(asset.Monitor, 500)),
                 new SqlParameter("@battery", SafeTruncate(asset.Battery, 50)),
                 new SqlParameter("@lastBoot", SafeTruncate(asset.LastBoot, 50)),
@@ -1568,13 +1618,16 @@ namespace ITAssetManager
         public async Task<bool> UpdateDiscoveryExtrasAsync(
             string swNo, string ipAddress, string macAddress, string diskType, string monitor,
             string battery, string lastBoot, string operatorName,
-            string diskSerials = "", string videoController = "")
+            string diskSerials = "", string videoController = "",
+            string memoryType = "", string memoryDetail = "", string memorySlots = "", string diskModel = "")
         {
             string sql = @"UPDATE Assets_Master
                            SET IP_Address = @ipAddress, MAC_Address = @macAddress,
                                Disk_Type = @diskType, Monitor = @monitor,
                                Battery = @battery, Last_Boot = @lastBoot,
                                Disk_Serials = @diskSerials, Video_Controller = @videoController,
+                               Memory_Type = @memoryType, Memory_Detail = @memoryDetail,
+                               Memory_Slots = @memorySlots, Disk_Model = @diskModel,
                                UpdatedAt = GETDATE()
                            WHERE SW_No = @swNo
                              -- 软删除守卫：已删除资产不回填（与 ApplyCompareResultAsync 同约定，防复活已删记录）
@@ -1588,10 +1641,14 @@ namespace ITAssetManager
                 new SqlParameter("@lastBoot", lastBoot ?? string.Empty),
                 new SqlParameter("@diskSerials", diskSerials ?? string.Empty),
                 new SqlParameter("@videoController", videoController ?? string.Empty),
+                new SqlParameter("@memoryType", SafeTruncate(memoryType, 50)),
+                new SqlParameter("@memoryDetail", SafeTruncate(memoryDetail, 500)),
+                new SqlParameter("@memorySlots", SafeTruncate(memorySlots, 100)),
+                new SqlParameter("@diskModel", SafeTruncate(diskModel, 200)),
                 new SqlParameter("@swNo", swNo));
             if (rows > 0)
             {
-                await SqlHelper.WriteLogAsync(swNo, "资产收集", "采集回填硬件信息（IP/MAC/硬盘/显示器/电池/开机/硬盘序列号/显卡）", operatorName);
+                await SqlHelper.WriteLogAsync(swNo, "资产收集", "采集回填硬件信息（IP/MAC/硬盘/显示器/电池/开机/硬盘序列号/显卡/内存规格）", operatorName);
             }
             return rows > 0;
         }
@@ -1627,6 +1684,10 @@ namespace ITAssetManager
             AddDiscoveryChange(changes, "IP 地址", old["IP_Address"], result.IPAddress);
             AddDiscoveryChange(changes, "MAC 地址", old["MAC_Address"], result.MacAddress);
             AddDiscoveryChange(changes, "硬盘类型", old["Disk_Type"], result.DiskInterfaceType);
+            AddDiscoveryChange(changes, "硬盘型号", SafeRowValue(old, "Disk_Model"), result.DiskModel);
+            AddDiscoveryChange(changes, "内存类型", SafeRowValue(old, "Memory_Type"), result.MemoryType);
+            AddDiscoveryChange(changes, "内存插槽", SafeRowValue(old, "Memory_Slots"), result.MemorySlots);
+            AddDiscoveryChange(changes, "内存明细", SafeRowValue(old, "Memory_Detail"), result.MemoryDetail);
             AddDiscoveryChange(changes, "显示器", old["Monitor"], result.Monitor);
             AddDiscoveryChange(changes, "电池", old["Battery"], result.BatteryHealth);
             AddDiscoveryChange(changes, "上次开机", old["Last_Boot"], result.LastBootTime);
@@ -1668,7 +1729,9 @@ namespace ITAssetManager
                     [Host_SN] = @hostSN, Host_Name = @hostName,
                     Processor = @cpu, RAM = @ram, Hard_disk = @disk, OS = @os, Antivirus = @antivirus,
                     IP_Address = @ipAddress, MAC_Address = @macAddress,
-                    Disk_Type = @diskType, Monitor = @monitor, Battery = @battery, Last_Boot = @lastBoot,
+                    Disk_Type = @diskType, Disk_Model = @diskModel,
+                    Memory_Type = @memoryType, Memory_Detail = @memoryDetail, Memory_Slots = @memorySlots,
+                    Monitor = @monitor, Battery = @battery, Last_Boot = @lastBoot,
                     Disk_Serials = @diskSerials, Video_Controller = @videoController,
                     InTune = @inTune, Automox = @automox, Automox_Remark = @automoxRemark,
                     CanupgradeToWin11 = @canupgradeToWin11, UpgradeToWin11_Remark = @upgradeToWin11Remark,
@@ -1695,6 +1758,10 @@ namespace ITAssetManager
                 new SqlParameter("@ipAddress", result.IPAddress ?? string.Empty),
                 new SqlParameter("@macAddress", result.MacAddress ?? string.Empty),
                 new SqlParameter("@diskType", result.DiskInterfaceType ?? string.Empty),
+                new SqlParameter("@diskModel", SafeTruncate(result.DiskModel, 200)),
+                new SqlParameter("@memoryType", SafeTruncate(result.MemoryType, 50)),
+                new SqlParameter("@memoryDetail", SafeTruncate(result.MemoryDetail, 500)),
+                new SqlParameter("@memorySlots", SafeTruncate(result.MemorySlots, 100)),
                 new SqlParameter("@monitor", SafeTruncate(result.Monitor, 500)),
                 new SqlParameter("@battery", result.BatteryHealth ?? string.Empty),
                 new SqlParameter("@lastBoot", result.LastBootTime ?? string.Empty),
@@ -2185,6 +2252,9 @@ namespace ITAssetManager
                     OR IP_Address LIKE @search
                     OR Brand LIKE @search 
                     OR Model LIKE @search
+                    OR Disk_Model LIKE @search
+                    OR RAM LIKE @search
+                    OR Hard_disk LIKE @search
                 )";
                 paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
             }
@@ -2246,7 +2316,13 @@ namespace ITAssetManager
             { "购买日期", "购买日期" },
             { "Age", "购买日期" },
             { "AgeYears", "购买日期" },
-            { "役龄", "购买日期" }
+            { "役龄", "购买日期" },
+            { "DiskModel", "Disk_Model" },
+            { "Disk_Model", "Disk_Model" },
+            { "硬盘型号", "Disk_Model" },
+            { "MemoryType", "Memory_Type" },
+            { "Memory_Type", "Memory_Type" },
+            { "内存类型", "Memory_Type" }
         };
 
         /// <summary>把外部传入的排序列解析为白名单内的物理列名（属性名或物理列名均可，不区分大小写；非法/空值回退为默认列）</summary>
@@ -2287,6 +2363,10 @@ namespace ITAssetManager
                 IP_Address AS 'IP地址',
                 MAC_Address AS 'MAC地址',
                 Disk_Type AS '硬盘类型',
+                Disk_Model AS '硬盘型号',
+                Memory_Type AS '内存类型',
+                Memory_Detail AS '内存明细',
+                Memory_Slots AS '内存插槽',
                 Monitor AS '显示器',
                 Battery AS '电池健康',
                 Last_Boot AS '上次开机',

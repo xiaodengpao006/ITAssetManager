@@ -76,7 +76,12 @@ BEGIN
         Model                  NVARCHAR(100)  NULL,      -- 型号
         Processor              NVARCHAR(500)  NULL,      -- 处理器
         RAM                    NVARCHAR(200)  NULL,      -- 内存
+        Memory_Type            NVARCHAR(50)   NULL,      -- 内存类型（DDR3/DDR4/DDR5）
+        Memory_Detail          NVARCHAR(500)  NULL,      -- 内存插槽明细
+        Memory_Slots           NVARCHAR(100)  NULL,      -- 内存插槽与扩容状态
         Hard_disk              NVARCHAR(500)  NULL,      -- 硬盘
+        Disk_Type              NVARCHAR(100)  NULL,      -- 硬盘类型
+        Disk_Model             NVARCHAR(200)  NULL,      -- 硬盘型号
         Monitor                NVARCHAR(500)  NULL,      -- 显示器
         OS                     NVARCHAR(300)  NULL,      -- 操作系统
         Antivirus              NVARCHAR(500)  NULL,      -- 防毒软件
@@ -291,6 +296,29 @@ GO
 IF COL_LENGTH(N'dbo.Assets_Master', N'Agent_LastSeen') IS NULL
 BEGIN
     ALTER TABLE dbo.Assets_Master ADD Agent_LastSeen DATETIME2 NULL;
+END
+GO
+
+-- 资产主表：硬件精细化字段（内存类型/插槽/明细、硬盘型号/类型）
+IF COL_LENGTH(N'dbo.Assets_Master', N'Memory_Type') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Memory_Type NVARCHAR(50) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Memory_Detail') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Memory_Detail NVARCHAR(500) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Memory_Slots') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Memory_Slots NVARCHAR(100) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Disk_Type') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Disk_Type NVARCHAR(100) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Disk_Model') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Disk_Model NVARCHAR(200) NULL;
 END
 GO
 

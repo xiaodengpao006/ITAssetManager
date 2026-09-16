@@ -154,6 +154,8 @@
                     <TextBlock Text="处理器" Style="{StaticResource FieldLabel}" />
                     <TextBox Text="{Binding Processor, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource FieldInput}" />
+
+                    <!-- 内存容量与内存类型 -->
                     <Grid Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -161,16 +163,65 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="内存" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Text="内存容量/摘要" Style="{StaticResource FieldLabel}" />
                             <TextBox Text="{Binding Ram, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource FieldInput}" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="硬盘" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding HardDisk, UpdateSourceTrigger=PropertyChanged}"
+                            <TextBlock Text="内存类型 (代数)" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding MemoryTypeOptions}"
+                                      SelectedItem="{Binding MemoryType, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 内存插槽与内存明细 -->
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="内存插槽状态" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding MemorySlots, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FieldInput}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="内存条明细" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding MemoryDetail, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource FieldInput}" />
                         </StackPanel>
                     </Grid>
+
+                    <!-- 硬盘容量与硬盘介质类型 -->
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="硬盘容量/摘要" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding HardDisk, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FieldInput}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="硬盘介质类型" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding DiskTypeOptions}"
+                                      SelectedItem="{Binding DiskType, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 硬盘型号明细 -->
+                    <StackPanel Margin="0,10,0,0">
+                        <TextBlock Text="硬盘型号/介质明细" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding DiskModel, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource FieldInput}" />
+                    </StackPanel>
+
+                    <!-- 操作系统与防毒软件 -->
                     <Grid Margin="0,10,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

@@ -1298,12 +1298,17 @@ namespace ITAssetManager.Wpf
                 AddChange(changes, "硬盘", old.HardDisk, result.HardDisk);
                 AddChange(changes, "操作系统", old.OS, result.OS);
                 AddChange(changes, "负责人", old.OwnerName, result.OwnerName);
+                AddChange(changes, "硬盘型号", old.DiskModel, result.DiskModel);
+                AddChange(changes, "内存插槽", old.MemorySlots, result.MemorySlots);
+                AddChange(changes, "内存类型", old.MemoryType, result.MemoryType);
 
-                // —— 硬件变更比对（资产防盗/盘点）：内存减少 / 硬盘序列号变更 / 显卡被拔除 ——
+                // —— 硬件变更比对（资产防盗/盘点）：内存减少 / 插槽拔除 / 硬盘序列号变更 / 硬盘型号变更 / 显卡被拔除 ——
                 List<string> hardwareChanges = AssetDiscoveryService.BuildHardwareDiff(
                     old.RAM, result.RAM,
                     old.DiskSerials, result.DiskSerials,
-                    old.VideoController, result.VideoController);
+                    old.VideoController, result.VideoController,
+                    old.DiskModel, result.DiskModel,
+                    old.MemorySlots, result.MemorySlots);
                 result.HardwareChange = hardwareChanges.Count > 0
                     ? "🚨 " + string.Join("；", hardwareChanges)
                     : string.Empty;

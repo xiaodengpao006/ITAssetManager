@@ -34,6 +34,9 @@ namespace ITAssetManager
         public string HostName { get; set; } = string.Empty;
         public string Processor { get; set; } = string.Empty;
         public string RAM { get; set; } = string.Empty;
+        public string MemoryType { get; set; } = string.Empty;    // DDR3 / DDR4 / DDR5
+        public string MemoryDetail { get; set; } = string.Empty;  // 各插槽条目明细
+        public string MemorySlots { get; set; } = string.Empty;   // 已用/总插槽数，如 已用 2/4 槽 (尚有 2 槽可扩容)
         public string HardDisk { get; set; } = string.Empty;
         public string OS { get; set; } = string.Empty;
         public string Antivirus { get; set; } = string.Empty;
@@ -74,6 +77,7 @@ namespace ITAssetManager
         public string MacAddress { get; set; } = string.Empty;     // 本机 MAC 列表（分号分隔，过滤虚拟网卡）
         public string BatteryHealth { get; set; } = string.Empty;  // 电池健康度（笔记本；台式机为空）
         public string DiskInterfaceType { get; set; } = string.Empty; // 硬盘接口/介质类型（SATA SSD / NVMe / SATA HDD）
+        public string DiskModel { get; set; } = string.Empty;         // 硬盘商业型号明细（如 Samsung SSD 980 500GB）
         public string LastBootTime { get; set; } = string.Empty;   // 上次开机时间（如 “2026-08-10 08:30（3 天前）”）
         public string Monitor { get; set; } = string.Empty;        // 显示器型号（分号分隔，过滤无型号的通用监视器）
 

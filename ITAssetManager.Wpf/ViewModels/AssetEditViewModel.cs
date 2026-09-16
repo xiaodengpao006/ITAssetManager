@@ -77,7 +77,22 @@ namespace ITAssetManager.Wpf.ViewModels
         private string ram = "";
 
         [ObservableProperty]
+        private string memoryType = "";
+
+        [ObservableProperty]
+        private string memorySlots = "";
+
+        [ObservableProperty]
+        private string memoryDetail = "";
+
+        [ObservableProperty]
         private string hardDisk = "";
+
+        [ObservableProperty]
+        private string diskType = "";
+
+        [ObservableProperty]
+        private string diskModel = "";
 
         [ObservableProperty]
         private string os = "";
@@ -156,6 +171,12 @@ namespace ITAssetManager.Wpf.ViewModels
         private ObservableCollection<string> antivirusOptions = new();
 
         [ObservableProperty]
+        private ObservableCollection<string> memoryTypeOptions = new() { "", "DDR3", "DDR4", "DDR5", "LPDDR4", "LPDDR5", "其他" };
+
+        [ObservableProperty]
+        private ObservableCollection<string> diskTypeOptions = new() { "", "NVMe SSD", "SATA SSD", "SATA HDD", "NVMe SSD + SATA HDD", "其他" };
+
+        [ObservableProperty]
         private ObservableCollection<string> yesNoOptions = new() { "", "Yes", "No" };
 
         [ObservableProperty]
@@ -186,6 +207,8 @@ namespace ITAssetManager.Wpf.ViewModels
                 DepartmentOptions = ToCollection(await LoadDistinctOptionsAsync("Department"));
                 BrandOptions = ToCollection(await LoadDistinctOptionsAsync("Brand"));
                 AntivirusOptions = ToCollection(new[] { "ESET", "CheckPoint" });  // 与 WinForms 版硬编码项一致
+                MemoryTypeOptions = ToCollection(await LoadDistinctOptionsAsync("Memory_Type", new[] { "", "DDR3", "DDR4", "DDR5", "LPDDR4", "LPDDR5", "其他" }));
+                DiskTypeOptions = ToCollection(await LoadDistinctOptionsAsync("Disk_Type", new[] { "", "NVMe SSD", "SATA SSD", "SATA HDD", "NVMe SSD + SATA HDD", "其他" }));
             }
             catch (Exception ex)
             {
@@ -210,7 +233,12 @@ namespace ITAssetManager.Wpf.ViewModels
             HostName = asset.HostName ?? "";
             Processor = asset.Processor ?? "";
             Ram = asset.RAM ?? "";
+            MemoryType = asset.MemoryType ?? "";
+            MemorySlots = asset.MemorySlots ?? "";
+            MemoryDetail = asset.MemoryDetail ?? "";
             HardDisk = asset.HardDisk ?? "";
+            DiskType = asset.DiskType ?? "";
+            DiskModel = asset.DiskModel ?? "";
             Os = asset.OS ?? "";
             Antivirus = asset.Antivirus ?? "";
             AssetName = asset.AssetName ?? "";
@@ -321,7 +349,12 @@ namespace ITAssetManager.Wpf.ViewModels
                 HostName = (HostName ?? "").Trim(),
                 Processor = (Processor ?? "").Trim(),
                 RAM = (Ram ?? "").Trim(),
+                MemoryType = (MemoryType ?? "").Trim(),
+                MemorySlots = (MemorySlots ?? "").Trim(),
+                MemoryDetail = (MemoryDetail ?? "").Trim(),
                 HardDisk = (HardDisk ?? "").Trim(),
+                DiskType = (DiskType ?? "").Trim(),
+                DiskModel = (DiskModel ?? "").Trim(),
                 OS = (Os ?? "").Trim(),
                 Antivirus = (Antivirus ?? "").Trim(),
                 Status = (Status ?? "").Trim(),
@@ -369,7 +402,12 @@ namespace ITAssetManager.Wpf.ViewModels
                     AddChange(changeList, "型号", oldAsset.Model, newAsset.Model);
                     AddChange(changeList, "处理器", oldAsset.Processor, newAsset.Processor);
                     AddChange(changeList, "内存", oldAsset.RAM, newAsset.RAM);
+                    AddChange(changeList, "内存类型", oldAsset.MemoryType, newAsset.MemoryType);
+                    AddChange(changeList, "内存插槽", oldAsset.MemorySlots, newAsset.MemorySlots);
+                    AddChange(changeList, "内存明细", oldAsset.MemoryDetail, newAsset.MemoryDetail);
                     AddChange(changeList, "硬盘", oldAsset.HardDisk, newAsset.HardDisk);
+                    AddChange(changeList, "硬盘类型", oldAsset.DiskType, newAsset.DiskType);
+                    AddChange(changeList, "硬盘型号", oldAsset.DiskModel, newAsset.DiskModel);
                     AddChange(changeList, "操作系统", oldAsset.OS, newAsset.OS);
                     AddChange(changeList, "防毒软件", oldAsset.Antivirus, newAsset.Antivirus);
                     AddChange(changeList, "购买日期", oldAsset.BuyDate, newAsset.BuyDate);

@@ -39,6 +39,15 @@ namespace ITAssetManager
         [DisplayName("内存")]
         public string RAM { get; set; } = string.Empty;
 
+        [DisplayName("内存类型")]
+        public string MemoryType { get; set; } = string.Empty;
+
+        [DisplayName("内存明细")]
+        public string MemoryDetail { get; set; } = string.Empty;
+
+        [DisplayName("内存插槽")]
+        public string MemorySlots { get; set; } = string.Empty;
+
         [DisplayName("硬盘")]
         public string HardDisk { get; set; } = string.Empty;
 
@@ -89,6 +98,9 @@ namespace ITAssetManager
 
         [DisplayName("硬盘类型")]
         public string DiskType { get; set; } = string.Empty;
+
+        [DisplayName("硬盘型号")]
+        public string DiskModel { get; set; } = string.Empty;
 
         [DisplayName("显示器")]
         public string Monitor { get; set; } = string.Empty;

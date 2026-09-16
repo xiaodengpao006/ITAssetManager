@@ -44,11 +44,12 @@ namespace ITAssetManager.Server.Services
                 return (true, $"新机器 {result.HostName} 已登记，待人工审核入库。");
             }
 
-            // 3) 已知资产：刷新动态字段（IP/MAC/硬盘类型/显示器/电池/开机时间/硬盘序列号/显卡）
+            // 3) 已知资产：刷新动态字段（IP/MAC/硬盘类型/显示器/电池/开机时间/硬盘序列号/显卡/内存与硬盘精细规格）
             await _assetRepository.UpdateDiscoveryExtrasAsync(
                 existing.SwNo, result.IPAddress, result.MacAddress, result.DiskInterfaceType,
                 result.Monitor, result.BatteryHealth, result.LastBootTime, "Agent",
-                result.DiskSerials, result.VideoController);
+                result.DiskSerials, result.VideoController,
+                result.MemoryType, result.MemoryDetail, result.MemorySlots, result.DiskModel);
 
             // 使用人有变化时同步台账责任人姓名（Agent 每次登录都能拿到最新登录用户）
             if (!string.IsNullOrWhiteSpace(result.OwnerName) &&

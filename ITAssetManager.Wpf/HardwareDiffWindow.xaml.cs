@@ -52,7 +52,10 @@ namespace ITAssetManager.Wpf
 
             List<HardwareDiffRow> rows = new();
             AddRow(rows, "内存", old.RAM, _result.RAM);
+            AddRow(rows, "内存插槽", old.MemorySlots, _result.MemorySlots);
+            AddRow(rows, "内存类型", old.MemoryType, _result.MemoryType);
             AddRow(rows, "硬盘序列号", old.DiskSerials, _result.DiskSerials);
+            AddRow(rows, "硬盘型号", old.DiskModel, _result.DiskModel);
             AddRow(rows, "显卡", old.VideoController, _result.VideoController);
             AddRow(rows, "CPU", old.Processor, _result.Processor);
             AddRow(rows, "操作系统", old.OS, _result.OS);

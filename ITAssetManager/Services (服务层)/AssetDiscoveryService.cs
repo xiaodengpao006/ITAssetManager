@@ -438,22 +438,29 @@ namespace ITAssetManager
                 result.HostSN = CleanVendorValue(QueryScalar(scope, "Win32_BIOS", "SerialNumber"));
                 cancellationToken.ThrowIfCancellationRequested();
                 result.Processor = QueryCpu(scope);
-                result.RAM = FormatBytes(QuerySum(scope, "Win32_PhysicalMemory", "Capacity"));
+                var memInfo = QueryDetailedMemoryInfo(scope);
+                result.RAM = memInfo.RamSummary;
+                result.MemoryType = memInfo.MemoryType;
+                result.MemorySlots = memInfo.MemorySlots;
+                result.MemoryDetail = memInfo.MemoryDetail;
                 result.OS = BuildOsString(scope);
                 result.DeviceType = DetectDeviceType(scope);
 
-                // 网络（IP/MAC，过滤虚拟网卡）/ 硬盘接口 / 上次开机（全部模式必采，速度快）
+                // 网络（IP/MAC，过滤虚拟网卡）/ 上次开机（全部模式必采，速度快）
                 (List<string> ips, List<string> macs) = QueryNetwork(scope);
                 result.IPAddress = string.Join("; ", ips);
                 result.MacAddress = string.Join("; ", macs);
-                result.DiskInterfaceType = QueryDiskInterfaceType(scope);
                 result.LastBootTime = QueryLastBootTime(scope);
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // —— 合规与变更比对字段（查询快，全部模式必采）——
                 result.DiskSerials = QueryDiskSerials(scope);
                 result.VideoController = QueryVideoController(scope);
-                (result.HardDisk, result.DiskFreePercent) = BuildDiskString(scope);
+                var diskInfo = QueryDetailedDiskInfo(scope);
+                result.HardDisk = diskInfo.HardDiskSummary;
+                result.DiskInterfaceType = diskInfo.DiskType;
+                result.DiskModel = diskInfo.DiskModel;
+                result.DiskFreePercent = diskInfo.DiskFreePercent;
                 result.LastPatchDate = QueryLastPatchDate(scope);
 
                 // —— 端点管理与准入检测（深信服、InTune、Automox）——
@@ -727,6 +734,11 @@ namespace ITAssetManager
         {
             if (changes == null || changes.Count == 0) return "与台账一致";
             bool serialChanged = changes.Any(c => c.StartsWith("序列号", StringComparison.Ordinal));
+            bool hardwareWarning = changes.Any(c => c.Contains("私拆") || c.Contains("拔除") || c.Contains("调包"));
+            if (hardwareWarning)
+            {
+                return "配置变化(疑似硬件私拆/调包): " + string.Join("; ", changes);
+            }
             return (serialChanged ? "疑似换机" : "配置变化") + ": " + string.Join("; ", changes);
         }
 
@@ -766,27 +778,45 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 硬件变更判定（纯逻辑，可单元测试）：内存减少 / 硬盘序列号变更 / 显卡被拔除。
+        /// 硬件变更判定（纯逻辑，可单元测试）：内存容量减少 / 内存插槽减少 / 硬盘序列号变更 / 硬盘型号变更 / 显卡被拔除。
         /// 返回空列表=无硬件变更；否则每项为一条中文描述（供“🚨 硬件发生变更”明细）。
         /// 台账无历史值（首次采集建立基线）时不判变更，避免首采即误报。
         /// </summary>
         public static List<string> BuildHardwareDiff(string? oldRam, string? newRam,
             string? oldDiskSerials, string? newDiskSerials,
-            string? oldVideo, string? newVideo)
+            string? oldVideo, string? newVideo,
+            string? oldDiskModel = null, string? newDiskModel = null,
+            string? oldMemorySlots = null, string? newMemorySlots = null)
         {
             List<string> changes = new List<string>();
 
             double? oldGb = ParseRamGb(oldRam), newGb = ParseRamGb(newRam);
             if (oldGb.HasValue && newGb.HasValue && newGb.Value < oldGb.Value - 0.05)
             {
-                changes.Add("内存减少（" + oldRam + " → " + newRam + "）");
+                changes.Add($"疑似内存被私拆（容量由 {oldGb.Value:0.#}GB 减少至 {newGb.Value:0.#}GB）");
+            }
+
+            int oldUsed = ParseUsedSlots(oldMemorySlots);
+            int newUsed = ParseUsedSlots(newMemorySlots);
+            if (oldUsed > 0 && newUsed > 0 && newUsed < oldUsed)
+            {
+                changes.Add($"疑似内存条被拔除（插槽由 已用{oldUsed}条 减少至 已用{newUsed}条）");
             }
 
             string oldDisk = NormalizeHardwareList(oldDiskSerials);
             string newDisk = NormalizeHardwareList(newDiskSerials);
             if (oldDisk.Length > 0 && newDisk.Length > 0 && !string.Equals(oldDisk, newDisk, StringComparison.Ordinal))
             {
-                changes.Add("硬盘序列号变更（" + oldDisk + " → " + newDisk + "）");
+                changes.Add("疑似硬盘被调包/更换（序列号 " + oldDisk + " → " + newDisk + "）");
+            }
+            else if (!string.IsNullOrWhiteSpace(oldDiskModel) && !string.IsNullOrWhiteSpace(newDiskModel))
+            {
+                string oldM = NormalizeHardwareList(oldDiskModel);
+                string newM = NormalizeHardwareList(newDiskModel);
+                if (!string.Equals(oldM, newM, StringComparison.OrdinalIgnoreCase))
+                {
+                    changes.Add($"硬盘型号变更（{oldDiskModel.Trim()} → {newDiskModel.Trim()}）");
+                }
             }
 
             string oldVid = NormalizeHardwareList(oldVideo);
@@ -803,6 +833,14 @@ namespace ITAssetManager
                 }
             }
             return changes;
+        }
+
+        private static int ParseUsedSlots(string? slotText)
+        {
+            if (string.IsNullOrWhiteSpace(slotText)) return 0;
+            var m = System.Text.RegularExpressions.Regex.Match(slotText, @"已用\s*(\d+)");
+            if (m.Success && int.TryParse(m.Groups[1].Value, out int v)) return v;
+            return 0;
         }
 
         /// <summary>补丁是否超期（最近补丁距今 &gt; 90 天）；无法解析日期返回 false。纯逻辑，可单元测试。</summary>
@@ -975,6 +1013,413 @@ namespace ITAssetManager
             }
             return names;
         }
+
+        #region —— 硬件精细化探测：内存（DDR代数/插槽/频率）与硬盘（介质/型号清洗）——
+
+        public class MemoryStickInfo
+        {
+            public ulong CapacityBytes { get; set; }
+            public int CapacityGb { get; set; }
+            public uint SpeedMhz { get; set; }
+            public string Type { get; set; } = string.Empty;
+            public string Manufacturer { get; set; } = string.Empty;
+            public string Locator { get; set; } = string.Empty;
+            public string PartNumber { get; set; } = string.Empty;
+        }
+
+        public class DiskDriveInfo
+        {
+            public string Model { get; set; } = string.Empty;
+            public string CleanModel { get; set; } = string.Empty;
+            public ulong SizeBytes { get; set; }
+            public string CapacityText { get; set; } = string.Empty;
+            public string InterfaceType { get; set; } = string.Empty;
+            public string DiskType { get; set; } = string.Empty;
+            public string SerialNumber { get; set; } = string.Empty;
+        }
+
+        private static uint ToUInt32(object? value)
+        {
+            if (value == null) return 0;
+            try { return Convert.ToUInt32(value); } catch { return 0; }
+        }
+
+        /// <summary>
+        /// 内存深度采集：代数识别（SMBIOS + 频率反推 DDR3/DDR4/DDR5）、各插槽单条规格、主板总插槽与扩容状态
+        /// </summary>
+        public static (string RamSummary, string MemoryType, string MemorySlots, string MemoryDetail) QueryDetailedMemoryInfo(ManagementScope scope)
+        {
+            List<MemoryStickInfo> sticks = new();
+            try
+            {
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    scope, new ObjectQuery("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, MemoryType, Manufacturer, DeviceLocator, BankLabel, PartNumber FROM Win32_PhysicalMemory")))
+                using (ManagementObjectCollection results = searcher.Get())
+                {
+                    foreach (ManagementObject obj in results)
+                    {
+                        using (obj)
+                        {
+                            ulong cap = ToUInt64(obj["Capacity"]);
+                            if (cap == 0) continue;
+
+                            int gb = (int)Math.Round(cap / (1024.0 * 1024.0 * 1024.0));
+                            if (gb == 0 && cap > 0) gb = 1;
+
+                            uint speed = ToUInt32(obj["ConfiguredClockSpeed"]);
+                            if (speed == 0) speed = ToUInt32(obj["Speed"]);
+
+                            uint smbiosType = ToUInt32(obj["SMBIOSMemoryType"]);
+                            uint legacyType = ToUInt32(obj["MemoryType"]);
+                            string memType = ResolveMemoryGeneration(smbiosType, legacyType, speed);
+
+                            string mfg = CleanMemoryManufacturer(obj["Manufacturer"]?.ToString());
+                            string locator = obj["DeviceLocator"]?.ToString()?.Trim() ?? obj["BankLabel"]?.ToString()?.Trim() ?? "";
+                            string part = obj["PartNumber"]?.ToString()?.Trim() ?? "";
+
+                            sticks.Add(new MemoryStickInfo
+                            {
+                                CapacityBytes = cap,
+                                CapacityGb = gb,
+                                SpeedMhz = speed,
+                                Type = memType,
+                                Manufacturer = mfg,
+                                Locator = locator,
+                                PartNumber = part
+                            });
+                        }
+                    }
+                }
+            }
+            catch { /* WMI 异常容错 */ }
+
+            // 查询主板总物理插槽数
+            int totalSlots = 0;
+            try
+            {
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    scope, new ObjectQuery("SELECT MemoryDevices FROM Win32_PhysicalMemoryArray")))
+                using (ManagementObjectCollection results = searcher.Get())
+                {
+                    foreach (ManagementObject obj in results)
+                    {
+                        using (obj)
+                        {
+                            int md = (int)ToUInt32(obj["MemoryDevices"]);
+                            if (md > totalSlots) totalSlots = md;
+                        }
+                    }
+                }
+            }
+            catch { /* 异常容错 */ }
+
+            if (sticks.Count == 0)
+            {
+                ulong fallbackBytes = QuerySum(scope, "Win32_PhysicalMemory", "Capacity");
+                if (fallbackBytes > 0)
+                {
+                    string capStr = FormatBytes(fallbackBytes);
+                    return (capStr, "", totalSlots > 0 ? $"已用 0/{totalSlots} 槽" : "", "");
+                }
+                ulong csBytes = ToUInt64(QueryScalar(scope, "Win32_ComputerSystem", "TotalPhysicalMemory"));
+                if (csBytes > 0)
+                {
+                    string capStr = FormatBytes(csBytes);
+                    return (capStr, "虚拟内存", "虚拟机虚拟分配", "");
+                }
+            }
+
+            if (totalSlots < sticks.Count)
+            {
+                totalSlots = sticks.Count > 0 ? sticks.Count : 2;
+            }
+
+            return BuildMemorySummary(sticks, totalSlots);
+        }
+
+        public static string ResolveMemoryGeneration(uint smbiosType, uint legacyType, uint speed)
+        {
+            switch (smbiosType)
+            {
+                case 24: return "DDR3";
+                case 26: return "DDR4";
+                case 34: return "DDR5";
+                case 30: return "LPDDR4";
+                case 35: return "LPDDR5";
+                case 20: return "DDR";
+                case 21: return "DDR2";
+            }
+
+            switch (legacyType)
+            {
+                case 20: return "DDR";
+                case 21: return "DDR2";
+                case 24: return "DDR3";
+            }
+
+            if (speed >= 4000) return "DDR5";
+            if (speed >= 2133) return "DDR4";
+            if (speed >= 1066) return "DDR3";
+            if (speed >= 400) return "DDR2";
+
+            return "DDR4";
+        }
+
+        public static string CleanMemoryManufacturer(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            string s = raw.Trim();
+            string upper = s.ToUpperInvariant();
+
+            if (upper.Contains("SAMSUNG") || upper == "SEC" || upper.StartsWith("04CB") || upper.StartsWith("00CE")) return "三星";
+            if (upper.Contains("HYNIX") || upper.StartsWith("0198") || upper.StartsWith("0AD0") || upper.Contains("HYUNDAI")) return "海力士";
+            if (upper.Contains("MICRON") || upper.StartsWith("002C") || upper.Contains("CRUCIAL")) return "美光";
+            if (upper.Contains("KINGSTON") || upper.Contains("金士顿")) return "金士顿";
+            if (upper.Contains("CORSAIR") || upper.Contains("海盗船")) return "海盗船";
+            if (upper.Contains("ADATA") || upper.Contains("威刚")) return "威刚";
+            if (upper.Contains("ASGARD") || upper.Contains("阿斯加特")) return "阿斯加特";
+            if (upper.Contains("GLOWAY") || upper.Contains("光威")) return "光威";
+            if (upper.Contains("RAMAXEL") || upper.Contains("记忆科技")) return "记忆科技";
+            if (upper.Contains("KIMTIGO") || upper.Contains("金泰克")) return "金泰克";
+            if (upper.Contains("LEXAR") || upper.Contains("雷克沙")) return "雷克沙";
+            if (upper.Contains("YMTC") || upper.Contains("长江存储")) return "长江存储";
+            if (upper.Contains("TEAM") || upper.Contains("十铨")) return "十铨";
+            if (upper.Contains("MAXSUN") || upper.Contains("铭瑄")) return "铭瑄";
+            if (upper.Contains("GALAXY") || upper.Contains("影驰")) return "影驰";
+            if (upper.Contains("COLORFUL") || upper.Contains("七彩虹")) return "七彩虹";
+            if (upper.Contains("APACER") || upper.Contains("宇瞻")) return "宇瞻";
+
+            if (upper.All(c => c == '0' || c == 'F' || c == '-' || c == 'X') || upper == "UNKNOWN")
+                return "";
+
+            return s;
+        }
+
+        public static (string RamSummary, string MemoryType, string MemorySlots, string MemoryDetail) BuildMemorySummary(List<MemoryStickInfo> sticks, int totalSlots)
+        {
+            if (sticks == null || sticks.Count == 0)
+            {
+                return ("", "", totalSlots > 0 ? $"已用 0/{totalSlots} 槽" : "", "");
+            }
+
+            int totalGb = sticks.Sum(s => s.CapacityGb);
+            string dominantType = sticks.GroupBy(s => s.Type).OrderByDescending(g => g.Count()).First().Key;
+            if (string.IsNullOrWhiteSpace(dominantType)) dominantType = "DDR4";
+
+            uint maxSpeed = sticks.Max(s => s.SpeedMhz);
+            string speedStr = maxSpeed > 0 ? $"{maxSpeed}MHz" : "";
+
+            string specSummary;
+            bool allSameCap = sticks.All(s => s.CapacityGb == sticks[0].CapacityGb);
+            if (allSameCap)
+            {
+                string speedPart = string.IsNullOrEmpty(speedStr) ? "" : $" {speedStr}";
+                specSummary = $"({sticks.Count}×{sticks[0].CapacityGb}GB{speedPart})";
+            }
+            else
+            {
+                string capBreakdown = string.Join("+", sticks.Select(s => $"{s.CapacityGb}G"));
+                string speedPart = string.IsNullOrEmpty(speedStr) ? "" : $" {speedStr}";
+                specSummary = $"({capBreakdown}{speedPart})";
+            }
+
+            string ramSummary = $"{totalGb} GB {dominantType} {specSummary}";
+
+            string slotStatus;
+            if (sticks.Count >= totalSlots && totalSlots > 0)
+            {
+                slotStatus = $"已用 {sticks.Count}/{totalSlots} 槽 (已插满)";
+            }
+            else if (totalSlots > sticks.Count)
+            {
+                slotStatus = $"已用 {sticks.Count}/{totalSlots} 槽 (尚有 {totalSlots - sticks.Count} 槽可扩容)";
+            }
+            else
+            {
+                slotStatus = $"已用 {sticks.Count} 槽";
+            }
+
+            List<string> details = new();
+            for (int i = 0; i < sticks.Count; i++)
+            {
+                var s = sticks[i];
+                string slotName = !string.IsNullOrWhiteSpace(s.Locator) ? s.Locator : $"插槽{i + 1}";
+                string speedText = s.SpeedMhz > 0 ? $" {s.SpeedMhz}MHz" : "";
+                string mfgText = !string.IsNullOrWhiteSpace(s.Manufacturer) ? $" ({s.Manufacturer})" : "";
+                details.Add($"[{slotName}] {s.CapacityGb}GB {s.Type}{speedText}{mfgText}");
+            }
+            string memDetail = string.Join("; ", details);
+
+            return (ramSummary, dominantType, slotStatus, memDetail);
+        }
+
+        /// <summary>
+        /// 硬盘深度采集：接口/介质判断（NVMe SSD / SATA SSD / SATA HDD）、商业型号清洗、系统盘剩余空间及多盘组合
+        /// </summary>
+        public static (string HardDiskSummary, string DiskType, string DiskModel, int? DiskFreePercent) QueryDetailedDiskInfo(ManagementScope scope)
+        {
+            List<DiskDriveInfo> disks = new();
+            try
+            {
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    scope, new ObjectQuery("SELECT DeviceID, Model, Size, InterfaceType, MediaType, PNPDeviceID, SerialNumber FROM Win32_DiskDrive")))
+                using (ManagementObjectCollection results = searcher.Get())
+                {
+                    foreach (ManagementObject obj in results)
+                    {
+                        using (obj)
+                        {
+                            string? iface = obj["InterfaceType"]?.ToString();
+                            if (iface != null && iface.Equals("USB", StringComparison.OrdinalIgnoreCase)) continue;
+
+                            ulong size = ToUInt64(obj["Size"]);
+                            if (size == 0) continue;
+
+                            string rawModel = obj["Model"]?.ToString()?.Trim() ?? "";
+                            string media = obj["MediaType"]?.ToString()?.Trim() ?? "";
+                            string pnp = obj["PNPDeviceID"]?.ToString()?.Trim() ?? "";
+                            string sn = obj["SerialNumber"]?.ToString()?.Trim() ?? "";
+
+                            string diskType = DetermineDiskType(rawModel, iface, media, pnp);
+                            string cleanModel = CleanDiskModel(rawModel);
+                            string capText = FormatDiskCapacity(size);
+
+                            disks.Add(new DiskDriveInfo
+                            {
+                                Model = rawModel,
+                                CleanModel = cleanModel,
+                                SizeBytes = size,
+                                CapacityText = capText,
+                                InterfaceType = iface ?? "",
+                                DiskType = diskType,
+                                SerialNumber = sn
+                            });
+                        }
+                    }
+                }
+            }
+            catch { /* 异常容错 */ }
+
+            (string freeText, int? percent) = QuerySystemDriveInfo(scope);
+
+            if (disks.Count == 0)
+            {
+                ulong totalDisk = QuerySum(scope, "Win32_DiskDrive", "Size");
+                string totalStr = totalDisk > 0 ? FormatBytes(totalDisk) : "";
+                string diskSum = string.IsNullOrEmpty(freeText) ? totalStr : (totalStr + "（" + freeText + "）");
+                return (diskSum, "", "", percent);
+            }
+
+            return BuildDiskSummary(disks, freeText, percent);
+        }
+
+        public static string DetermineDiskType(string model, string? iface, string media, string pnp)
+        {
+            string m = model.ToUpperInvariant();
+            string i = (iface ?? "").ToUpperInvariant();
+            string p = pnp.ToUpperInvariant();
+            string med = media.ToUpperInvariant();
+
+            if (m.Contains("NVME") || i.Contains("NVME") || p.Contains("NVME"))
+            {
+                return "NVMe SSD";
+            }
+
+            if (m.Contains("SSD") || med.Contains("SSD") || med.Contains("SOLID STATE") || m.Contains("SOLID STATE"))
+            {
+                return "SATA SSD";
+            }
+
+            if (i.Contains("SCSI")) return "SCSI HDD";
+            if (i.Contains("IDE")) return "IDE HDD";
+            return "SATA HDD";
+        }
+
+        public static string CleanDiskModel(string rawModel)
+        {
+            if (string.IsNullOrWhiteSpace(rawModel)) return "";
+            string s = rawModel.Trim();
+
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"\s+SCSI\s+Disk\s+Device$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"\s+ATA\s+Device$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"\s+USB\s+Device$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"^NVMe\s+", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            if (s.StartsWith("WDC WD", StringComparison.OrdinalIgnoreCase) || s.StartsWith("WDC ", StringComparison.OrdinalIgnoreCase))
+            {
+                return s.Replace("WDC ", "WD ");
+            }
+            if (s.StartsWith("SAMSUNG ", StringComparison.OrdinalIgnoreCase))
+            {
+                return s;
+            }
+            if (s.StartsWith("ST", StringComparison.OrdinalIgnoreCase) && System.Text.RegularExpressions.Regex.IsMatch(s, @"^ST\d{3,4}"))
+            {
+                return "希捷 " + s;
+            }
+            if (s.StartsWith("CT", StringComparison.OrdinalIgnoreCase) && s.Contains("SSD"))
+            {
+                return "英睿达 " + s;
+            }
+
+            return s;
+        }
+
+        private static string FormatDiskCapacity(ulong bytes)
+        {
+            if (bytes == 0) return "";
+            double gb = bytes / 1024.0 / 1024.0 / 1024.0;
+            if (gb >= 900)
+            {
+                double tb = Math.Round(gb / 1000.0);
+                if (tb >= 1) return $"{tb:0}TB";
+            }
+            int roundGb = (int)Math.Round(gb);
+            if (roundGb >= 930 && roundGb <= 1024) return "1TB";
+            if (roundGb >= 460 && roundGb <= 512) return roundGb > 490 ? "512GB" : "500GB";
+            if (roundGb >= 230 && roundGb <= 256) return "256GB";
+            if (roundGb >= 115 && roundGb <= 128) return "128GB";
+            return $"{roundGb}GB";
+        }
+
+        public static (string HardDiskSummary, string DiskType, string DiskModel, int? DiskFreePercent) BuildDiskSummary(
+            List<DiskDriveInfo> disks, string freeText, int? percent)
+        {
+            if (disks == null || disks.Count == 0)
+            {
+                string fallback = string.IsNullOrEmpty(freeText) ? "" : $"（{freeText}）";
+                return (fallback, "", "", percent);
+            }
+
+            List<string> typeList = disks.Select(d => d.DiskType).Distinct().ToList();
+            string diskType = string.Join("; ", typeList);
+
+            List<string> modelList = disks.Select(d => d.CleanModel).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().ToList();
+            string diskModel = string.Join("; ", modelList);
+
+            List<string> diskParts = new();
+            foreach (var d in disks)
+            {
+                string shortModel = d.CleanModel;
+                if (shortModel.Length > 20)
+                {
+                    shortModel = shortModel.Substring(0, 18) + "...";
+                }
+                string modelTag = !string.IsNullOrEmpty(shortModel) ? $" ({shortModel})" : "";
+                string kindTag = d.DiskType.Replace(" SSD", "").Replace("SATA ", "");
+                diskParts.Add($"{d.CapacityText} {kindTag}{modelTag}".Trim());
+            }
+
+            string diskSummary = string.Join(" + ", diskParts);
+            if (!string.IsNullOrEmpty(freeText))
+            {
+                diskSummary += $"（{freeText}）";
+            }
+
+            return (diskSummary, diskType, diskModel, percent);
+        }
+
+        #endregion
 
         /// <summary>硬盘：总容量 + 系统盘（C:）剩余空间与百分比，如 “512 GB（C: 剩余 120 GB / 512 GB（23%））”；同时返回剩余百分比供爆满预警</summary>
         private static (string Text, int? Percent) BuildDiskString(ManagementScope scope)
