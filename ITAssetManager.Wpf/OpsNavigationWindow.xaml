@@ -103,7 +103,7 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="16">
+    <Grid Margin="16" x:Name="gridRoot">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -201,12 +201,29 @@
 
                 <!-- 第二行：主界面同款胶囊搜索框 + 巡检设置 + 操作按钮 -->
                 <DockPanel Margin="0,10,0,0">
-                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <!-- 操作按钮组（右侧优先对齐，防止窗口变窄时被挤压） -->
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <Button x:Name="btnCheckAll" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="0,0,6,0"
+                                Click="BtnCheckAll_Click" Content="立即全检" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                Click="BtnShowOutageHistory_Click" Content="故障履历" ToolTip="查看全网网站与设备的掉线时间、修复时长与历史复盘记录" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                Click="BtnExportSlaReport_Click" Content="导出 SLA 报表" ToolTip="导出运维可用率与故障统计考核报表" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
+                                Click="BtnAdd_Click" Content="+ 新增直达项" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                                Click="BtnImportLedger_Click" Content="从设备台账生成卡片" ToolTip="自动将已入库的网络设备与打印机同步生成导航卡片" />
+                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0"
+                                Click="BtnRefresh_Click" Content="刷新" />
+                    </StackPanel>
+
+                    <!-- 搜索与巡检控制组（左侧） -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- 胶囊搜索框 (对齐主界面 CornerRadius="10") -->
-                        <Border Width="240" Height="30"
+                        <Border Width="220" Height="30"
                                 Background="{DynamicResource InputBgBrush}"
                                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                CornerRadius="10" Padding="8,0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                CornerRadius="10" Padding="8,0" VerticalAlignment="Center" Margin="0,0,10,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -238,24 +255,9 @@
                         </ComboBox>
                         <TextBlock x:Name="lblCountdown" Text="下次巡检: 30秒" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                         <CheckBox x:Name="chkSoundAlarm" Content="🔔 告警音" IsChecked="True" VerticalAlignment="Center"
-                                  FontWeight="SemiBold" Margin="12,0,0,0" ToolTip="节点异常断网时播放系统警告音提示" />
+                                  FontWeight="SemiBold" Margin="10,0,0,0" ToolTip="节点异常断网时播放系统警告音提示" />
                         <CheckBox x:Name="chkDesktopToast" Content="🖥️ 桌面弹窗" IsChecked="True" VerticalAlignment="Center"
                                   FontWeight="SemiBold" Margin="8,0,0,0" ToolTip="节点异常断网时在屏幕右下角弹出气泡提醒" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button x:Name="btnCheckAll" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="0,0,6,0"
-                                Click="BtnCheckAll_Click" Content="立即全检" />
-                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                                Click="BtnShowOutageHistory_Click" Content="故障履历" ToolTip="查看全网网站与设备的掉线时间、修复时长与历史复盘记录" />
-                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                                Click="BtnExportSlaReport_Click" Content="导出 SLA 报表" ToolTip="导出运维可用率与故障统计考核报表" />
-                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
-                                Click="BtnAdd_Click" Content="+ 新增直达项" />
-                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                                Click="BtnImportLedger_Click" Content="从设备台账生成卡片" ToolTip="自动将已入库的网络设备与打印机同步生成导航卡片" />
-                        <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0"
-                                Click="BtnRefresh_Click" Content="刷新" />
                     </StackPanel>
                 </DockPanel>
             </StackPanel>
@@ -269,15 +271,15 @@
                 <ItemsControl x:Name="icNavList">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <!-- 使用自适应 UniformGrid 彻底消除右侧留白，自动按窗口宽度等分拉伸 -->
-                            <UniformGrid Columns="{Binding NavColumns, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            <!-- 自适应响应式 UniformGrid，Columns 由 C# 动态设置与联动控制 -->
+                            <UniformGrid x:Name="ugNavGrid" Columns="4" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource CardBrush}"
                                     BorderThickness="1.2" CornerRadius="12"
-                                    Margin="0,0,10,10" Padding="14,11" MinHeight="146" SnapsToDevicePixels="True"
+                                    Margin="0,0,10,10" Padding="14,12" MinHeight="146" SnapsToDevicePixels="True"
                                     ContextMenu="{StaticResource OpsItemContextMenu}" Tag="{Binding}">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -296,15 +298,16 @@
                                 </Border.Style>
                                 <Grid>
                                     <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" /> <!-- 0: 头部 -->
+                                        <RowDefinition Height="Auto" /> <!-- 1: 协议与URL -->
+                                        <RowDefinition Height="Auto" /> <!-- 2: 心跳与延迟 -->
+                                        <RowDefinition Height="Auto" /> <!-- 3: 故障离线告警条 (仅离线展开) -->
+                                        <RowDefinition Height="*" />    <!-- 4: 凭据小胶囊 (弹性留白) -->
+                                        <RowDefinition Height="Auto" /> <!-- 5: 底部描述与操作 -->
                                     </Grid.RowDefinitions>
 
                                     <!-- 行 0: 头部 (分类 + 在线呼吸灯 + 标题 + SLA胶囊 + 置顶星标) -->
-                                    <DockPanel Grid.Row="0" Margin="0,0,0,5">
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
                                         <!-- 右侧：SLA 可用率胶囊 + 置顶星标 -->
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Border CornerRadius="8" Padding="6,1.5" Background="#0C10B981" Margin="0,0,4,0" ToolTip="全局可用率 (SLA)">
@@ -329,7 +332,7 @@
                                     </DockPanel>
 
                                     <!-- 行 1: 协议标签与目标网址/IP (单行极简等宽) -->
-                                    <DockPanel Grid.Row="1" Margin="0,0,0,5">
+                                    <DockPanel Grid.Row="1" Margin="0,0,0,6">
                                         <Border DockPanel.Dock="Left" Background="{DynamicResource BrushSidebarHover}" CornerRadius="3" Padding="4,1" Margin="0,0,6,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding MonitorProtocol}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource MutedTextBrush}" />
                                         </Border>
@@ -366,9 +369,9 @@
                                         </Border>
                                     </Grid>
 
-                                    <!-- 离线警示条 (仅离线时显示) -->
-                                    <Border Grid.Row="2" Visibility="{Binding OfflineDurationDisplay, Converter={StaticResource StringToVisNotDash}}"
-                                            Background="#15EF4444" BorderBrush="#33EF4444" BorderThickness="1" CornerRadius="6" Padding="6,2" Margin="0,22,0,4">
+                                    <!-- 行 3: 故障离线警示条 (仅离线时自然流式展开，彻底消除重叠挤压) -->
+                                    <Border Grid.Row="3" Visibility="{Binding OfflineDurationDisplay, Converter={StaticResource StringToVisNotDash}}"
+                                            Background="#15EF4444" BorderBrush="#33EF4444" BorderThickness="1" CornerRadius="6" Padding="6,3" Margin="0,0,0,6">
                                         <DockPanel>
                                             <TextBlock Text="⚠️ 故障离线：" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" DockPanel.Dock="Left" />
                                             <TextBlock Text="{Binding OfflineDurationDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" FontSize="10" DockPanel.Dock="Left" />
@@ -376,8 +379,8 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <!-- 行 3: 极简轻量凭据小胶囊 (若有账号或密码) -->
-                                    <DockPanel Grid.Row="3" Margin="0,0,0,6" LastChildFill="False">
+                                    <!-- 行 4: 极简轻量凭据小胶囊 (若有账号或密码) -->
+                                    <DockPanel Grid.Row="4" Margin="0,0,0,6" LastChildFill="False">
                                         <!-- 账号小胶囊 -->
                                         <Border Visibility="{Binding HasUsername, Converter={StaticResource BoolToVis}}"
                                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
@@ -406,8 +409,8 @@
                                         </Border>
                                     </DockPanel>
 
-                                    <!-- 行 4: 底部精炼快捷操作栏 -->
-                                    <DockPanel Grid.Row="4" VerticalAlignment="Bottom">
+                                    <!-- 行 5: 底部精炼快捷操作栏 -->
+                                    <DockPanel Grid.Row="5" VerticalAlignment="Bottom">
                                         <!-- 右侧操作组 -->
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Button Content="⚡ 探测" Padding="6,2" Height="22" FontSize="11" Margin="0,0,4,0"

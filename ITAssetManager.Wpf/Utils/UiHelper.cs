@@ -90,6 +90,21 @@ namespace ITAssetManager.Wpf.Utils
             return null;
         }
 
+        /// <summary>在可视化树向下递归查找指定类型的子元素，null 表示未找到</summary>
+        public static T? FindVisualChild<T>(DependencyObject? parent) where T : DependencyObject
+        {
+            if (parent == null) return null;
+            int childCount = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < childCount; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T typed) return typed;
+                var found = FindVisualChild<T>(child);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
         /// <summary>
         /// 自适应列宽：按当前可见内容与表头在 60~450 像素范围弹性计算。
         /// 解决 WPF 默认 Auto 属性列可能过宽或截断表头的问题。

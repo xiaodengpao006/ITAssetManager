@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -54,6 +55,7 @@ namespace ITAssetManager.Wpf
                     _navColumns = value;
                     OnPropertyChanged(nameof(NavColumns));
                 }
+                ApplyColumnsToGrid(value);
             }
         }
 
@@ -62,6 +64,22 @@ namespace ITAssetManager.Wpf
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
         private string _cardDensityMode = "auto"; // "auto", "4", "5"
+
+        /// <summary>
+        /// 直接控制内部 UniformGrid 的 Columns 列数，消除 SPA 模式下 RelativeSource AncestorType=Window 失效的问题
+        /// </summary>
+        private void ApplyColumnsToGrid(int cols)
+        {
+            if (cols < 1) cols = 1;
+            if (icNavList != null)
+            {
+                var ug = UiHelper.FindVisualChild<UniformGrid>(icNavList);
+                if (ug != null)
+                {
+                    ug.Columns = cols;
+                }
+            }
+        }
 
         /// <summary>
         /// 4-5 列自适应与固定列数重算逻辑（聚焦 1080p 标准分辨率打造最佳信息密度）
@@ -102,6 +120,7 @@ namespace ITAssetManager.Wpf
                 _cardDensityMode = tag;
                 double w = (svCardView != null && svCardView.ActualWidth > 0) ? svCardView.ActualWidth : ActualWidth;
                 RecalculateColumns(w > 0 ? w : 1280);
+                ApplyColumnsToGrid(NavColumns);
             }
         }
 
@@ -117,9 +136,15 @@ namespace ITAssetManager.Wpf
         {
             InitializeComponent();
             GridLayoutStore.Register(this);
+            if (gridRoot != null) gridRoot.DataContext = this;
             icNavList.ItemsSource = _items;
             icPulseMonitors.ItemsSource = _items;
             dgvSla.ItemsSource = _items;
+
+            icNavList.Loaded += (_, _) =>
+            {
+                _ = Dispatcher.InvokeAsync(() => ApplyColumnsToGrid(NavColumns), DispatcherPriority.Loaded);
+            };
 
             _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _searchTimer.Tick += async (_, _) =>
@@ -228,6 +253,12 @@ namespace ITAssetManager.Wpf
         {
             _isViewLoaded = true;
             await LoadDataAsync();
+            _ = Dispatcher.InvokeAsync(() =>
+            {
+                double w = (svCardView != null && svCardView.ActualWidth > 0) ? svCardView.ActualWidth : ActualWidth;
+                RecalculateColumns(w > 0 ? w : 1280);
+                ApplyColumnsToGrid(NavColumns);
+            }, DispatcherPriority.Loaded);
             _secondTicker.Start();
             if (chkAutoPing.IsChecked == true)
             {
@@ -308,6 +339,7 @@ namespace ITAssetManager.Wpf
             }
 
             UpdateKpiFilterVisuals();
+            _ = Dispatcher.InvokeAsync(() => ApplyColumnsToGrid(NavColumns), DispatcherPriority.Loaded);
         }
 
         private void KpiCard_Click(object sender, MouseButtonEventArgs e)
@@ -449,6 +481,7 @@ namespace ITAssetManager.Wpf
                 svPulseView.Visibility = Visibility.Collapsed;
                 bdGridView.Visibility = Visibility.Collapsed;
                 if (bdDensitySelector != null) bdDensitySelector.Visibility = Visibility.Visible;
+                _ = Dispatcher.InvokeAsync(() => ApplyColumnsToGrid(NavColumns), DispatcherPriority.Loaded);
             }
             else if (rbViewPulse.IsChecked == true)
             {
