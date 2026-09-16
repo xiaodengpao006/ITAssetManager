@@ -33,6 +33,8 @@ namespace ITAssetManager.Wpf
         private readonly OpsNavigationRepository _repo = new();
         private readonly ObservableCollection<OpsNavigationItem> _items = new();
         private readonly List<OpsNavigationItem> _allItems = new();
+        private readonly ObservableCollection<OpsNavOutageLog> _recentEvents = new();
+        private readonly ObservableCollection<OpsNavigationItem> _topLatencyItems = new();
         private string _activeKpiFilter = "all";
         private readonly DispatcherTimer _searchTimer;
         private readonly DispatcherTimer _autoPingTimer;
@@ -140,6 +142,8 @@ namespace ITAssetManager.Wpf
             icNavList.ItemsSource = _items;
             icPulseMonitors.ItemsSource = _items;
             dgvSla.ItemsSource = _items;
+            if (icTopLatency != null) icTopLatency.ItemsSource = _topLatencyItems;
+            if (icRecentEvents != null) icRecentEvents.ItemsSource = _recentEvents;
 
             icNavList.Loaded += (_, _) =>
             {
@@ -175,6 +179,14 @@ namespace ITAssetManager.Wpf
                     if (item.NetStatus == "离线")
                     {
                         item.RefreshDuration();
+                    }
+                }
+
+                foreach (var ev in _recentEvents)
+                {
+                    if (!ev.RecoveredAt.HasValue)
+                    {
+                        ev.RefreshDuration();
                     }
                 }
             };
@@ -310,6 +322,7 @@ namespace ITAssetManager.Wpf
 
                 ApplyFilter();
                 UpdateKpiDisplay();
+                await RefreshNocDashboardAsync();
             }
             catch (Exception ex)
             {
@@ -614,6 +627,7 @@ namespace ITAssetManager.Wpf
                 ProcessBatchAlerts();
                 ApplyFilter();
                 UpdateKpiDisplay();
+                await RefreshNocDashboardAsync();
             }
             catch (OperationCanceledException)
             {
@@ -1396,6 +1410,117 @@ namespace ITAssetManager.Wpf
                     await _repo.DeleteNavItemAsync(item.NavId, CurrentUser.RealName ?? "Admin");
                     await LoadDataAsync();
                 }
+            }
+        }
+
+        #endregion
+
+        #region NOC 运维态势大屏中心联动逻辑
+
+        /// <summary>
+        /// 刷新 NOC 运维态势大屏中心（Top 5 延迟排行 + 实时告警时序流 + 巡检综合态势）
+        /// </summary>
+        private async Task RefreshNocDashboardAsync()
+        {
+            try
+            {
+                // 1. 刷新 Top 5 延迟排行（优先把离线故障节点置顶报警，其余按最新延迟降序排）
+                var sortedLatency = _allItems
+                    .OrderByDescending(x => x.NetStatus == "离线")
+                    .ThenByDescending(x => x.PingLatency.HasValue ? x.PingLatency.Value : (x.NetStatus == "离线" ? 9999 : 0))
+                    .Take(5)
+                    .ToList();
+
+                _topLatencyItems.Clear();
+                foreach (var item in sortedLatency)
+                {
+                    _topLatencyItems.Add(item);
+                }
+
+                // 2. 更新左栏底部的综合概况指标
+                if (lblNocTotalNodes != null) lblNocTotalNodes.Text = $"{_allItems.Count} 个";
+                if (lblNocAvgLatency != null)
+                {
+                    var onlineItems = _allItems.Where(x => x.NetStatus == "在线" && x.PingLatency.HasValue && x.PingLatency.Value > 0).ToList();
+                    long avg = onlineItems.Count > 0 ? (long)onlineItems.Average(x => x.PingLatency!.Value) : 0;
+                    lblNocAvgLatency.Text = avg > 0 ? $"{avg} ms" : "-";
+                }
+                if (lblNocOfflineRatio != null)
+                {
+                    int total = _allItems.Count;
+                    int offline = _allItems.Count(x => x.NetStatus == "离线");
+                    double ratio = total > 0 ? (offline * 100.0 / total) : 0;
+                    lblNocOfflineRatio.Text = $"{ratio:F1}%";
+                }
+
+                // 3. 刷新右栏实时告警与恢复时序流 (最新 8 条)
+                List<OpsNavOutageLog> logs = await _repo.GetOutageLogsAsync(null, 8);
+                _recentEvents.Clear();
+                foreach (var log in logs)
+                {
+                    _recentEvents.Add(log);
+                }
+
+                int activeAlarms = logs.Count(x => !x.RecoveredAt.HasValue);
+                if (lblNocActiveAlarmBadge != null)
+                {
+                    lblNocActiveAlarmBadge.Text = $"{activeAlarms} 个报警中";
+                    lblNocActiveAlarmBadge.Foreground = activeAlarms > 0
+                        ? (Brush)new BrushConverter().ConvertFrom("#EF4444")!
+                        : (Brush)new BrushConverter().ConvertFrom("#10B981")!;
+                }
+
+                if (pnlNocNoEvents != null && icRecentEvents != null)
+                {
+                    if (logs.Count == 0)
+                    {
+                        pnlNocNoEvents.Visibility = Visibility.Visible;
+                        icRecentEvents.Visibility = Visibility.Collapsed;
+                    }
+                    else
+                    {
+                        pnlNocNoEvents.Visibility = Visibility.Collapsed;
+                        icRecentEvents.Visibility = Visibility.Visible;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // 静默容错，避免网络波动影响主视图
+            }
+        }
+
+        private async void BtnNocRefreshEvents_Click(object sender, RoutedEventArgs e)
+        {
+            await RefreshNocDashboardAsync();
+        }
+
+        private void BtnNocViewAllHistory_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new OpsNavOutageHistoryWindow();
+            win.ShowDialogCentered(this);
+        }
+
+        private async void BtnEventPing_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is int navId)
+            {
+                var targetItem = _allItems.FirstOrDefault(x => x.NavId == navId);
+                if (targetItem != null)
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await CheckSingleItemAsync(targetItem, cts.Token, true);
+                    await RefreshNocDashboardAsync();
+                }
+            }
+        }
+
+        private void BtnEventHistory_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is OpsNavOutageLog log)
+            {
+                var win = new OpsNavOutageHistoryWindow(log.NavId, log.Title);
+                win.ShowDialogCentered(this);
             }
         }
 

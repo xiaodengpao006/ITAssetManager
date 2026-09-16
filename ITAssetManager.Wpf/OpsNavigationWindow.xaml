@@ -265,10 +265,11 @@
 
         <!-- 主内容区：自适应无留白卡片大厅 OR SLA 监控表格视图 -->
         <Grid Grid.Row="2">
-            <!-- 视图 1：自适应响应式无留白卡片大厅 -->
+            <!-- 视图 1：自适应响应式无留白卡片大厅 + 企业级 NOC 态势双栏中心 -->
             <ScrollViewer x:Name="svCardView" VerticalScrollBarVisibility="Auto" Visibility="Visible"
                           SizeChanged="SvCardView_SizeChanged" Padding="0,0,4,0">
-                <ItemsControl x:Name="icNavList" VerticalAlignment="Top">
+                <StackPanel>
+                    <ItemsControl x:Name="icNavList" VerticalAlignment="Top">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <!-- 自适应响应式 UniformGrid，Columns 由 C# 动态设置与联动控制，VerticalAlignment Top 防止全屏纵向异常拉伸 -->
@@ -430,7 +431,187 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
+
+                <!-- 视图 1.2：企业级 NOC 运维态势感知中心 (大屏模式下黄金双栏填充) -->
+                <Border x:Name="pnlNocDashboard" Margin="0,12,10,16" Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="14" Padding="18,16" SnapsToDevicePixels="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <!-- 左栏：全网响应延迟与性能排行榜 (Top 5) -->
+                            <ColumnDefinition Width="420" MinWidth="340" />
+                            <!-- 中间分割留白 -->
+                            <ColumnDefinition Width="20" />
+                            <!-- 右栏：全网实时告警与故障恢复事件时序流 (Live Event Log) -->
+                            <ColumnDefinition Width="*" MinWidth="440" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 左栏 (Column 0)：响应延迟排行榜 Top 5 与巡检态势 -->
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- 左栏顶头标题 -->
+                            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                <TextBlock Text="⚡ 节点响应延迟排行 (Top 5)" FontSize="{DynamicResource FontSizeMedium}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="实时测速 · 性能分析" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </DockPanel>
+
+                            <!-- Top 5 节点列表 -->
+                            <ItemsControl Grid.Row="1" x:Name="icTopLatency">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,0,8" Padding="10,7" Background="{DynamicResource BrushInputBg}"
+                                                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8">
+                                            <DockPanel VerticalAlignment="Center">
+                                                <!-- 右侧延迟与SLA -->
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding LatencyDisplay}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold" Foreground="{Binding LatencyColor}" VerticalAlignment="Center" Width="48" TextAlignment="Right" />
+                                                    <Border CornerRadius="6" Padding="5,1" Background="#0C10B981" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding SlaDisplay}" FontSize="10" FontWeight="Bold" Foreground="{Binding SlaColor}" />
+                                                    </Border>
+                                                </StackPanel>
+
+                                                <!-- 左侧状态与节点名 -->
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Ellipse Width="7" Height="7" Fill="{Binding StatusColor}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="4,1" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding MonitorProtocol}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="190" VerticalAlignment="Center" ToolTip="{Binding Title}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 左栏底栏：全网巡检综合概览指标卡 -->
+                            <Border Grid.Row="2" Background="{DynamicResource BrushSidebarHover}" CornerRadius="10" Padding="12,10" Margin="0,6,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                        <TextBlock Text="监控节点数" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="lblNocTotalNodes" Text="5 个" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Separator Grid.Column="1" Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="6,0" />
+                                    <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                                        <TextBlock Text="平均探活延迟" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="lblNocAvgLatency" Text="12 ms" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Separator Grid.Column="3" Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="6,0" />
+                                    <StackPanel Grid.Column="4" HorizontalAlignment="Center">
+                                        <TextBlock Text="异常报警占比" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="lblNocOfflineRatio" Text="0.0%" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- 右栏 (Column 2)：实时告警与故障恢复事件时序流 (Live Event Log) -->
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <!-- 右栏顶头标题与工具按钮 -->
+                            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SecondaryButton}" Padding="8,2" Height="24" FontSize="11" Margin="0,0,6,0"
+                                            Click="BtnNocRefreshEvents_Click" Content="🔄 刷新时序" ToolTip="刷新最新告警与自愈事件" />
+                                    <Button Style="{StaticResource SecondaryButton}" Padding="8,2" Height="24" FontSize="11"
+                                            Click="BtnNocViewAllHistory_Click" Content="查看全部履历 ↗" ToolTip="打开全网故障履历窗口" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="🔔 实时告警与故障恢复事件流 (Live Event Log)" FontSize="{DynamicResource FontSizeMedium}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                    <Border CornerRadius="8" Padding="6,1.5" Background="#1AEF4444" Margin="8,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="lblNocActiveAlarmBadge" Text="0 个报警中" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" />
+                                    </Border>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- 空状态（无故障） -->
+                            <Border Grid.Row="1" x:Name="pnlNocNoEvents" Background="{DynamicResource BrushInputBg}" CornerRadius="10"
+                                    BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" Padding="20" Visibility="Collapsed">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="🎉" FontSize="26" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                    <TextBlock Text="全网运行平稳，暂无持续故障或离线告警事件" FontSize="{DynamicResource FontSizeSmall}"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="系统按设定的巡检周期持续探测中" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 实时事件时序列表 (最近 5~8 条) -->
+                            <ItemsControl Grid.Row="1" x:Name="icRecentEvents" Visibility="Visible">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,0,8" Padding="12,8" Background="{DynamicResource BrushInputBg}"
+                                                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8">
+                                            <DockPanel VerticalAlignment="Center">
+                                                <!-- 右侧操作与持续时间 -->
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                    <Border CornerRadius="6" Padding="6,2" Background="{Binding StatusBg}" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding DurationDisplay}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="{Binding StatusColor}" />
+                                                    </Border>
+                                                    <Button Content="⚡ 单测" Padding="6,2" Height="22" FontSize="11" Margin="0,0,4,0"
+                                                            Style="{StaticResource SecondaryButton}" Click="BtnEventPing_Click" Tag="{Binding NavId}" ToolTip="立即单测此目标" />
+                                                    <Button Content="📜 复盘" Padding="6,2" Height="22" FontSize="11"
+                                                            Style="{StaticResource SecondaryButton}" Click="BtnEventHistory_Click" Tag="{Binding}" ToolTip="查看该节点历史掉线履历" />
+                                                </StackPanel>
+
+                                                <!-- 左侧状态呼吸灯与时序信息 -->
+                                                <Grid VerticalAlignment="Center">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <!-- 状态呼吸灯 -->
+                                                    <Grid Grid.Column="0" Width="14" Height="14" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                        <Ellipse Fill="{Binding StatusColor}" Opacity="0.25" />
+                                                        <Ellipse Width="7" Height="7" Fill="{Binding StatusColor}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Grid>
+
+                                                    <!-- 标题与详情 -->
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="{DynamicResource FontSizeSmall}"
+                                                                       Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="220" VerticalAlignment="Center" />
+                                                            <Border CornerRadius="4" Padding="5,1" Background="{Binding StatusBg}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding StatusDisplay}" FontSize="10" FontWeight="Bold" Foreground="{Binding StatusColor}" />
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Target}" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}"
+                                                                       FontFamily="{DynamicResource FontFamilyMonospace}" TextTrimming="CharacterEllipsis" MaxWidth="180" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding OfflineAtDisplay, StringFormat='发生于 {0}'}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding ErrorReason, StringFormat=' · 原因: {0}'}" FontSize="10" Foreground="{DynamicResource BrushSemanticDangerFg}" TextTrimming="CharacterEllipsis" MaxWidth="260" VerticalAlignment="Center"
+                                                                       Visibility="{Binding ErrorReason, Converter={StaticResource StringToVisNotDash}}" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
 
             <!-- 视图 2：Uptime Kuma 风格连续脉冲心跳监控大厅 -->
             <ScrollViewer x:Name="svPulseView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
