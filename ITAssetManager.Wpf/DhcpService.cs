@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -333,7 +333,7 @@ if ($leases.Count -gt 0) {{
         }
 
         /// <summary>
-        /// 自动探测并读取文件内容（智能识别 GBK / UTF-8 / Unicode）
+        /// 自动探测并读取文件内容（自动识别 GBK / UTF-8 / Unicode）
         /// </summary>
         public static string ReadFileWithAutoEncoding(string filePath)
         {

@@ -34,6 +34,23 @@ namespace ITAssetManager.Wpf
                         break;
                     }
                 }
+
+                if (!string.IsNullOrWhiteSpace(_editingItem.ProbeProtocol))
+                {
+                    foreach (ComboBoxItem cbItem in cmbProbeProtocol.Items)
+                    {
+                        if (string.Equals(cbItem.Tag?.ToString(), _editingItem.ProbeProtocol, StringComparison.OrdinalIgnoreCase))
+                        {
+                            cbItem.IsSelected = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (_editingItem.ProbePort.HasValue && _editingItem.ProbePort.Value > 0)
+                {
+                    txtProbePort.Text = _editingItem.ProbePort.Value.ToString();
+                }
             }
         }
 
@@ -43,6 +60,12 @@ namespace ITAssetManager.Wpf
             string url = txtUrl.Text.Trim();
             string ip = txtIp.Text.Trim();
             string category = (cmbCategory.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "网络设备";
+            string probeProto = (cmbProbeProtocol.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Auto";
+            int? probePort = null;
+            if (int.TryParse(txtProbePort.Text.Trim(), out int portVal) && portVal > 0 && portVal <= 65535)
+            {
+                probePort = portVal;
+            }
 
             if (string.IsNullOrWhiteSpace(title))
             {
@@ -68,6 +91,8 @@ namespace ITAssetManager.Wpf
                     _editingItem.Category = category;
                     _editingItem.Url = url;
                     _editingItem.IpAddress = ip;
+                    _editingItem.ProbeProtocol = probeProto;
+                    _editingItem.ProbePort = probePort;
                     _editingItem.Username = txtUsername.Text.Trim();
                     _editingItem.Password = txtPassword.Text.Trim();
                     _editingItem.Description = txtDesc.Text.Trim();
@@ -92,6 +117,8 @@ namespace ITAssetManager.Wpf
                         Category = category,
                         Url = url,
                         IpAddress = ip,
+                        ProbeProtocol = probeProto,
+                        ProbePort = probePort,
                         Username = txtUsername.Text.Trim(),
                         Password = txtPassword.Text.Trim(),
                         Description = txtDesc.Text.Trim(),

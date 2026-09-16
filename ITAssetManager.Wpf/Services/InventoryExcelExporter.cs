@@ -10,7 +10,7 @@ namespace ITAssetManager.Wpf.Services
     /// <summary>
     /// 资产台账 Excel 导出引擎：
     /// 采用《ComputerList_202607-更新.xlsx》标准企业模板为母版，
-    /// 继承 34 项核心/扩展字段、黄底高亮样式、Age/Age_Class 智能年限折算及 ValueList 字典页。
+    /// 继承 34 项核心/扩展字段、黄底高亮样式、Age/Age_Class 使用年限折算及 ValueList 字典页。
     /// </summary>
     public static class InventoryExcelExporter
     {
@@ -60,15 +60,15 @@ namespace ITAssetManager.Wpf.Services
             12.0, 16.0, 18.0, 24.0
         };
 
-        public static void Export(IList<Asset> assets, string filePath)
+        public static void Export(IList<Asset> assets, string filePath, IProgress<(int Percent, string Status)>? progress = null)
         {
             if (filePath.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
             {
-                ExportCsv(assets, filePath);
+                ExportCsv(assets, filePath, progress);
             }
             else
             {
-                ExportXlsx(assets, filePath);
+                ExportXlsx(assets, filePath, progress);
             }
         }
 
@@ -91,12 +91,14 @@ namespace ITAssetManager.Wpf.Services
             return candidates.FirstOrDefault(File.Exists);
         }
 
-        private static void ExportXlsx(IList<Asset> assets, string filePath)
+        private static void ExportXlsx(IList<Asset> assets, string filePath, IProgress<(int Percent, string Status)>? progress = null)
         {
+            progress?.Report((5, "正在准备 Excel 母版与数据结构..."));
             string? templatePath = ResolveTemplatePath();
 
             if (!string.IsNullOrEmpty(templatePath))
             {
+                progress?.Report((15, "正在载入企业母版模板并初始化工作表..."));
                 // 使用 FileShare.ReadWrite 安全将母版流式复制至目标路径，确保即使模板在 Excel 中处于打开状态也不冲突
                 using (var sourceStream = new FileStream(templatePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 using (var destStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -105,18 +107,22 @@ namespace ITAssetManager.Wpf.Services
                 }
 
                 using var workbook = new XLWorkbook(filePath);
-                ProcessWorkbookData(workbook, assets);
+                ProcessWorkbookData(workbook, assets, progress);
+                progress?.Report((92, "正在保存 Excel 工作簿文件..."));
                 workbook.Save();
             }
             else
             {
+                progress?.Report((15, "正在动态构建基础工作表与字段映射..."));
                 using var workbook = CreateWorkbookFromScratch();
-                ProcessWorkbookData(workbook, assets);
+                ProcessWorkbookData(workbook, assets, progress);
+                progress?.Report((92, "正在保存 Excel 工作簿文件..."));
                 workbook.SaveAs(filePath);
             }
+            progress?.Report((100, "导出完成！"));
         }
 
-        private static void ProcessWorkbookData(XLWorkbook workbook, IList<Asset> assets)
+        private static void ProcessWorkbookData(XLWorkbook workbook, IList<Asset> assets, IProgress<(int Percent, string Status)>? progress = null)
         {
             var ws = workbook.Worksheets.FirstOrDefault(w => w.Name == "Sheet1") ?? workbook.Worksheets.First();
 
@@ -127,14 +133,22 @@ namespace ITAssetManager.Wpf.Services
                 ws.Rows(2, lastRow).Delete();
             }
 
+            int total = assets.Count;
             int rowIdx = 2;
-            foreach (var a in assets)
+            for (int i = 0; i < total; i++)
             {
-                PopulateAssetRow(ws, rowIdx, a);
+                PopulateAssetRow(ws, rowIdx, assets[i]);
                 rowIdx++;
+
+                if (total > 0 && (i % 25 == 0 || i == total - 1))
+                {
+                    int pct = 20 + (int)((i + 1.0) / total * 65); // 20% ~ 85%
+                    progress?.Report((pct, $"正在写入资产数据: {i + 1} / {total} 台 ({pct}%)"));
+                }
             }
 
             // 筛选器与冻结首行
+            progress?.Report((88, "正在配置表头筛选与冻结首行..."));
             if (assets.Count > 0)
             {
                 ws.Range(1, 1, Math.Max(2, rowIdx - 1), Headers.Length).SetAutoFilter();
@@ -436,18 +450,28 @@ namespace ITAssetManager.Wpf.Services
             };
         }
 
-        private static void ExportCsv(IList<Asset> assets, string filePath)
+        private static void ExportCsv(IList<Asset> assets, string filePath, IProgress<(int Percent, string Status)>? progress = null)
         {
+            progress?.Report((10, "正在准备 CSV 表头与字段映射..."));
             var sb = new StringBuilder();
             sb.AppendLine(string.Join(",", Headers.Select(CsvUtils.Escape)));
 
-            foreach (var a in assets)
+            int total = assets.Count;
+            for (int i = 0; i < total; i++)
             {
-                var row = GetAssetRowValues(a);
+                var row = GetAssetRowValues(assets[i]);
                 sb.AppendLine(string.Join(",", row.Select(CsvUtils.Escape)));
+
+                if (total > 0 && (i % 50 == 0 || i == total - 1))
+                {
+                    int pct = 10 + (int)((i + 1.0) / total * 80);
+                    progress?.Report((pct, $"正在生成 CSV 记录: {i + 1} / {total} 条 ({pct}%)"));
+                }
             }
 
+            progress?.Report((95, "正在写入 CSV 文件..."));
             File.WriteAllText(filePath, sb.ToString(), CsvUtils.Utf8Bom);
+            progress?.Report((100, "导出完成！"));
         }
     }
 }

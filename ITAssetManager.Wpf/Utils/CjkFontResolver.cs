@@ -30,7 +30,6 @@ namespace ITAssetManager.Wpf
         /// 1. 西文字体：Segoe UI（比例端正、清晰利落、数字与英文字母现代规范）
         /// 2. 中文黑体：Microsoft YaHei UI / Microsoft YaHei（Windows 原生 ClearType 高清黑体，横平竖直、端正典雅）
         /// 3. 保底字体：Noto Sans SC、PingFang SC 等无衬线黑体
-        /// 坚决剔除 SimSun（宋体）、KaiTi（楷体）等非黑体/书法衬线体，杜绝字符毛刺、变形与视觉撕裂。
         /// </summary>
         public static readonly string[] FallbackChain =
         {
@@ -44,6 +43,77 @@ namespace ITAssetManager.Wpf
             "Segoe UI Symbol",
             "Segoe UI Emoji"
         };
+
+        /// <summary>大标题回退链（以红框基准 Microsoft YaHei UI 优先，加粗展示）</summary>
+        public static readonly string[] DocumentTitleChain =
+        {
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+            "Segoe UI",
+            "PingFang SC",
+            "HarmonyOS Sans SC",
+            "Noto Sans SC",
+            "sans-serif"
+        };
+
+        /// <summary>一级标题回退链</summary>
+        public static readonly string[] Heading1Chain =
+        {
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+            "Segoe UI",
+            "PingFang SC",
+            "HarmonyOS Sans SC",
+            "Noto Sans SC",
+            "sans-serif"
+        };
+
+        /// <summary>二级标题回退链</summary>
+        public static readonly string[] Heading2Chain =
+        {
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+            "Segoe UI",
+            "PingFang SC",
+            "HarmonyOS Sans SC",
+            "Noto Sans SC",
+            "sans-serif"
+        };
+
+        /// <summary>标准正文回退链（以红框基准 Microsoft YaHei UI 优先）</summary>
+        public static readonly string[] DocumentBodyChain =
+        {
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+            "Segoe UI",
+            "PingFang SC",
+            "HarmonyOS Sans SC",
+            "Noto Sans SC",
+            "sans-serif"
+        };
+
+        /// <summary>核心技术字段等宽回退链（Consolas + 微软雅黑 UI）</summary>
+        public static readonly string[] MonospaceChain =
+        {
+            "Consolas",
+            "Cascadia Code",
+            "Courier New",
+            "Microsoft YaHei UI",
+            "Microsoft YaHei",
+            "monospace"
+        };
+
+        private static FontFamily? _docTitleFamily;
+        private static FontFamily? _heading1Family;
+        private static FontFamily? _heading2Family;
+        private static FontFamily? _docBodyFamily;
+        private static FontFamily? _monoFamily;
+
+        public static FontFamily DocumentTitleFontFamily => _docTitleFamily ??= new FontFamily(string.Join(", ", DocumentTitleChain));
+        public static FontFamily Heading1FontFamily => _heading1Family ??= new FontFamily(string.Join(", ", Heading1Chain));
+        public static FontFamily Heading2FontFamily => _heading2Family ??= new FontFamily(string.Join(", ", Heading2Chain));
+        public static FontFamily DocumentBodyFontFamily => _docBodyFamily ??= new FontFamily(string.Join(", ", DocumentBodyChain));
+        public static FontFamily MonospaceFontFamily => _monoFamily ??= new FontFamily(string.Join(", ", MonospaceChain));
 
         private static string? _chartFont;
         private static FontFamily? _wpfFamily;

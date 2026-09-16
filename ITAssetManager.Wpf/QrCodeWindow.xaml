@@ -1,12 +1,15 @@
-﻿<Window x:Class="ITAssetManager.Wpf.QrCodeWindow"
+<Window x:Class="ITAssetManager.Wpf.QrCodeWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="专业资产标签与打印中心 - Feng IT Asset Manager"
+        Title="资产标签与打印中心 - IT管理系统"
         Icon="app.ico"
         Width="1080" Height="820"
         MinWidth="960" MinHeight="680"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BrushWindowBg}"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
         Loaded="Window_Loaded" KeyDown="Window_KeyDown">
     <Grid>
         <Grid.RowDefinitions>
@@ -47,12 +50,12 @@
                             Background="{DynamicResource BrushPrimaryDim}"
                             BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
                             Margin="0,0,8,0" VerticalAlignment="Center">
-                        <Path Data="{StaticResource IconFeng}" Width="13" Height="13" Stretch="Uniform"
+                        <Path Data="{StaticResource IconBrand}" Width="13" Height="13" Stretch="Uniform"
                               Stroke="{DynamicResource BrushPrimary}" StrokeThickness="1.6"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <TextBlock Text="Feng 资产标签与打印系统" FontSize="{StaticResource FontSizeMedium}"
+                    <TextBlock Text="资产标签与打印中心" FontSize="{StaticResource FontSizeMedium}"
                                FontWeight="SemiBold" Foreground="{DynamicResource BrushTextHigh}" />
                 </StackPanel>
 
@@ -102,7 +105,11 @@
                                 BorderThickness="1" CornerRadius="8" Padding="14">
                             <Viewbox x:Name="previewHost" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <!-- 动态标签卡片容器（由 C# 模板引擎动态构建） -->
-                                <Border x:Name="cardContainer" Width="380" Height="260" />
+                                <Border x:Name="cardContainer" Width="380" Height="260"
+                                        TextOptions.TextFormattingMode="Ideal"
+                                        TextOptions.TextRenderingMode="ClearType"
+                                        RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                        RenderOptions.ClearTypeHint="Enabled" />
                             </Viewbox>
                         </Border>
                     </Grid>
@@ -114,16 +121,16 @@
                         CornerRadius="10" Padding="12,10" Margin="0,10,0,0">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,4">
-                            <TextBlock Text="二维码实际编码内容" FontSize="{StaticResource FontSizeTiny}"
+                            <TextBlock Text="二维码实际编码内容" FontSize="{StaticResource FontSizeSmall}"
                                        Foreground="{DynamicResource BrushTextMedium}" FontWeight="SemiBold" />
                             <TextBlock x:Name="lblPayloadLen" Text="0 字节" FontSize="{StaticResource FontSizeTiny}"
                                        Foreground="{DynamicResource BrushTextLow}" HorizontalAlignment="Right" />
                         </DockPanel>
-                        <TextBox x:Name="txtPayload" IsReadOnly="True" TextWrapping="Wrap" Height="48"
-                                 FontFamily="Consolas, Microsoft YaHei UI" FontSize="{StaticResource FontSizeTiny}"
+                        <TextBox x:Name="txtPayload" IsReadOnly="True" TextWrapping="Wrap" Height="68"
+                                 FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="{DynamicResource FontSizeBody}"
                                  Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
                                  Foreground="{DynamicResource BrushTextHigh}" VerticalScrollBarVisibility="Auto"
-                                 Padding="6,4" ToolTip="扫码枪或手机扫码后实际读取的内容" />
+                                 Padding="8,6" ToolTip="扫码枪或手机扫码后实际读取的内容" />
                     </StackPanel>
                 </Border>
             </Grid>
@@ -146,12 +153,24 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
+                                <TextBlock Text="公司抬头" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
+                                <TextBox x:Name="txtCompanyTitle" Grid.Column="1" Height="32" VerticalContentAlignment="Center"
+                                         Padding="8,0" Text="固定资产管理标签" TextChanged="TxtCompanyTitle_TextChanged"
+                                         ToolTip="打印在标签顶部的企业名称或管理标签抬头" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock Text="版式模板" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
                                 <ComboBox x:Name="cbTemplate" Grid.Column="1" Height="32" SelectionChanged="CbTemplate_Changed">
-                                    <ComboBoxItem Content="⭐ Feng 现代科技版（专属徽标 + 商务绿调）" />
-                                    <ComboBoxItem Content="🖨️ 黑白热敏高对比版（斑马/得力等标签机专用）" />
+                                    <ComboBoxItem Content="⭐ 工业高对比上下分区版（推荐：大编号+条码+大二维码）" />
+                                    <ComboBoxItem Content="🖨️ 黑白热敏标准版（斑马/得力等标签机专用）" />
                                     <ComboBoxItem Content="📑 经典商务表格版（正规固定资产双线网格）" />
                                     <ComboBoxItem Content="📏 机房狭窄条形版（服务器/交换机紧凑贴标）" />
+                                    <ComboBoxItem Content="🌿 现代科技版（徽标标识 + 商务绿调）" />
                                 </ComboBox>
                             </Grid>
 
@@ -164,6 +183,26 @@
                                 <ComboBox x:Name="cbSize" Grid.Column="1" Height="32" SelectionChanged="CbSize_SelectionChanged" />
                             </Grid>
 
+                            <!-- 自定义物理尺寸面板 (宽 x 高 mm) -->
+                            <Grid x:Name="panelCustomSize" Margin="0,0,0,8" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="输入尺寸" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBox x:Name="txtCustomWidth" Width="55" Height="30" VerticalContentAlignment="Center" Text="70" TextChanged="TxtCustomSize_TextChanged" Padding="4,0" />
+                                    <TextBlock Text="宽 mm" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="×" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBox x:Name="txtCustomHeight" Width="55" Height="30" VerticalContentAlignment="Center" Text="50" TextChanged="TxtCustomSize_TextChanged" Padding="4,0" />
+                                    <TextBlock Text="高 mm" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}" />
+                                </StackPanel>
+                            </Grid>
+
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
@@ -171,9 +210,9 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="条码形式" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
                                 <ComboBox x:Name="cbBarcodeMode" Grid.Column="1" Height="32" SelectionChanged="CbBarcodeMode_Changed">
+                                    <ComboBoxItem Content="二维码 + 条形码双模（推荐）" />
                                     <ComboBoxItem Content="仅二维码 (QR Code)" />
                                     <ComboBoxItem Content="仅一维条形码 (Code128)" />
-                                    <ComboBoxItem Content="二维码 + 条形码双模" />
                                 </ComboBox>
                             </Grid>
 
@@ -202,7 +241,8 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="内容模式" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
                                 <ComboBox x:Name="cbQrMode" Grid.Column="1" Height="32" SelectionChanged="CbQrMode_Changed">
-                                    <ComboBoxItem Content="纯文本格式（资产编号/序列号/姓名/部门）" />
+                                    <ComboBoxItem Content="规整中文名片卡（离线全量设备档案，推荐）" />
+                                    <ComboBoxItem Content="紧凑纯文本（仅核心关键凭证）" />
                                     <ComboBoxItem Content="移动端 URL（手机扫码直接打开详情/报修页）" />
                                 </ComboBox>
                             </Grid>
@@ -218,14 +258,17 @@
                                          ToolTip="例如：http://192.168.1.10:5188" />
                             </Grid>
 
-                            <TextBlock Text="编码包含字段（离线纯文本）：" FontSize="{StaticResource FontSizeTiny}"
+                            <TextBlock Text="编码包含字段（离线名片）：" FontSize="{StaticResource FontSizeTiny}"
                                        Foreground="{DynamicResource BrushTextLow}" Margin="0,4,0,6" />
                             <WrapPanel Orientation="Horizontal">
                                 <CheckBox x:Name="chkSwNo" Content="资产编号" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
                                 <CheckBox x:Name="chkSn" Content="序列号 SN" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
                                 <CheckBox x:Name="chkOwner" Content="责任人" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
                                 <CheckBox x:Name="chkDept" Content="使用部门" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkModelPayload" Content="设备型号" IsChecked="False" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
+                                <CheckBox x:Name="chkModelPayload" Content="品牌型号" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
+                                <CheckBox x:Name="chkConfigPayload" Content="硬件配置" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
+                                <CheckBox x:Name="chkBuyDatePayload" Content="启用日期" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
+                                <CheckBox x:Name="chkSitePayload" Content="所属厂区" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -238,12 +281,14 @@
                                        FontWeight="Bold" Foreground="{DynamicResource BrushTextHigh}" Margin="0,0,0,10" />
 
                             <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <CheckBox x:Name="chkShowModel" Content="设备型号" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowSn" Content="序列号 SN" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowBrand" Content="设备品牌" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
                                 <CheckBox x:Name="chkShowOwner" Content="责 任 人" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
                                 <CheckBox x:Name="chkShowDept" Content="使用部门" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowBuyDate" Content="购买日期" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
+                                <CheckBox x:Name="chkShowModel" Content="设备型号" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
+                                <CheckBox x:Name="chkShowBrand" Content="设备品牌" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
+                                <CheckBox x:Name="chkShowSn" Content="序列号 SN" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
+                                <CheckBox x:Name="chkShowConfig" Content="硬件配置" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
+                                <CheckBox x:Name="chkShowBuyDate" Content="启用日期" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
+                                <CheckBox x:Name="chkShowSite" Content="所属厂区" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
                                 <CheckBox x:Name="chkShowIp" Content="IP 地址" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
                                 <CheckBox x:Name="chkShowFloor" Content="楼层位置" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
                                 <CheckBox x:Name="chkShowHotline" Content="底栏提示/服务热线" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
@@ -256,7 +301,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="底栏热线文字" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
                                 <TextBox x:Name="txtHotline" Grid.Column="1" Height="30" VerticalContentAlignment="Center"
-                                         Padding="8,0" Text="IT 服务支持: 8888" TextChanged="TxtHotline_TextChanged" />
+                                         Padding="8,0" Text="IT服务支持: 8888 · 扫码查看设备档案" TextChanged="TxtHotline_TextChanged" />
                             </Grid>
                         </StackPanel>
                     </Border>

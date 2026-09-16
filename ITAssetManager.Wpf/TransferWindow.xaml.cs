@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Windows;
 using ITAssetManager;
 using Microsoft.Data.SqlClient;
@@ -12,7 +12,6 @@ namespace ITAssetManager.Wpf
     {
         private readonly string _swNo;
         private readonly AssetRepository _assetRepository = new AssetRepository();
-        private readonly DictRepository _dictRepository = new DictRepository();
 
         public TransferWindow(string targetSwNo)
         {
@@ -26,9 +25,8 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                // 接收部门下拉：字典 + 库中历史部门合并
+                // 接收部门下拉：从库中动态扫描已有部门
                 List<string> depts = new List<string>();
-                depts.AddRange(await _dictRepository.GetItemsAsync(DictRepository.TypeDepartment));
                 try
                 {
                     DataTable dt = await _assetRepository.GetDistinctOptionsAsync("Department");

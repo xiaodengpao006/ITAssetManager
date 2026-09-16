@@ -95,8 +95,8 @@
                     <DataGridCheckBoxColumn Header="✓" Width="40"
                                             Binding="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <DataGridTextColumn Header="所属网段 / 作用域" Width="130" Binding="{Binding ScopeName}" />
-                    <DataGridTextColumn Header="IP 地址" Width="125" Binding="{Binding IpAddress}" FontWeight="SemiBold" FontFamily="Consolas" />
-                    <DataGridTextColumn Header="MAC 地址 (唯一标识)" Width="145" Binding="{Binding MacAddress}" FontFamily="Consolas" />
+                    <DataGridTextColumn Header="IP 地址" Width="125" Binding="{Binding IpAddress}" FontWeight="SemiBold" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                    <DataGridTextColumn Header="MAC 地址 (唯一标识)" Width="145" Binding="{Binding MacAddress}" FontFamily="{DynamicResource FontFamilyMonospace}" />
                     <DataGridTextColumn Header="设备名称 / DHCP 主机名" Width="*" MinWidth="180" Binding="{Binding HostName}" FontWeight="SemiBold" />
                     
                     <!-- 现代胶囊租约类型 (居中) -->
@@ -106,7 +106,7 @@
                                 <Border x:Name="Badge" CornerRadius="10" Padding="8,3" Background="{DynamicResource BrushStatusDefaultBg}" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushStatusDefaultDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <TextBlock x:Name="Txt" Text="{Binding LeaseTypeDisplay}" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource BrushStatusDefaultFg}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="Txt" Text="{Binding LeaseTypeDisplay}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushStatusDefaultFg}" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Border>
                                 <DataTemplate.Triggers>

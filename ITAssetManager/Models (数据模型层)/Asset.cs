@@ -125,7 +125,7 @@ namespace ITAssetManager
         public string UpgradeToWin11Remark { get; set; } = string.Empty;
 
         /// <summary>
-        /// 购买日期智能归一化（统一存为 yyyy-MM-dd 标准格式）：
+        /// 购买日期格式自动归一化（统一存为 yyyy-MM-dd 标准格式）：
         /// 兼容解析 "2026-8-1", "2026/08/01", "2026.08.01", "20260801" 等常见输入；
         /// 若为空或完全无法解析则返回空字符串。
         /// </summary>

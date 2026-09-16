@@ -17,7 +17,6 @@ namespace ITAssetManager.Wpf.ViewModels
     public partial class AssetEditViewModel : ObservableObject
     {
         private readonly AssetRepository _assetRepository = new();
-        private readonly DictRepository _dictRepository = new();
 
         private readonly string? _editSwNo;
 
@@ -179,20 +178,13 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             try
             {
-                DeviceTypeOptions = ToCollection(await MergeDictAndDistinctAsync(
-                    DictRepository.TypeDeviceType, "Device_Type"));
-                // 状态/厂区与主界面筛选同口径：字典 + 台账历史值合并（否则历史非字典值编辑时下拉空白），
-                // 字典为空时仍回退内置规范值兜底
-                StatusOptions = ToCollection(await MergeDictAndDistinctAsync(
-                    DictRepository.TypeStatus, "STATUS",
+                DeviceTypeOptions = ToCollection(await LoadDistinctOptionsAsync("Device_Type", AssetDeviceTypes.All));
+                StatusOptions = ToCollection(await LoadDistinctOptionsAsync("STATUS",
                     new[] { AssetStatus.InUse, AssetStatus.InStock, AssetStatus.Spare,
                             AssetStatus.InRepair, AssetStatus.Borrowed, AssetStatus.Retired }));
-                SiteOptions = ToCollection(await MergeDictAndDistinctAsync(
-                    DictRepository.TypeSite, "Site", new[] { "BGX", "TRP", "BPS" }));
-                DepartmentOptions = ToCollection(await MergeDictAndDistinctAsync(
-                    DictRepository.TypeDepartment, "Department"));
-                BrandOptions = ToCollection(await MergeDictAndDistinctAsync(
-                    DictRepository.TypeBrand, "Brand"));
+                SiteOptions = ToCollection(await LoadDistinctOptionsAsync("Site", new[] { "BGX", "TRP", "BPS" }));
+                DepartmentOptions = ToCollection(await LoadDistinctOptionsAsync("Department"));
+                BrandOptions = ToCollection(await LoadDistinctOptionsAsync("Brand"));
                 AntivirusOptions = ToCollection(new[] { "ESET", "CheckPoint" });  // 与 WinForms 版硬编码项一致
             }
             catch (Exception ex)
@@ -237,27 +229,29 @@ namespace ITAssetManager.Wpf.ViewModels
         private static ObservableCollection<string> ToCollection(IEnumerable<string> items)
             => new(items);
 
-        private static async Task<string[]> MergeDictAndDistinctAsync(string dictType, string column, string[]? fallback = null)
+        private static async Task<string[]> LoadDistinctOptionsAsync(string column, string[]? defaults = null)
         {
             List<string> items = new();
-            foreach (string v in await new DictRepository().GetItemsAsync(dictType))
+            if (defaults != null)
             {
-                if (!items.Contains(v)) items.Add(v);
+                foreach (string d in defaults)
+                {
+                    if (!items.Contains(d, StringComparer.OrdinalIgnoreCase)) items.Add(d);
+                }
             }
-            // 字典为空时回退内置规范值，保证下拉不至于空白
-            if (items.Count == 0 && fallback != null) items.AddRange(fallback);
+
             try
             {
                 System.Data.DataTable dt = await new AssetRepository().GetDistinctOptionsAsync(column);
                 foreach (System.Data.DataRow row in dt.Rows)
                 {
                     string? v = row["OptionValue"]?.ToString();
-                    if (!string.IsNullOrEmpty(v) && !items.Contains(v)) items.Add(v);
+                    if (!string.IsNullOrEmpty(v) && !items.Contains(v, StringComparer.OrdinalIgnoreCase)) items.Add(v);
                 }
             }
             catch
             {
-                // 历史值合并失败不影响字典值
+                // 静默容错：网络或表不可用时不崩
             }
             return items.ToArray();
         }

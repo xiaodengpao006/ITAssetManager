@@ -15,14 +15,22 @@ namespace ITAssetManager.Wpf
     /// </summary>
     public partial class App : Application
     {
+        /// <summary>
+        /// 自动化测试/宿主模式标志：为 true 时仅装载全局资源与主题，不执行登录弹窗与主流程阻断
+        /// </summary>
+        public static bool IsTestMode { get; set; } = false;
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
 
-            // 全局中文字体（共享回退链，图表与 WPF 控件同源，见 CjkFontResolver）：
-            // 必须在任何窗口渲染前注册，App.xaml 的 Window/Control/TextBlock 隐式样式经
-            // DynamicResource 引用（单点维护，不再在 XAML 里硬编码字体串）。
-            Resources["CjkFontFamily"] = CjkFontResolver.WpfFontFamily;
+            // 全局公文字体族注册（GB/T 9704-1999 规范）
+            Resources["FontFamilyDocumentTitle"] = CjkFontResolver.DocumentTitleFontFamily;
+            Resources["FontFamilyHeading1"] = CjkFontResolver.Heading1FontFamily;
+            Resources["FontFamilyHeading2"] = CjkFontResolver.Heading2FontFamily;
+            Resources["FontFamilyDocumentBody"] = CjkFontResolver.DocumentBodyFontFamily;
+            Resources["FontFamilyMonospace"] = CjkFontResolver.MonospaceFontFamily;
+            Resources["CjkFontFamily"] = CjkFontResolver.DocumentBodyFontFamily;
 
             // 全局主题系统初始化（加载用户上次保存的主题偏好）
             ITAssetManager.Wpf.Themes.ThemeManager.Initialize();
@@ -50,6 +58,12 @@ namespace ITAssetManager.Wpf
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
             TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
 
+            // 自动化冒烟测试或宿主模式：仅需资源字典与主题注册，无需启动建库探活与登录弹窗阻断进程
+            if (IsTestMode || AppDomain.CurrentDomain.FriendlyName.Contains("smoke", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             // 命令行模式：仅初始化数据库后退出（部署脚本用）
             if (e.Args.Length > 0 && string.Equals(e.Args[0], "--init-db", StringComparison.OrdinalIgnoreCase))
             {
@@ -57,15 +71,18 @@ namespace ITAssetManager.Wpf
                 Environment.Exit(DatabaseInitializer.EnsureDatabase(dbArg) ? 0 : 1);
             }
 
-            // 启动前自动初始化数据库（幂等；新机器装好 SQL Server 后直接运行即可自动建库建表）
-            if (!DatabaseInitializer.EnsureDatabase())
+            // 若用户在登录界面配置过自定义连接串，提前载入并应用
+            try
             {
-                AppLogger.Error("数据库初始化失败（详见 Logs\\error.log）");
-                MessageBox.Show("数据库初始化失败！\n请确认本机已安装并启动 SQL Server，且连接配置正确。\n程序将继续启动，登录时将再次尝试连接。\n（错误详情已记录到 Logs\\error.log）",
-                    "数据库初始化", MessageBoxButton.OK, MessageBoxImage.Warning);
+                var savedPrefs = ITAssetManager.Wpf.Services.LoginPreferencesService.Load();
+                if (!string.IsNullOrWhiteSpace(savedPrefs.CustomConnectionString))
+                {
+                    SqlHelper.UpdateConnectionString(savedPrefs.CustomConnectionString);
+                }
             }
+            catch { /* 静默回退 */ }
 
-            // 登录 → 主窗口
+            // 极速秒启：直接展现登录窗口（数据库探活在 LoginWindow 后台异步并行执行，彻底消除启动白屏与等待）
             LoginWindow login = new LoginWindow();
             if (login.ShowDialog() == true)
             {

@@ -28,8 +28,8 @@
                           SelectionChanged="DgvTasks_SelectionChanged">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="任务名称" Binding="{Binding TaskName}" Width="200" FontWeight="SemiBold" />
-                        <DataGridTextColumn Header="开始时间" Binding="{Binding StartedAt}" Width="140" FontFamily="Consolas" />
-                        <DataGridTextColumn Header="结束时间" Binding="{Binding FinishedAt}" Width="140" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="开始时间" Binding="{Binding StartedAt}" Width="140" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                        <DataGridTextColumn Header="结束时间" Binding="{Binding FinishedAt}" Width="140" FontFamily="{DynamicResource FontFamilyMonospace}" />
                         
                         <!-- 现代状态胶囊 -->
                         <DataGridTemplateColumn Header="状态" Width="95" SortMemberPath="Status" CellTemplate="{StaticResource StatusBadgeTemplate}" />

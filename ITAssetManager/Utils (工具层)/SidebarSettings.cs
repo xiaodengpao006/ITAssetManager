@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -16,6 +16,9 @@ namespace ITAssetManager
 
         /// <summary>侧边栏整体是否折叠（220px ↔ 64px 图标模式）</summary>
         public bool SidebarCollapsed { get; set; }
+
+        /// <summary>侧边栏自定义展开宽度（默认 220px，支持 160 ~ 450px 自由拖动）</summary>
+        public double SidebarWidth { get; set; } = 220;
     }
 
     /// <summary>

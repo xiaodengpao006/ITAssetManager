@@ -127,7 +127,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 智能自适应读取文本（支持 UTF-8 with BOM、UTF-8 without BOM、UTF-16、Excel GBK/ANSI）
+        /// 自适应编码读取文本（支持 UTF-8 with BOM、UTF-8 without BOM、UTF-16、Excel GBK/ANSI）
         /// </summary>
         public static string ReadAllTextSmart(string filePath)
         {
@@ -136,7 +136,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 智能自适应按行读取文本
+        /// 自适应按行读取文本
         /// </summary>
         public static string[] ReadAllLinesSmart(string filePath)
         {
@@ -145,7 +145,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 字节流智能解码（BOM 优先 -> 严格 UTF-8 校验 -> 失败平滑回退 GBK）
+        /// 字节流自适应解码（BOM 优先 -> 严格 UTF-8 校验 -> 失败平滑回退 GBK）
         /// </summary>
         public static string DecodeBytesSmart(byte[] bytes)
         {

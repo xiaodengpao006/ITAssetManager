@@ -64,6 +64,8 @@ namespace ITAssetManager
                     : (string.IsNullOrEmpty(RawLogonAccount) ? OwnerName : RawLogonAccount));
 
         public List<SoftwareInfo> Software { get; set; } = new List<SoftwareInfo>();
+        public List<HotfixInfo> Hotfixes { get; set; } = new List<HotfixInfo>();
+        public SecurityHealthInfo SecurityHealth { get; set; } = new SecurityHealthInfo();
 
         // —— 网络 / 电池 / 硬盘 / 开机 / 显示器（新增采集）——
         public string IPAddress { get; set; } = string.Empty;      // 本机 IPv4 列表（分号分隔，过滤虚拟网卡与 IPv6）
@@ -192,6 +194,35 @@ namespace ITAssetManager
         public string InstallDate { get; set; } = string.Empty;
         public string InstallLocation { get; set; } = string.Empty;
         public string CollectedAt { get; set; } = string.Empty;
+        public double? EstimatedSizeMB { get; set; }
+        public string InstallSource { get; set; } = "HKLM"; // HKLM 或 HKCU
+        public string Architecture { get; set; } = "x64";    // x86 / x64 / UWP
+        public string UninstallString { get; set; } = string.Empty;
+        public string CanonicalName { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 系统已安装补丁条目（写入 Assets_Hotfixes 表）
+    /// </summary>
+    public class HotfixInfo
+    {
+        public string HotfixCode { get; set; } = string.Empty; // 如 "KB5034441"
+        public string Description { get; set; } = string.Empty;
+        public string InstalledOn { get; set; } = string.Empty;
+        public string InstalledBy { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 终端防病毒与系统安全健康度（写入 Assets_Security 表）
+    /// </summary>
+    public class SecurityHealthInfo
+    {
+        public string AntivirusProduct { get; set; } = string.Empty;
+        public bool IsRealTimeProtectionEnabled { get; set; } = false;
+        public bool IsDefinitionsUpToDate { get; set; } = false;
+        public bool IsFirewallEnabled { get; set; } = false;
+        public DateTime? LastScanTime { get; set; }
     }
 
     /// <summary>
@@ -204,6 +235,13 @@ namespace ITAssetManager
         public int InstallCount { get; set; }
         public string SampleVersion { get; set; } = string.Empty;
         public string LatestCollectedAt { get; set; } = string.Empty;
+        public string CanonicalName { get; set; } = string.Empty;
+        public string Category { get; set; } = "未分类";
+
+        /// <summary>
+        /// 极简视图综合软件名（优先展示规范产品名，无规范名时展示原始采集名）
+        /// </summary>
+        public string BestName => !string.IsNullOrWhiteSpace(CanonicalName) ? CanonicalName : DisplayName;
     }
 
     /// <summary>
@@ -222,6 +260,9 @@ namespace ITAssetManager
         public string InstallDate { get; set; } = string.Empty;
         public string InstallLocation { get; set; } = string.Empty;
         public string CollectedAt { get; set; } = string.Empty;
+        public double? EstimatedSizeMB { get; set; }
+        public string InstallSource { get; set; } = "HKLM";
+        public string Architecture { get; set; } = "x64";
     }
 
     /// <summary>

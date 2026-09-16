@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,28 +15,56 @@ using Microsoft.Win32;
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 全网软件台账与合规安全审计工作台
-    /// 包含：全网软件分布与版本下钻、商用授权席位合规、高危黑名单安全审计、策略规则库管理
+    /// 全网软件台账、商业授权与终端安全合规工作台
+    /// 包含 6 大核心模块：
+    /// 1. 全网软件分布台账 (含版本下钻与终端穿透)
+    /// 2. 商业许可与席位流转 (Snipe-IT 席位精细流转与双向差量合规)
+    /// 3. 高危违规软件安全审计 (黑名单排查与波及分析)
+    /// 4. 软件变更审计流水 (Fleet/osquery 增删变动实时流水)
+    /// 5. 系统补丁与终端安全 (QFE 系统补丁清点 + 杀软/防火墙健康度)
+    /// 6. 策略与归一化规则库 (GLPI 正则清洗字典 + 黑名单规则)
     /// </summary>
     public partial class GlobalSoftwareWindow : Window
     {
         private readonly SoftwareRepository _softwareRepository = new();
         private readonly AssetRepository _assetRepository = new();
-        private readonly DictRepository _dictRepository = new();
 
-        // 数据集合
+        // --- 数据集合 ---
+        // Tab 1: 软件分布
         private List<GlobalSoftwareSummary> _allSummaries = new();
         private List<SoftwareInstalledAsset> _currentMachines = new();
         private GlobalSoftwareSummary? _selectedSummary;
         private List<SoftwareVersionDistribution> _currentVersionDistributions = new();
 
-        private List<LicenseComplianceItem> _licenseComplianceList = new();
-        private List<RiskSoftwareAssetItem> _riskAssetsList = new();
-        private List<SoftwarePolicy> _policiesList = new();
+        // Tab 2: 商业许可证与席位
+        private List<SoftwareLicense> _licensesList = new();
+        private SoftwareLicense? _selectedLicense;
+        private List<SoftwareLicenseSeat> _currentSeats = new();
+        private List<SoftwareInstalledAsset> _currentUnlicensed = new();
+        private List<SoftwareLicenseSeat> _currentIdleSeats = new();
+        private int _editingLicenseId = 0;
 
+        // Tab 3: 高危违规审计
+        private List<RiskSoftwareAssetItem> _riskAssetsList = new();
+
+        // Tab 4: 软件变更审计流水
+        private List<SoftwareChangeHistory> _historyList = new();
+        private int _historyDays = 0;
+
+        // Tab 5: 补丁与终端安全
+        private List<HotfixAssetItem> _hotfixList = new();
+        private List<SecurityAssetItem> _securityList = new();
+
+        // Tab 6: 策略规则与归一化规则
+        private List<SoftwarePolicy> _policiesList = new();
+        private List<SoftwareCatalogRule> _rulesList = new();
         private int _editingPolicyId = 0;
+        private int _editingRuleId = 0;
+
+        // 状态守卫
         private bool _isFilterInitialized = false;
         private int _selectionVersion = 0;
+        private bool _isCompactMode = true;
 
         public GlobalSoftwareWindow()
         {
@@ -45,8 +74,23 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            ApplyViewMode();
             await InitializeFiltersAsync();
+            InitLicenseTypesCombo();
             await LoadAllDataAsync();
+        }
+
+        private void InitLicenseTypesCombo()
+        {
+            if (cmbEditLicType.Items.Count == 0)
+            {
+                cmbEditLicType.Items.Add("席位制 (按台数/人头)");
+                cmbEditLicType.Items.Add("设备绑定 (OEM/单机)");
+                cmbEditLicType.Items.Add("站点/企业无限许可 (Site)");
+                cmbEditLicType.Items.Add("订阅制 (按年/月)");
+                cmbEditLicType.Items.Add("开源/免费商用");
+                cmbEditLicType.SelectedIndex = 0;
+            }
         }
 
         private async Task InitializeFiltersAsync()
@@ -55,14 +99,32 @@ namespace ITAssetManager.Wpf
             {
                 cmbFilterSite.Items.Clear();
                 cmbFilterSite.Items.Add("全部厂区");
-                var sites = await _dictRepository.GetItemsAsync(DictRepository.TypeSite);
-                foreach (var s in sites) cmbFilterSite.Items.Add(s);
+                try
+                {
+                    DataTable dtSite = await _assetRepository.GetDistinctOptionsAsync("Site");
+                    foreach (DataRow row in dtSite.Rows)
+                    {
+                        string? s = row["OptionValue"]?.ToString();
+                        if (!string.IsNullOrWhiteSpace(s) && !cmbFilterSite.Items.Contains(s))
+                            cmbFilterSite.Items.Add(s);
+                    }
+                }
+                catch { }
                 cmbFilterSite.SelectedIndex = 0;
 
                 cmbFilterDept.Items.Clear();
                 cmbFilterDept.Items.Add("全部部门");
-                var depts = await _dictRepository.GetItemsAsync(DictRepository.TypeDepartment);
-                foreach (var d in depts) cmbFilterDept.Items.Add(d);
+                try
+                {
+                    DataTable dtDept = await _assetRepository.GetDistinctOptionsAsync("Department");
+                    foreach (DataRow row in dtDept.Rows)
+                    {
+                        string? d = row["OptionValue"]?.ToString();
+                        if (!string.IsNullOrWhiteSpace(d) && !cmbFilterDept.Items.Contains(d))
+                            cmbFilterDept.Items.Add(d);
+                    }
+                }
+                catch { }
                 cmbFilterDept.SelectedIndex = 0;
 
                 _isFilterInitialized = true;
@@ -77,18 +139,21 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                lblStatus.Text = "正在加载全网软件台账与合规审计数据...";
+                lblStatus.Text = "正在加载全网软件台账、商业授权与终端安全数据...";
 
                 await _assetRepository.EnsureSoftwareTableAsync();
-                await _softwareRepository.EnsureSoftwarePolicyTableAsync();
+                await _softwareRepository.EnsureSoftwareTablesAsync();
 
                 await Task.WhenAll(
                     LoadSummaryDataAsync(),
-                    LoadLicenseComplianceAsync(),
+                    LoadLicensesDataAsync(),
                     LoadRiskAuditAsync(),
-                    LoadPoliciesAsync());
+                    LoadHistoryAsync(_historyDays),
+                    LoadHotfixesAndSecurityAsync(),
+                    LoadPoliciesAsync(),
+                    LoadCatalogRulesAsync());
 
-                lblStatus.Text = $"就绪 · 软件库统计 {_allSummaries.Count} 款 | 商用管控 {_licenseComplianceList.Count} 项 | 检出违规 {_riskAssetsList.Count} 台次";
+                lblStatus.Text = $"就绪 · 软件库收录 {_allSummaries.Count} 款 | 商业许可 {_licensesList.Count} 项 | 检出违规 {_riskAssetsList.Count} 台次 | 变更流水 {_historyList.Count} 条 | 补丁库 {_hotfixList.Count} 条";
             }
             catch (Exception ex)
             {
@@ -107,10 +172,8 @@ namespace ITAssetManager.Wpf
             _allSummaries = await _softwareRepository.GetGlobalSoftwareSummaryFilteredAsync(null, site, dept);
 
             // KPI 指标
-            int uniqueCount = _allSummaries.Count;
-            int totalSeats = _allSummaries.Sum(s => s.InstallCount);
-            lblUniqueSoftwareCount.Text = uniqueCount.ToString("N0");
-            lblTotalInstallCount.Text = totalSeats.ToString("N0");
+            lblUniqueSoftwareCount.Text = _allSummaries.Count.ToString("N0");
+            lblTotalInstallCount.Text = _allSummaries.Sum(s => s.InstallCount).ToString("N0");
 
             var grouped = await _softwareRepository.GetAllSoftwareGroupedBySwNoAsync();
             lblCoveredMachinesCount.Text = grouped.Count.ToString("N0");
@@ -130,12 +193,13 @@ namespace ITAssetManager.Wpf
         private void ClearSelectionDetail()
         {
             _selectedSummary = null;
-            lblSelectedInstallCount.Text = "0";
-            lblBreakdownSoftwareName.Text = "（未选择软件）";
-            icVersionDistribution.ItemsSource = null;
-            lblMachineTitle.Text = "安装终端穿透明细";
-            lblMachineCount.Text = "共 0 台";
+            if (lblSelectedInstallCount != null) lblSelectedInstallCount.Text = "0";
+            if (lblMachineTitle != null) lblMachineTitle.Text = "安装终端穿透明细";
+            if (lblMachinesFilteredCount != null) lblMachinesFilteredCount.Text = "0 台";
+            if (rbTabMachines != null) rbTabMachines.Content = "💻 安装终端 (0台)";
+            if (rbTabVersions != null) rbTabVersions.Content = "📊 版本分布 (0款)";
             dgvMachines.ItemsSource = null;
+            dgvVersionDist.ItemsSource = null;
         }
 
         private void TxtSummarySearch_TextChanged(object sender, TextChangedEventArgs e)
@@ -146,14 +210,6 @@ namespace ITAssetManager.Wpf
         private async void CmbFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_isFilterInitialized) return;
-            await LoadSummaryDataAsync();
-        }
-
-        private async void BtnResetFilter_Click(object sender, RoutedEventArgs e)
-        {
-            txtSummarySearch.Text = string.Empty;
-            cmbFilterSite.SelectedIndex = 0;
-            cmbFilterDept.SelectedIndex = 0;
             await LoadSummaryDataAsync();
         }
 
@@ -170,11 +226,12 @@ namespace ITAssetManager.Wpf
             {
                 view = _allSummaries.Where(s =>
                     (s.DisplayName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (s.CanonicalName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (s.Publisher?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
             }
 
             dgvSummary.ItemsSource = view;
-            lblSummaryTotal.Text = view.Count == _allSummaries.Count
+            lblSummaryListCount.Text = view.Count == _allSummaries.Count
                 ? $"共 {view.Count} 款"
                 : $"筛选出 {view.Count} / {_allSummaries.Count} 款";
         }
@@ -187,7 +244,6 @@ namespace ITAssetManager.Wpf
                 int currentVersion = ++_selectionVersion;
                 _selectedSummary = summary;
                 lblSelectedInstallCount.Text = summary.InstallCount.ToString("N0");
-                lblBreakdownSoftwareName.Text = $"【{summary.DisplayName}】";
                 lblMachineTitle.Text = $"安装终端穿透明细 - 【{summary.DisplayName}】";
 
                 string? site = cmbFilterSite.SelectedItem?.ToString();
@@ -213,16 +269,18 @@ namespace ITAssetManager.Wpf
 
                 await Task.WhenAll(versionTask, machineTask);
 
-                // 异步竞态守卫：若用户已点击其他软件（版本号已变更），丢弃当前慢查询结果
                 if (requestVersion != _selectionVersion) return;
 
                 _currentVersionDistributions = await versionTask;
-                icVersionDistribution.ItemsSource = _currentVersionDistributions;
+                dgvVersionDist.ItemsSource = _currentVersionDistributions;
 
                 _currentMachines = await machineTask;
                 ApplyMachineFilter();
 
-                lblStatus.Text = $"就绪 · 【{softwareName}】共部署 {_currentMachines.Count} 台终端，涵盖 {_currentVersionDistributions.Count} 个版本分布";
+                if (rbTabMachines != null) rbTabMachines.Content = $"💻 安装终端 ({_currentMachines.Count}台)";
+                if (rbTabVersions != null) rbTabVersions.Content = $"📊 版本分布 ({_currentVersionDistributions.Count}款)";
+
+                lblStatus.Text = $"就绪 · 【{softwareName}】共部署 {_currentMachines.Count} 台终端，涵盖 {_currentVersionDistributions.Count} 个版本";
             }
             catch (Exception ex)
             {
@@ -257,131 +315,392 @@ namespace ITAssetManager.Wpf
                     (m.Site?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (m.IPAddress?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (m.DisplayVersion?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (m.InstallLocation?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+                    (m.InstallLocation?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (m.InstallSource?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
             }
 
             dgvMachines.ItemsSource = view;
-            lblMachineCount.Text = view.Count == _currentMachines.Count
+            lblMachinesFilteredCount.Text = view.Count == _currentMachines.Count
                 ? $"共 {view.Count} 台"
                 : $"筛选出 {view.Count} / {_currentMachines.Count} 台";
         }
 
-        private void DgvMachines_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        private void BtnViewModeToggle_Click(object sender, RoutedEventArgs e)
         {
-            if (dgvMachines.SelectedItem is SoftwareInstalledAsset asset && !string.IsNullOrWhiteSpace(asset.SwNo))
+            _isCompactMode = !_isCompactMode;
+            ApplyViewMode();
+        }
+
+        private void ApplyViewMode()
+        {
+            if (btnViewModeToggle == null || colMachSite == null) return;
+
+            if (_isCompactMode)
             {
-                new AssetEditWindow(asset.SwNo).ShowDialogCentered(this);
+                btnViewModeToggle.Content = "⚡ 极简视图";
+                btnViewModeToggle.ToolTip = "当前为极简视图（显示核心高频列）。点击切换为完整视图（展示全量技术列）";
+
+                // 右表：极简模式（隐藏厂区、占用大小、来源、安装目录、安装日期）
+                colMachSite.Visibility = Visibility.Collapsed;
+                colMachSize.Visibility = Visibility.Collapsed;
+                colMachSource.Visibility = Visibility.Collapsed;
+                colMachLocation.Visibility = Visibility.Collapsed;
+                colMachDate.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                btnViewModeToggle.Content = "📋 完整视图";
+                btnViewModeToggle.ToolTip = "当前为完整视图（展示全量技术列）。点击切换为极简视图（核心高频列）";
+
+                // 右表：完整模式（展示厂区、占用大小、来源、安装目录、安装日期）
+                colMachSite.Visibility = Visibility.Visible;
+                colMachSize.Visibility = Visibility.Visible;
+                colMachSource.Visibility = Visibility.Visible;
+                colMachLocation.Visibility = Visibility.Visible;
+                colMachDate.Visibility = Visibility.Visible;
+            }
+        }
+
+        private void RightTab_Checked(object sender, RoutedEventArgs e)
+        {
+            if (viewMachines == null || viewVersions == null) return;
+            if (sender is RadioButton rb && rb.Tag is string tag)
+            {
+                if (tag == "machines")
+                {
+                    viewMachines.Visibility = Visibility.Visible;
+                    viewVersions.Visibility = Visibility.Collapsed;
+                    if (pnlMachineSearch != null) pnlMachineSearch.Visibility = Visibility.Visible;
+                }
+                else if (tag == "versions")
+                {
+                    viewMachines.Visibility = Visibility.Collapsed;
+                    viewVersions.Visibility = Visibility.Visible;
+                    if (pnlMachineSearch != null) pnlMachineSearch.Visibility = Visibility.Collapsed;
+                }
             }
         }
 
         #endregion
 
-        #region Tab 2: 正版商用授权合规
+        #region Tab 2: 商业许可与席位流转 (Snipe-IT)
 
-        private async Task LoadLicenseComplianceAsync()
+        private async Task LoadLicensesDataAsync()
         {
             try
             {
-                _licenseComplianceList = await _softwareRepository.GetLicenseComplianceSummaryAsync();
+                _licensesList = await _softwareRepository.GetLicensesAsync();
 
-                int totalCount = _licenseComplianceList.Count;
-                int overCount = _licenseComplianceList.Count(x => x.InstalledSeats > x.MaxSeats);
-                int normalCount = _licenseComplianceList.Count(x => x.InstalledSeats <= x.MaxSeats && (x.MaxSeats - x.InstalledSeats) <= (x.MaxSeats * 0.4));
-                int surplusCount = _licenseComplianceList.Count(x => (x.MaxSeats - x.InstalledSeats) > (x.MaxSeats * 0.4) && x.InstalledSeats < x.MaxSeats);
-
-                lblLicensePolicyCount.Text = totalCount.ToString();
-                lblLicenseOverCount.Text = overCount.ToString();
-                lblLicenseNormalCount.Text = normalCount.ToString();
-                lblLicenseSurplusCount.Text = surplusCount.ToString();
+                // KPI 统计
+                lblTotalLicensesCount.Text = _licensesList.Count.ToString();
+                lblTotalLicenseCost.Text = _licensesList.Sum(l => l.PurchaseCost).ToString("C2");
+                lblTotalPurchasedSeats.Text = _licensesList.Sum(l => l.TotalSeats).ToString("N0");
+                lblTotalAssignedSeats.Text = _licensesList.Sum(l => l.AssignedSeats).ToString("N0");
+                lblTotalIdleSeats.Text = _licensesList.Sum(l => l.AvailableSeats).ToString("N0");
+                lblExpiringLicensesCount.Text = _licensesList.Count(l => l.ExpiryStatus == "即将到期" || l.ExpiryStatus == "已过期").ToString();
 
                 ApplyLicenseFilter();
+
+                if (_licensesList.Count > 0 && dgvLicenses.SelectedItem == null)
+                {
+                    dgvLicenses.SelectedIndex = 0;
+                }
             }
             catch (Exception ex)
             {
-                Console.WriteLine("加载授权合规失败：" + ex.Message);
+                Console.WriteLine("加载商业许可证失败：" + ex.Message);
             }
         }
 
-        private void TxtLicenseSearch_TextChanged(object sender, TextChangedEventArgs e)
+        private void TxtLicenseFilterSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
             ApplyLicenseFilter();
         }
 
         private void ApplyLicenseFilter()
         {
-            if (dgvLicenseCompliance == null) return;
-            string kw = (txtLicenseSearch?.Text ?? string.Empty).Trim();
+            if (dgvLicenses == null) return;
+            string kw = (txtLicenseFilterSearch?.Text ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(kw))
             {
-                dgvLicenseCompliance.ItemsSource = _licenseComplianceList;
+                dgvLicenses.ItemsSource = _licensesList;
             }
             else
             {
-                dgvLicenseCompliance.ItemsSource = _licenseComplianceList.Where(x =>
-                    (x.SoftwarePattern?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (x.Remark?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (x.Status?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+                dgvLicenses.ItemsSource = _licensesList.Where(l =>
+                    (l.SoftwareName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (l.Publisher?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (l.LicenseType?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (l.Supplier?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (l.ExpiryStatus?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
             }
         }
 
-        private async void BtnEditLicenseSeats_Click(object sender, RoutedEventArgs e)
+        private async void DgvLicenses_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (dgvLicenseCompliance.SelectedItem is not LicenseComplianceItem item)
+            if (dgvLicenses.SelectedItem is SoftwareLicense lic)
             {
-                MessageBox.Show("请先在表格中选择要调整席位的商用软件！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            string prompt = $"请输入【{item.SoftwarePattern}】的企业采购正版授权席位数：";
-            string? input = InputDialog.Show(this, prompt, item.MaxSeats.ToString());
-            if (string.IsNullOrWhiteSpace(input)) return;
-
-            if (!int.TryParse(input.Trim(), out int newSeats) || newSeats < 0)
-            {
-                MessageBox.Show("授权席位数必须为大于等于 0 的整数！", "格式错误", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var policy = _policiesList.FirstOrDefault(p => p.PolicyId == item.PolicyId);
-            if (policy != null)
-            {
-                policy.MaxSeats = newSeats;
-                await _softwareRepository.SaveSoftwarePolicyAsync(policy);
+                _selectedLicense = lic;
+                lblSeatsDetailTitle.Text = $"【{lic.SoftwareName}】已分配席位明细 (总席位: {lic.TotalSeats} | 已分配: {lic.AssignedSeats} | 闲置: {lic.AvailableSeats})";
+                await LoadLicenseSeatsAndAuditAsync(lic);
             }
             else
             {
-                await _softwareRepository.SaveSoftwarePolicyAsync(new SoftwarePolicy
+                _selectedLicense = null;
+                lblSeatsDetailTitle.Text = "当前许可证已分配席位明细";
+                dgvLicenseSeats.ItemsSource = null;
+                dgvUnlicensedAudit.ItemsSource = null;
+                dgvIdleSeatsAudit.ItemsSource = null;
+            }
+        }
+
+        private async Task LoadLicenseSeatsAndAuditAsync(SoftwareLicense lic)
+        {
+            try
+            {
+                var seatsTask = _softwareRepository.GetSeatsByLicenseIdAsync(lic.LicenseId);
+                var diffTask = _softwareRepository.GetLicenseAuditDiffAsync(lic.LicenseId, lic.SoftwareName);
+
+                await Task.WhenAll(seatsTask, diffTask);
+
+                _currentSeats = await seatsTask;
+                (var unlicensed, var idle) = await diffTask;
+                _currentUnlicensed = unlicensed;
+                _currentIdleSeats = idle;
+
+                dgvLicenseSeats.ItemsSource = _currentSeats;
+                dgvUnlicensedAudit.ItemsSource = _currentUnlicensed;
+                dgvIdleSeatsAudit.ItemsSource = _currentIdleSeats;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("加载席位与合规差量失败：" + ex.Message);
+            }
+        }
+
+        private void BtnToggleNewLicensePanel_Click(object sender, RoutedEventArgs e)
+        {
+            if (borderLicenseEditPanel.Visibility == Visibility.Visible)
+            {
+                borderLicenseEditPanel.Visibility = Visibility.Collapsed;
+                ClearLicenseForm();
+            }
+            else
+            {
+                ClearLicenseForm();
+                borderLicenseEditPanel.Visibility = Visibility.Visible;
+                txtEditLicName.Focus();
+            }
+        }
+
+        private void BtnCancelLicenseEdit_Click(object sender, RoutedEventArgs e)
+        {
+            borderLicenseEditPanel.Visibility = Visibility.Collapsed;
+            ClearLicenseForm();
+        }
+
+        private void ClearLicenseForm()
+        {
+            _editingLicenseId = 0;
+            txtEditLicName.Text = string.Empty;
+            txtEditLicPublisher.Text = string.Empty;
+            if (cmbEditLicType.Items.Count > 0) cmbEditLicType.SelectedIndex = 0;
+            txtEditLicSeats.Text = "1";
+            txtEditLicCost.Text = "0.00";
+            dpEditLicExpire.SelectedDate = null;
+            txtEditLicSupplier.Text = string.Empty;
+            btnSaveLicense.Content = "保存许可证";
+        }
+
+        private async void BtnSaveLicense_Click(object sender, RoutedEventArgs e)
+        {
+            string name = txtEditLicName.Text.Trim();
+            if (string.IsNullOrEmpty(name))
+            {
+                MessageBox.Show("请输入商业软件名称！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                txtEditLicName.Focus();
+                return;
+            }
+
+            int.TryParse(txtEditLicSeats.Text.Trim(), out int seats);
+            if (seats <= 0) seats = 1;
+
+            decimal.TryParse(txtEditLicCost.Text.Trim(), out decimal cost);
+
+            string licType = cmbEditLicType.Text.Trim();
+            if (string.IsNullOrEmpty(licType)) licType = "席位制 (按台数/人头)";
+
+            var lic = new SoftwareLicense
+            {
+                LicenseId = _editingLicenseId,
+                SoftwareName = name,
+                Publisher = txtEditLicPublisher.Text.Trim(),
+                LicenseType = licType,
+                TotalSeats = seats,
+                PurchaseCost = cost,
+                ExpireDate = dpEditLicExpire.SelectedDate,
+                Supplier = txtEditLicSupplier.Text.Trim()
+            };
+
+            bool success = await _softwareRepository.SaveLicenseAsync(lic);
+            if (success)
+            {
+                MessageBox.Show(_editingLicenseId > 0 ? "商业许可证更新成功！" : "商业许可证登记成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                borderLicenseEditPanel.Visibility = Visibility.Collapsed;
+                ClearLicenseForm();
+                await LoadLicensesDataAsync();
+            }
+            else
+            {
+                MessageBox.Show("保存许可证失败，请检查数据库连接！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnEditLicenseRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.DataContext is SoftwareLicense lic)
+            {
+                _editingLicenseId = lic.LicenseId;
+                txtEditLicName.Text = lic.SoftwareName;
+                txtEditLicPublisher.Text = lic.Publisher;
+                cmbEditLicType.Text = lic.LicenseType;
+                txtEditLicSeats.Text = lic.TotalSeats.ToString();
+                txtEditLicCost.Text = lic.PurchaseCost.ToString("F2");
+                dpEditLicExpire.SelectedDate = lic.ExpireDate;
+                txtEditLicSupplier.Text = lic.Supplier;
+
+                btnSaveLicense.Content = "更新许可证";
+                borderLicenseEditPanel.Visibility = Visibility.Visible;
+                txtEditLicName.Focus();
+            }
+        }
+
+        private async void BtnDeleteLicenseRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.DataContext is SoftwareLicense lic)
+            {
+                var result = MessageBox.Show($"确定删除商业许可证【{lic.SoftwareName}】及其所有分配席位记录吗？\n此操作不可恢复！", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (result == MessageBoxResult.Yes)
                 {
-                    PolicyId = item.PolicyId,
-                    SoftwarePattern = item.SoftwarePattern,
-                    PolicyType = SoftwarePolicyTypes.License,
-                    MaxSeats = newSeats,
-                    RiskLevel = RiskLevels.Low,
-                    Remark = item.Remark
-                });
+                    await _softwareRepository.DeleteLicenseAsync(lic.LicenseId);
+                    if (_editingLicenseId == lic.LicenseId)
+                    {
+                        borderLicenseEditPanel.Visibility = Visibility.Collapsed;
+                        ClearLicenseForm();
+                    }
+                    await LoadLicensesDataAsync();
+                }
             }
-
-            await LoadLicenseComplianceAsync();
-            await LoadPoliciesAsync();
-            MessageBox.Show($"已成功将【{item.SoftwarePattern}】的采购席位更新为 {newSeats} 套！", "修改成功", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private void DgvLicenseCompliance_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        private async void BtnAssignSeat_Click(object sender, RoutedEventArgs e)
         {
-            BtnEditLicenseSeats_Click(sender, e);
-        }
-
-        private void BtnJumpToMachines_Click(object sender, RoutedEventArgs e)
-        {
-            if (dgvLicenseCompliance.SelectedItem is not LicenseComplianceItem item)
+            if (_selectedLicense == null)
             {
-                MessageBox.Show("请先在表格中选择要穿透查看的商用软件！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("请先在上方表格选中要分配席位的商业软件许可证！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            // 切换到 Tab 1 并过滤搜索
-            mainTabControl.SelectedIndex = 0;
-            txtSummarySearch.Text = item.SoftwarePattern;
+            string swNo = txtAssignSwNo.Text.Trim();
+            string empNo = txtAssignEmpNo.Text.Trim();
+
+            if (string.IsNullOrEmpty(swNo) && string.IsNullOrEmpty(empNo))
+            {
+                MessageBox.Show("请至少输入资产编号或员工工号进行席位分配绑定！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                txtAssignSwNo.Focus();
+                return;
+            }
+
+            if (_selectedLicense.AvailableSeats <= 0)
+            {
+                var ask = MessageBox.Show($"该许可证采购席位已满（总席位: {_selectedLicense.TotalSeats}，已分配: {_selectedLicense.AssignedSeats}）！\n继续分配将导致超量授权合规风险，是否仍要分配？", "超额警告", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (ask != MessageBoxResult.Yes) return;
+            }
+
+            bool ok = await _softwareRepository.AssignSeatAsync(_selectedLicense.LicenseId, swNo, empNo);
+            if (ok)
+            {
+                txtAssignSwNo.Text = string.Empty;
+                txtAssignEmpNo.Text = string.Empty;
+                await LoadLicensesDataAsync();
+                if (_selectedLicense != null)
+                {
+                    var updated = _licensesList.FirstOrDefault(l => l.LicenseId == _selectedLicense.LicenseId);
+                    if (updated != null)
+                    {
+                        _selectedLicense = updated;
+                        await LoadLicenseSeatsAndAuditAsync(updated);
+                    }
+                }
+            }
+            else
+            {
+                MessageBox.Show("席位分配失败，请核实资产编号或数据库状态！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void BtnRemoveSeatRow_Click(object sender, RoutedEventArgs e)
+        {
+            int seatId = 0;
+            string targetName = "";
+
+            if (sender is FrameworkElement fe)
+            {
+                if (fe.DataContext is SoftwareLicenseSeat seat)
+                {
+                    seatId = seat.SeatId;
+                    targetName = $"{seat.SwNo} ({seat.OwnerName})";
+                }
+            }
+
+            if (seatId == 0) return;
+
+            var result = MessageBox.Show($"确定收回【{targetName}】占用的正版商业授权席位吗？\n收回后该席位将释放为可用闲置状态。", "确认收回席位", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result == MessageBoxResult.Yes)
+            {
+                await _softwareRepository.RemoveSeatAsync(seatId);
+                await LoadLicensesDataAsync();
+                if (_selectedLicense != null)
+                {
+                    var updated = _licensesList.FirstOrDefault(l => l.LicenseId == _selectedLicense.LicenseId);
+                    if (updated != null)
+                    {
+                        _selectedLicense = updated;
+                        await LoadLicenseSeatsAndAuditAsync(updated);
+                    }
+                }
+            }
+        }
+
+        private async void BtnQuickAssignUnlicensed_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedLicense == null)
+            {
+                MessageBox.Show("请先在上方表格选中商业许可证！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (sender is FrameworkElement fe && fe.DataContext is SoftwareInstalledAsset asset)
+            {
+                var ask = MessageBox.Show($"确定为终端【{asset.SwNo} ({asset.OwnerName})】快速补配【{_selectedLicense.SoftwareName}】正版席位吗？", "确认补配席位", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (ask == MessageBoxResult.Yes)
+                {
+                    bool ok = await _softwareRepository.AssignSeatAsync(_selectedLicense.LicenseId, asset.SwNo, null);
+                    if (ok)
+                    {
+                        await LoadLicensesDataAsync();
+                        if (_selectedLicense != null)
+                        {
+                            var updated = _licensesList.FirstOrDefault(l => l.LicenseId == _selectedLicense.LicenseId);
+                            if (updated != null)
+                            {
+                                _selectedLicense = updated;
+                                await LoadLicenseSeatsAndAuditAsync(updated);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         #endregion
@@ -395,12 +714,16 @@ namespace ITAssetManager.Wpf
                 _riskAssetsList = await _softwareRepository.GetRiskSoftwareAssetsAsync();
 
                 int totalCount = _riskAssetsList.Count;
-                int highCount = _riskAssetsList.Count(x => x.RiskLevel == RiskLevels.High);
-                int otherCount = totalCount - highCount;
+                int distinctMachines = _riskAssetsList.Select(x => x.SwNo).Distinct().Count();
+                int highCount = _riskAssetsList.Count(x => x.RiskLevel == RiskLevels.High || x.RiskLevel == "高危");
 
-                lblRiskMachineCount.Text = totalCount.ToString();
-                lblRiskHighCount.Text = highCount.ToString();
-                lblRiskOtherCount.Text = otherCount.ToString();
+                var policies = await _softwareRepository.GetSoftwarePoliciesAsync();
+                int blRulesCount = policies.Count(p => p.PolicyType == SoftwarePolicyTypes.Blacklist);
+
+                lblBlacklistRuleCount.Text = blRulesCount.ToString();
+                lblRiskTotalHits.Text = totalCount.ToString("N0");
+                lblRiskDistinctMachines.Text = distinctMachines.ToString("N0");
+                lblHighRiskPercent.Text = totalCount > 0 ? $"{(double)highCount / totalCount:P1}" : "0.0%";
 
                 ApplyRiskFilter();
             }
@@ -415,20 +738,12 @@ namespace ITAssetManager.Wpf
             ApplyRiskFilter();
         }
 
-        private void CmbRiskLevelFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (dgvRiskAssets == null) return;
-            ApplyRiskFilter();
-        }
-
         private void ApplyRiskFilter()
         {
             if (dgvRiskAssets == null) return;
             string kw = (txtRiskSearch?.Text ?? string.Empty).Trim();
-            string selectedLevel = (cmbRiskLevelFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "全部风险级别";
 
             var view = _riskAssetsList.AsEnumerable();
-
             if (!string.IsNullOrEmpty(kw))
             {
                 view = view.Where(m =>
@@ -438,35 +753,187 @@ namespace ITAssetManager.Wpf
                     (m.SoftwareName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (m.IPAddress?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (m.Department?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (m.Site?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false));
+                    (m.Site?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (m.RiskReason?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false));
             }
 
-            if (selectedLevel != "全部风险级别")
-            {
-                view = view.Where(m => m.RiskLevel == selectedLevel);
-            }
-
-            dgvRiskAssets.ItemsSource = view.ToList();
-        }
-
-        private void DgvRiskAssets_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-        {
-            if (dgvRiskAssets.SelectedItem is RiskSoftwareAssetItem item && !string.IsNullOrWhiteSpace(item.SwNo))
-            {
-                new AssetEditWindow(item.SwNo).ShowDialogCentered(this);
-            }
+            var list = view.ToList();
+            dgvRiskAssets.ItemsSource = list;
+            lblRiskFilteredCount.Text = list.Count == _riskAssetsList.Count
+                ? $"共 {list.Count} 条违规记录"
+                : $"筛选出 {list.Count} / {_riskAssetsList.Count} 条记录";
         }
 
         #endregion
 
-        #region Tab 4: 策略规则设置与维护
+        #region Tab 4: 软件变更审计流水 (Fleet/osquery 变动追踪)
+
+        private async Task LoadHistoryAsync(int days = 0)
+        {
+            try
+            {
+                _historyDays = days;
+                string? actionType = null;
+                string act = (cmbHistoryAction.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "全部动作";
+                if (act != "全部动作") actionType = act;
+
+                _historyList = await _softwareRepository.GetSoftwareChangeHistoryAsync(days: days, actionType: actionType);
+                ApplyHistoryFilter();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("加载软件变动流水失败：" + ex.Message);
+            }
+        }
+
+        private async void CmbHistoryAction_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            await LoadHistoryAsync(_historyDays);
+        }
+
+        private void TxtHistorySearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            ApplyHistoryFilter();
+        }
+
+        private void ApplyHistoryFilter()
+        {
+            if (dgvHistory == null) return;
+            string kw = (txtHistorySearch?.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(kw))
+            {
+                dgvHistory.ItemsSource = _historyList;
+            }
+            else
+            {
+                dgvHistory.ItemsSource = _historyList.Where(h =>
+                    (h.SwNo?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.HostName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.OwnerName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.Department?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.SoftwareName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.SoftwareVersion?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.Publisher?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+            }
+        }
+
+        private async void BtnHistory7Days_Click(object sender, RoutedEventArgs e)
+        {
+            await LoadHistoryAsync(7);
+        }
+
+        private async void BtnHistory30Days_Click(object sender, RoutedEventArgs e)
+        {
+            await LoadHistoryAsync(30);
+        }
+
+        #endregion
+
+        #region Tab 5: 系统补丁与终端安全 (QFE + SecurityCenter2)
+
+        private async Task LoadHotfixesAndSecurityAsync()
+        {
+            try
+            {
+                var hotfixTask = _softwareRepository.GetHotfixAssetsAsync();
+                var secTask = _softwareRepository.GetSecurityAssetsAsync();
+
+                await Task.WhenAll(hotfixTask, secTask);
+
+                _hotfixList = await hotfixTask;
+                _securityList = await secTask;
+
+                // KPI 统计
+                lblTotalHotfixCount.Text = _hotfixList.Count.ToString("N0");
+                lblHotfixCoveredAssets.Text = $"{_hotfixList.Select(h => h.SwNo).Distinct().Count():N0} 台";
+
+                int totalSec = _securityList.Count;
+                if (totalSec > 0)
+                {
+                    int rtOk = _securityList.Count(s => s.IsRealTimeProtectionEnabled);
+                    int defOk = _securityList.Count(s => s.IsDefinitionsUpToDate);
+                    int fwOk = _securityList.Count(s => s.IsFirewallEnabled);
+
+                    lblAvRealTimeRate.Text = $"{(double)rtOk / totalSec:P0}";
+                    lblAvDefsRate.Text = $"{(double)defOk / totalSec:P0}";
+                    lblFirewallRate.Text = $"{(double)fwOk / totalSec:P0}";
+                }
+                else
+                {
+                    lblAvRealTimeRate.Text = "100%";
+                    lblAvDefsRate.Text = "100%";
+                    lblFirewallRate.Text = "100%";
+                }
+
+                ApplyHotfixFilter();
+                ApplySecurityFilter();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("加载系统补丁与终端安全失败：" + ex.Message);
+            }
+        }
+
+        private void TxtHotfixSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            ApplyHotfixFilter();
+        }
+
+        private void ApplyHotfixFilter()
+        {
+            if (dgvHotfixes == null) return;
+            string kw = (txtHotfixSearch?.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(kw))
+            {
+                dgvHotfixes.ItemsSource = _hotfixList;
+            }
+            else
+            {
+                dgvHotfixes.ItemsSource = _hotfixList.Where(h =>
+                    (h.HotfixCode?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.Description?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.SwNo?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.HostName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.Department?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (h.OwnerName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+            }
+        }
+
+        private void ChkSecurityRiskOnly_Click(object sender, RoutedEventArgs e)
+        {
+            ApplySecurityFilter();
+        }
+
+        private void ApplySecurityFilter()
+        {
+            if (dgvSecurity == null) return;
+            bool riskOnly = chkSecurityRiskOnly.IsChecked == true;
+            if (riskOnly)
+            {
+                dgvSecurity.ItemsSource = _securityList.Where(s => s.HealthLevel != "正常" && s.HealthLevel != "安全").ToList();
+            }
+            else
+            {
+                dgvSecurity.ItemsSource = _securityList;
+            }
+        }
+
+        private async void BtnRefreshSecurity_Click(object sender, RoutedEventArgs e)
+        {
+            await LoadHotfixesAndSecurityAsync();
+        }
+
+        #endregion
+
+        #region Tab 6: 策略与归一化规则库 (GLPI 字典)
 
         private async Task LoadPoliciesAsync()
         {
             try
             {
                 _policiesList = await _softwareRepository.GetSoftwarePoliciesAsync();
-                dgvPolicies.ItemsSource = _policiesList;
+                dgvPolicies.ItemsSource = _policiesList.Where(p => p.PolicyType == SoftwarePolicyTypes.Blacklist).ToList();
             }
             catch (Exception ex)
             {
@@ -474,6 +941,20 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private async Task LoadCatalogRulesAsync()
+        {
+            try
+            {
+                _rulesList = await _softwareRepository.GetCatalogRulesAsync();
+                dgvCatalogRules.ItemsSource = _rulesList;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("加载归一化规则失败：" + ex.Message);
+            }
+        }
+
+        // --- 黑名单规则表单 ---
         private async void BtnSavePolicy_Click(object sender, RoutedEventArgs e)
         {
             string pattern = txtPolicyPattern.Text.Trim();
@@ -484,8 +965,6 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string policyType = (cmbPolicyType.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? SoftwarePolicyTypes.Blacklist;
-            int.TryParse(txtPolicySeats.Text.Trim(), out int maxSeats);
             string riskLevel = (cmbPolicyRisk.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? RiskLevels.High;
             string remark = txtPolicyRemark.Text.Trim();
 
@@ -493,8 +972,8 @@ namespace ITAssetManager.Wpf
             {
                 PolicyId = _editingPolicyId,
                 SoftwarePattern = pattern,
-                PolicyType = policyType,
-                MaxSeats = maxSeats,
+                PolicyType = SoftwarePolicyTypes.Blacklist,
+                MaxSeats = 0,
                 RiskLevel = riskLevel,
                 Remark = remark
             };
@@ -502,10 +981,9 @@ namespace ITAssetManager.Wpf
             bool success = await _softwareRepository.SaveSoftwarePolicyAsync(policy);
             if (success)
             {
-                MessageBox.Show(_editingPolicyId > 0 ? "策略更新成功！" : "策略新增成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(_editingPolicyId > 0 ? "黑名单策略更新成功！" : "黑名单策略新增成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 ClearPolicyForm();
                 await LoadPoliciesAsync();
-                await LoadLicenseComplianceAsync();
                 await LoadRiskAuditAsync();
             }
             else
@@ -523,11 +1001,9 @@ namespace ITAssetManager.Wpf
         {
             _editingPolicyId = 0;
             txtPolicyPattern.Text = string.Empty;
-            cmbPolicyType.SelectedIndex = 0;
-            txtPolicySeats.Text = "0";
             cmbPolicyRisk.SelectedIndex = 0;
             txtPolicyRemark.Text = string.Empty;
-            btnSavePolicy.Content = "保存策略";
+            btnSavePolicy.Content = "保存黑名单规则";
         }
 
         private void BtnEditPolicyRow_Click(object sender, RoutedEventArgs e)
@@ -536,17 +1012,6 @@ namespace ITAssetManager.Wpf
             {
                 _editingPolicyId = policy.PolicyId;
                 txtPolicyPattern.Text = policy.SoftwarePattern;
-
-                foreach (ComboBoxItem item in cmbPolicyType.Items)
-                {
-                    if (item.Tag?.ToString() == policy.PolicyType)
-                    {
-                        cmbPolicyType.SelectedItem = item;
-                        break;
-                    }
-                }
-
-                txtPolicySeats.Text = policy.MaxSeats.ToString();
 
                 foreach (ComboBoxItem item in cmbPolicyRisk.Items)
                 {
@@ -558,7 +1023,7 @@ namespace ITAssetManager.Wpf
                 }
 
                 txtPolicyRemark.Text = policy.Remark;
-                btnSavePolicy.Content = "更新策略";
+                btnSavePolicy.Content = "更新黑名单规则";
                 txtPolicyPattern.Focus();
             }
         }
@@ -567,34 +1032,93 @@ namespace ITAssetManager.Wpf
         {
             if (sender is FrameworkElement fe && fe.DataContext is SoftwarePolicy policy)
             {
-                var result = MessageBox.Show($"确定删除策略【{policy.SoftwarePattern}】吗？", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                var result = MessageBox.Show($"确定删除黑名单策略【{policy.SoftwarePattern}】吗？", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (result == MessageBoxResult.Yes)
                 {
                     await _softwareRepository.DeleteSoftwarePolicyAsync(policy.PolicyId);
                     if (_editingPolicyId == policy.PolicyId) ClearPolicyForm();
                     await LoadPoliciesAsync();
-                    await LoadLicenseComplianceAsync();
                     await LoadRiskAuditAsync();
                 }
             }
         }
 
-        private async void BtnResetPolicies_Click(object sender, RoutedEventArgs e)
+        // --- 归一化清洗规则表单 ---
+        private async void BtnSaveRule_Click(object sender, RoutedEventArgs e)
         {
-            var result = MessageBox.Show(
-                "确定重置所有策略规则为系统出厂默认库吗？\n此操作将重新写入内置违规黑名单（向日葵/ToDesk/TeamViewer/迅雷/KMS等）与商业授权种子。",
-                "确认恢复默认",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
+            string pattern = txtRulePattern.Text.Trim();
+            string canonical = txtRuleCanonical.Text.Trim();
 
-            if (result == MessageBoxResult.Yes)
+            if (string.IsNullOrEmpty(pattern) || string.IsNullOrEmpty(canonical))
             {
-                await _softwareRepository.ResetDefaultPoliciesAsync();
-                ClearPolicyForm();
-                await LoadPoliciesAsync();
-                await LoadLicenseComplianceAsync();
-                await LoadRiskAuditAsync();
-                MessageBox.Show("已成功恢复默认策略规则库！", "恢复成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("请输入匹配正则表达式和归一化规范产品名！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                txtRulePattern.Focus();
+                return;
+            }
+
+            var rule = new SoftwareCatalogRule
+            {
+                RuleId = _editingRuleId,
+                MatchPattern = pattern,
+                CanonicalName = canonical,
+                Category = cmbRuleCategory.Text.Trim(),
+                DefaultPublisher = txtRulePublisher.Text.Trim(),
+                IsActive = true
+            };
+
+            bool ok = await _softwareRepository.SaveCatalogRuleAsync(rule);
+            if (ok)
+            {
+                MessageBox.Show(_editingRuleId > 0 ? "归一化清洗规则更新成功！" : "归一化清洗规则新增成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                ClearRuleForm();
+                await LoadCatalogRulesAsync();
+            }
+            else
+            {
+                MessageBox.Show("保存归一化规则失败，请检查数据库！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnClearRuleForm_Click(object sender, RoutedEventArgs e)
+        {
+            ClearRuleForm();
+        }
+
+        private void ClearRuleForm()
+        {
+            _editingRuleId = 0;
+            txtRulePattern.Text = string.Empty;
+            txtRuleCanonical.Text = string.Empty;
+            cmbRuleCategory.Text = "办公套件";
+            txtRulePublisher.Text = string.Empty;
+            btnSaveRule.Content = "保存规则";
+        }
+
+        private void BtnEditRuleRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.DataContext is SoftwareCatalogRule rule)
+            {
+                _editingRuleId = rule.RuleId;
+                txtRulePattern.Text = rule.MatchPattern;
+                txtRuleCanonical.Text = rule.CanonicalName;
+                cmbRuleCategory.Text = rule.Category;
+                txtRulePublisher.Text = rule.DefaultPublisher;
+                btnSaveRule.Content = "更新规则";
+                txtRulePattern.Focus();
+            }
+        }
+
+        private async void BtnDeleteRuleRow_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.DataContext is SoftwareCatalogRule rule)
+            {
+                var result = MessageBox.Show($"确定删除归一化清洗规则【{rule.MatchPattern} -> {rule.CanonicalName}】吗？", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (result == MessageBoxResult.Yes)
+                {
+                    await _softwareRepository.DeleteCatalogRuleAsync(rule.RuleId);
+                    if (_editingRuleId == rule.RuleId) ClearRuleForm();
+                    await LoadCatalogRulesAsync();
+                }
             }
         }
 
@@ -605,7 +1129,6 @@ namespace ITAssetManager.Wpf
         private void MainTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (lblStatus == null || mainTabControl == null) return;
-            // 切换 Tab 时自动更新状态栏提示
             if (e.Source is TabControl)
             {
                 switch (mainTabControl.SelectedIndex)
@@ -614,13 +1137,19 @@ namespace ITAssetManager.Wpf
                         lblStatus.Text = $"全网软件分布台账 · 共 {_allSummaries.Count} 款软件";
                         break;
                     case 1:
-                        lblStatus.Text = $"正版商用授权席位合规 · 监控 {_licenseComplianceList.Count} 项商业软件";
+                        lblStatus.Text = $"商业许可证与席位流转 · 管理 {_licensesList.Count} 项商业软件授权";
                         break;
                     case 2:
-                        lblStatus.Text = $"高危违规软件安全审计 · 命中 {_riskAssetsList.Count} 台终端设备";
+                        lblStatus.Text = $"高危违规软件安全审计 · 命中 {_riskAssetsList.Count} 台次违规安装";
                         break;
                     case 3:
-                        lblStatus.Text = $"策略规则设置 · 共定义 {_policiesList.Count} 条管控规则";
+                        lblStatus.Text = $"软件变更审计流水 · 记录 {_historyList.Count} 条增删变动日志";
+                        break;
+                    case 4:
+                        lblStatus.Text = $"系统补丁与终端安全 · 清点 {_hotfixList.Count} 条 QFE 补丁，评估 {_securityList.Count} 台终端防病毒与防火墙";
+                        break;
+                    case 5:
+                        lblStatus.Text = $"策略与归一化规则库 · 包含 {_rulesList.Count} 条正则清洗规则与 {_policiesList.Count(p => p.PolicyType == SoftwarePolicyTypes.Blacklist)} 条黑名单";
                         break;
                 }
             }
@@ -641,7 +1170,13 @@ namespace ITAssetManager.Wpf
                     ExportTab3();
                     break;
                 case 3:
-                    ExportTab1();
+                    ExportTab4();
+                    break;
+                case 4:
+                    ExportTab5();
+                    break;
+                case 5:
+                    ExportTab6();
                     break;
             }
         }
@@ -678,16 +1213,16 @@ namespace ITAssetManager.Wpf
 
         private void ExportTab2()
         {
-            if (_licenseComplianceList.Count == 0)
+            if (_licensesList.Count == 0)
             {
-                MessageBox.Show("暂无授权合规数据可导出！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("暂无商业许可证数据可导出！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             var dialog = new SaveFileDialog
             {
-                Title = "导出商用正版授权合规报告 (Excel)",
-                FileName = $"商业软件授权席位合规报告_{DateTime.Now:yyyyMMddHHmmss}.xlsx",
+                Title = "导出商业软件许可证与席位主档 (Excel)",
+                FileName = $"商业软件许可证与席位主档_{DateTime.Now:yyyyMMddHHmmss}.xlsx",
                 Filter = "Excel 工作簿 (*.xlsx)|*.xlsx"
             };
 
@@ -695,9 +1230,9 @@ namespace ITAssetManager.Wpf
             {
                 try
                 {
-                    var data = dgvLicenseCompliance.ItemsSource as List<LicenseComplianceItem> ?? _licenseComplianceList;
-                    SoftwareExcelExporter.ExportCompliance(data, dialog.FileName);
-                    MessageBox.Show($"成功导出 {data.Count} 项商业软件合规报告至 Excel！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    var data = dgvLicenses.ItemsSource as List<SoftwareLicense> ?? _licensesList;
+                    SoftwareExcelExporter.ExportLicenses(data, dialog.FileName);
+                    MessageBox.Show($"成功导出 {data.Count} 项商业软件许可证主档至 Excel！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {
@@ -728,6 +1263,94 @@ namespace ITAssetManager.Wpf
                     var data = dgvRiskAssets.ItemsSource as List<RiskSoftwareAssetItem> ?? _riskAssetsList;
                     SoftwareExcelExporter.ExportRiskAudit(data, dialog.FileName);
                     MessageBox.Show($"成功导出 {data.Count} 条违规安全审计记录至 Excel！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void ExportTab4()
+        {
+            if (_historyList.Count == 0)
+            {
+                MessageBox.Show("暂无软件变更流水数据可导出！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dialog = new SaveFileDialog
+            {
+                Title = "导出全网软件变动审计流水 (Excel)",
+                FileName = $"全网软件变更审计流水_{DateTime.Now:yyyyMMddHHmmss}.xlsx",
+                Filter = "Excel 工作簿 (*.xlsx)|*.xlsx"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    var data = dgvHistory.ItemsSource as List<SoftwareChangeHistory> ?? _historyList;
+                    SoftwareExcelExporter.ExportHistory(data, dialog.FileName);
+                    MessageBox.Show($"成功导出 {data.Count} 条软件变更流水记录至 Excel！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void ExportTab5()
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "导出系统补丁与终端安全 (Excel)",
+                FileName = $"系统补丁与终端安全合规_{DateTime.Now:yyyyMMddHHmmss}.xlsx",
+                Filter = "Excel 工作簿 (*.xlsx)|*.xlsx"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    if (_hotfixList.Count > 0)
+                    {
+                        SoftwareExcelExporter.ExportHotfixes(_hotfixList, dialog.FileName);
+                        MessageBox.Show($"成功导出 {_hotfixList.Count} 条系统补丁清点记录至 Excel！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else if (_securityList.Count > 0)
+                    {
+                        SoftwareExcelExporter.ExportSecurity(_securityList, dialog.FileName);
+                        MessageBox.Show($"成功导出 {_securityList.Count} 条终端安全健康度记录至 Excel！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show("暂无补丁或终端安全数据可导出！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void ExportTab6()
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "导出归一化规则库 (Excel)",
+                FileName = $"软件归一化与清洗规则库_{DateTime.Now:yyyyMMddHHmmss}.xlsx",
+                Filter = "Excel 工作簿 (*.xlsx)|*.xlsx"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                try
+                {
+                    SoftwareExcelExporter.ExportCatalogRules(_rulesList, dialog.FileName);
+                    MessageBox.Show($"成功导出 {_rulesList.Count} 条软件归一化规则至 Excel！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {

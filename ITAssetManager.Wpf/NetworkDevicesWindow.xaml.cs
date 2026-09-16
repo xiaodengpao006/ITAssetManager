@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -34,11 +34,17 @@ namespace ITAssetManager.Wpf
         private int _tableVersion;
         private CancellationTokenSource? _checkCts;
         private const int CheckConcurrency = 16;
+        private bool _isFilterReady = false;
 
         public NetworkDevicesWindow()
         {
             InitializeComponent();
             GridLayoutStore.Register(this);
+
+            if (Content is FrameworkElement root)
+            {
+                root.Loaded += (_, _) => { if (!_isFilterReady && _allRows.Count > 0) _isFilterReady = true; };
+            }
 
             _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             _searchTimer.Tick += async (_, _) =>
@@ -60,6 +66,7 @@ namespace ITAssetManager.Wpf
                 await LoadFilterOptionsAsync();
                 await LoadKpiAsync();
                 await ReloadTableAsync();
+                _isFilterReady = true;
             }
             catch (Exception ex)
             {
@@ -184,7 +191,7 @@ namespace ITAssetManager.Wpf
 
         private void CmbFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!IsLoaded) return;
+            if (!_isFilterReady && !IsLoaded && !(sender as FrameworkElement)?.IsLoaded == true) return;
             _ = ReloadTableAsync();
         }
 

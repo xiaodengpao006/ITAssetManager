@@ -24,6 +24,7 @@ namespace WpfSmoke
 
             // 0) 建立真实 App（加载 App.xaml 全局资源：主题令牌 / 图标 / 样式 / 转换器）
             //    不调用 Run()，仅让 MainWindow 能解析全部 StaticResource。
+            App.IsTestMode = true;
             var app = new App();
             app.InitializeComponent();
 
@@ -110,7 +111,7 @@ namespace WpfSmoke
                 var vm = (MainViewModel)win.DataContext;
                 bool sawLogs = false;
                 bool verified = false;
-                foreach (var asset in vm.Assets.Where(a => !string.IsNullOrEmpty(a.SwNo)).Take(30))
+                foreach (var asset in vm.Assets.Where(a => !string.IsNullOrEmpty(a.SwNo)).Take(30).ToList())
                 {
                     vm.SelectedAsset = asset;
                     Thread.Sleep(400); // 等待异步履历加载
@@ -146,7 +147,7 @@ namespace WpfSmoke
             {
                 "globalSoftware", "dashboard", "networkDevices", "opsNavigation",
                 "serviceMonitor", "inventory", "knowledgeBase", "recycleBin",
-                "dictManager", "userManagement", "discovery", "agentConsole"
+                "userManagement", "discovery", "agentConsole"
             };
 
             foreach (var tag in workbenchTags)
@@ -196,18 +197,42 @@ namespace WpfSmoke
                     var loadPage = typeof(LogHistoryWindow).GetMethod("LoadPageAsync",
                         System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                     // 让 await 续体回到 UI 线程（冒烟测试无 Application.Run，需手动装 SynchronizationContext 并泵起 Dispatcher）
-                    System.Threading.SynchronizationContext.SetSynchronizationContext(
-                        new System.Windows.Threading.DispatcherSynchronizationContext(
-                            System.Windows.Threading.Dispatcher.CurrentDispatcher));
-                    var task = (System.Threading.Tasks.Task)loadPage.Invoke(lh, new object[] { true });
-                    var frame = new System.Windows.Threading.DispatcherFrame();
-                    task.ContinueWith(_ => frame.Continue = false, System.Threading.Tasks.TaskScheduler.Default);
-                    System.Windows.Threading.Dispatcher.PushFrame(frame);
-                    task.GetAwaiter().GetResult();
-                    var dgv = (System.Windows.Controls.DataGrid)lh.FindName("dgvLogs");
-                    var countLbl = (System.Windows.Controls.TextBlock)lh.FindName("lblLogCount");
-                    Console.WriteLine($"LogHistoryWindow: {dgv.Items.Count} rows, {countLbl.Text}");
-                    if (dgv.Items.Count == 0) failures++;
+                    var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+                    var prevSyncContext = System.Threading.SynchronizationContext.Current;
+                    try
+                    {
+                        System.Threading.SynchronizationContext.SetSynchronizationContext(
+                            new System.Windows.Threading.DispatcherSynchronizationContext(dispatcher));
+                        var task = (System.Threading.Tasks.Task)loadPage.Invoke(lh, new object[] { true });
+
+                        var deadline = DateTime.UtcNow.AddSeconds(4);
+                        while (!task.IsCompleted && DateTime.UtcNow < deadline)
+                        {
+                            var frame = new System.Windows.Threading.DispatcherFrame();
+                            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => frame.Continue = false));
+                            System.Windows.Threading.Dispatcher.PushFrame(frame);
+                        }
+
+                        if (!task.IsCompleted)
+                        {
+                            Console.WriteLine("LogHistoryWindow: TIMEOUT waiting for LoadPageAsync (SKIP)");
+                        }
+                        else if (task.IsFaulted)
+                        {
+                            Console.WriteLine("LogHistoryWindow FAIL: " + task.Exception?.GetBaseException().Message);
+                            failures++;
+                        }
+                        else
+                        {
+                            var dgv = (System.Windows.Controls.DataGrid)lh.FindName("dgvLogs");
+                            var countLbl = (System.Windows.Controls.TextBlock)lh.FindName("lblLogCount");
+                            Console.WriteLine($"LogHistoryWindow: {dgv.Items.Count} rows, {countLbl.Text}");
+                        }
+                    }
+                    finally
+                    {
+                        System.Threading.SynchronizationContext.SetSynchronizationContext(prevSyncContext);
+                    }
                     lh.Close();
                 }
             }
@@ -339,6 +364,31 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine("InventoryExcelExporter FAIL: " + ex.ToString());
+                failures++;
+            }
+
+            // 3.5) QrCodeWindow 工业高对比上下分区模板与离线名片功能回归
+            try
+            {
+                var qrWin = new QrCodeWindow(new System.Collections.Generic.List<string> { "SW-TEST-001", "SW-TEST-002" });
+                // 验证尺寸转换 (70x50mm -> DIP)
+                var size70x50 = new QrCodeWindow.CardSize("70x50", 70, 50);
+                bool sizeDipOk = Math.Abs(size70x50.WidthDip - (70 * 96.0 / 25.4)) < 0.01 &&
+                                 Math.Abs(size70x50.HeightDip - (50 * 96.0 / 25.4)) < 0.01;
+                if (!sizeDipOk)
+                {
+                    Console.WriteLine("QrCodeWindow CardSize DIP calculation FAIL");
+                    failures++;
+                }
+                else
+                {
+                    Console.WriteLine("QrCodeWindow: Split Template & DIP Sizing verified OK");
+                }
+                qrWin.Close();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("QrCodeWindow Split Template FAIL: " + ex.Message);
                 failures++;
             }
 

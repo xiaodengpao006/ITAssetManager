@@ -32,7 +32,7 @@ namespace ITAssetManager
     }
 
     /// <summary>
-    /// 智能网络设备指纹识别引擎：
+    /// 网络设备指纹识别引擎：
     /// 结合 端口特征 + SNMP OID + Web Title/Banner + 反向 DNS 深度指纹，
     /// 毫秒级识别 交换机/路由器/网络打印机/防火墙/无线AP/NAS，并自动剔除普通 PC 电脑。
     /// </summary>

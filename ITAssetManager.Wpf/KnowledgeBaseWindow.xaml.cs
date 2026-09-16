@@ -10,7 +10,7 @@ namespace ITAssetManager.Wpf
 {
     /// <summary>
     /// 运维故障知识库（迁移自 FormKnowledgeBase）。
-    /// 搜索 → 列表 → 选中行在下方显示 故障现象/解决方案 详情 + 相似历史工单智能推荐；
+    /// 搜索 → 列表 → 选中行在下方显示 故障现象/解决方案 详情 + 相似历史工单推荐方案；
     /// 管理员可右键删除记录；可跳转登记报修。
     /// </summary>
     public partial class KnowledgeBaseWindow : Window

@@ -1,4 +1,4 @@
-﻿<Window x:Class="ITAssetManager.Wpf.ImportWindow"
+<Window x:Class="ITAssetManager.Wpf.ImportWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="批量资产数据导入" Width="1080" Height="680"
@@ -8,6 +8,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />  <!-- 工具行 -->
             <RowDefinition Height="Auto" />  <!-- 文件路径 -->
+            <RowDefinition Height="Auto" />  <!-- 动态进度条 -->
             <RowDefinition Height="*" />     <!-- 预览表格 -->
         </Grid.RowDefinitions>
 
@@ -33,7 +34,32 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+        <!-- 动感导入进度条与阶段指示（会动的进度条与实时百分比） -->
+        <Border x:Name="pnlProgress" Grid.Row="2" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
+                CornerRadius="8" Padding="14,10" Margin="0,0,0,10" Visibility="Collapsed">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource BrushPrimary}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="lblImportStep" Text="正在准备批量导入..." FontSize="{StaticResource FontSizeSmall}"
+                                   FontWeight="Medium" Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="lblImportPercent" Text="0%" DockPanel.Dock="Right"
+                               FontSize="14" FontWeight="Bold" FontFamily="{DynamicResource FontFamilyDocumentTitle}"
+                               Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" />
+                </DockPanel>
+                <ProgressBar x:Name="pbImportProgress" Grid.Row="1" Height="8" Minimum="0" Maximum="100" Value="0"
+                             Background="{DynamicResource BrushBorder}" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="14">
             <Grid>
                 <DataGrid x:Name="dgvPreview" AutoGenerateColumns="True" IsReadOnly="True"

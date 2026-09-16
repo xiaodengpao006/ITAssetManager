@@ -18,7 +18,6 @@ namespace ITAssetManager.Wpf
     {
         private DataTable? _importTable;
         private readonly AssetRepository _assetRepository = new();
-        private readonly DictRepository _dictRepository = new();
 
         private static readonly string[] RequiredColumns =
         {
@@ -61,16 +60,29 @@ namespace ITAssetManager.Wpf
 
         // ==================== 2. 选择文件并解析预览 ====================
 
-        private void BtnSelectFile_Click(object sender, RoutedEventArgs e)
+        private async void BtnSelectFile_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog ofd = new OpenFileDialog { Filter = "CSV 文件 (*.csv)|*.csv" };
             if (ofd.ShowDialog() != true) return;
 
             lblFilePath.Text = ofd.FileName;
-            ParseCsvFile(ofd.FileName);
+            await ParseCsvFileAsync(ofd.FileName);
         }
 
-        private void ParseCsvFile(string filePath)
+        private void UpdateImportProgress(int percent, string message, bool isIndeterminate = false)
+        {
+            pnlProgress.Visibility = Visibility.Visible;
+            pbImportProgress.IsIndeterminate = isIndeterminate;
+            if (!isIndeterminate)
+            {
+                int clamped = Math.Clamp(percent, 0, 100);
+                pbImportProgress.Value = clamped;
+                lblImportPercent.Text = $"{clamped}%";
+            }
+            lblImportStep.Text = message;
+        }
+
+        private async Task ParseCsvFileAsync(string filePath)
         {
             try
             {
@@ -83,9 +95,49 @@ namespace ITAssetManager.Wpf
                     return;
                 }
 
-                List<string[]> records = ParseCsv(CsvUtils.ReadAllTextSmart(filePath));
-                if (records.Count <= 1)
+                UpdateImportProgress(10, "正在读取并解析 CSV 文件...", isIndeterminate: true);
+
+                var (records, dt) = await Task.Run(() =>
                 {
+                    List<string[]> recs = ParseCsv(CsvUtils.ReadAllTextSmart(filePath));
+                    if (recs.Count <= 1) return (recs, (DataTable?)null);
+
+                    DataTable table = new DataTable();
+                    string[] headers = recs[0];
+                    foreach (string header in headers)
+                    {
+                        string columnName = header.Trim();
+                        if (string.IsNullOrEmpty(columnName) || table.Columns.Contains(columnName))
+                        {
+                            throw new InvalidDataException("CSV 表头包含空列名或重复列名。");
+                        }
+                        table.Columns.Add(columnName);
+                    }
+
+                    string[] missingColumns = RequiredColumns.Where(c => !table.Columns.Contains(c)).ToArray();
+                    if (missingColumns.Length > 0)
+                    {
+                        throw new InvalidDataException("CSV 缺少必需列：" + string.Join("、", missingColumns));
+                    }
+
+                    for (int i = 1; i < recs.Count; i++)
+                    {
+                        string[] fields = recs[i];
+                        if (fields.All(string.IsNullOrWhiteSpace)) continue;
+
+                        string[] rowData = new string[table.Columns.Count];
+                        for (int j = 0; j < table.Columns.Count; j++)
+                        {
+                            rowData[j] = j < fields.Length ? fields[j].Trim() : "";
+                        }
+                        table.Rows.Add(rowData);
+                    }
+                    return (recs, (DataTable?)table);
+                });
+
+                if (records.Count <= 1 || dt == null)
+                {
+                    UpdateImportProgress(0, "选中的 CSV 文件没有数据记录！");
                     MessageBox.Show("选中的 CSV 文件没有数据记录！", "提示",
                         MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
@@ -93,50 +145,20 @@ namespace ITAssetManager.Wpf
 
                 if (records.Count - 1 > MaxImportRows)
                 {
+                    UpdateImportProgress(0, "数据量过大");
                     MessageBox.Show($"数据行数（{records.Count - 1} 条）超过单次导入上限 {MaxImportRows:N0} 条。\n请拆分后分批导入。",
                         "数据量过大", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
-                _importTable = new DataTable();
-                string[] headers = records[0];
-                foreach (string header in headers)
-                {
-                    string columnName = header.Trim();
-                    if (string.IsNullOrEmpty(columnName) || _importTable.Columns.Contains(columnName))
-                    {
-                        throw new InvalidDataException("CSV 表头包含空列名或重复列名。");
-                    }
-                    _importTable.Columns.Add(columnName);
-                }
-
-                string[] missingColumns = RequiredColumns.Where(c => !_importTable.Columns.Contains(c)).ToArray();
-                if (missingColumns.Length > 0)
-                {
-                    throw new InvalidDataException("CSV 缺少必需列：" + string.Join("、", missingColumns));
-                }
-
-                // 填充数据行（带列数对齐容错）
-                for (int i = 1; i < records.Count; i++)
-                {
-                    string[] fields = records[i];
-                    if (fields.All(string.IsNullOrWhiteSpace)) continue;
-
-                    string[] rowData = new string[_importTable.Columns.Count];
-                    for (int j = 0; j < _importTable.Columns.Count; j++)
-                    {
-                        rowData[j] = j < fields.Length ? fields[j].Trim() : "";
-                    }
-                    _importTable.Rows.Add(rowData);
-                }
-
+                _importTable = dt;
                 dgvPreview.ItemsSource = _importTable.DefaultView;
                 btnImport.IsEnabled = _importTable.Rows.Count > 0;
-                MessageBox.Show($"成功读取 {_importTable.Rows.Count} 条记录，请核对预览无误后点击【确认批量导入】！", "读取成功",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                UpdateImportProgress(100, $"成功读取 {_importTable.Rows.Count} 条记录，请核对预览无误后点击【确认批量导入】");
             }
             catch (Exception ex)
             {
+                UpdateImportProgress(0, "解析失败：" + ex.Message);
                 MessageBox.Show("解析 CSV 文件失败，请检查文件是否被 Excel 打开占用了。\n错误信息：" + ex.Message, "错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
@@ -158,16 +180,8 @@ namespace ITAssetManager.Wpf
             btnImport.IsEnabled = false;
             try
             {
-                // 导入前加载字典值，导入后提示未收录值（减少脏数据）
-                Dictionary<string, HashSet<string>> dictValues = new()
-                {
-                    [DictRepository.TypeSite] = new HashSet<string>(await _dictRepository.GetItemsAsync(DictRepository.TypeSite), StringComparer.OrdinalIgnoreCase),
-                    [DictRepository.TypeDepartment] = new HashSet<string>(await _dictRepository.GetItemsAsync(DictRepository.TypeDepartment), StringComparer.OrdinalIgnoreCase),
-                    [DictRepository.TypeDeviceType] = new HashSet<string>(await _dictRepository.GetItemsAsync(DictRepository.TypeDeviceType), StringComparer.OrdinalIgnoreCase)
-                };
-                Dictionary<string, Dictionary<string, int>> unknownValues = new();
-
-                // 1) 收集待入库行：跳过空资产编号；文件内重复的资产编号只保留首条，后续行计为重复跳过
+                // 1) 收集待入库行 (阶段 1: 0% -> 25%)
+                UpdateImportProgress(25, "[1/4] 正在分析待入库数据行与去重查重...");
                 List<DataRow> toInsert = new();
                 HashSet<string> seenInFile = new(StringComparer.OrdinalIgnoreCase);
                 int skipCount = 0;
@@ -183,11 +197,12 @@ namespace ITAssetManager.Wpf
                     toInsert.Add(row);
                 }
 
-                // 2) 批量查重（下沉至仓储层）：一次 IN 查询拿回全部已存在的资产编号
+                // 2) 批量查重（下沉至仓储层） (阶段 2: 25% -> 50%)
+                UpdateImportProgress(50, $"[2/4] 正在检索数据库中已存在的资产编号 (共 {toInsert.Count} 条)...");
                 HashSet<string> existingSwNos = await _assetRepository.GetExistingSwNosAsync(toInsert.Select(r => Cell(r, "资产编号")));
 
-                // 3) 行级校验（与库字段宽度对齐，避免 BulkCopy 因单行超长整批回滚）；
-                //    通过校验的行进入批量写入表，失败行收集明细供结果对话框展示
+                // 3) 行级校验 (阶段 3: 50% -> 75%)
+                UpdateImportProgress(75, "[3/4] 正在执行字段格式与合法性行级校验...");
                 DataTable masterTable = BuildMasterBulkTable();
                 DataTable logTable = BuildLogBulkTable();
                 List<string> failures = new();
@@ -210,10 +225,6 @@ namespace ITAssetManager.Wpf
                         continue;
                     }
 
-                    TrackUnknown(unknownValues, "厂区", Cell(row, "厂区"), dictValues[DictRepository.TypeSite]);
-                    TrackUnknown(unknownValues, "部门", Cell(row, "使用部门"), dictValues[DictRepository.TypeDepartment]);
-                    TrackUnknown(unknownValues, "设备类型", Cell(row, "设备类型"), dictValues[DictRepository.TypeDeviceType]);
-
                     masterTable.Rows.Add(
                         swNo, Cell(row, "厂区"), Cell(row, "使用部门"), Cell(row, "设备类型"),
                         Cell(row, "品牌"), Cell(row, "型号"), Cell(row, "序列号"), Cell(row, "主机名"),
@@ -227,7 +238,8 @@ namespace ITAssetManager.Wpf
                         CurrentUser.RealName ?? "Admin", DateTime.Now);
                 }
 
-                // 4) 仓储层单事务 + SqlBulkCopy 整批写入（资产主表 + 操作日志），任一步失败整体回滚
+                // 4) 仓储层单事务 + SqlBulkCopy 整批写入 (阶段 4: 75% -> 100%)
+                UpdateImportProgress(90, $"[4/4] 正在执行 SqlBulkCopy 高速批量写入 (待入库 {masterTable.Rows.Count} 台)...");
                 int successCount = 0;
                 if (masterTable.Rows.Count > 0)
                 {
@@ -243,6 +255,8 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
+                UpdateImportProgress(100, "[4/4] 批量入库完成！");
+
                 string msg = $"批量导入完成！\n成功导入：{successCount} 条\n重复跳过：{skipCount} 条\n失败：{failedCount} 条";
                 if (failedCount > 0)
                 {
@@ -251,12 +265,6 @@ namespace ITAssetManager.Wpf
                     {
                         msg += $"\n…等共 {failures.Count} 条";
                     }
-                }
-
-                string unknownMsg = BuildUnknownMessage(unknownValues);
-                if (!string.IsNullOrEmpty(unknownMsg))
-                {
-                    msg += "\n\n以下值不在字典中（不影响本次导入，建议到【字典维护】添加/一键同步统一管理）：\n" + unknownMsg;
                 }
 
                 MessageBox.Show(msg, "导入结果", MessageBoxButton.OK, MessageBoxImage.Information);

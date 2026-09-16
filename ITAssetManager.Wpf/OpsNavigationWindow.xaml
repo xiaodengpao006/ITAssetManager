@@ -1,4 +1,4 @@
-﻿<Window x:Class="ITAssetManager.Wpf.OpsNavigationWindow"
+<Window x:Class="ITAssetManager.Wpf.OpsNavigationWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="运维导航与核心网站 SLA 监控大厅" Width="1420" Height="840"
@@ -7,16 +7,41 @@
         Loaded="Window_Loaded"
         Closing="Window_Closing">
     <Window.Resources>
-        <!-- 交互式 KPI 状态卡片（圆角 12px，对齐主界面规范） -->
-        <Style x:Key="KpiCardStaticClean" TargetType="Border">
+        <!-- 交互式 KPI 状态卡片（圆角 12px，支持悬浮动效，对齐主界面规范） -->
+        <Style x:Key="KpiCardInteractive" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="16,12" />
             <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
+
+        <Style x:Key="KpiCardStaticClean" TargetType="Border" BasedOn="{StaticResource KpiCardInteractive}">
+        </Style>
+
+        <ContextMenu x:Key="OpsItemContextMenu">
+            <MenuItem Header="⚡ 立即连通性探测 (Ping/TCP)" Click="CtxProbe_Click" FontWeight="Bold" />
+            <MenuItem Header="↗ 打开管理后台" Click="CtxLaunch_Click" />
+            <Separator />
+            <MenuItem Header="📋 复制目标地址 (IP / URL)" Click="CtxCopyAddress_Click" />
+            <MenuItem Header="👤 复制管理账号" Click="CtxCopyUsername_Click" />
+            <MenuItem Header="🔑 复制管理密码" Click="CtxCopyPassword_Click" />
+            <Separator />
+            <MenuItem Header="🔍 路由跟踪诊断 (Tracert)" Click="CtxTracert_Click" ToolTip="调用系统 CMD 执行 tracert 跟踪路由跳数与丢包" />
+            <MenuItem Header="📜 查看故障履历" Click="CtxHistory_Click" />
+            <Separator />
+            <MenuItem Header="✏️ 编辑直达项" Click="CtxEdit_Click" />
+            <MenuItem Header="🗑️ 删除直达项" Click="CtxDelete_Click" Foreground="{DynamicResource BrushSemanticDangerFg}" />
+        </ContextMenu>
 
         <Style x:Key="FilterRadioTab" TargetType="RadioButton">
             <Setter Property="Background" Value="Transparent" />
@@ -82,35 +107,44 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 顶部 SLA KPI 指标看板 (圆角 12px，对齐主界面) -->
+        <!-- 顶部 SLA KPI 指标看板 (交互式点击快筛与联动) -->
         <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,12">
-            <Border Style="{StaticResource KpiCardStaticClean}">
+            <Border x:Name="cardKpiTotal" Style="{StaticResource KpiCardStaticClean}" Tag="all" Cursor="Hand" MouseDown="KpiCard_Click" ToolTip="点击快捷筛选：查看全部直达项">
                 <StackPanel>
-                    <TextBlock Text="收录网站与系统" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <DockPanel>
+                        <TextBlock Text="收录网站与系统" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="lblKpiFilterTotal" Text="[筛选中]" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Right" Visibility="Collapsed" />
+                    </DockPanel>
                     <TextBlock x:Name="lblTotal" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource KpiCardStaticClean}">
+            <Border x:Name="cardKpiOnline" Style="{StaticResource KpiCardStaticClean}" Tag="online" Cursor="Hand" MouseDown="KpiCard_Click" ToolTip="点击快捷筛选：仅查看正常在线服务">
                 <StackPanel>
-                    <TextBlock Text="正常在线" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <DockPanel>
+                        <TextBlock Text="正常在线" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="lblKpiFilterOnline" Text="[筛选中]" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Right" Visibility="Collapsed" />
+                    </DockPanel>
                     <TextBlock x:Name="lblOnline" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource KpiCardStaticClean}">
+            <Border x:Name="cardKpiOffline" Style="{StaticResource KpiCardStaticClean}" Tag="offline" Cursor="Hand" MouseDown="KpiCard_Click" ToolTip="点击快捷筛选：仅查看故障离线服务（排查故障）">
                 <StackPanel>
-                    <TextBlock Text="故障离线 (报警)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <DockPanel>
+                        <TextBlock Text="故障离线 (报警)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="lblKpiFilterOffline" Text="[筛选中]" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushSemanticDangerFg}" HorizontalAlignment="Right" Visibility="Collapsed" />
+                    </DockPanel>
                     <TextBlock x:Name="lblOffline" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource KpiCardStaticClean}">
+            <Border x:Name="cardKpiSla" Style="{StaticResource KpiCardStaticClean}" Tag="sla" Cursor="Hand" MouseDown="KpiCard_Click" ToolTip="点击切换至 SLA 监控看板，并按可用率升序排查故障节点">
                 <StackPanel>
-                    <TextBlock Text="全局平均 SLA 可用率" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Text="全局平均 SLA 可用率 ↗" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock x:Name="lblAvgSla" Text="100.0%" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource KpiCardStaticClean}" Margin="0">
+            <Border x:Name="cardKpiAutoPing" Style="{StaticResource KpiCardStaticClean}" Tag="auto_ping" Cursor="Hand" MouseDown="KpiCard_Click" Margin="0" ToolTip="点击快捷暂停 / 开启自动巡检">
                 <StackPanel>
-                    <TextBlock Text="自动巡检状态" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Text="自动巡检状态 ⏯" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center">
                         <Ellipse x:Name="dotAutoPing" Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
                         <TextBlock x:Name="lblAutoPingStatus" Text="每 30 秒巡检" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
@@ -184,7 +218,9 @@
                             <ComboBoxItem Content="每 3 分钟" Tag="180" />
                             <ComboBoxItem Content="每 5 分钟" Tag="300" />
                         </ComboBox>
-                        <TextBlock x:Name="lblCountdown" Text="下次巡检: 30秒" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <TextBlock x:Name="lblCountdown" Text="下次巡检: 30秒" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <CheckBox x:Name="chkSoundAlarm" Content="🔔 告警音" IsChecked="True" VerticalAlignment="Center"
+                                  FontWeight="SemiBold" Margin="12,0,0,0" ToolTip="节点连续 2 次探测失败触发系统告警音与桌面防抖气泡通知" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -220,8 +256,24 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource CardBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14"
-                                    Margin="0,0,12,12" Padding="16,14" MinHeight="220" SnapsToDevicePixels="True">
+                                    BorderThickness="1.5" CornerRadius="14"
+                                    Margin="0,0,12,12" Padding="16,14" MinHeight="220" SnapsToDevicePixels="True"
+                                    ContextMenu="{StaticResource OpsItemContextMenu}" Tag="{Binding}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding NetStatus}" Value="离线">
+                                                <Setter Property="BorderBrush" Value="#EF4444" />
+                                                <Setter Property="Effect">
+                                                    <Setter.Value>
+                                                        <DropShadowEffect Color="#EF4444" BlurRadius="14" Opacity="0.4" ShadowDepth="1" />
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
@@ -233,47 +285,47 @@
                                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                                             <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,2" Margin="0,0,6,0">
-                                                <TextBlock Text="{Binding Category}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                                <TextBlock Text="{Binding Category}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
                                             </Border>
                                             <!-- 在线/离线状态胶囊 (圆角 10px，对齐主界面) -->
                                             <Border CornerRadius="10" Padding="7,2" Background="#0C000000" Margin="0,0,6,0">
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Ellipse Width="6" Height="6" Fill="{Binding StatusColor}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding StatusDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding StatusDisplay}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Border>
                                             <!-- SLA 可用率胶囊 (圆角 10px) -->
                                             <Border CornerRadius="10" Padding="7,2" Background="#0F10B981">
-                                                <TextBlock Text="{Binding SlaDisplay}" FontSize="11" FontWeight="Bold" Foreground="{Binding SlaColor}" />
+                                                <TextBlock Text="{Binding SlaDisplay}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="{Binding SlaColor}" />
                                             </Border>
                                         </StackPanel>
 
                                         <Button DockPanel.Dock="Right" Padding="4,1" Background="Transparent" BorderThickness="0"
                                                 Cursor="Hand" ToolTip="{Binding PinToolTip}" Click="BtnTogglePin_Click" Tag="{Binding NavId}">
-                                            <TextBlock Text="{Binding PinDisplay}" FontSize="16" Foreground="#D97706" />
+                                            <TextBlock Text="{Binding PinDisplay}" FontSize="{DynamicResource FontSizeSubtitle}" Foreground="{DynamicResource BrushSemanticWarning}" />
                                         </Button>
                                     </DockPanel>
 
                                     <!-- 卡片主体：标题 + 描述 + 凭据框 + 离线告警 -->
                                     <StackPanel Grid.Row="1">
-                                        <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="{DynamicResource FontSizeMedium}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                         
-                                        <TextBlock Text="{Binding EffectiveUrl}" Foreground="{DynamicResource BrushPrimary}" FontSize="12"
+                                        <TextBlock Text="{Binding EffectiveUrl}" Foreground="{DynamicResource BrushPrimary}" FontSize="{DynamicResource FontSizeSmall}"
                                                    Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Cursor="Hand" ToolTip="点击访问" MouseDown="UrlText_MouseDown" Tag="{Binding EffectiveUrl}" />
 
                                         <!-- 离线时间警示条 (圆角 6px) -->
                                         <Border Visibility="{Binding OfflineDurationDisplay, Converter={StaticResource StringToVisNotDash}}"
                                                 Background="#15EF4444" BorderBrush="#33EF4444" BorderThickness="1" CornerRadius="6" Padding="8,4" Margin="0,6,0,6">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="[告警] " FontSize="11" FontWeight="Bold" Foreground="#EF4444" />
-                                                <TextBlock Text="{Binding OfflineDurationDisplay}" FontWeight="Bold" Foreground="#EF4444" FontSize="11" />
-                                                <TextBlock Text=" (自 " Foreground="{DynamicResource MutedTextBrush}" FontSize="11" />
-                                                <TextBlock Text="{Binding OfflineStartDisplay}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" />
-                                                <TextBlock Text=" 故障)" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" />
+                                                <TextBlock Text="[告警] " FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" />
+                                                <TextBlock Text="{Binding OfflineDurationDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" FontSize="{DynamicResource FontSizeTiny}" />
+                                                <TextBlock Text=" (自 " Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeTiny}" />
+                                                <TextBlock Text="{Binding OfflineStartDisplay}" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeTiny}" />
+                                                <TextBlock Text=" 故障)" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeTiny}" />
                                             </StackPanel>
                                         </Border>
 
-                                        <TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedTextBrush}" FontSize="12"
+                                        <TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeSmall}"
                                                    Margin="0,4,0,8" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
 
                                         <!-- 账号密码凭据保密区 (圆角 8px) -->
@@ -287,22 +339,22 @@
 
                                                 <!-- 账号行 -->
                                                 <DockPanel Grid.Row="0" Margin="0,0,0,3" Visibility="{Binding HasUsername, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="账号：" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" DockPanel.Dock="Left" />
-                                                    <Button Content="复制" DockPanel.Dock="Right" Padding="5,1" FontSize="11" Style="{StaticResource SecondaryButton}" Click="BtnCopyUsername_Click" Tag="{Binding Username}" />
-                                                    <TextBlock Text="{Binding Username}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" Margin="4,0,6,0" />
+                                                    <TextBlock Text="账号：" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeSmall}" DockPanel.Dock="Left" />
+                                                    <Button Content="复制" DockPanel.Dock="Right" Padding="5,1" FontSize="{DynamicResource FontSizeTiny}" Style="{StaticResource SecondaryButton}" Click="BtnCopyUsername_Click" Tag="{Binding Username}" />
+                                                    <TextBlock Text="{Binding Username}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" TextTrimming="CharacterEllipsis" Margin="4,0,6,0" />
                                                 </DockPanel>
 
                                                 <!-- 密码行 -->
                                                 <DockPanel Grid.Row="1" Visibility="{Binding HasPassword, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="密码：" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" DockPanel.Dock="Left" />
+                                                    <TextBlock Text="密码：" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeSmall}" DockPanel.Dock="Left" />
                                                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                                        <Button Content="显示" Padding="5,1" FontSize="11" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Click="BtnTogglePassword_Click" Tag="{Binding}" ToolTip="显示/隐藏明文密码" />
-                                                        <Button Content="复制" Padding="5,1" FontSize="11" Style="{StaticResource SecondaryButton}" Click="BtnCopyPassword_Click" Tag="{Binding Password}" />
+                                                        <Button Content="显示" Padding="5,1" FontSize="{DynamicResource FontSizeTiny}" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Click="BtnTogglePassword_Click" Tag="{Binding}" ToolTip="显示/隐藏明文密码" />
+                                                        <Button Content="复制" Padding="5,1" FontSize="{DynamicResource FontSizeTiny}" Style="{StaticResource SecondaryButton}" Click="BtnCopyPassword_Click" Tag="{Binding Password}" />
                                                     </StackPanel>
-                                                    <TextBlock Text="{Binding PasswordDisplayText}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" Margin="4,0,6,0" />
+                                                    <TextBlock Text="{Binding PasswordDisplayText}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" TextTrimming="CharacterEllipsis" Margin="4,0,6,0" />
                                                 </DockPanel>
 
-                                                <TextBlock Text="(未配置登录凭据)" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" FontStyle="Italic"
+                                                <TextBlock Text="(未配置登录凭据)" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeTiny}" FontStyle="Italic"
                                                            Visibility="{Binding HasUsername, Converter={StaticResource InverseBoolToVis}}" />
                                             </Grid>
                                         </Border>
@@ -311,11 +363,11 @@
                                     <!-- 卡片底部操作按钮 -->
                                     <DockPanel Grid.Row="2">
                                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                            <Button Content="履历" Padding="7,2" FontSize="11" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnCardHistory_Click" Tag="{Binding}" ToolTip="查看该网站的掉线与修复履历" />
-                                            <Button Content="编辑" Padding="7,2" FontSize="11" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnEdit_Click" Tag="{Binding}" />
-                                            <Button Content="删除" Padding="7,2" FontSize="11" Style="{StaticResource SecondaryButton}" Click="BtnDelete_Click" Tag="{Binding NavId}" />
+                                            <Button Content="履历" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnCardHistory_Click" Tag="{Binding}" ToolTip="查看该网站的掉线与修复履历" />
+                                            <Button Content="编辑" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnEdit_Click" Tag="{Binding}" />
+                                            <Button Content="删除" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Style="{StaticResource SecondaryButton}" Click="BtnDelete_Click" Tag="{Binding NavId}" />
                                         </StackPanel>
-                                        <Button Content="打开后台 ↗" Style="{StaticResource PrimaryButton}" Padding="12,4" FontSize="12"
+                                        <Button Content="打开后台 ↗" Style="{StaticResource PrimaryButton}" Padding="12,4" FontSize="{DynamicResource FontSizeSmall}"
                                                 Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" />
                                     </DockPanel>
                                 </Grid>
@@ -338,15 +390,15 @@
                                 <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1" CornerRadius="10" Padding="14,8" Margin="0,0,10,0">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="平均可用率 (SLA)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
-                                        <TextBlock x:Name="lblPulseOverallSla" Text="100.0%" FontSize="16" FontWeight="Bold" Foreground="#10B981" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                        <TextBlock Text="平均可用率 (SLA)" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="lblPulseOverallSla" Text="100.0%" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Center" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Border>
                                 <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1" CornerRadius="10" Padding="14,8">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="平均响应延迟" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
-                                        <TextBlock x:Name="lblPulseAvgLatency" Text="12 ms" FontSize="16" FontWeight="Bold" Foreground="#3B82F6" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                        <TextBlock Text="平均响应延迟" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="lblPulseAvgLatency" Text="12 ms" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" Margin="0,2,0,0" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -359,9 +411,9 @@
                                 </Grid>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock x:Name="txtGlobalStatusTitle" Text="所有监控服务运行正常"
-                                               FontSize="16" FontWeight="Bold" Foreground="#10B981" />
+                                               FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                                     <TextBlock x:Name="txtGlobalStatusSubtitle" Text="服务状态检测运行中 · 0 个异常节点 · 状态良好"
-                                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" />
+                                               FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" />
                                 </StackPanel>
                             </StackPanel>
                         </DockPanel>
@@ -372,7 +424,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                        BorderThickness="1" CornerRadius="12" Margin="0,0,0,10" Padding="16,12" SnapsToDevicePixels="True">
+                                        BorderThickness="1" CornerRadius="12" Margin="0,0,0,10" Padding="16,12" SnapsToDevicePixels="True"
+                                        ContextMenu="{StaticResource OpsItemContextMenu}" Tag="{Binding}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="80" />
@@ -401,27 +454,27 @@
                                             </Border.Style>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StatusColor}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding NetStatus}" FontSize="12" FontWeight="Bold" Foreground="{Binding StatusColor}"
+                                                <TextBlock Text="{Binding NetStatus}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold" Foreground="{Binding StatusColor}"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Border>
 
                                         <!-- 列 1: 服务名 + 协议与地址 -->
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,10,0">
-                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="{DynamicResource FontSizeMedium}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                                             <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                                                 <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="4,1" Margin="0,0,6,0">
-                                                    <TextBlock Text="{Binding MonitorProtocol}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                                                    <TextBlock Text="{Binding MonitorProtocol}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                                                 </Border>
-                                                <TextBlock Text="{Binding EffectiveUrl}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" FontFamily="Consolas" TextTrimming="CharacterEllipsis" MaxWidth="190" />
+                                                <TextBlock Text="{Binding EffectiveUrl}" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeTiny}" FontFamily="{DynamicResource FontFamilyMonospace}" TextTrimming="CharacterEllipsis" MaxWidth="190" />
                                             </StackPanel>
                                         </StackPanel>
 
                                         <!-- 列 2: 30 次连续状态柱状图 -->
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,10,0">
                                             <DockPanel Margin="0,0,0,4">
-                                                <TextBlock Text="近 30 次心跳脉冲状态" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" DockPanel.Dock="Left" />
-                                                <TextBlock Text="{Binding OfflineDurationDisplay}" FontSize="11" FontWeight="Bold" Foreground="#EF4444" DockPanel.Dock="Right"
+                                                <TextBlock Text="近 30 次心跳脉冲状态" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" DockPanel.Dock="Left" />
+                                                <TextBlock Text="{Binding OfflineDurationDisplay}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" DockPanel.Dock="Right"
                                                            Visibility="{Binding OfflineDurationDisplay, Converter={StaticResource StringToVisNotDash}}" />
                                             </DockPanel>
                                             <ItemsControl ItemsSource="{Binding Heartbeats}">
@@ -439,25 +492,28 @@
                                             </ItemsControl>
                                         </StackPanel>
 
-                                        <!-- 列 3: 实时延迟 -->
+                                        <!-- 列 3: 实时延迟与近 30 次波形折线微图 -->
                                         <StackPanel Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <TextBlock Text="当前延迟" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
-                                            <TextBlock Text="{Binding LatencyDisplay}" FontSize="13" FontWeight="Bold" Foreground="{Binding LatencyColor}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                            <TextBlock Text="当前延迟" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding LatencyDisplay}" FontSize="{DynamicResource FontSizeBody}" FontWeight="Bold" Foreground="{Binding LatencyColor}" HorizontalAlignment="Center" Margin="0,2,0,2" />
+                                            <Polyline Points="{Binding Heartbeats, Converter={StaticResource HeartbeatsToSparkline}}"
+                                                      Stroke="{Binding LatencyColor}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                                      ToolTip="近 30 次响应延迟趋势微图" Width="64" Height="18" />
                                         </StackPanel>
 
                                         <!-- 列 4: SLA 可用率 -->
                                         <StackPanel Grid.Column="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <TextBlock Text="可用率 SLA" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="可用率 SLA" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
                                             <Border CornerRadius="8" Padding="8,2" Background="#0F10B981" Margin="0,2,0,0" HorizontalAlignment="Center">
-                                                <TextBlock Text="{Binding SlaDisplay}" FontSize="12" FontWeight="Bold" Foreground="{Binding SlaColor}" />
+                                                <TextBlock Text="{Binding SlaDisplay}" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold" Foreground="{Binding SlaColor}" />
                                             </Border>
                                         </StackPanel>
 
                                         <!-- 列 5: 快捷操作按钮 -->
                                         <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <Button Content="Ping" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" Click="BtnPingRow_Click" Tag="{Binding}" ToolTip="立即检测该目标连通性" />
-                                            <Button Content="履历" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" Click="BtnCardHistory_Click" Tag="{Binding}" ToolTip="查看该节点历史故障履历" />
-                                            <Button Content="打开 ↗" Style="{StaticResource PrimaryButton}" Padding="8,3" FontSize="11" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" ToolTip="在浏览器中打开该管理后台" />
+                                            <Button Content="Ping" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnPingRow_Click" Tag="{Binding}" ToolTip="立即检测该目标连通性" />
+                                            <Button Content="履历" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnCardHistory_Click" Tag="{Binding}" ToolTip="查看该节点历史故障履历" />
+                                            <Button Content="打开 ↗" Style="{StaticResource PrimaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" ToolTip="在浏览器中打开该管理后台" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -476,7 +532,8 @@
                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                           BorderThickness="0" Background="{DynamicResource CardBrush}"
                           CanUserSortColumns="True" EnableRowVirtualization="True"
-                          MouseDoubleClick="DgvSla_MouseDoubleClick">
+                          MouseDoubleClick="DgvSla_MouseDoubleClick"
+                          ContextMenu="{StaticResource OpsItemContextMenu}">
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Header="实时状态" Width="110">
                             <DataGridTemplateColumn.CellTemplate>
@@ -493,7 +550,7 @@
 
                         <DataGridTextColumn Header="网站 / 设备名称" Binding="{Binding Title}" Width="165" FontWeight="Bold" />
                         <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="95" />
-                        <DataGridTextColumn Header="目标地址 (IP / URL)" Binding="{Binding EffectiveUrl}" Width="190" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="目标地址 (IP / URL)" Binding="{Binding EffectiveUrl}" Width="190" FontFamily="{DynamicResource FontFamilyMonospace}" />
                         
                         <DataGridTemplateColumn Header="可用率 (SLA %)" Width="120" SortMemberPath="UptimePercent">
                             <DataGridTemplateColumn.CellTemplate>
@@ -505,7 +562,7 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Header="当前离线时长" Binding="{Binding OfflineDurationDisplay}" Width="130" FontWeight="Bold" Foreground="#EF4444" />
+                        <DataGridTextColumn Header="当前离线时长" Binding="{Binding OfflineDurationDisplay}" Width="130" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" />
                         <DataGridTextColumn Header="离线起始时间" Binding="{Binding OfflineStartDisplay}" Width="150" />
                         <DataGridTextColumn Header="累计掉线次数" Binding="{Binding OutageCount}" Width="100" />
                         <DataGridTextColumn Header="累计故障总时长" Binding="{Binding TotalDowntimeDisplay}" Width="120" />
@@ -515,9 +572,9 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="打开" Padding="7,2" FontSize="11" Margin="0,0,4,0" Style="{StaticResource PrimaryButton}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" />
-                                        <Button Content="履历" Padding="7,2" FontSize="11" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnCardHistory_Click" Tag="{Binding}" />
-                                        <Button Content="Ping" Padding="7,2" FontSize="11" Style="{StaticResource SecondaryButton}" Click="BtnPingRow_Click" Tag="{Binding}" />
+                                        <Button Content="打开" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource PrimaryButton}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" />
+                                        <Button Content="履历" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnCardHistory_Click" Tag="{Binding}" />
+                                        <Button Content="Ping" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Style="{StaticResource SecondaryButton}" Click="BtnPingRow_Click" Tag="{Binding}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

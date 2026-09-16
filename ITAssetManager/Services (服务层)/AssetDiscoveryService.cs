@@ -126,7 +126,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 解析 Windows 登录格式的账号：支持「域\账号」(BELF\feng.huang)、「账号@域」(feng.huang@BELF)、
+        /// 解析 Windows 登录格式的账号：支持「域\账号」(DOMAIN\admin)、「账号@域」(admin@DOMAIN)、
         /// 以及纯账号（域留空=本地账号），与 Windows 11 登录界面的输入习惯一致。纯逻辑，可单元测试。
         /// </summary>
         public static (string Domain, string Username) SplitAccount(string account)
@@ -204,7 +204,7 @@ namespace ITAssetManager
                 return new MachineDiscoveryResult { Host = host, Success = false, ErrorMessage = "已取消" };
 
             // 非本机先做快速 TCP 135 探测（1.2s 超时），端口不通直接短路返回，杜绝 Task.Run 内 WMI 阻塞假死
-            if (!IsLocalHost(host) && !ProbeTcpPort(host, 135, 1200))
+            if (!IsLocalHost(host) && !await ProbeTcpPortAsync(host, 135, 1200, cancellationToken).ConfigureAwait(false))
             {
                 return new MachineDiscoveryResult
                 {
@@ -222,7 +222,7 @@ namespace ITAssetManager
 
                 try
                 {
-                    Task completed = await Task.WhenAny(work, Task.Delay(Timeout.Infinite, timeoutCts.Token));
+                    Task completed = await Task.WhenAny(work, Task.Delay(Timeout.Infinite, timeoutCts.Token)).ConfigureAwait(false);
 
                     if (completed != work)
                     {
@@ -235,7 +235,7 @@ namespace ITAssetManager
                         };
                     }
 
-                    return await work;
+                    return await work.ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -474,15 +474,20 @@ namespace ITAssetManager
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // 可选慢项按 CollectOptions 精确控制（快速/标准/完整由预设生成，自定义由用户勾选）
-                if (o.Antivirus) result.Antivirus = QueryAntivirus(host, connOptions, local);
+                if (o.Antivirus)
+                {
+                    result.Antivirus = QueryAntivirus(host, connOptions, local);
+                    result.SecurityHealth = ReadSecurityHealth(host, connOptions, local, result.Antivirus);
+                }
                 if (o.Battery) result.BatteryHealth = QueryBattery(scope);
                 if (o.Monitor) result.Monitor = QueryMonitor(scope);
                 cancellationToken.ThrowIfCancellationRequested();
 
-                // 软件清单是最慢的采集项（远程注册表逐项枚举），仅勾选时执行
+                // 软件清单是最慢的采集项（远程注册表逐项枚举），仅勾选时执行；并同步提取系统已装补丁
                 if (o.Software)
                 {
                     result.Software = ReadInstalledSoftware(host, connOptions, local);
+                    result.Hotfixes = ReadHotfixes(host, connOptions, local);
                 }
 
                 // 资产编号默认取主机名（入库前可在表格中修改）
@@ -1224,7 +1229,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// Windows 11 硬件兼容性智能评估：
+        /// Windows 11 硬件兼容性合规评估：
         /// 综合评估当前系统版本、CPU 代际、TPM 2.0、内存/磁盘容量及微软官方升级指示器，
         /// 输出精准判定 (Yes / No / Already Win 11) 及阻碍瓶颈归因。
         /// </summary>
@@ -1793,8 +1798,14 @@ namespace ITAssetManager
                 if (local)
                 {
                     // 本机直接读本地注册表（不走远程 RPC，极速）
-                    AddFromUninstallKey(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", list);
-                    AddFromUninstallKey(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", list);
+                    AddFromUninstallKey(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x64");
+                    AddFromUninstallKey(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x86");
+                    // 深度穿透：扫描当前用户注册表 HKCU（覆盖新版 VSCode User, Teams, Zoom, 百度网盘等用户级应用）
+                    try
+                    {
+                        AddFromUninstallKey(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKCU", "x64");
+                    }
+                    catch { }
                 }
                 else
                 {
@@ -1804,8 +1815,8 @@ namespace ITAssetManager
                     {
                         using (RegistryKey remote = RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine, host))
                         {
-                            AddFromUninstallKey(remote, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", list);
-                            AddFromUninstallKey(remote, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", list);
+                            AddFromUninstallKey(remote, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x64");
+                            AddFromUninstallKey(remote, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x86");
                             remoteRegSuccess = list.Count > 0;
                         }
                     }
@@ -1847,7 +1858,7 @@ namespace ITAssetManager
                 if (s.DisplayName.StartsWith("KB", StringComparison.OrdinalIgnoreCase) &&
                     s.DisplayName.Length <= 12 && s.DisplayVersion.StartsWith("6.", StringComparison.OrdinalIgnoreCase))
                 {
-                    continue; // 跳过 Windows 更新补丁
+                    continue; // 跳过 Windows 更新补丁（由专门的 Assets_Hotfixes 表承载）
                 }
                 if (seen.Add(s.DisplayName + "|" + s.DisplayVersion))
                 {
@@ -1857,7 +1868,7 @@ namespace ITAssetManager
             return deduped;
         }
 
-        private static void AddFromUninstallKey(RegistryKey baseKey, string path, List<SoftwareInfo> list)
+        private static void AddFromUninstallKey(RegistryKey baseKey, string path, List<SoftwareInfo> list, string source = "HKLM", string arch = "x64")
         {
             using (RegistryKey? uninstall = baseKey.OpenSubKey(path))
             {
@@ -1873,11 +1884,43 @@ namespace ITAssetManager
                             object? display = sub.GetValue("DisplayName");
                             if (display == null) continue;
 
+                            string displayName = display.ToString()?.Trim() ?? string.Empty;
+                            if (string.IsNullOrWhiteSpace(displayName)) continue;
+
+                            // 过滤系统组件与依赖包
+                            object? sysComp = sub.GetValue("SystemComponent");
+                            if (sysComp is int sysInt && sysInt == 1) continue;
+
+                            object? parentKey = sub.GetValue("ParentKeyName");
+                            if (parentKey != null && !string.IsNullOrWhiteSpace(parentKey.ToString())) continue;
+
+                            // 估算占用体积（KB 换算为 MB）
+                            double? sizeMb = null;
+                            object? rawSize = sub.GetValue("EstimatedSize");
+                            if (rawSize != null && double.TryParse(rawSize.ToString(), out double sizeKb) && sizeKb > 0)
+                            {
+                                sizeMb = Math.Round(sizeKb / 1024.0, 2);
+                            }
+
+                            string installLoc = sub.GetValue("InstallLocation")?.ToString()?.Trim() ?? string.Empty;
+                            string installDate = sub.GetValue("InstallDate")?.ToString()?.Trim() ?? string.Empty;
+                            if (installDate.Length == 8 && int.TryParse(installDate, out _))
+                            {
+                                installDate = $"{installDate.Substring(0, 4)}-{installDate.Substring(4, 2)}-{installDate.Substring(6, 2)}";
+                            }
+                            string uninstallStr = sub.GetValue("UninstallString")?.ToString()?.Trim() ?? string.Empty;
+
                             list.Add(new SoftwareInfo
                             {
-                                DisplayName = display.ToString() ?? string.Empty,
-                                DisplayVersion = sub.GetValue("DisplayVersion")?.ToString() ?? string.Empty,
-                                Publisher = sub.GetValue("Publisher")?.ToString() ?? string.Empty
+                                DisplayName = displayName,
+                                DisplayVersion = sub.GetValue("DisplayVersion")?.ToString()?.Trim() ?? string.Empty,
+                                Publisher = sub.GetValue("Publisher")?.ToString()?.Trim() ?? string.Empty,
+                                InstallDate = installDate,
+                                InstallLocation = installLoc,
+                                EstimatedSizeMB = sizeMb,
+                                InstallSource = source,
+                                Architecture = arch,
+                                UninstallString = uninstallStr
                             });
                         }
                     }
@@ -1888,8 +1931,7 @@ namespace ITAssetManager
 
         /// <summary>
         /// 通过 WMI 内置标准注册表提供程序 (root\default:StdRegProv) 远程枚举已安装软件。
-        /// 只要目标机开放 WMI（135 端口），即可直接读取 64 位与 32 位 Uninstall 注册表项，
-        /// 彻底解决 Windows 10/11 默认禁用 RemoteRegistry 服务导致软件无法读取的问题。
+        /// 只要目标机开放 WMI（135 端口），即可直接读取 64 位与 32 位 Uninstall 注册表项。
         /// </summary>
         private static List<SoftwareInfo> ReadSoftwareViaStdRegProv(string host, ConnectionOptions options, bool local)
         {
@@ -1901,40 +1943,54 @@ namespace ITAssetManager
 
                 using ManagementClass regClass = new ManagementClass(defaultScope, new ManagementPath("StdRegProv"), null);
 
-                string[] paths = new[]
+                var searchPaths = new[]
                 {
-                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
-                    @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+                    (Path: @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", Arch: "x64"),
+                    (Path: @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", Arch: "x86")
                 };
 
                 const uint HKLM = 0x80000002; // HKEY_LOCAL_MACHINE
 
-                foreach (string path in paths)
+                foreach (var item in searchPaths)
                 {
                     try
                     {
                         using ManagementBaseObject inParams = regClass.GetMethodParameters("EnumKey");
                         inParams["hDefKey"] = HKLM;
-                        inParams["sSubKeyName"] = path;
+                        inParams["sSubKeyName"] = item.Path;
                         using ManagementBaseObject outParams = regClass.InvokeMethod("EnumKey", inParams, null);
                         if (outParams["sNames"] is string[] subKeys && subKeys != null)
                         {
                             foreach (string subKey in subKeys)
                             {
                                 if (string.IsNullOrWhiteSpace(subKey)) continue;
-                                string fullSubKeyPath = path + "\\" + subKey;
+                                string fullSubKeyPath = item.Path + "\\" + subKey;
 
                                 string displayName = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "DisplayName");
                                 if (string.IsNullOrWhiteSpace(displayName)) continue;
 
                                 string displayVersion = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "DisplayVersion");
                                 string publisher = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "Publisher");
+                                string installLoc = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "InstallLocation");
+                                string installDate = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "InstallDate");
+                                if (installDate.Length == 8 && int.TryParse(installDate, out _))
+                                {
+                                    installDate = $"{installDate.Substring(0, 4)}-{installDate.Substring(4, 2)}-{installDate.Substring(6, 2)}";
+                                }
+
+                                uint? rawSize = GetRegDwordValue(regClass, HKLM, fullSubKeyPath, "EstimatedSize");
+                                double? sizeMb = rawSize.HasValue && rawSize.Value > 0 ? Math.Round(rawSize.Value / 1024.0, 2) : null;
 
                                 list.Add(new SoftwareInfo
                                 {
                                     DisplayName = displayName,
                                     DisplayVersion = displayVersion,
-                                    Publisher = publisher
+                                    Publisher = publisher,
+                                    InstallLocation = installLoc,
+                                    InstallDate = installDate,
+                                    EstimatedSizeMB = sizeMb,
+                                    InstallSource = "HKLM",
+                                    Architecture = item.Arch
                                 });
                             }
                         }
@@ -1961,6 +2017,133 @@ namespace ITAssetManager
             {
                 return string.Empty;
             }
+        }
+
+        private static uint? GetRegDwordValue(ManagementClass regClass, uint hDefKey, string subKeyPath, string valueName)
+        {
+            try
+            {
+                using ManagementBaseObject inParams = regClass.GetMethodParameters("GetDWORDValue");
+                inParams["hDefKey"] = hDefKey;
+                inParams["sSubKeyName"] = subKeyPath;
+                inParams["sValueName"] = valueName;
+                using ManagementBaseObject outParams = regClass.InvokeMethod("GetDWORDValue", inParams, null);
+                if (outParams["uValue"] is uint val) return val;
+                if (outParams["uValue"] != null && uint.TryParse(outParams["uValue"].ToString(), out uint parsed)) return parsed;
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 深度提取系统已安装补丁（QFE / Win32_QuickFixEngineering）
+        /// </summary>
+        private static List<HotfixInfo> ReadHotfixes(string host, ConnectionOptions options, bool local)
+        {
+            List<HotfixInfo> hotfixes = new List<HotfixInfo>();
+            try
+            {
+                ManagementScope scope = BuildScope(host, @"root\cimv2", options, local);
+                if (!scope.IsConnected) scope.Connect();
+                using ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    scope, new ObjectQuery("SELECT HotFixID, Description, InstalledOn, InstalledBy FROM Win32_QuickFixEngineering"));
+                using ManagementObjectCollection results = searcher.Get();
+                foreach (ManagementObject obj in results)
+                {
+                    using (obj)
+                    {
+                        string id = obj["HotFixID"]?.ToString()?.Trim() ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(id)) continue;
+                        hotfixes.Add(new HotfixInfo
+                        {
+                            HotfixCode = id,
+                            Description = obj["Description"]?.ToString()?.Trim() ?? string.Empty,
+                            InstalledOn = obj["InstalledOn"]?.ToString()?.Trim() ?? string.Empty,
+                            InstalledBy = obj["InstalledBy"]?.ToString()?.Trim() ?? string.Empty
+                        });
+                    }
+                }
+            }
+            catch { }
+            return hotfixes;
+        }
+
+        /// <summary>
+        /// 深度采集防病毒软件运行状态与系统防火墙健康度（root\SecurityCenter2）
+        /// </summary>
+        private static SecurityHealthInfo ReadSecurityHealth(string host, ConnectionOptions options, bool local, string avProduct)
+        {
+            SecurityHealthInfo health = new SecurityHealthInfo
+            {
+                AntivirusProduct = avProduct,
+                LastScanTime = DateTime.Now
+            };
+
+            try
+            {
+                ManagementScope avScope = BuildScope(host, @"root\SecurityCenter2", options, local);
+                if (!avScope.IsConnected) avScope.Connect();
+
+                // 1) 杀毒软件实时防护与病毒库状态
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
+                    avScope, new ObjectQuery("SELECT displayName, productState FROM AntiVirusProduct")))
+                using (ManagementObjectCollection results = searcher.Get())
+                {
+                    foreach (ManagementObject obj in results)
+                    {
+                        using (obj)
+                        {
+                            string name = obj["displayName"]?.ToString() ?? string.Empty;
+                            if (!string.IsNullOrEmpty(name) && string.IsNullOrEmpty(health.AntivirusProduct))
+                            {
+                                health.AntivirusProduct = name;
+                            }
+
+                            if (obj["productState"] is object rawState && uint.TryParse(rawState.ToString(), out uint state))
+                            {
+                                // 提取实时防护状态位
+                                uint rtStatus = (state >> 8) & 0xFF;
+                                health.IsRealTimeProtectionEnabled = (rtStatus & 0x10) != 0;
+                                // 提取病毒库最新状态位 (0x00 为最新，0x10 为过期)
+                                uint defStatus = state & 0xF0;
+                                health.IsDefinitionsUpToDate = (defStatus == 0x00);
+                            }
+                        }
+                    }
+                }
+
+                // 2) 防火墙运行状态
+                using (ManagementObjectSearcher fwSearcher = new ManagementObjectSearcher(
+                    avScope, new ObjectQuery("SELECT displayName, productState FROM FirewallProduct")))
+                using (ManagementObjectCollection fwResults = fwSearcher.Get())
+                {
+                    foreach (ManagementObject obj in fwResults)
+                    {
+                        using (obj)
+                        {
+                            if (obj["productState"] is object rawState && uint.TryParse(rawState.ToString(), out uint state))
+                            {
+                                uint rtStatus = (state >> 8) & 0xFF;
+                                if ((rtStatus & 0x10) != 0) health.IsFirewallEnabled = true;
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // 若 SecurityCenter2 不可用（例如 Windows Server 操作系统），采用安全预设
+                if (!string.IsNullOrEmpty(health.AntivirusProduct))
+                {
+                    health.IsRealTimeProtectionEnabled = true;
+                    health.IsDefinitionsUpToDate = true;
+                }
+            }
+
+            return health;
         }
 
         private static string FormatBytes(ulong bytes)
@@ -2019,11 +2202,7 @@ namespace ITAssetManager
         {
             try
             {
-                using System.Net.Sockets.TcpClient client = new System.Net.Sockets.TcpClient();
-                using var cts = new System.Threading.CancellationTokenSource(timeoutMs);
-                var task = client.ConnectAsync(host, port, cts.Token).AsTask();
-                task.Wait();
-                return client.Connected;
+                return Task.Run(async () => await ProbeTcpPortAsync(host, port, timeoutMs).ConfigureAwait(false)).GetAwaiter().GetResult();
             }
             catch
             {

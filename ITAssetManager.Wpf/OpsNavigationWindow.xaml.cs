@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -31,10 +31,13 @@ namespace ITAssetManager.Wpf
     {
         private readonly OpsNavigationRepository _repo = new();
         private readonly ObservableCollection<OpsNavigationItem> _items = new();
+        private readonly List<OpsNavigationItem> _allItems = new();
+        private string _activeKpiFilter = "all";
         private readonly DispatcherTimer _searchTimer;
         private readonly DispatcherTimer _autoPingTimer;
         private readonly DispatcherTimer _secondTicker;
         private string _currentCategory = "全部";
+        private bool _isViewLoaded = false;
         private CancellationTokenSource? _pingCts;
         private bool _isChecking = false;
         private int _intervalSeconds = 30;
@@ -132,6 +135,7 @@ namespace ITAssetManager.Wpf
             // SPA 工作台与窗口视图可见性联动：不可见时自动休眠暂停定时器与探活，切回时自动唤醒
             if (Content is FrameworkElement rootElement)
             {
+                rootElement.Loaded += (_, _) => _isViewLoaded = true;
                 rootElement.IsVisibleChanged += RootElement_IsVisibleChanged;
             }
         }
@@ -157,6 +161,7 @@ namespace ITAssetManager.Wpf
             {
                 if (isVisible)
                 {
+                    _isViewLoaded = true;
                     _secondTicker.Start();
                     if (chkAutoPing?.IsChecked == true)
                     {
@@ -174,6 +179,7 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isViewLoaded = true;
             await LoadDataAsync();
             _secondTicker.Start();
             if (chkAutoPing.IsChecked == true)
@@ -201,13 +207,14 @@ namespace ITAssetManager.Wpf
 
                 List<OpsNavigationItem> list = await _repo.GetNavItemsAsync(category, searchKey, onlyPinned);
 
-                _items.Clear();
+                _allItems.Clear();
                 foreach (var item in list)
                 {
                     item.InitializeHeartbeats(28);
-                    _items.Add(item);
+                    _allItems.Add(item);
                 }
 
+                ApplyFilter();
                 UpdateKpiDisplay();
             }
             catch (Exception ex)
@@ -217,15 +224,101 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private void ApplyFilter()
+        {
+            IEnumerable<OpsNavigationItem> query = _allItems;
+
+            if (_activeKpiFilter == "online")
+            {
+                query = query.Where(x => x.NetStatus == "在线");
+            }
+            else if (_activeKpiFilter == "offline")
+            {
+                query = query.Where(x => x.NetStatus == "离线");
+            }
+
+            var result = query.ToList();
+            _items.Clear();
+            foreach (var item in result)
+            {
+                _items.Add(item);
+            }
+
+            UpdateKpiFilterVisuals();
+        }
+
+        private void KpiCard_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not Border card || card.Tag is not string tag) return;
+            e.Handled = true;
+
+            switch (tag)
+            {
+                case "all":
+                    _activeKpiFilter = "all";
+                    ApplyFilter();
+                    UpdateKpiDisplay();
+                    break;
+                case "online":
+                    _activeKpiFilter = (_activeKpiFilter == "online") ? "all" : "online";
+                    ApplyFilter();
+                    UpdateKpiDisplay();
+                    break;
+                case "offline":
+                    _activeKpiFilter = (_activeKpiFilter == "offline") ? "all" : "offline";
+                    ApplyFilter();
+                    UpdateKpiDisplay();
+                    break;
+                case "sla":
+                    rbViewGrid.IsChecked = true;
+                    // 可用率升序排序：让掉线率高、可用率低的故障节点置顶排查
+                    var sorted = _items.OrderBy(x => x.UptimePercent).ToList();
+                    _items.Clear();
+                    foreach (var it in sorted) _items.Add(it);
+                    break;
+                case "auto_ping":
+                    chkAutoPing.IsChecked = !(chkAutoPing.IsChecked == true);
+                    break;
+            }
+        }
+
+        private void UpdateKpiFilterVisuals()
+        {
+            if (cardKpiTotal == null || cardKpiOnline == null || cardKpiOffline == null) return;
+
+            var defaultBorder = FindResource("BorderBrush") as Brush ?? Brushes.SlateGray;
+            var primaryBrush = FindResource("BrushPrimary") as Brush ?? Brushes.RoyalBlue;
+            var onlineBrush = new SolidColorBrush(Color.FromRgb(0x10, 0xB9, 0x81));
+            var offlineBrush = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44));
+
+            // 全部
+            bool isAll = _activeKpiFilter == "all";
+            if (lblKpiFilterTotal != null) lblKpiFilterTotal.Visibility = isAll ? Visibility.Visible : Visibility.Collapsed;
+            cardKpiTotal.BorderBrush = isAll ? primaryBrush : defaultBorder;
+            cardKpiTotal.BorderThickness = new Thickness(isAll ? 2 : 1);
+
+            // 在线
+            bool isOnline = _activeKpiFilter == "online";
+            if (lblKpiFilterOnline != null) lblKpiFilterOnline.Visibility = isOnline ? Visibility.Visible : Visibility.Collapsed;
+            cardKpiOnline.BorderBrush = isOnline ? onlineBrush : defaultBorder;
+            cardKpiOnline.BorderThickness = new Thickness(isOnline ? 2 : 1);
+
+            // 离线
+            bool isOffline = _activeKpiFilter == "offline";
+            if (lblKpiFilterOffline != null) lblKpiFilterOffline.Visibility = isOffline ? Visibility.Visible : Visibility.Collapsed;
+            cardKpiOffline.BorderBrush = isOffline ? offlineBrush : defaultBorder;
+            cardKpiOffline.BorderThickness = new Thickness(isOffline ? 2 : 1);
+        }
+
         private void UpdateKpiDisplay()
         {
-            int total = _items.Count;
-            int online = _items.Count(x => x.NetStatus == "在线");
-            int offline = _items.Count(x => x.NetStatus == "离线");
-            int pinned = _items.Count(x => x.IsPinned);
+            int total = _allItems.Count;
+            int online = _allItems.Count(x => x.NetStatus == "在线");
+            int offline = _allItems.Count(x => x.NetStatus == "离线");
+            int pinned = _allItems.Count(x => x.IsPinned);
 
-            double avgSla = total > 0 ? _items.Average(x => x.UptimePercent) : 100.0;
-            var onlineWithLatency = _items.Where(x => x.NetStatus == "在线" && x.PingLatency.HasValue).ToList();
+            double avgSla = total > 0 ? _allItems.Average(x => x.UptimePercent) : 100.0;
+            var onlineWithLatency = _allItems.Where(x => x.NetStatus == "在线" && x.PingLatency.HasValue).ToList();
             double avgLatency = onlineWithLatency.Count > 0 ? onlineWithLatency.Average(x => x.PingLatency!.Value) : 12.0;
 
             lblTotal.Text = $"{total} 个";
@@ -233,9 +326,17 @@ namespace ITAssetManager.Wpf
             lblOffline.Text = $"{offline} 个";
             lblAvgSla.Text = $"{avgSla:F2}%";
 
-            lblSummary.Text = $"共收录 {total} 个运维直达系统 · 在线 {online} 个 · 故障离线 {offline} 个 · 置顶 {pinned} 个 · 全网平均 SLA {avgSla:F2}%";
+            string filterHint = _activeKpiFilter switch
+            {
+                "online" => " (当前快筛: 正常在线)",
+                "offline" => " (当前快筛: 故障离线)",
+                _ => ""
+            };
+
+            lblSummary.Text = $"共收录 {total} 个运维直达系统{filterHint} · 当前展示 {_items.Count} 个 · 在线 {online} 个 · 故障离线 {offline} 个 · 置顶 {pinned} 个 · 全网平均 SLA {avgSla:F2}%";
 
             UpdateGlobalStatusBanner(total, online, offline, avgSla, avgLatency);
+            UpdateKpiFilterVisuals();
         }
 
         private void UpdateGlobalStatusBanner(int total, int online, int offline, double avgSla, double avgLatency)
@@ -308,7 +409,7 @@ namespace ITAssetManager.Wpf
             if (sender is RadioButton rb && rb.Tag is string tag)
             {
                 _currentCategory = tag;
-                if (IsLoaded)
+                if (_isViewLoaded || rb.IsLoaded || IsLoaded)
                 {
                     _ = LoadDataAsync();
                 }
@@ -369,7 +470,7 @@ namespace ITAssetManager.Wpf
             return "自动巡检中";
         }
 
-        #region 智能健康巡检核心引擎 (ICMP Ping + HTTP 双协议)
+        #region 连通性健康巡检引擎 (ICMP Ping + HTTP 双协议)
 
         private async void BtnCheckAll_Click(object sender, RoutedEventArgs e)
         {
@@ -384,7 +485,7 @@ namespace ITAssetManager.Wpf
 
         private async Task RunHealthCheckBatchAsync()
         {
-            List<OpsNavigationItem> targets = _items.Where(x => !string.IsNullOrWhiteSpace(x.IpAddress) || !string.IsNullOrWhiteSpace(x.Url)).ToList();
+            List<OpsNavigationItem> targets = _allItems.Where(x => !string.IsNullOrWhiteSpace(x.IpAddress) || !string.IsNullOrWhiteSpace(x.Url)).ToList();
             if (targets.Count == 0) return;
 
             _isChecking = true;
@@ -411,6 +512,7 @@ namespace ITAssetManager.Wpf
                 });
 
                 await Task.WhenAll(tasks);
+                ApplyFilter();
                 UpdateKpiDisplay();
             }
             catch (OperationCanceledException)
@@ -436,67 +538,155 @@ namespace ITAssetManager.Wpf
             string? errorReason = null;
             DateTime now = DateTime.Now;
 
-            string targetHost = !string.IsNullOrWhiteSpace(item.IpAddress) ? item.IpAddress.Trim() : "";
+            var (host, port, proto) = item.ParseTargetEndpoint();
 
-            // 1. 如果有纯 IP/域名，优先使用 ICMP Ping
-            if (!string.IsNullOrWhiteSpace(targetHost))
+            // 1. 若配置或解析为 TCP 端口探测 (如禁 Ping 服务器的 3389/1433/3306/22/8080 等)
+            if (string.Equals(proto, "TCP", StringComparison.OrdinalIgnoreCase) ||
+                (port.HasValue && port.Value > 0 && !string.Equals(proto, "HTTP", StringComparison.OrdinalIgnoreCase) && !string.Equals(proto, "PING", StringComparison.OrdinalIgnoreCase)))
             {
-                try
+                if (!string.IsNullOrWhiteSpace(host) && port.HasValue && port.Value > 0)
                 {
-                    using Ping pinger = new();
-                    PingReply reply = await pinger.SendPingAsync(targetHost, 2000);
-                    if (reply.Status == IPStatus.Success)
+                    try
                     {
-                        isSuccess = true;
-                        latencyMs = (int)reply.RoundtripTime;
+                        using var client = new System.Net.Sockets.TcpClient();
+                        var sw = Stopwatch.StartNew();
+                        var connectTask = client.ConnectAsync(host, port.Value);
+                        if (await Task.WhenAny(connectTask, Task.Delay(2000, token)) == connectTask)
+                        {
+                            await connectTask;
+                            sw.Stop();
+                            isSuccess = true;
+                            latencyMs = (int)sw.ElapsedMilliseconds;
+                        }
+                        else
+                        {
+                            client.Close();
+                            errorReason = $"TCP 端口 {port.Value} 连接超时 (2000ms)";
+                        }
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        errorReason = "Ping " + reply.Status.ToString();
+                        errorReason = $"TCP 端口 {port.Value} 异常: {ex.Message}";
                     }
                 }
-                catch (Exception ex)
+                else
                 {
-                    errorReason = "Ping 异常: " + ex.Message;
+                    errorReason = "未配置有效的主机名或端口号";
                 }
             }
-
-            // 2. 如果 Ping 不通或者条目是 Web 网站且未配 IP，尝试 HTTP 请求探测
-            if (!isSuccess && !string.IsNullOrWhiteSpace(item.EffectiveUrl))
+            // 2. 若配置为 HTTP 检测或标准网址
+            else if (string.Equals(proto, "HTTP", StringComparison.OrdinalIgnoreCase) || string.Equals(proto, "HTTPS", StringComparison.OrdinalIgnoreCase))
             {
-                try
+                if (!string.IsNullOrWhiteSpace(item.EffectiveUrl))
                 {
-                    var sw = Stopwatch.StartNew();
-                    using var req = new HttpRequestMessage(HttpMethod.Get, item.EffectiveUrl);
-                    var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token);
-                    sw.Stop();
+                    try
+                    {
+                        var sw = Stopwatch.StartNew();
+                        using var req = new HttpRequestMessage(HttpMethod.Get, item.EffectiveUrl);
+                        var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token);
+                        sw.Stop();
 
-                    // HTTP 状态码 200~499（如 200/302/401 需认证等）均表明 Web 服务在正常运行
-                    if ((int)resp.StatusCode < 500)
-                    {
-                        isSuccess = true;
-                        latencyMs = (int)sw.ElapsedMilliseconds;
-                        errorReason = null;
+                        if ((int)resp.StatusCode < 500)
+                        {
+                            isSuccess = true;
+                            latencyMs = (int)sw.ElapsedMilliseconds;
+                            errorReason = null;
+                        }
+                        else
+                        {
+                            errorReason = $"HTTP {(int)resp.StatusCode} {resp.StatusCode}";
+                        }
                     }
-                    else
-                    {
-                        errorReason = $"HTTP {(int)resp.StatusCode} {resp.StatusCode}";
-                    }
-                }
-                catch (Exception ex)
-                {
-                    if (string.IsNullOrEmpty(errorReason))
+                    catch (Exception ex)
                     {
                         errorReason = "HTTP 探测失败: " + ex.Message;
                     }
                 }
             }
+            // 3. 若为 Ping 或自动 Auto 识别模式
+            else
+            {
+                string targetHost = !string.IsNullOrWhiteSpace(host) ? host : (!string.IsNullOrWhiteSpace(item.IpAddress) ? item.IpAddress.Trim() : "");
+                if (!string.IsNullOrWhiteSpace(targetHost))
+                {
+                    try
+                    {
+                        using Ping pinger = new();
+                        PingReply reply = await pinger.SendPingAsync(targetHost, 2000);
+                        if (reply.Status == IPStatus.Success)
+                        {
+                            isSuccess = true;
+                            latencyMs = (int)reply.RoundtripTime;
+                        }
+                        else
+                        {
+                            errorReason = "Ping " + reply.Status.ToString();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        errorReason = "Ping 异常: " + ex.Message;
+                    }
+                }
 
-            // 3. 数据持久化到数据库 (SLA 记录与掉线日志)
+                // 若 Ping 失败但条目配有 Web 网址，尝试 HTTP 回退检测
+                if (!isSuccess && !string.IsNullOrWhiteSpace(item.EffectiveUrl))
+                {
+                    try
+                    {
+                        var sw = Stopwatch.StartNew();
+                        using var req = new HttpRequestMessage(HttpMethod.Get, item.EffectiveUrl);
+                        var resp = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token);
+                        sw.Stop();
+
+                        if ((int)resp.StatusCode < 500)
+                        {
+                            isSuccess = true;
+                            latencyMs = (int)sw.ElapsedMilliseconds;
+                            errorReason = null;
+                        }
+                        else
+                        {
+                            errorReason = $"HTTP {(int)resp.StatusCode} {resp.StatusCode}";
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        if (string.IsNullOrEmpty(errorReason))
+                        {
+                            errorReason = "HTTP 探测失败: " + ex.Message;
+                        }
+                    }
+                }
+            }
+
+            // 4. 数据持久化到数据库 (SLA 记录与掉线日志)
             string targetAddress = !string.IsNullOrWhiteSpace(item.EffectiveUrl) ? item.EffectiveUrl : item.IpAddress;
             await _repo.RecordCheckResultAsync(item.NavId, item.Title, targetAddress, isSuccess, latencyMs, errorReason);
 
-            // 4. 更新内存中对象属性（UI 即时响应）
+            // 5. 异常离线防抖桌面告警：连续失败 2 次才触发告警（防单次网络抖动误报）
+            if (isSuccess)
+            {
+                item.ConsecutiveFailures = 0;
+            }
+            else
+            {
+                item.ConsecutiveFailures++;
+                if (item.ConsecutiveFailures == 2)
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        if (chkSoundAlarm?.IsChecked == true)
+                        {
+                            try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
+                        }
+                        string failTarget = !string.IsNullOrWhiteSpace(item.EffectiveUrl) ? item.EffectiveUrl : item.IpAddress;
+                        OpsAlertToastWindow.ShowAlert(item.Title, $"目标 [{failTarget}] 连续 2 次探测异常（{errorReason ?? "响应超时"}），已标记为离线故障状态！");
+                    });
+                }
+            }
+
+            // 6. 更新内存中对象属性（UI 即时响应）
             Dispatcher.Invoke(() =>
             {
                 item.TotalChecks++;
@@ -826,6 +1016,186 @@ namespace ITAssetManager.Wpf
             {
                 MessageBox.Show("导出失败：" + ex.Message, "系统错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        #endregion
+
+        #region 全场景右键快捷运维菜单
+
+        private OpsNavigationItem? GetItemFromContextMenu(object sender)
+        {
+            if (sender is MenuItem mi)
+            {
+                if (mi.Parent is ContextMenu cm)
+                {
+                    if (cm.PlacementTarget is FrameworkElement fe && fe.Tag is OpsNavigationItem item)
+                    {
+                        return item;
+                    }
+                    if (cm.PlacementTarget is DataGridRow row && row.Item is OpsNavigationItem rowItem)
+                    {
+                        return rowItem;
+                    }
+                    if (cm.PlacementTarget is DataGrid dg && dg.SelectedItem is OpsNavigationItem selItem)
+                    {
+                        return selItem;
+                    }
+                }
+            }
+            return dgvSla?.SelectedItem as OpsNavigationItem;
+        }
+
+        private async void CtxProbe_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item == null) return;
+
+            try
+            {
+                using CancellationTokenSource cts = new(5000);
+                await CheckSingleItemAsync(item, cts.Token);
+                ApplyFilter();
+                UpdateKpiDisplay();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("探测异常: " + ex.Message, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void CtxLaunch_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item != null && !string.IsNullOrWhiteSpace(item.EffectiveUrl))
+            {
+                LaunchUrl(item.EffectiveUrl);
+            }
+        }
+
+        private void CtxCopyAddress_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item == null) return;
+            string addr = !string.IsNullOrWhiteSpace(item.IpAddress) ? item.IpAddress : item.EffectiveUrl;
+            if (!string.IsNullOrWhiteSpace(addr))
+            {
+                try
+                {
+                    Clipboard.SetText(addr);
+                    MessageBox.Show($"目标地址已复制到剪贴板：{addr}", "复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("复制失败: " + ex.Message);
+                }
+            }
+        }
+
+        private void CtxCopyUsername_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item != null && !string.IsNullOrWhiteSpace(item.Username))
+            {
+                try
+                {
+                    Clipboard.SetText(item.Username);
+                    MessageBox.Show($"管理账号已复制：{item.Username}", "复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("复制失败: " + ex.Message);
+                }
+            }
+            else
+            {
+                MessageBox.Show("该节点未配置管理账号凭据。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void CtxCopyPassword_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item != null && !string.IsNullOrWhiteSpace(item.Password))
+            {
+                try
+                {
+                    Clipboard.SetText(item.Password);
+                    MessageBox.Show("管理密码已复制到剪贴板！可直接粘贴登录。", "复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("复制失败: " + ex.Message);
+                }
+            }
+            else
+            {
+                MessageBox.Show("该节点未配置管理密码凭据。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void CtxTracert_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item == null) return;
+
+            var (host, _, _) = item.ParseTargetEndpoint();
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                MessageBox.Show("未找到有效的主机名或 IP 地址，无法进行路由跟踪诊断。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = $"/k tracert {host}",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("启动 Tracert 路由诊断失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void CtxHistory_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item != null)
+            {
+                OpsNavOutageHistoryWindow win = new(item.NavId, item.Title);
+                win.ShowDialogCentered(this);
+            }
+        }
+
+        private void CtxEdit_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item != null)
+            {
+                OpsNavEditWindow win = new(item);
+                if (win.ShowDialogCentered(this) == true)
+                {
+                    _ = LoadDataAsync();
+                }
+            }
+        }
+
+        private async void CtxDelete_Click(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromContextMenu(sender);
+            if (item != null)
+            {
+                var confirm = MessageBox.Show($"确定要删除【{item.Title}】这项运维直达项吗？", "确认删除",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (confirm == MessageBoxResult.Yes)
+                {
+                    await _repo.DeleteNavItemAsync(item.NavId, CurrentUser.RealName ?? "Admin");
+                    await LoadDataAsync();
+                }
             }
         }
 

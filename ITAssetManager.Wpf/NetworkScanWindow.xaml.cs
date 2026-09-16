@@ -16,7 +16,7 @@ using ITAssetManager.Wpf.Utils;
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 智能网络设备扫描发现中心：
+    /// 网络设备扫描发现中心：
     /// 结合 Ping + ARP + 反向 DNS + TCP 端口指纹 + SNMP OID + Web Title 探测，
     /// 自动分类 交换机/路由器/网络打印机/防火墙/NAS，并自动过滤排除普通 PC 电脑。
     /// </summary>

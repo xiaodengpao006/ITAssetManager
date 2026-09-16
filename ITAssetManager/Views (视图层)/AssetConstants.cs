@@ -22,6 +22,9 @@ namespace ITAssetManager
         /// <summary>报废</summary>
         public const string Retired = "报废";
 
+        /// <summary>全部规范资产状态</summary>
+        public static readonly string[] All = { InUse, InStock, Spare, InRepair, Borrowed, Retired };
+
         /// <summary>
         /// 旧英文状态 → 规范中文值的启动迁移映射（幂等）。
         /// 存量库中的英文状态值由 EnsureSchemaAsync / EnsureDictAsync 一次性映射为中文；

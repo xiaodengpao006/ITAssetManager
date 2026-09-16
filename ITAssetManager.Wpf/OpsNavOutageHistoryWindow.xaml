@@ -79,7 +79,7 @@
                                 <Border CornerRadius="10" Padding="8,3" Background="#0C000000" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Ellipse Width="6" Height="6" Fill="{Binding StatusColor}" Margin="0,0,5,0" />
-                                        <TextBlock Text="{Binding StatusDisplay}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{Binding StatusColor}" FontSize="12" />
+                                        <TextBlock Text="{Binding StatusDisplay}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{Binding StatusColor}" FontSize="{DynamicResource FontSizeSmall}" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -87,10 +87,10 @@
                     </DataGridTemplateColumn>
 
                     <DataGridTextColumn Header="网站 / 设备名称" Binding="{Binding Title}" Width="160" FontWeight="SemiBold" />
-                    <DataGridTextColumn Header="目标地址 (IP / URL)" Binding="{Binding Target}" Width="180" FontFamily="Consolas" />
+                    <DataGridTextColumn Header="目标地址 (IP / URL)" Binding="{Binding Target}" Width="180" FontFamily="{DynamicResource FontFamilyMonospace}" />
                     <DataGridTextColumn Header="离线时间点" Binding="{Binding OfflineAtDisplay}" Width="150" />
                     <DataGridTextColumn Header="恢复时间点" Binding="{Binding RecoveredAtDisplay}" Width="150" />
-                    <DataGridTextColumn Header="持续故障时长" Binding="{Binding DurationDisplay}" Width="120" FontWeight="Bold" Foreground="#EF4444" />
+                    <DataGridTextColumn Header="持续故障时长" Binding="{Binding DurationDisplay}" Width="120" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" />
                     <DataGridTextColumn Header="失败/报错原因" Binding="{Binding ErrorReason}" Width="*" />
                 </DataGrid.Columns>
             </DataGrid>

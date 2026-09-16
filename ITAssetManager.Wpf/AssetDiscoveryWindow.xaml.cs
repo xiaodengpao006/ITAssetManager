@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -22,7 +22,7 @@ namespace ITAssetManager.Wpf
     /// <summary>
     /// 资产自动收集（迁移自 FormAssetDiscovery）：
     /// WMI 远程采集（并发 4、可取消）→ 与台账比对 → 勾选导入台账 / 导出 CSV/Excel / 查看软件清单。
-    /// 同时集成局域网外设快扫（ARP / SNMP / Web 指纹），实现终端与网络设备统一智能发现。
+    /// 同时集成局域网外设快扫（ARP / SNMP / Web 指纹），实现终端与网络设备统一快速发现。
     /// </summary>
     public partial class AssetDiscoveryWindow : Window
     {
@@ -250,7 +250,7 @@ namespace ITAssetManager.Wpf
             }
             if (string.IsNullOrWhiteSpace(txtAccount.Text))
             {
-                MessageBox.Show("请先填写 账号（如 BELF\\feng.huang）与密码后再保存为模板。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("请先填写 账号（如 DOMAIN\\admin）与密码后再保存为模板。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             string? name = InputDialog.Show(this, "模板名称（如：域管凭据 / LAPS 本地管理员 / 访客网段）");
@@ -542,8 +542,8 @@ namespace ITAssetManager.Wpf
             _collectMode = ComboText(cmbMode) is { Length: > 0 } mode ? mode : AssetDiscoveryService.CollectModeStandard;
             // XAML 加载期间（InitializeComponent）SelectedIndex 会提前触发一次 SelectionChanged，
             // 此时 chkItemSoftware 等命名元素尚未赋值，直接更新可见性会 NullReferenceException；
-            // 加载后的正确可见性由 LoadSettings 末尾的 UpdateItemCheckboxVisibility() 兜底。
-            if (IsLoaded) UpdateItemCheckboxVisibility();
+            // 元素就绪后即可响应模式切换联动勾选框可见性。
+            if (chkItemSoftware != null) UpdateItemCheckboxVisibility();
         }
 
         /// <summary>自定义模式下显示可选慢项勾选；预设模式隐藏（由 CollectOptions.FromMode 决定）</summary>
@@ -1328,7 +1328,7 @@ namespace ITAssetManager.Wpf
             string n = (newValue ?? "").Trim();
             if (string.Equals(o, n, StringComparison.OrdinalIgnoreCase)) return;
 
-            // 负责人智能归一化：忽略点号/空格/大小写差异（如 Jiashu.Wu vs Jiashu Wu，防格式误报）
+            // 负责人自动归一化：忽略点号/空格/大小写差异（如 Jiashu.Wu vs Jiashu Wu，防格式误报）
             if (name == "负责人" && IsEquivalentOwner(o, n)) return;
 
             changes.Add(name + " [" + oldValue + " -> " + newValue + "]");
@@ -1980,7 +1980,7 @@ namespace ITAssetManager.Wpf
                 txtPeripheralCommunity.IsEnabled = true;
                 chkPeripheralTcp.IsEnabled = true;
                 chkPeripheralArpOnlineOnly.IsEnabled = true;
-                txtBtnPeripheralStart.Text = "开始智能快扫";
+                txtBtnPeripheralStart.Text = "开始快速扫描";
                 _peripheralScanCts = null;
             }
         }

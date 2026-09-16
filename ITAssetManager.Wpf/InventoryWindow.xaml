@@ -24,7 +24,7 @@
                               VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}"
                               SelectionChanged="CmbTasks_SelectionChanged" />
                     <Border x:Name="bdTaskStatus" CornerRadius="6" Padding="8,3" Background="{DynamicResource BrushPrimaryDim}" VerticalAlignment="Center">
-                        <TextBlock x:Name="txtTaskStatusBadge" Text="进行中" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                        <TextBlock x:Name="txtTaskStatusBadge" Text="进行中" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                     </Border>
                 </StackPanel>
 
@@ -42,7 +42,7 @@
             </DockPanel>
         </Border>
 
-        <!-- Row 1：KPI 进度看板 + 智能扫码枪工作台 -->
+        <!-- Row 1：KPI 进度看板 + 扫码录入工作台 -->
         <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
             <Grid>
@@ -63,26 +63,26 @@
                     <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,8">
                         <Border Background="{DynamicResource BrushSurfaceHover}" CornerRadius="8" Padding="8,4" Margin="0,0,6,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="应盘总量" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="lblTaskTotal" Text="-" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                <TextBlock Text="应盘" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblTaskTotal" Text="-" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="8" Padding="8,4" Margin="0,0,6,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="已盘点" FontSize="11" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="lblInventoried" Text="-" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                <TextBlock Text="已盘" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblInventoried" Text="-" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="8" Padding="8,4" Margin="0,0,6,0">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="待盘点" FontSize="11" Foreground="#D97706" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="lblPending" Text="-" FontSize="16" FontWeight="Bold" Foreground="#D97706" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                <TextBlock Text="待盘" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushSemanticWarning}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblPending" Text="-" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" HorizontalAlignment="Center" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="8" Padding="8,4">
                             <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="疑丢失/异常" FontSize="11" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="lblMissing" Text="-" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                <TextBlock Text="异常" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="lblMissing" Text="-" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Center" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
                     </UniformGrid>
@@ -96,7 +96,7 @@
                         <ProgressBar x:Name="pbProgress" Grid.Column="0" Height="10" Minimum="0" Maximum="1" Value="0"
                                      Foreground="{DynamicResource BrushPrimary}" Background="{DynamicResource InputBgBrush}"
                                      BorderThickness="0" VerticalAlignment="Center" />
-                        <TextBlock x:Name="lblProgress" Grid.Column="1" Text="0%" FontSize="11" FontWeight="Bold"
+                        <TextBlock x:Name="lblProgress" Grid.Column="1" Text="0%" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold"
                                    Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                     </Grid>
                 </Grid>
@@ -114,16 +114,16 @@
                     <!-- 第一行：状态分类过滤 Tab -->
                     <DockPanel Grid.Row="0" Margin="0,0,0,6">
                         <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <RadioButton Content="全部明细" GroupName="InvFilter" IsChecked="True" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="全部" />
-                            <RadioButton Content="仅看待盘点" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="待盘点" />
-                            <RadioButton Content="已盘点" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="已盘点" />
-                            <RadioButton Content="疑丢失/异常" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="疑丢失" />
+                            <RadioButton Content="全部" GroupName="InvFilter" IsChecked="True" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="全部" />
+                            <RadioButton Content="待盘" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="待盘点" />
+                            <RadioButton Content="已盘" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="已盘点" />
+                            <RadioButton Content="异常" GroupName="InvFilter" Style="{StaticResource FilterRadioTab}" Checked="FilterTab_Checked" Tag="疑丢失" />
                         </WrapPanel>
 
                         <!-- 表内即时搜索框 -->
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Path Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}" VerticalAlignment="Center" Margin="0,0,4,0" />
-                            <TextBox x:Name="txtSearchTable" Width="160" Height="26" Padding="6,2" FontSize="11"
+                            <TextBox x:Name="txtSearchTable" Width="160" Height="26" Padding="6,2" FontSize="{DynamicResource FontSizeTiny}"
                                      Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
                                      ToolTip="在当前盘点表中快速搜索姓名 / 部门 / 资产编号 / 型号" TextChanged="TxtSearchTable_TextChanged" />
                         </StackPanel>
@@ -134,10 +134,10 @@
                         <!-- 最新扫码反馈标签 -->
                         <Border DockPanel.Dock="Right" x:Name="bdScanFeedback" CornerRadius="6" Background="{DynamicResource BrushSurfaceHover}"
                                 Padding="8,4" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock x:Name="txtScanFeedback" Text="" FontSize="11" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" />
+                            <TextBlock x:Name="txtScanFeedback" Text="" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" />
                         </Border>
 
-                        <TextBox x:Name="txtScanInput" Height="32" FontSize="14" FontWeight="SemiBold"
+                        <TextBox x:Name="txtScanInput" Height="32" FontSize="{DynamicResource FontSizeMedium}" FontWeight="SemiBold"
                                  Padding="10,4" VerticalContentAlignment="Center"
                                  Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1.5"
                                  ToolTip="扫码枪扫码或手动输入资产编号后按回车"
@@ -178,7 +178,7 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding DeviceType}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                        <TextBlock Text="{Binding DeviceType}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -191,7 +191,7 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Border Background="{Binding StatusBg}" CornerRadius="10" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding ScanStatus}" Foreground="{Binding StatusFg}" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Text="{Binding ScanStatus}" Foreground="{Binding StatusFg}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" />
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

@@ -17,10 +17,17 @@ namespace ITAssetManager.Wpf
         private readonly DictRepository _dictRepository = new();
         private readonly List<DictItem> _allItems = new();
 
+        private bool _isViewLoaded = false;
+
         public DictManagerWindow()
         {
             InitializeComponent();
             GridLayoutStore.Register(this);
+
+            if (Content is FrameworkElement root)
+            {
+                root.Loaded += (_, _) => _isViewLoaded = true;
+            }
 
             cmbType.ItemsSource = new[]
             {
@@ -35,6 +42,7 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isViewLoaded = true;
             await LoadValuesAsync();
         }
 
@@ -43,7 +51,7 @@ namespace ITAssetManager.Wpf
 
         private async void CmbType_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            if (!IsLoaded) return; // 窗口尚未加载时跳过（构造期 SelectedIndex=0 触发）
+            if (!_isViewLoaded && !IsLoaded && !(cmbType?.IsLoaded ?? false)) return; // 窗口或控件尚未加载时跳过（构造期 SelectedIndex=0 触发）
             await LoadValuesAsync();
         }
 

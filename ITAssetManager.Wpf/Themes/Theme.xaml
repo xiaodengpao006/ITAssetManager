@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
@@ -94,14 +94,21 @@
     <Color x:Key="ColorScrollbarThumbHover">#94A3B8</Color>
     <Color x:Key="ColorGridLine">#E2E8F0</Color>
 
-    <!-- ============ 字号 FontSize ============ -->
+    <!-- ============ 字号 FontSize (对齐红框最舒适紧凑比例尺：正文 13px，大标题 18px) ============ -->
     <sys:Double x:Key="FontSizeTiny">11</sys:Double>
     <sys:Double x:Key="FontSizeSmall">12</sys:Double>
     <sys:Double x:Key="FontSizeBody">13</sys:Double>
     <sys:Double x:Key="FontSizeMedium">14</sys:Double>
     <sys:Double x:Key="FontSizeSubtitle">15</sys:Double>
-    <sys:Double x:Key="FontSizeTitle">17</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">18</sys:Double>
     <sys:Double x:Key="FontSizeDisplay">22</sys:Double>
+
+    <!-- ============ 全局统一字体族 FontFamily (以红框中清晰舒适的「微软雅黑 UI」为唯一基准) ============ -->
+    <FontFamily x:Key="FontFamilyDocumentTitle">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyHeading1">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyHeading2">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyDocumentBody">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyMonospace">Consolas, Microsoft YaHei UI, Segoe UI, monospace</FontFamily>
 
     <!-- ============================================================
          SolidColorBrush 映射
@@ -141,6 +148,10 @@
     <SolidColorBrush x:Key="BrushTextHigh" Color="{StaticResource ColorTextHigh}" />
     <SolidColorBrush x:Key="BrushTextMedium" Color="{StaticResource ColorTextMedium}" />
     <SolidColorBrush x:Key="BrushTextLow" Color="{StaticResource ColorTextLow}" />
+    <SolidColorBrush x:Key="BrushTextTitle" Color="{StaticResource ColorTextHigh}" />
+    <SolidColorBrush x:Key="BrushTextBody" Color="{StaticResource ColorTextHigh}" />
+    <SolidColorBrush x:Key="BrushTextSecondary" Color="{StaticResource ColorTextMedium}" />
+    <SolidColorBrush x:Key="BrushTextMuted" Color="{StaticResource ColorTextLow}" />
 
     <SolidColorBrush x:Key="BrushStatusInUseBg" Color="{StaticResource ColorStatusInUseBg}" />
     <SolidColorBrush x:Key="BrushStatusInUseFg" Color="{StaticResource ColorStatusInUseFg}" />

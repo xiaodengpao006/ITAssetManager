@@ -87,7 +87,8 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
-                MessageBox.Show("加载履历失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("加载履历失败", ex);
+                lblLogCount.Text = "加载履历失败：" + ex.Message;
                 btnLoadMore.Visibility = Visibility.Collapsed;
             }
         }

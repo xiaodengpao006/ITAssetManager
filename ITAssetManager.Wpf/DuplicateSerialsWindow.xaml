@@ -40,7 +40,7 @@
                       CanUserSortColumns="True" EnableRowVirtualization="True">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="120" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
-                    <DataGridTextColumn Header="序列号 (重复)" Binding="{Binding HostSn}" Width="200" FontFamily="Consolas" FontWeight="SemiBold" />
+                    <DataGridTextColumn Header="序列号 (重复)" Binding="{Binding HostSn}" Width="200" FontFamily="{DynamicResource FontFamilyMonospace}" FontWeight="SemiBold" />
                     <DataGridTextColumn Header="姓名" Binding="{Binding OwnerName}" Width="100" FontWeight="SemiBold" />
                     <DataGridTextColumn Header="使用部门" Binding="{Binding Department}" Width="140" />
                     

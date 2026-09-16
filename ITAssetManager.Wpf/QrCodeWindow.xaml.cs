@@ -21,8 +21,8 @@ using QRCoder;
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 专业资产标签与打印中心（Feng 工业级重构版）：
-    /// 1. 多模板引擎：Feng 专属现代科技版、黑白热敏高对比版、经典商务表格版、机房狭窄条形版；
+    /// 专业资产标签与打印中心：
+    /// 1. 多模板引擎：现代科技版、黑白热敏高对比版、经典商务表格版、机房狭窄条形版；
     /// 2. 真实物理尺寸换算（毫米 mm ↔ DIP 像素，300 DPI 工业高清导出）；
     /// 3. 热敏连续批量打印、A4 拼版打印（含 A4 残页跳格续打，不浪费贴纸）；
     /// 4. 纯文本 / 移动端 URL 扫码直达、Code128 一维条形码 + 二维码双模混合。
@@ -44,14 +44,19 @@ namespace ITAssetManager.Wpf
         {
             new("70 × 50 mm（标准热敏固定资产贴纸）", 70, 50),
             new("60 × 40 mm（常用中型设备/笔记本贴纸）", 60, 40),
-            new("50 × 30 mm（紧凑型配件/外设贴纸）", 50, 30),
             new("80 × 50 mm（大号机柜/大型设备贴纸）", 80, 50),
+            new("50 × 30 mm（紧凑型配件/外设贴纸）", 50, 30),
             new("40 × 20 mm（机房交换机狭窄条形贴纸）", 40, 20),
+            new("📐 自定义尺寸 (宽 × 高 mm)...", 0, 0)
         };
 
         private const string DefaultMobileBase = "http://127.0.0.1:5188";
         private string _mobileBaseUrl = DefaultMobileBase;
         private static readonly string ConfigPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "qrconfig.json");
+
+        // 统一标签高保真字体（优先微软雅黑UI、黑体，规避宋体横细发虚问题）
+        private static readonly FontFamily CardFontFamily = new FontFamily("Microsoft YaHei UI, SimHei, Segoe UI, Arial");
+        private static readonly FontFamily CardCodeFontFamily = new FontFamily("Microsoft YaHei UI, Consolas, Arial, Segoe UI");
 
         // Code 128 (Code B) 符号宽度表
         private static readonly string[] Code128Widths =
@@ -93,18 +98,18 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                cbTemplate.SelectedIndex = 0; // 默认：Feng 现代科技版
+                cbTemplate.SelectedIndex = 0; // 默认：工业高对比上下分区版
                 cbSize.ItemsSource = Sizes.Select(s => s.Label).ToList();
                 cbSize.SelectedIndex = 0; // 默认：70x50mm
 
                 cbEcc.ItemsSource = new[] { "Q（25% 推荐，高抗损）", "H（30% 工业高抗损）", "M（15% 标准）", "L（7% 密集字符）" };
                 cbEcc.SelectedIndex = 0;
 
-                cbBarcodeMode.SelectedIndex = 0; // 默认仅二维码
-                cbQrMode.SelectedIndex = 0; // 默认纯文本
+                cbBarcodeMode.SelectedIndex = 0; // 默认：双模 (条码+二维码)
+                cbQrMode.SelectedIndex = 0; // 默认：规整中文名片卡
                 cbA4.SelectedIndex = 0; // 默认 2x4
 
-                LoadMobileBase();
+                LoadConfig();
                 txtServerBase.Text = _mobileBaseUrl;
                 ToggleServerBaseVisibility();
 
@@ -132,7 +137,7 @@ namespace ITAssetManager.Wpf
         private async Task<AssetCardData?> LoadAssetAsync(string swNo)
         {
             const string sql = "SELECT SW_No, Model, [Host_SN], Owner_Chinese_Name, Department, Brand, " +
-                               "Buy_Date, IP_Address, Floor, Site, Device_Type FROM Assets_Master WHERE SW_No = @swNo";
+                               "Buy_Date, IP_Address, Floor, Site, Device_Type, Processor, RAM, Hard_Disk FROM Assets_Master WHERE SW_No = @swNo";
             try
             {
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@swNo", swNo));
@@ -155,7 +160,10 @@ namespace ITAssetManager.Wpf
                     Ip = r["IP_Address"]?.ToString() ?? "",
                     Floor = r["Floor"]?.ToString() ?? "",
                     Site = r["Site"]?.ToString() ?? "",
-                    DeviceType = r["Device_Type"]?.ToString() ?? "固定资产"
+                    DeviceType = r["Device_Type"]?.ToString() ?? "固定资产",
+                    Processor = r["Processor"]?.ToString() ?? "",
+                    RAM = r["RAM"]?.ToString() ?? "",
+                    HardDisk = r["Hard_Disk"]?.ToString() ?? ""
                 };
             }
             catch
@@ -225,8 +233,15 @@ namespace ITAssetManager.Wpf
 
         private CardSize GetSelectedSize()
         {
-            int idx = cbSize.SelectedIndex;
-            if (idx >= 0 && idx < Sizes.Length) return Sizes[idx];
+            int idx = cbSize != null ? cbSize.SelectedIndex : 0;
+            if (idx >= 0 && idx < Sizes.Length - 1) return Sizes[idx];
+            if (idx == Sizes.Length - 1)
+            {
+                double w = 70, h = 50;
+                if (double.TryParse(txtCustomWidth?.Text?.Trim(), out double cw) && cw >= 15 && cw <= 300) w = cw;
+                if (double.TryParse(txtCustomHeight?.Text?.Trim(), out double ch) && ch >= 15 && ch <= 300) h = ch;
+                return new CardSize($"自定义 {w:0} × {h:0} mm", w, h);
+            }
             return Sizes[0];
         }
 
@@ -242,9 +257,9 @@ namespace ITAssetManager.Wpf
             lblPayloadLen.Text = $"{Encoding.UTF8.GetByteCount(payload)} 字节";
 
             int templateIndex = cbTemplate.SelectedIndex >= 0 ? cbTemplate.SelectedIndex : 0;
-            int mode = cbBarcodeMode.SelectedIndex >= 0 ? cbBarcodeMode.SelectedIndex : 0; // 0=仅QR, 1=仅Bar, 2=双模
-            bool showQr = mode != 1;
-            bool showBar = mode != 0;
+            int mode = cbBarcodeMode.SelectedIndex >= 0 ? cbBarcodeMode.SelectedIndex : 0; // 0=双模, 1=仅QR, 2=仅Bar
+            bool showQr = mode != 2;
+            bool showBar = mode != 1;
 
             BitmapSource? qrBmp = null;
             if (showQr && !string.IsNullOrWhiteSpace(payload))
@@ -300,12 +315,295 @@ namespace ITAssetManager.Wpf
                 1 => BuildThermalMonochromeTemplate(data, size, showQr, showBar, qrBmp, barBmp),
                 2 => BuildClassicGridTemplate(data, size, showQr, showBar, qrBmp, barBmp),
                 3 => BuildCompactStripTemplate(data, size, showQr, showBar, qrBmp, barBmp),
-                _ => BuildFengModernTemplate(data, size, showQr, showBar, qrBmp, barBmp)
+                4 => BuildModernTemplate(data, size, showQr, showBar, qrBmp, barBmp),
+                _ => BuildSplitHighContrastTemplate(data, size, showQr, showBar, qrBmp, barBmp)
             };
         }
 
-        // ------------ 模板 0: Feng 现代科技版 ------------
-        private FrameworkElement BuildFengModernTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        // ------------ 模板 0: 工业高对比上下分区版（大编号+条码+大二维码+离线设备名片） ------------
+        private FrameworkElement BuildSplitHighContrastTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        {
+            double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.72, 1.45);
+
+            var root = new Border
+            {
+                Width = size.WidthDip,
+                Height = size.HeightDip,
+                Background = Brushes.White,
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(1.8 * scale),
+                CornerRadius = new CornerRadius(0)
+            };
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
+
+            var grid = new Grid();
+            // Row 0: 公司抬头
+            // Row 1: 上部大编号 + 条码
+            // Row 2: 下部左右分列（二维码 + 属性卡片）
+            // Row 3: 底栏服务支持
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(22 * scale) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18 * scale) });
+
+            // 0. 顶部公司抬头栏
+            string companyTitle = !string.IsNullOrWhiteSpace(txtCompanyTitle.Text) ? txtCompanyTitle.Text.Trim() : "固定资产管理标签";
+            var header = new Border
+            {
+                Background = Brushes.White,
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(0, 0, 0, 1.2 * scale),
+                Padding = new Thickness(6 * scale, 0, 6 * scale, 0)
+            };
+            var headerDock = new DockPanel();
+            var titleBlock = new TextBlock
+            {
+                Text = companyTitle,
+                FontSize = 11.2 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(titleBlock, Dock.Left);
+            headerDock.Children.Add(titleBlock);
+
+            if (!string.IsNullOrWhiteSpace(data.DeviceType))
+            {
+                var typeBadge = new Border
+                {
+                    BorderBrush = Brushes.Black,
+                    BorderThickness = new Thickness(1 * scale),
+                    CornerRadius = new CornerRadius(2 * scale),
+                    Padding = new Thickness(5 * scale, 1 * scale, 5 * scale, 1 * scale),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                typeBadge.Child = new TextBlock
+                {
+                    Text = data.DeviceType,
+                    FontSize = 9.2 * scale,
+                    FontWeight = FontWeights.Bold,
+                    FontFamily = CardFontFamily,
+                    Foreground = Brushes.Black
+                };
+                DockPanel.SetDock(typeBadge, Dock.Right);
+                headerDock.Children.Add(typeBadge);
+            }
+            header.Child = headerDock;
+            Grid.SetRow(header, 0);
+            grid.Children.Add(header);
+
+            // 1. 上部核心区：超大资产编号 + Code128 条形码
+            var topPanel = new StackPanel
+            {
+                Margin = new Thickness(5 * scale, 2 * scale, 5 * scale, 2 * scale),
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            var swBlock = new TextBlock
+            {
+                Text = data.SwNo,
+                FontSize = 16.5 * scale,
+                FontWeight = FontWeights.ExtraBold,
+                FontFamily = CardCodeFontFamily,
+                Foreground = Brushes.Black,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            topPanel.Children.Add(swBlock);
+
+            if (showBar && barBmp != null)
+            {
+                var barImg = new Image
+                {
+                    Source = barBmp,
+                    Width = Math.Min(size.WidthDip - 16 * scale, 185 * scale),
+                    Height = showQr ? 19 * scale : 34 * scale,
+                    Margin = new Thickness(0, 1 * scale, 0, 0),
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                topPanel.Children.Add(barImg);
+            }
+
+            // 分割线
+            var topBorder = new Border
+            {
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(0, 0, 0, 1 * scale),
+                Child = topPanel
+            };
+            Grid.SetRow(topBorder, 1);
+            grid.Children.Add(topBorder);
+
+            // 2. 下部左右分列区（左侧大二维码 + 右侧结构化信息卡片）
+            var body = new Grid { Margin = new Thickness(5 * scale, 2 * scale, 5 * scale, 2 * scale) };
+            double qrColWidth = showQr ? Math.Max(74 * scale, size.HeightDip * 0.44) : 0;
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(qrColWidth) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            if (showQr && qrBmp != null)
+            {
+                var qrBox = new Border
+                {
+                    BorderBrush = Brushes.Black,
+                    BorderThickness = new Thickness(1 * scale),
+                    Padding = new Thickness(2 * scale),
+                    Background = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var qrImg = new Image
+                {
+                    Source = qrBmp,
+                    Width = qrColWidth - 6 * scale,
+                    Height = qrColWidth - 6 * scale,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                qrBox.Child = qrImg;
+                Grid.SetColumn(qrBox, 0);
+                body.Children.Add(qrBox);
+            }
+
+            // 右侧属性字段
+            var fieldsStack = new StackPanel
+            {
+                Margin = new Thickness(showQr ? 6 * scale : 0, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            // 责任人 & 部门
+            if (chkShowOwner.IsChecked == true || chkShowDept.IsChecked == true)
+            {
+                string ownerStr = "";
+                if (chkShowOwner.IsChecked == true && chkShowDept.IsChecked == true)
+                    ownerStr = !string.IsNullOrWhiteSpace(data.Dept) ? $"{data.Owner} ({data.Dept})" : data.Owner;
+                else if (chkShowOwner.IsChecked == true)
+                    ownerStr = data.Owner;
+                else
+                    ownerStr = data.Dept;
+                AddSplitField(fieldsStack, "使用人", ownerStr, scale);
+            }
+
+            // 型号 / 品牌
+            if (chkShowModel.IsChecked == true || chkShowBrand.IsChecked == true)
+            {
+                string modelStr = "";
+                if (chkShowBrand.IsChecked == true && chkShowModel.IsChecked == true)
+                    modelStr = string.Join(" ", new[] { data.Brand, data.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                else if (chkShowModel.IsChecked == true)
+                    modelStr = data.Model;
+                else
+                    modelStr = data.Brand;
+                AddSplitField(fieldsStack, "型 号", modelStr, scale);
+            }
+
+            // 序列号
+            if (chkShowSn.IsChecked == true)
+            {
+                AddSplitField(fieldsStack, "序列号", data.Sn, scale);
+            }
+
+            // 硬件配置 (CPU/内存/硬盘)
+            if (chkShowConfig.IsChecked == true && !string.IsNullOrWhiteSpace(data.HardwareSummary))
+            {
+                AddSplitField(fieldsStack, "配 置", data.HardwareSummary, scale);
+            }
+
+            // 购买/启用日期
+            if (chkShowBuyDate.IsChecked == true && !string.IsNullOrWhiteSpace(data.BuyDate))
+            {
+                AddSplitField(fieldsStack, "日 期", data.BuyDate, scale);
+            }
+
+            // 所属厂区
+            if (chkShowSite.IsChecked == true && !string.IsNullOrWhiteSpace(data.Site))
+            {
+                AddSplitField(fieldsStack, "厂 区", data.Site, scale);
+            }
+
+            // IP 地址
+            if (chkShowIp.IsChecked == true && !string.IsNullOrWhiteSpace(data.Ip))
+            {
+                AddSplitField(fieldsStack, "I P", data.Ip, scale);
+            }
+
+            // 楼层位置
+            if (chkShowFloor.IsChecked == true && !string.IsNullOrWhiteSpace(data.Floor))
+            {
+                AddSplitField(fieldsStack, "位 置", data.Floor, scale);
+            }
+
+            Grid.SetColumn(fieldsStack, 1);
+            body.Children.Add(fieldsStack);
+
+            Grid.SetRow(body, 2);
+            grid.Children.Add(body);
+
+            // 3. 底栏服务热线
+            var footer = new Border
+            {
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(0, 1 * scale, 0, 0),
+                Background = Brushes.White,
+                Padding = new Thickness(4 * scale, 0, 4 * scale, 0)
+            };
+            footer.Child = new TextBlock
+            {
+                Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline.Text)
+                    ? txtHotline.Text.Trim()
+                    : "IT服务支持: 8888 · 扫码查看设备档案",
+                FontSize = 9.2 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(footer, 3);
+            grid.Children.Add(footer);
+
+            root.Child = grid;
+            return root;
+        }
+
+        private static void AddSplitField(StackPanel parent, string label, string value, double scale)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0.8 * scale, 0, 0.8 * scale) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46 * scale) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var lbl = new TextBlock
+            {
+                Text = label + "：",
+                FontSize = 10.2 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var val = new TextBlock
+            {
+                Text = string.IsNullOrEmpty(value) ? "—" : value,
+                FontSize = 10.5 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumn(lbl, 0);
+            Grid.SetColumn(val, 1);
+            g.Children.Add(lbl);
+            g.Children.Add(val);
+            parent.Children.Add(g);
+        }
+
+        // ------------ 模板 4: 现代科技版 ------------
+        private FrameworkElement BuildModernTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
         {
             var root = new Border
             {
@@ -316,6 +614,9 @@ namespace ITAssetManager.Wpf
                 BorderThickness = new Thickness(1.5),
                 CornerRadius = new CornerRadius(6)
             };
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); // Header
@@ -334,7 +635,7 @@ namespace ITAssetManager.Wpf
 
             // Logo + 品牌名
             var brandStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (TryFindResource("IconFeng") is Geometry iconGeo)
+            if (TryFindResource("IconBrand") is Geometry iconGeo || TryFindResource("IconFeng") is Geometry iconGeoFallback && (iconGeo = iconGeoFallback) != null)
             {
                 var iconBorder = new Border
                 {
@@ -354,8 +655,9 @@ namespace ITAssetManager.Wpf
             }
             brandStack.Children.Add(new TextBlock
             {
-                Text = "Feng IT 资产管理",
-                FontSize = 10.5, FontWeight = FontWeights.Bold,
+                Text = "IT 资产管理",
+                FontSize = 11.5, FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
                 Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -375,7 +677,8 @@ namespace ITAssetManager.Wpf
             typeBorder.Child = new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(data.DeviceType) ? "固定资产" : data.DeviceType,
-                FontSize = 9.5, FontWeight = FontWeights.SemiBold,
+                FontSize = 9.5, FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
                 Foreground = new SolidColorBrush(Color.FromRgb(6, 95, 70))
             };
             DockPanel.SetDock(typeBorder, Dock.Right);
@@ -405,7 +708,10 @@ namespace ITAssetManager.Wpf
                         Background = Brushes.White,
                         HorizontalAlignment = HorizontalAlignment.Center
                     };
-                    qrBox.Child = new Image { Source = qrBmp, Width = showBar ? 58 : 72, Height = showBar ? 58 : 72, Stretch = Stretch.Uniform };
+                    var qrImg = new Image { Source = qrBmp, Width = showBar ? 58 : 72, Height = showBar ? 58 : 72, Stretch = Stretch.Uniform };
+                    RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                    qrBox.Child = qrImg;
                     codeStack.Children.Add(qrBox);
                 }
                 if (showBar && barBmp != null)
@@ -418,6 +724,8 @@ namespace ITAssetManager.Wpf
                         Margin = new Thickness(0, showQr ? 2 : 0, 0, 0),
                         Stretch = Stretch.Uniform
                     };
+                    RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
                     codeStack.Children.Add(barImg);
                 }
                 Grid.SetColumn(codeStack, 0);
@@ -455,7 +763,9 @@ namespace ITAssetManager.Wpf
                 Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline.Text)
                     ? txtHotline.Text.Trim()
                     : "资产认证 · 扫码报修/盘点 · IT 支持",
-                FontSize = 8,
+                FontSize = 9.2,
+                FontWeight = FontWeights.SemiBold,
+                FontFamily = CardFontFamily,
                 Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
@@ -470,22 +780,24 @@ namespace ITAssetManager.Wpf
         private static void AddModernField(StackPanel parent, string label, string value, bool isPrimary, Color? color = null)
         {
             var g = new Grid { Margin = new Thickness(0, 0.8, 0, 0.8) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             var lbl = new TextBlock
             {
                 Text = label + "：",
-                FontSize = isPrimary ? 10 : 9,
-                FontWeight = isPrimary ? FontWeights.Bold : FontWeights.Normal,
+                FontSize = isPrimary ? 11 : 10,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
                 Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             var val = new TextBlock
             {
                 Text = string.IsNullOrEmpty(value) ? "—" : value,
-                FontSize = isPrimary ? 10.5 : 9,
-                FontWeight = isPrimary ? FontWeights.Bold : FontWeights.SemiBold,
+                FontSize = isPrimary ? 12 : 10.5,
+                FontWeight = FontWeights.Bold,
+                FontFamily = isPrimary ? CardCodeFontFamily : CardFontFamily,
                 Foreground = color.HasValue ? new SolidColorBrush(color.Value) : new SolidColorBrush(Color.FromRgb(15, 23, 42)),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
@@ -509,18 +821,22 @@ namespace ITAssetManager.Wpf
                 BorderThickness = new Thickness(2),
                 CornerRadius = new CornerRadius(0)
             };
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(26) });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(16) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
 
             // 黑底白字标题
             var header = new Border { Background = Brushes.Black };
             header.Child = new TextBlock
             {
                 Text = $"固定资产标签 · {data.SwNo}",
-                FontSize = 10.5, FontWeight = FontWeights.Bold,
+                FontSize = 11.5, FontWeight = FontWeights.Bold,
+                FontFamily = CardCodeFontFamily,
                 Foreground = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
@@ -538,11 +854,17 @@ namespace ITAssetManager.Wpf
                 var codeStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
                 if (showQr && qrBmp != null)
                 {
-                    codeStack.Children.Add(new Image { Source = qrBmp, Width = showBar ? 56 : 68, Height = showBar ? 56 : 68, Stretch = Stretch.Uniform });
+                    var qrImg = new Image { Source = qrBmp, Width = showBar ? 56 : 68, Height = showBar ? 56 : 68, Stretch = Stretch.Uniform };
+                    RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                    codeStack.Children.Add(qrImg);
                 }
                 if (showBar && barBmp != null)
                 {
-                    codeStack.Children.Add(new Image { Source = barBmp, Width = 74, Height = showQr ? 18 : 38, Margin = new Thickness(0, 2, 0, 0), Stretch = Stretch.Uniform });
+                    var barImg = new Image { Source = barBmp, Width = 74, Height = showQr ? 18 : 38, Margin = new Thickness(0, 2, 0, 0), Stretch = Stretch.Uniform };
+                    RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                    codeStack.Children.Add(barImg);
                 }
                 Grid.SetColumn(codeStack, 0);
                 body.Children.Add(codeStack);
@@ -569,7 +891,9 @@ namespace ITAssetManager.Wpf
                 Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline.Text)
                     ? txtHotline.Text.Trim()
                     : "内部资产 · 妥善保管 · 遗失必究",
-                FontSize = 7.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black,
+                FontSize = 9.2, FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetRow(footer, 2);
@@ -582,11 +906,11 @@ namespace ITAssetManager.Wpf
         private static void AddMonoField(StackPanel parent, string label, string value)
         {
             var g = new Grid { Margin = new Thickness(0, 0.8, 0, 0.8) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var lbl = new TextBlock { Text = label + "：", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Brushes.Black };
-            var val = new TextBlock { Text = string.IsNullOrEmpty(value) ? "—" : value, FontSize = 9, Foreground = Brushes.Black, TextTrimming = TextTrimming.CharacterEllipsis };
+            var lbl = new TextBlock { Text = label + "：", FontSize = 10.2, FontWeight = FontWeights.Bold, FontFamily = CardFontFamily, Foreground = Brushes.Black };
+            var val = new TextBlock { Text = string.IsNullOrEmpty(value) ? "—" : value, FontSize = 10.5, FontWeight = FontWeights.Bold, FontFamily = CardFontFamily, Foreground = Brushes.Black, TextTrimming = TextTrimming.CharacterEllipsis };
             Grid.SetColumn(lbl, 0);
             Grid.SetColumn(val, 1);
             g.Children.Add(lbl);
@@ -605,6 +929,9 @@ namespace ITAssetManager.Wpf
                 BorderThickness = new Thickness(2),
                 CornerRadius = new CornerRadius(3)
             };
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
@@ -614,7 +941,9 @@ namespace ITAssetManager.Wpf
             header.Child = new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(data.Site) ? "IT 固定资产标识卡 (ASSET TAG)" : $"{data.Site} 固定资产标识卡",
-                FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = Brushes.White,
+                FontSize = 11.5, FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetRow(header, 0);
@@ -635,8 +964,20 @@ namespace ITAssetManager.Wpf
                     Padding = new Thickness(2)
                 };
                 var codeStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                if (showQr && qrBmp != null) codeStack.Children.Add(new Image { Source = qrBmp, Width = 64, Height = 64, Stretch = Stretch.Uniform });
-                if (showBar && barBmp != null) codeStack.Children.Add(new Image { Source = barBmp, Width = 74, Height = 18, Margin = new Thickness(0, 2, 0, 0), Stretch = Stretch.Uniform });
+                if (showQr && qrBmp != null)
+                {
+                    var qrImg = new Image { Source = qrBmp, Width = 64, Height = 64, Stretch = Stretch.Uniform };
+                    RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                    codeStack.Children.Add(qrImg);
+                }
+                if (showBar && barBmp != null)
+                {
+                    var barImg = new Image { Source = barBmp, Width = 74, Height = 18, Margin = new Thickness(0, 2, 0, 0), Stretch = Stretch.Uniform };
+                    RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                    codeStack.Children.Add(barImg);
+                }
                 codeBox.Child = codeStack;
                 Grid.SetColumn(codeBox, 0);
                 table.Children.Add(codeBox);
@@ -669,11 +1010,11 @@ namespace ITAssetManager.Wpf
                 Padding = new Thickness(1, 1.5, 1, 1.5)
             };
             var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(52) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var lbl = new TextBlock { Text = label, FontSize = 9, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)) };
-            var val = new TextBlock { Text = string.IsNullOrEmpty(value) ? "—" : value, FontSize = 9, FontWeight = isBold ? FontWeights.Bold : FontWeights.Normal, Foreground = Brushes.Black, TextTrimming = TextTrimming.CharacterEllipsis };
+            var lbl = new TextBlock { Text = label, FontSize = 10.2, FontWeight = FontWeights.Bold, FontFamily = CardFontFamily, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)) };
+            var val = new TextBlock { Text = string.IsNullOrEmpty(value) ? "—" : value, FontSize = 10.5, FontWeight = isBold ? FontWeights.ExtraBold : FontWeights.SemiBold, FontFamily = isBold ? CardCodeFontFamily : CardFontFamily, Foreground = Brushes.Black, TextTrimming = TextTrimming.CharacterEllipsis };
             Grid.SetColumn(lbl, 0);
             Grid.SetColumn(val, 1);
             g.Children.Add(lbl);
@@ -694,6 +1035,9 @@ namespace ITAssetManager.Wpf
                 CornerRadius = new CornerRadius(3),
                 Padding = new Thickness(3)
             };
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(showBar ? 100 : 0) });
@@ -703,22 +1047,27 @@ namespace ITAssetManager.Wpf
             if (showBar && barBmp != null)
             {
                 var barStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                barStack.Children.Add(new TextBlock { Text = data.SwNo, FontSize = 8.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
-                barStack.Children.Add(new Image { Source = barBmp, Height = 24, Stretch = Stretch.Uniform });
+                barStack.Children.Add(new TextBlock { Text = data.SwNo, FontSize = 9.5, FontWeight = FontWeights.ExtraBold, FontFamily = CardCodeFontFamily, HorizontalAlignment = HorizontalAlignment.Center });
+                var barImg = new Image { Source = barBmp, Height = 24, Stretch = Stretch.Uniform };
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                barStack.Children.Add(barImg);
                 Grid.SetColumn(barStack, 0);
                 grid.Children.Add(barStack);
             }
 
             var mid = new StackPanel { Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
-            mid.Children.Add(new TextBlock { Text = data.Model, FontSize = 8, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis });
-            mid.Children.Add(new TextBlock { Text = $"{data.Owner} / {data.Dept}", FontSize = 7.5, Foreground = Brushes.DarkSlateGray, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (!string.IsNullOrWhiteSpace(data.Sn)) mid.Children.Add(new TextBlock { Text = "SN:" + data.Sn, FontSize = 7, Foreground = Brushes.Gray, TextTrimming = TextTrimming.CharacterEllipsis });
+            mid.Children.Add(new TextBlock { Text = data.Model, FontSize = 9.2, FontWeight = FontWeights.Bold, FontFamily = CardFontFamily, TextTrimming = TextTrimming.CharacterEllipsis });
+            mid.Children.Add(new TextBlock { Text = $"{data.Owner} / {data.Dept}", FontSize = 8.5, FontWeight = FontWeights.SemiBold, FontFamily = CardFontFamily, Foreground = Brushes.DarkSlateGray, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!string.IsNullOrWhiteSpace(data.Sn)) mid.Children.Add(new TextBlock { Text = "SN:" + data.Sn, FontSize = 8, FontFamily = CardCodeFontFamily, Foreground = Brushes.Gray, TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetColumn(mid, 1);
             grid.Children.Add(mid);
 
             if (showQr && qrBmp != null)
             {
                 var qrImg = new Image { Source = qrBmp, Width = 44, Height = 44, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
                 Grid.SetColumn(qrImg, 2);
                 grid.Children.Add(qrImg);
             }
@@ -732,20 +1081,51 @@ namespace ITAssetManager.Wpf
         private string BuildPayload()
         {
             if (_current == null) return "";
-            if (cbQrMode.SelectedIndex == 1)
+            if (cbQrMode.SelectedIndex == 2) // 移动端 URL
             {
                 string baseU = string.IsNullOrWhiteSpace(_mobileBaseUrl) ? DefaultMobileBase : _mobileBaseUrl.Trim().TrimEnd('/');
                 return $"{baseU}/m/asset/{_current.SwNo}";
             }
 
-            var lines = new List<string>();
-            if (chkSwNo.IsChecked == true) lines.Add($"资产编号:{_current.SwNo}");
-            if (chkSn.IsChecked == true) lines.Add($"序列号:{_current.Sn}");
-            if (chkOwner.IsChecked == true) lines.Add($"姓名:{_current.Owner}");
-            if (chkDept.IsChecked == true) lines.Add($"部门:{_current.Dept}");
-            if (chkModelPayload.IsChecked == true) lines.Add($"型号:{_current.Model}");
-            if (lines.Count == 0) lines.Add($"资产编号:{_current.SwNo}");
-            return string.Join(Environment.NewLine, lines);
+            if (cbQrMode.SelectedIndex == 1) // 紧凑纯文本
+            {
+                var lines = new List<string>();
+                if (chkSwNo.IsChecked == true) lines.Add($"资产编号:{_current.SwNo}");
+                if (chkSn.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Sn) && _current.Sn != "未填写") lines.Add($"序列号:{_current.Sn}");
+                if (chkOwner.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Owner)) lines.Add($"姓名:{_current.Owner}");
+                if (chkDept.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Dept)) lines.Add($"部门:{_current.Dept}");
+                if (chkModelPayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Model)) lines.Add($"型号:{_current.Model}");
+                if (lines.Count == 0) lines.Add($"资产编号:{_current.SwNo}");
+                return string.Join(Environment.NewLine, lines);
+            }
+
+            // 默认 (Index 0): 规整中文名片卡（离线全量设备档案）
+            var card = new List<string> { "【固定资产设备档案】" };
+            if (chkSwNo.IsChecked == true && !string.IsNullOrWhiteSpace(_current.SwNo))
+                card.Add($"资产编号：{_current.SwNo}");
+            if (!string.IsNullOrWhiteSpace(_current.DeviceType))
+                card.Add($"设备类型：{_current.DeviceType}");
+            if (chkModelPayload.IsChecked == true)
+            {
+                string bm = string.Join(" ", new[] { _current.Brand, _current.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                if (!string.IsNullOrWhiteSpace(bm)) card.Add($"品牌型号：{bm}");
+            }
+            if (chkSn.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Sn) && _current.Sn != "未填写")
+                card.Add($"序列号SN：{_current.Sn}");
+            if (chkOwner.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Owner))
+                card.Add($"责任人：{_current.Owner}");
+            if (chkDept.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Dept))
+                card.Add($"使用部门：{_current.Dept}");
+            if (chkConfigPayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.HardwareSummary))
+                card.Add($"硬件配置：{_current.HardwareSummary}");
+            if (chkBuyDatePayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.BuyDate))
+                card.Add($"启用日期：{_current.BuyDate}");
+            if (chkSitePayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Site))
+                card.Add($"所属厂区：{_current.Site}");
+            if (chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline?.Text))
+                card.Add($"服务支持：{txtHotline.Text.Trim()}");
+
+            return string.Join(Environment.NewLine, card);
         }
 
         private static List<int> Code128Symbols(string text)
@@ -817,8 +1197,8 @@ namespace ITAssetManager.Wpf
             CardSize size = GetSelectedSize();
             int templateIndex = cbTemplate.SelectedIndex >= 0 ? cbTemplate.SelectedIndex : 0;
             int mode = cbBarcodeMode.SelectedIndex >= 0 ? cbBarcodeMode.SelectedIndex : 0;
-            bool showQr = mode != 1;
-            bool showBar = mode != 0;
+            bool showQr = mode != 2;
+            bool showBar = mode != 1;
 
             string payload = BuildPayload();
             BitmapSource? qrBmp = showQr ? GenerateQrBitmap(payload) : null;
@@ -846,7 +1226,18 @@ namespace ITAssetManager.Wpf
         // ==================== 用户操作处理 ====================
 
         private void CbTemplate_Changed(object sender, SelectionChangedEventArgs e) => Regenerate();
-        private void CbSize_SelectionChanged(object sender, SelectionChangedEventArgs e) => Regenerate();
+        private void CbSize_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (cbSize == null) return;
+            bool isCustom = cbSize.SelectedIndex == Sizes.Length - 1;
+            if (panelCustomSize != null)
+            {
+                panelCustomSize.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (!IsLoaded) return;
+            Regenerate();
+            SaveConfig();
+        }
         private void CbBarcodeMode_Changed(object sender, SelectionChangedEventArgs e) => Regenerate();
         private void CbEcc_SelectionChanged(object sender, SelectionChangedEventArgs e) => Regenerate();
         private void CbQrMode_Changed(object sender, SelectionChangedEventArgs e)
@@ -856,22 +1247,41 @@ namespace ITAssetManager.Wpf
         }
         private void Chk_Changed(object sender, RoutedEventArgs e) => Regenerate();
         private void ChkField_Changed(object sender, RoutedEventArgs e) => Regenerate();
-        private void TxtHotline_TextChanged(object sender, TextChangedEventArgs e) => Regenerate();
+        private void TxtHotline_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            Regenerate();
+            SaveConfig();
+        }
+
+        private void TxtCompanyTitle_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            Regenerate();
+            SaveConfig();
+        }
+
+        private void TxtCustomSize_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            Regenerate();
+            SaveConfig();
+        }
 
         private void ToggleServerBaseVisibility()
         {
             if (panelServerBase != null)
-                panelServerBase.Visibility = cbQrMode?.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+                panelServerBase.Visibility = cbQrMode?.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void TxtServerBase_Changed(object sender, TextChangedEventArgs e)
         {
             _mobileBaseUrl = txtServerBase.Text.Trim();
-            SaveMobileBase();
+            SaveConfig();
             Regenerate();
         }
 
-        private void LoadMobileBase()
+        private void LoadConfig()
         {
             try
             {
@@ -879,21 +1289,34 @@ namespace ITAssetManager.Wpf
                 {
                     string json = File.ReadAllText(ConfigPath);
                     using var doc = JsonDocument.Parse(json);
-                    if (doc.RootElement.TryGetProperty("MobileBaseUrl", out var prop))
-                    {
-                        string? u = prop.GetString();
-                        if (!string.IsNullOrWhiteSpace(u)) _mobileBaseUrl = u;
-                    }
+                    var root = doc.RootElement;
+                    if (root.TryGetProperty("MobileBaseUrl", out var pUrl) && !string.IsNullOrWhiteSpace(pUrl.GetString()))
+                        _mobileBaseUrl = pUrl.GetString()!;
+                    if (root.TryGetProperty("CompanyTitle", out var pComp) && txtCompanyTitle != null && !string.IsNullOrWhiteSpace(pComp.GetString()))
+                        txtCompanyTitle.Text = pComp.GetString()!;
+                    if (root.TryGetProperty("Hotline", out var pHotline) && txtHotline != null && !string.IsNullOrWhiteSpace(pHotline.GetString()))
+                        txtHotline.Text = pHotline.GetString()!;
+                    if (root.TryGetProperty("CustomWidth", out var pW) && txtCustomWidth != null && !string.IsNullOrWhiteSpace(pW.GetString()))
+                        txtCustomWidth.Text = pW.GetString()!;
+                    if (root.TryGetProperty("CustomHeight", out var pH) && txtCustomHeight != null && !string.IsNullOrWhiteSpace(pH.GetString()))
+                        txtCustomHeight.Text = pH.GetString()!;
                 }
             }
             catch { }
         }
 
-        private void SaveMobileBase()
+        private void SaveConfig()
         {
             try
             {
-                var dict = new Dictionary<string, string> { ["MobileBaseUrl"] = _mobileBaseUrl };
+                var dict = new Dictionary<string, string>
+                {
+                    ["MobileBaseUrl"] = _mobileBaseUrl,
+                    ["CompanyTitle"] = txtCompanyTitle?.Text?.Trim() ?? "",
+                    ["Hotline"] = txtHotline?.Text?.Trim() ?? "",
+                    ["CustomWidth"] = txtCustomWidth?.Text?.Trim() ?? "70",
+                    ["CustomHeight"] = txtCustomHeight?.Text?.Trim() ?? "50"
+                };
                 File.WriteAllText(ConfigPath, JsonSerializer.Serialize(dict));
             }
             catch { }
@@ -1106,6 +1529,25 @@ namespace ITAssetManager.Wpf
             public string Floor { get; set; } = "";
             public string Site { get; set; } = "";
             public string DeviceType { get; set; } = "固定资产";
+            public string Processor { get; set; } = "";
+            public string RAM { get; set; } = "";
+            public string HardDisk { get; set; } = "";
+
+            public string HardwareSummary
+            {
+                get
+                {
+                    var parts = new List<string>();
+                    if (!string.IsNullOrWhiteSpace(Processor)) parts.Add(Processor.Trim());
+                    if (!string.IsNullOrWhiteSpace(RAM))
+                    {
+                        string r = RAM.Trim();
+                        parts.Add(r.EndsWith("G", StringComparison.OrdinalIgnoreCase) || r.EndsWith("GB", StringComparison.OrdinalIgnoreCase) ? r : r + "G");
+                    }
+                    if (!string.IsNullOrWhiteSpace(HardDisk)) parts.Add(HardDisk.Trim());
+                    return string.Join(" / ", parts);
+                }
+            }
         }
     }
 }

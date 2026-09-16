@@ -62,6 +62,24 @@ namespace ITAssetManager.Server.Services
             // 4) Agent 心跳：台账“最近上报时间”
             await _reportRepository.TouchAssetAgentSeenAsync(existing.SwNo);
 
+            // 5) 同步已安装软件与生成变更流水（新装/卸载履历）
+            SoftwareRepository softRepo = new SoftwareRepository();
+            if (result.Software != null && result.Software.Count > 0)
+            {
+                await softRepo.SyncSoftwareAsync(existing.SwNo, result.Software);
+            }
+
+            // 6) 同步系统补丁与终端安全健康度
+            if (result.Hotfixes != null && result.Hotfixes.Count > 0)
+            {
+                await softRepo.SyncHotfixesAsync(existing.SwNo, result.Hotfixes);
+            }
+
+            if (result.SecurityHealth != null && !string.IsNullOrWhiteSpace(result.SecurityHealth.AntivirusProduct))
+            {
+                await softRepo.SyncSecurityHealthAsync(existing.SwNo, result.SecurityHealth);
+            }
+
             return (true, $"已知资产 {existing.SwNo} 已刷新。");
         }
     }

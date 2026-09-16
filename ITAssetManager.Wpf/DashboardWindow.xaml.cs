@@ -17,12 +17,19 @@ namespace ITAssetManager.Wpf
 
         // 图表渲染版本号：防止快速切换维度时旧数据覆盖新选择
         private int _chartVersion;
+        private bool _isViewLoaded = false;
 
         private static readonly string[] Dimensions = { "状态", "部门", "类型", "厂区" };
 
         public DashboardWindow()
         {
             InitializeComponent();
+
+            if (Content is FrameworkElement root)
+            {
+                root.Loaded += (_, _) => _isViewLoaded = true;
+            }
+
             cmbAnalyze.ItemsSource = Dimensions;
 
             cmbAnalyze.SelectionChanged += CmbAnalyze_SelectionChanged;
@@ -31,6 +38,7 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isViewLoaded = true;
             await LoadDashboardAsync();
         }
 
@@ -98,7 +106,7 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
-                if (version == _chartVersion && IsLoaded)
+                if (version == _chartVersion && (_isViewLoaded || IsLoaded))
                 {
                     MessageBox.Show("图表渲染失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
                 }

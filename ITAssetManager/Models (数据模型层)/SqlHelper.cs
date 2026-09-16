@@ -19,29 +19,26 @@ namespace ITAssetManager
         /// </summary>
         private static string ResolveConnectionString()
         {
-            // 1) 可选的外部覆盖文件（明文）：默认不读取（安全优先）。仅当 appSettings 显式开启时才生效，
-            //    用于多设备部署时某台设备连不同的 SQL Server（如中心服务器）。
-            if (IsPlaintextOverrideEnabled())
+            // 1) 优先读取程序运行目录下的明文覆盖文件 DbConnStr.local.txt（多设备与内网批量分发专属）
+            //    运维人员只需将此文件与 exe 打包分发，所有客户端直接免配置连通中心服务器。
+            try
             {
-                try
+                string overridePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DbConnStr.local.txt");
+                if (File.Exists(overridePath))
                 {
-                    string overridePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DbConnStr.local.txt");
-                    if (File.Exists(overridePath))
+                    string text = File.ReadAllText(overridePath).Trim();
+                    if (!string.IsNullOrEmpty(text))
                     {
-                        string text = File.ReadAllText(overridePath).Trim();
-                        if (!string.IsNullOrEmpty(text))
-                        {
-                            return text;
-                        }
+                        return text;
                     }
                 }
-                catch
-                {
-                    // 覆盖文件读取失败时静默回退到 App.config
-                }
+            }
+            catch
+            {
+                // 覆盖文件读取失败时静默回退
             }
 
-            // 2) 回退：App.config 中 AES 加密的连接串
+            // 2) 回退：App.config 中 AES 加密的默认连接串
             return CryptoHelper.Decrypt(
                 System.Configuration.ConfigurationManager.ConnectionStrings["DbConnStr"]?.ConnectionString ?? string.Empty);
         }
@@ -67,6 +64,41 @@ namespace ITAssetManager
         /// 解密后的完整连接串（数据库初始化器 DatabaseInitializer 启动建库时使用）
         /// </summary>
         public static string ConnectionString => connStr;
+
+        /// <summary>
+        /// 动态更新数据库连接串（在登录页面配置测试通过后热更新）
+        /// </summary>
+        public static void UpdateConnectionString(string newConnStr)
+        {
+            if (!string.IsNullOrWhiteSpace(newConnStr))
+            {
+                connStr = newConnStr;
+            }
+        }
+
+        /// <summary>
+        /// 异步测试指定连接串是否能够成功连通 SQL Server
+        /// </summary>
+        public static async Task<(bool Success, string Message)> TestConnectionAsync(string testConnStr, int timeoutSeconds = 5)
+        {
+            if (string.IsNullOrWhiteSpace(testConnStr))
+                return (false, "连接串不能为空");
+
+            try
+            {
+                var builder = new SqlConnectionStringBuilder(testConnStr)
+                {
+                    ConnectTimeout = timeoutSeconds
+                };
+                using var conn = new SqlConnection(builder.ConnectionString);
+                await conn.OpenAsync();
+                return (true, "连接成功！SQL Server 响应正常。");
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
+        }
 
         /// <summary>
         /// 异步版 SELECT：执行查询返回 DataTable
@@ -142,6 +174,26 @@ namespace ITAssetManager
 
                     await conn.OpenAsync();
                     return await cmd.ExecuteNonQueryAsync();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 异步版标量查询：返回第一行第一列的值（用于 COUNT、MAX 等）
+        /// </summary>
+        public static async Task<object?> ExecuteScalarAsync(string sql, params SqlParameter[] parameters)
+        {
+            using (SqlConnection conn = new SqlConnection(connStr))
+            {
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    if (parameters != null && parameters.Length > 0)
+                    {
+                        cmd.Parameters.AddRange(parameters);
+                    }
+
+                    await conn.OpenAsync();
+                    return await cmd.ExecuteScalarAsync();
                 }
             }
         }

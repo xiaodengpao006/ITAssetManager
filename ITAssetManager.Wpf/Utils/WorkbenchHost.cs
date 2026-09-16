@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,7 +27,6 @@ namespace ITAssetManager.Wpf.Utils
                 or "inventory"
                 or "knowledgeBase"
                 or "recycleBin"
-                or "dictManager"
                 or "userManagement"
                 or "discovery"
                 or "agentConsole";
@@ -51,7 +50,6 @@ namespace ITAssetManager.Wpf.Utils
                 "inventory" => new InventoryWindow(),
                 "knowledgeBase" => new KnowledgeBaseWindow(),
                 "recycleBin" => new RecycleBinWindow(),
-                "dictManager" => new DictManagerWindow(),
                 "userManagement" => new UserManagementWindow(),
                 "discovery" => new AssetDiscoveryWindow(),
                 "agentConsole" => new AgentConsoleWindow(),

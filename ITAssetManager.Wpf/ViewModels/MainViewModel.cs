@@ -1,4 +1,4 @@
-﻿using ITAssetManager.Wpf.Services;
+using ITAssetManager.Wpf.Services;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Linq;
@@ -23,7 +23,6 @@ namespace ITAssetManager.Wpf.ViewModels
     {
         private readonly AssetRepository _assetRepository = new();
         private readonly SoftwareRepository _softwareRepository = new();
-        private readonly DictRepository _dictRepository = new();
 
         /// <summary>加载版本号：防止快速切换筛选时旧查询结果覆盖新结果</summary>
         private int _loadVersion;
@@ -41,7 +40,7 @@ namespace ITAssetManager.Wpf.ViewModels
         private string _currentModuleTitle = "电脑终端台账";
 
         [ObservableProperty]
-        private string _currentModuleSubtitle = "点击 KPI 卡片快速筛选 · 双击行查看详情";
+        private string _currentModuleSubtitle = string.Empty;
 
         [ObservableProperty]
         private string _currentModuleIcon = "IconLedger";
@@ -50,6 +49,31 @@ namespace ITAssetManager.Wpf.ViewModels
 
         /// <summary>请求切换 SPA 工作台视图事件（通知 MainWindow 挂载对应工作台）</summary>
         public event Action<string>? RequestNavigateView;
+
+        // ==================== 动感加载状态 / 进度条 ====================
+
+        [ObservableProperty]
+        private bool isLoading;
+
+        [ObservableProperty]
+        private double loadingProgress;
+
+        [ObservableProperty]
+        private string loadingMessage = string.Empty;
+
+        [ObservableProperty]
+        private bool isDeterminateProgress;
+
+        /// <summary>
+        /// 便捷设置加载状态与动态提示信息
+        /// </summary>
+        public void SetLoading(bool loading, string message = "", double progress = 0, bool isDeterminate = false)
+        {
+            IsLoading = loading;
+            LoadingMessage = message;
+            LoadingProgress = progress;
+            IsDeterminateProgress = isDeterminate;
+        }
 
         // ==================== KPI ====================
 
@@ -747,9 +771,7 @@ namespace ITAssetManager.Wpf.ViewModels
                 };
                 if (sfd.ShowDialog() != true) return;
 
-                InventoryExcelExporter.Export(MultiSelectedAssets.ToList(), sfd.FileName);
-                MessageBox.Show($"选中的 {MultiSelectedAssets.Count} 台设备已成功导出！\n已采用《ComputerList》标准模板！", "导出成功",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                await ExportWithProgressAsync(MultiSelectedAssets.ToList(), sfd.FileName, "批量导出选中资产 (ComputerList)");
             }
             catch (Exception ex)
             {
@@ -830,6 +852,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
         public async Task InitializeAsync()
         {
+            SetLoading(true, "正在连接数据库并加载台账数据...");
             try
             {
                 // 0. 优先确保软件表及相关字段与索引已就绪（抽屉与台账联动必需）
@@ -847,7 +870,6 @@ namespace ITAssetManager.Wpf.ViewModels
                     try
                     {
                         await _assetRepository.EnsureSchemaAsync();
-                        await _dictRepository.EnsureSchemaAsync();
                     }
                     catch { /* 静默 */ }
                 });
@@ -861,6 +883,10 @@ namespace ITAssetManager.Wpf.ViewModels
                         MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
+            finally
+            {
+                SetLoading(false);
+            }
         }
 
         private async Task LoadFilterOptionsAsync()
@@ -868,12 +894,11 @@ namespace ITAssetManager.Wpf.ViewModels
             _suppressFilterLoad = true;
             try
             {
-                // 字典值 + 台账历史值合并（与编辑窗 AssetEditViewModel 同口径）：
-                // 部门等开放值字典里没有种子，若只读字典会出现“只有全部部门”的空下拉
-                SiteOptions = await LoadOptionsAsync(DictRepository.TypeSite, "Site", "全部厂区");
-                DeptOptions = await LoadOptionsAsync(DictRepository.TypeDepartment, "Department", "全部部门");
-                TypeOptions = await LoadOptionsAsync(DictRepository.TypeDeviceType, "Device_Type", "全部类型");
-                var statusList = (await LoadOptionsAsync(DictRepository.TypeStatus, "STATUS", "全部状态")).ToList();
+                // 动态扫描台账历史值并自动补齐标准预设选项
+                SiteOptions = await LoadOptionsAsync("Site", "全部厂区", new[] { "BGX", "TRP", "BPS" });
+                DeptOptions = await LoadOptionsAsync("Department", "全部部门");
+                TypeOptions = await LoadOptionsAsync("Device_Type", "全部类型", AssetDeviceTypes.All);
+                var statusList = (await LoadOptionsAsync("STATUS", "全部状态", AssetStatus.All)).ToList();
                 if (!statusList.Contains("闲置 / 备用"))
                 {
                     int idleIdx = statusList.IndexOf("闲置");
@@ -893,15 +918,17 @@ namespace ITAssetManager.Wpf.ViewModels
             }
         }
 
-        private static async Task<string[]> LoadOptionsAsync(string dictType, string column, string allLabel)
+        private static async Task<string[]> LoadOptionsAsync(string column, string allLabel, IEnumerable<string>? defaults = null)
         {
             List<string> items = new() { allLabel };
-            foreach (string v in await new DictRepository().GetItemsAsync(dictType))
+            if (defaults != null)
             {
-                if (!items.Contains(v, StringComparer.OrdinalIgnoreCase)) items.Add(v);
+                foreach (string d in defaults)
+                {
+                    if (!items.Contains(d, StringComparer.OrdinalIgnoreCase)) items.Add(d);
+                }
             }
 
-            // 台账中不在字典里的历史值一并补入下拉（保证筛选项永远覆盖存量数据，且去重）
             try
             {
                 DataTable dt = await new AssetRepository().GetDistinctOptionsAsync(column);
@@ -913,7 +940,7 @@ namespace ITAssetManager.Wpf.ViewModels
             }
             catch
             {
-                // 历史值合并失败不影响字典值
+                // 静默容错：网络或表不可用时不崩
             }
             return items.ToArray();
         }
@@ -1005,6 +1032,7 @@ namespace ITAssetManager.Wpf.ViewModels
         private async Task LoadAssetsAsync()
         {
             int version = ++_loadVersion;
+            SetLoading(true, "正在查询台账数据...");
             try
             {
                 int total = await _assetRepository.GetFilteredAssetCountAsync(
@@ -1035,6 +1063,13 @@ namespace ITAssetManager.Wpf.ViewModels
                 if (version == _loadVersion)
                 {
                     StatusText = "加载失败：" + ex.Message;
+                }
+            }
+            finally
+            {
+                if (version == _loadVersion)
+                {
+                    SetLoading(false);
                 }
             }
         }
@@ -1102,15 +1137,74 @@ namespace ITAssetManager.Wpf.ViewModels
 
                 if (sfd.ShowDialog() != true) return;
 
-                InventoryExcelExporter.Export(list, sfd.FileName);
-                MessageBox.Show($"台账数据导出成功！共导出 {list.Count} 条记录。\n已采用《ComputerList》标准模板！", "导出成功",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                await ExportWithProgressAsync(list, sfd.FileName, "导出资产台账 (ComputerList)");
             }
             catch (Exception ex)
             {
                 MessageBox.Show("导出失败：" + ex.Message, "系统错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        /// <summary>
+        /// 统一异步动感导出调度：自适应快慢任务，数据较少走顶部轻量指示符，数据较多走 ProgressDialog 动感进度窗口
+        /// </summary>
+        private async Task ExportWithProgressAsync(List<Asset> list, string filePath, string title)
+        {
+            if (list.Count == 0) return;
+
+            // 极速模式（数据量 <= 50 条，通常 200ms 内瞬间完成）：不弹窗打扰用户，采用顶部轻量指示符与状态栏通知
+            if (list.Count <= 50)
+            {
+                SetLoading(true, $"正在导出 {list.Count} 条数据...", progress: 30, isDeterminate: true);
+                try
+                {
+                    await Task.Run(() => InventoryExcelExporter.Export(list, filePath));
+                    SetLoading(true, $"导出完成 100%", progress: 100, isDeterminate: true);
+                    await Task.Delay(300);
+                    StatusText = $"✓ 成功导出 {list.Count} 条台账至 {System.IO.Path.GetFileName(filePath)}";
+                    MessageBox.Show($"台账数据导出成功！共导出 {list.Count} 条记录。\n已采用《ComputerList》标准模板！", "导出成功",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                finally
+                {
+                    SetLoading(false);
+                }
+                return;
+            }
+
+            // 批量大量模式：弹出现代化动感流光进度条与实时百分比对话框
+            var dlg = new ProgressDialog(title, "正在准备数据环境与模板...");
+            dlg.Owner = Application.Current?.MainWindow;
+
+            var progress = new Progress<(int Percent, string Status)>(report =>
+            {
+                dlg.UpdateProgress(report.Percent, report.Status);
+            });
+
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    InventoryExcelExporter.Export(list, filePath, progress);
+                    Application.Current?.Dispatcher.Invoke(() =>
+                    {
+                        dlg.Complete($"导出完成！共 {list.Count} 条");
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Application.Current?.Dispatcher.Invoke(() =>
+                    {
+                        dlg.Close();
+                        MessageBox.Show("导出失败：" + ex.Message, "系统错误",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    });
+                }
+            });
+
+            dlg.ShowDialog();
+            StatusText = $"✓ 成功导出 {list.Count} 条台账至 {System.IO.Path.GetFileName(filePath)}";
         }
 
         /// <summary>CSV 单元格转义：RFC4180 引号包裹 + 防 Excel 公式注入（与共享 CsvUtils 一致）</summary>
@@ -1491,76 +1585,68 @@ namespace ITAssetManager.Wpf.ViewModels
         public void SwitchToWorkbench(string tag)
         {
             CurrentModuleTag = tag;
+            CurrentModuleSubtitle = string.Empty;
             switch (tag)
             {
                 case "ledger":
                     CurrentModuleTitle = "电脑终端台账";
-                    CurrentModuleSubtitle = "企业桌面终端与笔记本全生命周期台账 · 快速筛选与明细查阅";
                     CurrentModuleIcon = "IconLedger";
                     break;
                 case "globalSoftware":
                     CurrentModuleTitle = "软件全景与合规审计";
-                    CurrentModuleSubtitle = "全网软件清点透视 · 正版商用授权席位合规 · 高危违规黑名单安全审计";
                     CurrentModuleIcon = "IconSoftware";
                     break;
                 case "dashboard":
                     CurrentModuleTitle = "综合分析大盘";
-                    CurrentModuleSubtitle = "多维度资产统计分析看板 · 状态 / 部门 / 类型 / 厂区分布与趋势";
                     CurrentModuleIcon = "IconChart";
                     break;
                 case "networkDevices":
                     CurrentModuleTitle = "网络设备与周边外设";
-                    CurrentModuleSubtitle = "交换机 / 路由器 / 网络打印机 / 防火墙 / AP / 存储专属台账与探活";
                     CurrentModuleIcon = "IconNetwork";
                     break;
                 case "opsNavigation":
                     CurrentModuleTitle = "运维导航与服务监控";
-                    CurrentModuleSubtitle = "企业内部系统直达 · 服务健康可用性探测 · 实时心跳脉冲监控 · SLA 可用率看板";
                     CurrentModuleIcon = "IconPortal";
                     break;
                 case "serviceMonitor":
                     CurrentModuleTitle = "运维导航与服务监控";
-                    CurrentModuleSubtitle = "企业内部系统直达 · 服务健康可用性探测 · 实时心跳脉冲监控 · SLA 可用率看板";
                     CurrentModuleIcon = "IconPulse";
                     break;
                 case "inventory":
                     CurrentModuleTitle = "周期资产盘点";
-                    CurrentModuleSubtitle = "资产盘点任务推进 · 移动扫码核对 · 账实差异与盈亏清册比对";
                     CurrentModuleIcon = "IconInventory";
                     break;
                 case "knowledgeBase":
                     CurrentModuleTitle = "IT 运维知识库";
-                    CurrentModuleSubtitle = "故障排查解决方案 · 常见问题 Wiki · 运维经验沉淀";
                     CurrentModuleIcon = "IconBook";
                     break;
                 case "recycleBin":
                     CurrentModuleTitle = "资产回收站";
-                    CurrentModuleSubtitle = "已删除资产安全暂存 · 支持误删一键还原与物理彻底清理";
                     CurrentModuleIcon = "IconTrash";
-                    break;
-                case "dictManager":
-                    CurrentModuleTitle = "数据字典维护";
-                    CurrentModuleSubtitle = "厂区、部门、设备类型、状态等系统下拉选项维护";
-                    CurrentModuleIcon = "IconDict";
                     break;
                 case "userManagement":
                     CurrentModuleTitle = "系统用户与权限管理";
-                    CurrentModuleSubtitle = "系统操作员与管理员账号管理 · 权限角色分配与重置密码";
                     CurrentModuleIcon = "IconUsers";
                     break;
                 case "discovery":
                     CurrentModuleTitle = "网络扫描探测清点";
-                    CurrentModuleSubtitle = "子网主动发现扫描 · 自动化资产凭据探测与软硬件自动收集";
                     CurrentModuleIcon = "IconScan";
                     break;
                 case "agentConsole":
                     CurrentModuleTitle = "Agent 采集控制台";
-                    CurrentModuleSubtitle = "轻量化客户端采集管理 · 离线数据包导入与配置分发";
                     CurrentModuleIcon = "IconUpload";
                     break;
             }
 
-            RequestNavigateView?.Invoke(tag);
+            SetLoading(true, $"正在载入 {CurrentModuleTitle}...");
+            try
+            {
+                RequestNavigateView?.Invoke(tag);
+            }
+            finally
+            {
+                SetLoading(false);
+            }
         }
 
 

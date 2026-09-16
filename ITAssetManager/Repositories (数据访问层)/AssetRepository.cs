@@ -1115,7 +1115,7 @@ namespace ITAssetManager
         /// 用于资产收集入库前去重——同一台机器经多个 IP 采集（或台账中已存在但资产编号不同）时避免重复入库。
         /// MAC 兜底覆盖「无序列号 + 主机名缺失/变更」的多网卡、品牌机场景：
         /// <summary>
-        /// 按机器物理身份匹配存量资产（多维智能加权）：
+        /// 按机器物理身份匹配存量资产（多维特征加权匹配）：
         /// 优先序列号精确匹配，其次主机名/设备名/资产编号匹配，MAC 归一化兜底。
         /// 避免序列号微小差异或未录入导致误报“新资产”。
         /// </summary>
@@ -1372,7 +1372,7 @@ namespace ITAssetManager
                 }
             }
 
-            // 2. 如果无 Agent 上报缓存，从 Discovery_Compare 文本中智能解析并提取字段
+            // 2. 如果无 Agent 上报缓存，从 Discovery_Compare 文本中自动解析并提取字段
             List<string> appliedChanges = new List<string>();
             var updateCols = new List<string>();
             var sqlParams = new List<SqlParameter> { new SqlParameter("@swNo", swNo) };

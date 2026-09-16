@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Threading.Tasks;
@@ -68,6 +68,10 @@ namespace ITAssetManager
                         ALTER TABLE Ops_Navigation_Items ADD Outage_Count INT NOT NULL DEFAULT 0;
                     IF COL_LENGTH(N'Ops_Navigation_Items', N'Last_Error_Reason') IS NULL
                         ALTER TABLE Ops_Navigation_Items ADD Last_Error_Reason NVARCHAR(500) NULL;
+                    IF COL_LENGTH(N'Ops_Navigation_Items', N'Probe_Protocol') IS NULL
+                        ALTER TABLE Ops_Navigation_Items ADD Probe_Protocol NVARCHAR(20) NULL DEFAULT N'自动';
+                    IF COL_LENGTH(N'Ops_Navigation_Items', N'Probe_Port') IS NULL
+                        ALTER TABLE Ops_Navigation_Items ADD Probe_Port INT NULL;
                 END
 
                 -- 确保历史故障离线日志表存在
@@ -124,6 +128,7 @@ namespace ITAssetManager
             string sql = $@"
                 SELECT Nav_ID, Category, Title, Url, Ip_Address, Username, Password, Description,
                        Icon_Type, Is_Pinned, Sort_Order, Net_Status, Ping_Latency, Last_Check_Time,
+                       Probe_Protocol, Probe_Port,
                        ISNULL(Total_Checks, 0) AS Total_Checks,
                        ISNULL(Success_Checks, 0) AS Success_Checks,
                        Offline_Start_Time,
@@ -153,6 +158,8 @@ namespace ITAssetManager
                         Password = row["Password"]?.ToString() ?? "",
                         Description = row["Description"]?.ToString() ?? "",
                         IconType = row["Icon_Type"]?.ToString() ?? "Web",
+                        ProbeProtocol = row.Table.Columns.Contains("Probe_Protocol") && row["Probe_Protocol"] != DBNull.Value ? row["Probe_Protocol"].ToString() ?? "自动" : "自动",
+                        ProbePort = row.Table.Columns.Contains("Probe_Port") && row["Probe_Port"] != DBNull.Value ? Convert.ToInt32(row["Probe_Port"]) : (int?)null,
                         IsPinned = row["Is_Pinned"] != DBNull.Value && Convert.ToInt32(row["Is_Pinned"]) > 0,
                         SortOrder = row["Sort_Order"] != DBNull.Value ? Convert.ToInt32(row["Sort_Order"]) : 0,
                         NetStatus = row["Net_Status"]?.ToString() ?? "未知",
@@ -179,9 +186,9 @@ namespace ITAssetManager
 
             string sql = @"
                 INSERT INTO Ops_Navigation_Items 
-                (Category, Title, Url, Ip_Address, Username, Password, Description, Icon_Type, Is_Pinned, Sort_Order, Created_By, Created_At)
+                (Category, Title, Url, Ip_Address, Username, Password, Description, Icon_Type, Is_Pinned, Sort_Order, Probe_Protocol, Probe_Port, Created_By, Created_At)
                 VALUES 
-                (@category, @title, @url, @ip, @username, @password, @desc, @icon, @pinned, @order, @op, GETDATE())";
+                (@category, @title, @url, @ip, @username, @password, @desc, @icon, @pinned, @order, @protocol, @port, @op, GETDATE())";
 
             SqlParameter[] parameters = new SqlParameter[]
             {
@@ -195,6 +202,8 @@ namespace ITAssetManager
                 new SqlParameter("@icon", item.IconType ?? "Web"),
                 new SqlParameter("@pinned", item.IsPinned ? 1 : 0),
                 new SqlParameter("@order", item.SortOrder),
+                new SqlParameter("@protocol", string.IsNullOrWhiteSpace(item.ProbeProtocol) ? "自动" : item.ProbeProtocol),
+                new SqlParameter("@port", (object?)item.ProbePort ?? DBNull.Value),
                 new SqlParameter("@op", operatorName ?? "Admin")
             };
 
@@ -209,6 +218,7 @@ namespace ITAssetManager
                 SET Category = @category, Title = @title, Url = @url, Ip_Address = @ip,
                     Username = @username, Password = @password, Description = @desc,
                     Icon_Type = @icon, Is_Pinned = @pinned, Sort_Order = @order,
+                    Probe_Protocol = @protocol, Probe_Port = @port,
                     UpdatedAt = GETDATE()
                 WHERE Nav_ID = @id AND (IsDeleted IS NULL OR IsDeleted = 0)";
 
@@ -224,7 +234,9 @@ namespace ITAssetManager
                 new SqlParameter("@desc", item.Description ?? string.Empty),
                 new SqlParameter("@icon", item.IconType ?? "Web"),
                 new SqlParameter("@pinned", item.IsPinned ? 1 : 0),
-                new SqlParameter("@order", item.SortOrder)
+                new SqlParameter("@order", item.SortOrder),
+                new SqlParameter("@protocol", string.IsNullOrWhiteSpace(item.ProbeProtocol) ? "自动" : item.ProbeProtocol),
+                new SqlParameter("@port", (object?)item.ProbePort ?? DBNull.Value)
             };
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
@@ -412,7 +424,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 从现有的 Assets_Master 网络设备（打印机/交换机/路由器/防火墙）中一键智能同步生成导航卡片
+        /// 从现有的 Assets_Master 网络设备（打印机/交换机/路由器/防火墙）中自动同步生成导航卡片
         /// </summary>
         public async Task<int> ImportFromNetworkDevicesAsync(string operatorName)
         {

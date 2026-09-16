@@ -1,7 +1,9 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -51,12 +53,11 @@ namespace ITAssetManager.Wpf
             ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
 
             // 基础配置
-            ["dictManager"] = ("字典维护", "系统下拉选项与基础数据字典", true, "IconDict"),
             ["userManagement"] = ("用户管理", "系统登录账号与角色权限管理", true, "IconUsers")
         };
 
         /// <summary>侧边栏展开 / 折叠宽度</summary>
-        private const double SidebarExpandedWidth = 220;
+        private double _sidebarExpandedWidth = 220;
         private const double SidebarCollapsedWidth = 64;
 
         public MainWindow()
@@ -294,18 +295,35 @@ namespace ITAssetManager.Wpf
             SyncColumnCheckboxes();
         }
 
-        // ==================== 侧边栏：收藏 + 可折叠分组 ====================
+        // ==================== 侧边栏：收藏 + 可折叠分组 + 自由拖拽 ====================
 
-        /// <summary>应用保存的侧边栏状态：整体折叠 + 分组折叠 + 收藏星标 + 收藏面板</summary>
+        /// <summary>应用保存的侧边栏状态：整体折叠 + 分组折叠 + 收藏星标 + 收藏面板 + 自定义宽度</summary>
         private void InitializeSidebar()
         {
+            _sidebarExpandedWidth = _sidebarSettings.SidebarWidth >= 160 && _sidebarSettings.SidebarWidth <= 450
+                ? _sidebarSettings.SidebarWidth
+                : 220;
+
             if (_sidebarSettings.SidebarCollapsed)
             {
                 // 恢复折叠态：不播动画，直接就位，同步 VM 与按钮图标
                 _viewModel.IsSidebarCollapsed = true;
-                SidebarBorder.Width = SidebarCollapsedWidth;
+                ColSidebar.Width = new GridLength(SidebarCollapsedWidth);
+                ColSidebar.MinWidth = SidebarCollapsedWidth;
+                ColSidebar.MaxWidth = SidebarCollapsedWidth;
+                SidebarSplitter.Visibility = Visibility.Collapsed;
                 toggleSidebarIcon.Data = (Geometry)FindResource("IconExpand");
             }
+            else
+            {
+                _viewModel.IsSidebarCollapsed = false;
+                ColSidebar.Width = new GridLength(_sidebarExpandedWidth);
+                ColSidebar.MinWidth = 160;
+                ColSidebar.MaxWidth = 450;
+                SidebarSplitter.Visibility = Visibility.Visible;
+                toggleSidebarIcon.Data = (Geometry)FindResource("IconCollapse");
+            }
+
             foreach (string tag in _sidebarSettings.CollapsedGroups)
             {
                 if (tag == "Assets") continue;
@@ -319,16 +337,82 @@ namespace ITAssetManager.Wpf
             RefreshFavoritesPanel();
         }
 
-        /// <summary>点击折叠按钮：侧边栏 220px ↔ 64px 切换（宽度动画），状态按用户持久化</summary>
+        /// <summary>点击折叠按钮：侧边栏 展开宽度 ↔ 64px 切换（宽度平滑动画），状态按用户持久化</summary>
         private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
         {
             bool collapse = !_viewModel.IsSidebarCollapsed;
             _viewModel.IsSidebarCollapsed = collapse;
-            AnimateWidth(SidebarBorder, collapse ? SidebarCollapsedWidth : SidebarExpandedWidth, 0.2);
-            toggleSidebarIcon.Data = (Geometry)FindResource(collapse ? "IconExpand" : "IconCollapse");
+
+            if (collapse)
+            {
+                // 保存当前拖拽展开的宽度
+                if (ColSidebar.ActualWidth >= 160 && ColSidebar.ActualWidth <= 450)
+                {
+                    _sidebarExpandedWidth = ColSidebar.ActualWidth;
+                    _sidebarSettings.SidebarWidth = _sidebarExpandedWidth;
+                }
+
+                SidebarSplitter.Visibility = Visibility.Collapsed;
+                ColSidebar.MinWidth = SidebarCollapsedWidth;
+                ColSidebar.MaxWidth = 450;
+
+                double startWidth = ColSidebar.ActualWidth > 0 ? ColSidebar.ActualWidth : _sidebarExpandedWidth;
+                ColSidebar.Width = GridLength.Auto;
+                SidebarBorder.Width = startWidth;
+
+                var anim = new DoubleAnimation(startWidth, SidebarCollapsedWidth, TimeSpan.FromSeconds(0.2))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                anim.Completed += (_, _) =>
+                {
+                    SidebarBorder.BeginAnimation(FrameworkElement.WidthProperty, null);
+                    SidebarBorder.Width = double.NaN;
+                    ColSidebar.Width = new GridLength(SidebarCollapsedWidth);
+                    ColSidebar.MinWidth = SidebarCollapsedWidth;
+                    ColSidebar.MaxWidth = SidebarCollapsedWidth;
+                };
+                SidebarBorder.BeginAnimation(FrameworkElement.WidthProperty, anim);
+                toggleSidebarIcon.Data = (Geometry)FindResource("IconExpand");
+            }
+            else
+            {
+                ColSidebar.MinWidth = SidebarCollapsedWidth;
+                ColSidebar.MaxWidth = 450;
+
+                ColSidebar.Width = GridLength.Auto;
+                SidebarBorder.Width = SidebarCollapsedWidth;
+
+                var anim = new DoubleAnimation(SidebarCollapsedWidth, _sidebarExpandedWidth, TimeSpan.FromSeconds(0.2))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                anim.Completed += (_, _) =>
+                {
+                    SidebarBorder.BeginAnimation(FrameworkElement.WidthProperty, null);
+                    SidebarBorder.Width = double.NaN;
+                    ColSidebar.Width = new GridLength(_sidebarExpandedWidth);
+                    ColSidebar.MinWidth = 160;
+                    ColSidebar.MaxWidth = 450;
+                    SidebarSplitter.Visibility = Visibility.Visible;
+                };
+                SidebarBorder.BeginAnimation(FrameworkElement.WidthProperty, anim);
+                toggleSidebarIcon.Data = (Geometry)FindResource("IconCollapse");
+            }
 
             _sidebarSettings.SidebarCollapsed = collapse;
             SidebarSettingsStore.Save(_sidebarSettings);
+        }
+
+        /// <summary>拖拽侧边栏分割条完成时，持久化保存用户自定义的侧栏宽度</summary>
+        private void SidebarSplitter_DragCompleted(object sender, DragCompletedEventArgs e)
+        {
+            if (!_viewModel.IsSidebarCollapsed && ColSidebar.ActualWidth >= 160 && ColSidebar.ActualWidth <= 450)
+            {
+                _sidebarExpandedWidth = ColSidebar.ActualWidth;
+                _sidebarSettings.SidebarWidth = _sidebarExpandedWidth;
+                SidebarSettingsStore.Save(_sidebarSettings);
+            }
         }
 
         /// <summary>点击分组头：折叠/展开该分组（收藏/硬件资产/软件与授权/自动发现/运维服务/基础配置），状态按用户持久化</summary>
@@ -376,7 +460,13 @@ namespace ITAssetManager.Wpf
                 var glyph = FindName(glyphName) as TextBlock ?? FindName("starGlyph" + tag) as TextBlock;
                 if (glyph != null)
                 {
-                    glyph.Text = _sidebarSettings.Favorites.Contains(tag) ? "★" : "☆";
+                    bool isFav = _sidebarSettings.Favorites.Contains(tag);
+                    glyph.Text = isFav ? "★" : "☆";
+                    if (glyph.Parent is Button btn)
+                    {
+                        btn.Opacity = isFav ? 1.0 : 0.25;
+                        btn.Foreground = isFav ? (Brush)FindResource("BrushSemanticWarning") : (Brush)FindResource("BrushTextLow");
+                    }
                 }
             }
         }
@@ -397,11 +487,6 @@ namespace ITAssetManager.Wpf
 
             if (visible.Count == 0)
             {
-                panelFav.Children.Add(new TextBlock
-                {
-                    Text = "把常用功能置顶：点击下方导航项右侧 ☆ 收藏，按住拖动可调整顺序",
-                    Style = (Style)FindResource("SidebarSectionHint")
-                });
                 return;
             }
 
@@ -426,6 +511,8 @@ namespace ITAssetManager.Wpf
                     Tag = tag,
                     ToolTip = "取消收藏",
                     HorizontalAlignment = HorizontalAlignment.Right,
+                    Opacity = 1.0,
+                    Foreground = (Brush)FindResource("BrushSemanticWarning"),
                     Content = new TextBlock { Text = "★" }
                 };
                 star.Click += ToggleFavorite_Click;
