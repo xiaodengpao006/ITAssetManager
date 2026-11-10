@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace ITAssetManager
 {
     /// <summary>
-    /// 远程连接凭据：默认使用当前 Windows 登录凭据；也可指定域账号
+    /// 远程连接凭据：默认使用当前 Windows 登录凭据；也可指定域账号或启用 Windows LAPS 动态凭据
     /// </summary>
     public class DiscoveryCredentials
     {
@@ -12,6 +12,13 @@ namespace ITAssetManager
         public string Domain { get; set; } = string.Empty;
         public string Username { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
+
+        /// <summary>是否使用 Windows LAPS 动态查询目标主机的专属本地管理员密码</summary>
+        public bool UseLaps { get; set; } = false;
+        /// <summary>LAPS 本地管理员账号名（默认 Administrator）</summary>
+        public string LapsAccount { get; set; } = "Administrator";
+        /// <summary>首选采集协议模式：Auto / WinRM / DCOM / SSH</summary>
+        public string ProtocolMode { get; set; } = "Auto";
     }
 
     /// <summary>
@@ -23,6 +30,15 @@ namespace ITAssetManager
         public bool Success { get; set; }
         public string ErrorMessage { get; set; } = string.Empty;  // 失败原因（离线/权限不足/超时等）
         public bool IsSelected { get; set; } = true;              // 结果表格勾选列（入库用）
+
+        /// <summary>实际采集通信协议：WinRM (5985/5986), WMI/DCOM (135), SSH (22), SNMP (161)</summary>
+        public string Protocol { get; set; } = "WMI";
+
+        /// <summary>硬件配置漂移详情（如内存降级、硬盘被拔除/替换）</summary>
+        public string DriftDetails { get; set; } = string.Empty;
+
+        /// <summary>对账对齐度得分（0~100）</summary>
+        public int ReconciliationScore { get; set; }
 
         // —— 资产字段（映射 Assets_Master）——
         public string SwNo { get; set; } = string.Empty;          // 资产编号（采集后自动生成）
@@ -139,19 +155,19 @@ namespace ITAssetManager
 
         public string CompareResultBg => CompareResult switch
         {
-            "与台账一致" => "#1810B981",
-            "新资产" => "#188B5CF6",
-            "配置变化" => "#18F59E0B",
-            "疑似换机" => "#18EF4444",
+            "与台账一致" or "归并更新" => "#1810B981",
+            "新资产" or "影子资产 (未入账)" or "影子资产" => "#188B5CF6",
+            "配置变化" or "硬件配置漂移" or "硬件漂移" => "#18F59E0B",
+            "疑似换机" or "IP漂移" => "#18EF4444",
             _ => "#1864748B"
         };
 
         public string CompareResultFg => CompareResult switch
         {
-            "与台账一致" => "#10B981",
-            "新资产" => "#8B5CF6",
-            "配置变化" => "#D97706",
-            "疑似换机" => "#EF4444",
+            "与台账一致" or "归并更新" => "#10B981",
+            "新资产" or "影子资产 (未入账)" or "影子资产" => "#8B5CF6",
+            "配置变化" or "硬件配置漂移" or "硬件漂移" => "#D97706",
+            "疑似换机" or "IP漂移" => "#EF4444",
             _ => "#64748B"
         };
 

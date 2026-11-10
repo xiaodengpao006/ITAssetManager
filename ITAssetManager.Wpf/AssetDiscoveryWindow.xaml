@@ -210,7 +210,7 @@
                                     Height="30" Margin="8,0,0,0" Click="BtnSaveTemplate_Click" Content="存为模板" />
                         </Grid>
 
-                        <!-- 行2：厂区 + 凭据类型 -->
+                        <!-- 行2：厂区 + 凭据类型 + LAPS -->
                         <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FormLabel}" Text="厂区" />
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
                             <TextBox x:Name="txtSite" Width="90" Height="30" VerticalContentAlignment="Center"
@@ -223,6 +223,10 @@
                             <RadioButton x:Name="rbSpecified" Content="指定账号" FontSize="{StaticResource FontSizeSmall}"
                                          VerticalAlignment="Center" Margin="10,0,0,0"
                                          Checked="RbCurrentUser_CheckedChanged" />
+                            <CheckBox x:Name="chkUseLaps" Content="Windows LAPS 动态免密" FontSize="{StaticResource FontSizeSmall}"
+                                      VerticalAlignment="Center" Margin="14,0,0,0"
+                                      Checked="ChkUseLaps_CheckedChanged" Unchecked="ChkUseLaps_CheckedChanged"
+                                      ToolTip="启用后自动向域控 LDAP 动态解析目标主机专属一次性本地管理员密码，批量免密安全采集" />
                         </StackPanel>
 
                         <!-- 行3：域账号 + 密码 -->
@@ -240,16 +244,16 @@
                                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeTiny}" />
                         </StackPanel>
 
-                        <!-- 行4：扫描网段 + 采集模式 + 并发数 + ARP跳过残留 -->
+                        <!-- 行4：扫描网段 + 模式 + 协议 + 并发数 + ARP跳过残留 -->
                         <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FormLabel}" Text="扫描网段" />
                         <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
-                            <TextBox x:Name="txtExtraSubnets" Width="150" Height="30" VerticalContentAlignment="Center"
+                            <TextBox x:Name="txtExtraSubnets" Width="130" Height="30" VerticalContentAlignment="Center"
                                      FontSize="{StaticResource FontSizeTiny}" Padding="6,3"
                                      ToolTip="跨 VLAN 扫描网段（CIDR，逗号分隔）。留空则仅扫描本机网卡所在网段。"
                                      BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" />
-                            <TextBlock Text="模式" Margin="10,0,4,0" VerticalAlignment="Center"
+                            <TextBlock Text="模式" Margin="8,0,4,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                            <ComboBox x:Name="cmbMode" Width="76" Height="30" SelectedIndex="1"
+                            <ComboBox x:Name="cmbMode" Width="72" Height="30" SelectedIndex="1"
                                       SelectionChanged="CmbMode_SelectionChanged"
                                       ToolTip="快速：核心硬件；标准：全部硬件（跳过软件清单）；完整：全部 + 软件清单（最慢）；自定义：按右侧勾选精确控制">
                                 <ComboBoxItem Content="快速" />
@@ -257,9 +261,18 @@
                                 <ComboBoxItem Content="完整" />
                                 <ComboBoxItem Content="自定义" />
                             </ComboBox>
-                            <TextBlock Text="并发" Margin="10,0,4,0" VerticalAlignment="Center"
+                            <TextBlock Text="协议" Margin="8,0,4,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                            <ComboBox x:Name="cmbConcurrency" Width="60" Height="30" SelectedIndex="2"
+                            <ComboBox x:Name="cmbProtocol" Width="82" Height="30" SelectedIndex="0"
+                                      ToolTip="通信协议：自动自适应 (WinRM/SSH/WMI) / WinRM / WMI / SSH">
+                                <ComboBoxItem Content="自动探测" />
+                                <ComboBoxItem Content="WinRM" />
+                                <ComboBoxItem Content="WMI" />
+                                <ComboBoxItem Content="SSH" />
+                            </ComboBox>
+                            <TextBlock Text="并发" Margin="8,0,4,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <ComboBox x:Name="cmbConcurrency" Width="55" Height="30" SelectedIndex="2"
                                       SelectionChanged="CmbConcurrency_SelectionChanged"
                                       ToolTip="同时采集的主机数（1~32）。局域网内建议 4~8，跨网段/低带宽适当调低">
                                 <ComboBoxItem Content="1" />
@@ -270,8 +283,8 @@
                                 <ComboBoxItem Content="24" />
                                 <ComboBoxItem Content="32" />
                             </ComboBox>
-                            <CheckBox x:Name="chkArpOnlineOnly" Content="跳过 ARP 缓存残留" IsChecked="True"
-                                      VerticalAlignment="Center" Margin="12,0,0,0"
+                            <CheckBox x:Name="chkArpOnlineOnly" Content="跳过 ARP 残留" IsChecked="True"
+                                      VerticalAlignment="Center" Margin="10,0,0,0"
                                       FontSize="{StaticResource FontSizeSmall}"
                                       ToolTip="勾选后探测仅采纳活跃邻居设备，跳过离线残留缓存，减少幽灵主机；取消勾选可纳入静默在线设备。" />
                         </StackPanel>
@@ -415,6 +428,9 @@
                               ToolTip="勾选后：存量资产入库时只更新 CPU/内存/硬盘/序列号/操作系统等硬件配置，严格保护已登记的使用人与部门不被临时登录账号覆盖">
                         <TextBlock Text="🛡️ 仅更新硬件(保护使用人/部门)" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
                     </CheckBox>
+                    <Button x:Name="btnReconcile" Style="{StaticResource PrimaryButton}"
+                            Padding="13,7" Margin="0,0,6,0" Click="BtnReconcile_Click" Content="智能对账"
+                            ToolTip="启动 CMDB 权重对账引擎：深度比对 UUID/SN/MAC，自动识别影子资产、归并网络漫游并检测硬件配置漂移" />
                     <Button x:Name="btnImport" Style="{StaticResource PrimaryButton}"
                             Padding="14,7" Margin="0,0,6,0" Click="BtnImport_Click" Content="批量入库" />
                     <Button x:Name="btnDetail" Style="{StaticResource SecondaryButton}"
@@ -514,6 +530,7 @@
                         </DataGrid.Resources>
                         <DataGrid.Columns>
                         <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected}" Width="45" IsReadOnly="False" />
+                        <DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="75" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
                         <DataGridTextColumn Header="主机" Binding="{Binding Host}" Width="110" FontFamily="{DynamicResource FontFamilyMonospace}" />
                         <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="120" IsReadOnly="False" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         <DataGridTextColumn Header="厂区" Binding="{Binding Site}" Width="85" IsReadOnly="False" />
@@ -598,11 +615,20 @@
                         </DataGridTemplateColumn>
 
                         <DataGridTextColumn Header="失败分类" Binding="{Binding FailureCategory}" Width="85" />
-                        <DataGridTextColumn Header="台账比对" Binding="{Binding CompareResult}" Width="220">
+                        <DataGridTextColumn Header="台账比对" Binding="{Binding CompareResult}" Width="160">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
                                     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
                                     <Setter Property="ToolTip" Value="{Binding CompareResult}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="配置漂移/安全审计" Binding="{Binding DriftDetails}" Width="200">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding DriftDetails}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushSemanticDangerFg}" />
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>

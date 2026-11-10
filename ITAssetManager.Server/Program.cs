@@ -28,6 +28,8 @@ builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(port));
 builder.Services.AddSingleton<AgentReportService>();
 builder.Services.AddSingleton<AssetRepository>();
 builder.Services.AddSingleton<InventoryRepository>();
+builder.Services.AddSingleton<ScheduledDiscoveryHostedService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ScheduledDiscoveryHostedService>());
 
 WebApplication app = builder.Build();
 
@@ -47,6 +49,24 @@ app.MapGet("/api/health", () => Results.Ok(new
     service = "ITAssetManager.Server",
     time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
 }));
+
+// 后台定时无头巡检状态查询与手动触发 API
+app.MapGet("/api/discovery/status", (ScheduledDiscoveryHostedService daemon) =>
+{
+    var (isRunning, lastRun, summary) = daemon.GetStatus();
+    return Results.Ok(new
+    {
+        isRunning,
+        lastRun = lastRun == DateTime.MinValue ? "从未执行" : lastRun.ToString("yyyy-MM-dd HH:mm:ss"),
+        summary
+    });
+});
+
+app.MapPost("/api/discovery/trigger", async (ScheduledDiscoveryHostedService daemon) =>
+{
+    string msg = await daemon.TriggerManualRunAsync();
+    return Results.Ok(new { message = msg });
+});
 
 // Agent 采集上报入口：令牌校验 → 落暂存表 → 已知资产自动刷新
 app.MapPost("/api/agent/report", async (HttpRequest request, AgentReportService service) =>

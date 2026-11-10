@@ -723,6 +723,114 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 11.7) LapsCredentialService 动态凭据解析容错测试
+            try
+            {
+                var (ok, pwd, diag) = LapsCredentialService.QueryLapsPasswordAsync("MOCK-DESKTOP-999").GetAwaiter().GetResult();
+                Console.WriteLine($"LapsCredentialService: OK (Graceful domain check: {diag})");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"LapsCredentialService FAIL: {ex.Message}");
+                failures++;
+            }
+
+            // 11.8) HeterogeneousDiscoveryService 端口嗅探与多协议自适应测试
+            try
+            {
+                var ep = HeterogeneousDiscoveryService.SniffProtocolAsync("127.0.0.1", 300).GetAwaiter().GetResult();
+                Console.WriteLine($"HeterogeneousDiscoveryService: OK (Sniffed localhost endpoint: {ep})");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"HeterogeneousDiscoveryService FAIL: {ex.Message}");
+                failures++;
+            }
+
+            // 11.9) AssetReconciliationEngine 权重对账与硬件配置漂移审计测试
+            try
+            {
+                var baseAssets = new List<Asset>
+                {
+                    new Asset
+                    {
+                        SwNo = "SW-SRV-001",
+                        HostName = "ICT-PROD-01",
+                        HostSN = "SN-DEL-999888",
+                        MacAddress = "00:1A:2B:3C:4D:5E",
+                        Processor = "Intel Core i7-13700",
+                        RAM = "32 GB",
+                        IPAddress = "192.168.10.50"
+                    }
+                };
+
+                // 测试 A: 硬件一致对账
+                var discA = new MachineDiscoveryResult
+                {
+                    HostName = "ICT-PROD-01",
+                    HostSN = "SN-DEL-999888",
+                    MacAddress = "00:1A:2B:3C:4D:5E",
+                    Processor = "Intel Core i7-13700",
+                    RAM = "32 GB",
+                    IPAddress = "192.168.10.50"
+                };
+                var recA = AssetReconciliationEngine.Reconcile(discA, baseAssets);
+
+                // 测试 B: 漫游 IP 归并更新
+                var discB = new MachineDiscoveryResult
+                {
+                    HostName = "ICT-PROD-01",
+                    HostSN = "SN-DEL-999888",
+                    MacAddress = "00:1A:2B:3C:4D:5E",
+                    Processor = "Intel Core i7-13700",
+                    RAM = "32 GB",
+                    IPAddress = "10.0.20.88" // IP 漫游
+                };
+                var recB = AssetReconciliationEngine.Reconcile(discB, baseAssets);
+
+                // 测试 C: 硬件配置漂移（内存降级盗拆 32GB -> 16GB）
+                var discC = new MachineDiscoveryResult
+                {
+                    HostName = "ICT-PROD-01",
+                    HostSN = "SN-DEL-999888",
+                    MacAddress = "00:1A:2B:3C:4D:5E",
+                    Processor = "Intel Core i7-13700",
+                    RAM = "16 GB", // 内存被拔
+                    IPAddress = "192.168.10.50"
+                };
+                var recC = AssetReconciliationEngine.Reconcile(discC, baseAssets);
+
+                // 测试 D: 影子资产 (未入账)
+                var discD = new MachineDiscoveryResult
+                {
+                    HostName = "UNKNOWN-LAPTOP",
+                    HostSN = "SN-ROGUE-0000",
+                    MacAddress = "AA:BB:CC:DD:EE:FF",
+                    IPAddress = "192.168.10.99"
+                };
+                var recD = AssetReconciliationEngine.Reconcile(discD, baseAssets);
+
+                bool passA = recA.Status == AssetReconciliationEngine.ReconciliationStatus.MatchAndConsistent;
+                bool passB = recB.Status == AssetReconciliationEngine.ReconciliationStatus.MatchAndMerged;
+                bool passC = recC.Status == AssetReconciliationEngine.ReconciliationStatus.HardwareDrift && recC.IsHardwareDrift;
+                bool passD = recD.Status == AssetReconciliationEngine.ReconciliationStatus.ShadowIT;
+
+                if (passA && passB && passC && passD)
+                {
+                    Console.WriteLine("AssetReconciliationEngine: OK (Consistent, Merged, HardwareDrift Alert, ShadowIT verified 100%)");
+                }
+                else
+                {
+                    Console.WriteLine($"AssetReconciliationEngine FAIL: A={passA}, B={passB}, C={passC}, D={passD}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"AssetReconciliationEngine FAIL: {ex.Message}");
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

@@ -164,6 +164,37 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 针对启用 Windows LAPS 动态凭据的场景，在发起远程连接前动态解析对应主机的管理员密码
+        /// </summary>
+        public static DiscoveryCredentials ResolveEffectiveCredentials(string host, DiscoveryCredentials credentials)
+        {
+            if (!credentials.UseLaps || string.IsNullOrWhiteSpace(host) || IsLocalHost(host))
+                return credentials;
+
+            try
+            {
+                var lapsRes = LapsCredentialService.QueryLapsPasswordAsync(host).GetAwaiter().GetResult();
+                if (lapsRes.Success && !string.IsNullOrWhiteSpace(lapsRes.Password))
+                {
+                    return new DiscoveryCredentials
+                    {
+                        Username = string.IsNullOrWhiteSpace(credentials.LapsAccount) ? "Administrator" : credentials.LapsAccount,
+                        Password = lapsRes.Password,
+                        Domain = credentials.Domain,
+                        ProtocolMode = credentials.ProtocolMode,
+                        UseLaps = true,
+                        LapsAccount = credentials.LapsAccount
+                    };
+                }
+            }
+            catch
+            {
+                // 若 LAPS 查询异常（如非域环境），优雅回退到用户手工填写的密码
+            }
+            return credentials;
+        }
+
+        /// <summary>
         /// 快速测试单台机器的 WMI 连通性与凭据（只建连，不采集数据，用于“测试连接”/“批量预检”）
         /// </summary>
         public static MachineDiscoveryResult TestConnection(string host, DiscoveryCredentials credentials)
@@ -172,7 +203,8 @@ namespace ITAssetManager
 
             try
             {
-                ConnectionOptions options = BuildConnectionOptions(credentials);
+                DiscoveryCredentials effectiveCredentials = ResolveEffectiveCredentials(host, credentials);
+                ConnectionOptions options = BuildConnectionOptions(effectiveCredentials);
                 ManagementScope scope = new ManagementScope(BuildScopePath(host), options);
                 scope.Connect();
                 result.Success = true;
@@ -195,7 +227,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 带超时的异步连通性预检（只建连，速度快；批量预检用）
+        /// 带超时的异步连通性预检（只建连，速度快；批量预检用，支持 Windows LAPS 与 SSH/WinRM/WMI 多协议自适应）
         /// </summary>
         public static async Task<MachineDiscoveryResult> TestConnectionWithTimeoutAsync(
             string host, DiscoveryCredentials credentials, CancellationToken cancellationToken = default)
@@ -203,22 +235,63 @@ namespace ITAssetManager
             if (cancellationToken.IsCancellationRequested)
                 return new MachineDiscoveryResult { Host = host, Success = false, ErrorMessage = "已取消" };
 
-            // 非本机先做快速 TCP 135 探测（1.2s 超时），端口不通直接短路返回，杜绝 Task.Run 内 WMI 阻塞假死
-            if (!IsLocalHost(host) && !await ProbeTcpPortAsync(host, 135, 1200, cancellationToken).ConfigureAwait(false))
+            DiscoveryCredentials effectiveCredentials = credentials;
+            if (credentials.UseLaps && !string.IsNullOrWhiteSpace(host) && !IsLocalHost(host))
             {
-                return new MachineDiscoveryResult
+                var lapsRes = await LapsCredentialService.QueryLapsPasswordAsync(host).ConfigureAwait(false);
+                if (lapsRes.Success && !string.IsNullOrWhiteSpace(lapsRes.Password))
                 {
-                    Host = host,
-                    Success = false,
-                    ErrorMessage = "WMI 连接失败（0x800706BA RPC 服务器不可达）：135 端口不通（防火墙拦截或未放行 WMI）"
-                };
+                    effectiveCredentials = new DiscoveryCredentials
+                    {
+                        Username = string.IsNullOrWhiteSpace(credentials.LapsAccount) ? "Administrator" : credentials.LapsAccount,
+                        Password = lapsRes.Password,
+                        Domain = credentials.Domain,
+                        ProtocolMode = credentials.ProtocolMode,
+                        UseLaps = true,
+                        LapsAccount = credentials.LapsAccount
+                    };
+                }
+            }
+
+            string mode = credentials.ProtocolMode ?? "Auto";
+            if (!IsLocalHost(host))
+            {
+                if (mode.Equals("SSH", StringComparison.OrdinalIgnoreCase))
+                {
+                    return await HeterogeneousDiscoveryService.TestSshConnectionAsync(host, effectiveCredentials, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (mode.Equals("Auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    var endpoint = await HeterogeneousDiscoveryService.SniffProtocolAsync(host, 600, cancellationToken).ConfigureAwait(false);
+                    if (endpoint == HeterogeneousDiscoveryService.ProtocolEndpoint.LinuxOrMacSsh)
+                    {
+                        return await HeterogeneousDiscoveryService.TestSshConnectionAsync(host, effectiveCredentials, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                // 非本机先做快速 TCP 135 探测（1.2s 超时）；若 135 不通，检查 22 是否开放
+                if (!await ProbeTcpPortAsync(host, 135, 1200, cancellationToken).ConfigureAwait(false))
+                {
+                    if (await ProbeTcpPortAsync(host, 22, 600, cancellationToken).ConfigureAwait(false))
+                    {
+                        return await HeterogeneousDiscoveryService.TestSshConnectionAsync(host, effectiveCredentials, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    return new MachineDiscoveryResult
+                    {
+                        Host = host,
+                        Success = false,
+                        ErrorMessage = "远程连接失败：135(WMI)、5985(WinRM) 与 22(SSH) 端口均不通（防火墙拦截或主机离线）"
+                    };
+                }
             }
 
             using (CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
 
-                Task<MachineDiscoveryResult> work = Task.Run(() => TestConnection(host, credentials));
+                Task<MachineDiscoveryResult> work = Task.Run(() => TestConnection(host, effectiveCredentials));
 
                 try
                 {
@@ -396,6 +469,7 @@ namespace ITAssetManager
 
         /// <summary>
         /// 采集单台机器（阻塞；请用 <see cref="CollectWithTimeoutAsync"/> 在 UI 侧调用）。
+        /// 支持 Windows LAPS 动态管理员凭据与 SSH / WinRM / WMI 异构协议自动路由。
         /// cancellationToken 用于在超时/取消时尽早中止后续查询（WMI 单个调用仍不可中断）。
         /// </summary>
         public static MachineDiscoveryResult Collect(string host, DiscoveryCredentials credentials,
@@ -405,17 +479,42 @@ namespace ITAssetManager
             bool local = IsLocalHost(host);
             CollectOptions o = options ?? CollectOptions.FromMode(CollectModeStandard);
 
-            if (!local && !ProbeTcpPort(host, 135, 1200))
+            DiscoveryCredentials effectiveCredentials = ResolveEffectiveCredentials(host, credentials);
+            string mode = credentials.ProtocolMode ?? "Auto";
+
+            if (!local)
             {
-                result.Success = false;
-                result.ErrorMessage = "WMI 连接失败（0x800706BA RPC 服务器不可达）：135 端口不通（防火墙拦截或未放行 WMI）";
-                return result;
+                if (mode.Equals("SSH", StringComparison.OrdinalIgnoreCase))
+                {
+                    return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
+                }
+
+                if (mode.Equals("Auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    var endpoint = HeterogeneousDiscoveryService.SniffProtocolAsync(host, 600, cancellationToken).GetAwaiter().GetResult();
+                    if (endpoint == HeterogeneousDiscoveryService.ProtocolEndpoint.LinuxOrMacSsh)
+                    {
+                        return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
+                    }
+                }
+
+                if (!ProbeTcpPort(host, 135, 1200))
+                {
+                    if (ProbeTcpPort(host, 22, 600))
+                    {
+                        return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
+                    }
+
+                    result.Success = false;
+                    result.ErrorMessage = "远程连接失败：135(WMI)、5985(WinRM) 与 22(SSH) 端口均不通（防火墙拦截或主机离线）";
+                    return result;
+                }
             }
 
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                ConnectionOptions connOptions = BuildConnectionOptions(credentials);
+                ConnectionOptions connOptions = BuildConnectionOptions(effectiveCredentials);
                 if (local)
                 {
                     // 本机采集走本地 WMI（本地路径 root\cimv2），不要求域凭据：
@@ -427,6 +526,8 @@ namespace ITAssetManager
                 }
                 ManagementScope scope = BuildScope(host, @"root\cimv2", connOptions, local);
                 scope.Connect();
+
+                result.Protocol = ProbeTcpPort(host, 5985, 300) ? "WinRM/WMI" : "WMI";
 
                 // —— 核心硬件（全部模式必采；单项失败不影响其他项）——
                 result.HostName = QueryScalar(scope, "Win32_ComputerSystem", "Name") ?? host;

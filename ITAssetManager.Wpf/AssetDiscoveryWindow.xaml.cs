@@ -155,16 +155,29 @@ namespace ITAssetManager.Wpf
 
         // ==================== 凭据与设置 ====================
 
-        /// <summary>构建采集凭据：账号框按 Windows 11 登录格式解析（域\账号 / 账号@域 / 纯账号）</summary>
+        /// <summary>构建采集凭据：支持 Windows LAPS 动态免密与 SSH/WinRM/WMI 多协议自适应</summary>
         private DiscoveryCredentials BuildCredentials()
         {
             (string domain, string username) = AssetDiscoveryService.SplitAccount(txtAccount.Text);
+            string protocol = "Auto";
+            if (cmbProtocol?.SelectedItem is ComboBoxItem cbi && cbi.Content != null)
+            {
+                string text = cbi.Content.ToString()!;
+                if (text.Contains("WinRM")) protocol = "WinRM";
+                else if (text.Contains("WMI")) protocol = "WMI";
+                else if (text.Contains("SSH")) protocol = "SSH";
+                else protocol = "Auto";
+            }
+
             return new DiscoveryCredentials
             {
                 UseCurrentUser = rbCurrentUser.IsChecked == true,
                 Domain = domain,
                 Username = username,
-                Password = txtPassword.Password
+                Password = txtPassword.Password,
+                UseLaps = chkUseLaps?.IsChecked == true,
+                LapsAccount = string.IsNullOrWhiteSpace(username) ? "Administrator" : username,
+                ProtocolMode = protocol
             };
         }
 
@@ -608,11 +621,33 @@ namespace ITAssetManager.Wpf
             UpdateCredentialState();
         }
 
+        private void ChkUseLaps_CheckedChanged(object sender, RoutedEventArgs e)
+        {
+            if (chkUseLaps.IsChecked == true)
+            {
+                rbSpecified.IsChecked = true;
+                if (string.IsNullOrWhiteSpace(txtAccount.Text))
+                {
+                    txtAccount.Text = "Administrator";
+                }
+            }
+            UpdateCredentialState();
+        }
+
         private void UpdateCredentialState()
         {
             bool specified = rbSpecified.IsChecked == true;
+            bool laps = chkUseLaps?.IsChecked == true;
             txtAccount.IsEnabled = specified;
-            txtPassword.IsEnabled = specified;
+            txtPassword.IsEnabled = specified && !laps;
+            if (laps)
+            {
+                txtPassword.Password = "••••••••(由LAPS动态解析)";
+            }
+            else if (specified && txtPassword.Password.Contains("LAPS"))
+            {
+                txtPassword.Clear();
+            }
         }
 
         // ==================== 主机列表工具 ====================
@@ -1437,15 +1472,69 @@ namespace ITAssetManager.Wpf
             new HardwareDiffWindow(result).ShowDialogCentered();
         }
 
-        /// <summary>与台账比对：新机 / 配置变化 / 一致</summary>
+        /// <summary>与台账比对：启动 CMDB 权重对账引擎，智能识别归并、硬件漂移与影子资产</summary>
         private async Task CompareAllAsync()
         {
             List<MachineDiscoveryResult> targets = GetResultsSnapshot().Where(x => x.Success).ToList();
+            if (targets.Count == 0) return;
+
+            var allAssets = await _assetRepository.GetAllAssetsForReportAsync();
             foreach (MachineDiscoveryResult result in targets)
             {
-                result.CompareResult = await CompareWithLedgerAsync(result);
+                var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
+                result.CompareResult = rec.StatusDisplay;
+                result.DriftDetails = rec.DriftSummary;
+                if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
+                {
+                    result.SwNo = rec.MatchedAsset.SwNo;
+                }
             }
             try { dgvResults.Items.Refresh(); } catch { }
+        }
+
+        private async void BtnReconcile_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            List<MachineDiscoveryResult> targets = GetResultsSnapshot().Where(x => x.Success).ToList();
+            if (targets.Count == 0)
+            {
+                MessageBox.Show("当前列表无采集成功的结果可供对账！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            AppendLog("正在启动企业级 CMDB 智能对账引擎（多维权重归并与硬件漂移审计）...");
+            var allAssets = await _assetRepository.GetAllAssetsForReportAsync();
+            int drift = 0, merged = 0, shadow = 0, consistent = 0;
+
+            foreach (var result in targets)
+            {
+                var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
+                result.CompareResult = rec.StatusDisplay;
+                result.DriftDetails = rec.DriftSummary;
+                if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
+                {
+                    result.SwNo = rec.MatchedAsset.SwNo;
+                }
+
+                switch (rec.Status)
+                {
+                    case AssetReconciliationEngine.ReconciliationStatus.HardwareDrift: drift++; break;
+                    case AssetReconciliationEngine.ReconciliationStatus.MatchAndMerged: merged++; break;
+                    case AssetReconciliationEngine.ReconciliationStatus.ShadowIT: shadow++; break;
+                    case AssetReconciliationEngine.ReconciliationStatus.MatchAndConsistent: consistent++; break;
+                }
+            }
+
+            try { dgvResults.Items.Refresh(); } catch { }
+
+            string summaryMsg = $"企业级 CMDB 智能对账完成（共对账 {targets.Count} 台）：\n" +
+                                $"• 与台账一致：{consistent} 台\n" +
+                                $"• 归并网络漫游：{merged} 台\n" +
+                                $"• 硬件配置漂移/告警：{drift} 台\n" +
+                                $"• 影子资产/未纳管：{shadow} 台";
+
+            AppendLog(summaryMsg.Replace("\n", "；"));
+            MessageBox.Show(summaryMsg, "企业对账引擎审计结果", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private async Task<string> CompareWithLedgerAsync(MachineDiscoveryResult result)
