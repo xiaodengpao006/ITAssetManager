@@ -1,4 +1,4 @@
-// MainWindow MVVM 运行时验证：
+﻿// MainWindow MVVM 运行时验证：
 // 1) 真实构造 MainWindow（XAML 资源解析 + DataContext 注入）
 // 2) 执行 MainViewModel.InitializeAsync（连接真实库）
 // 3) 验证 KPI / 筛选选项 / 资产加载 / 状态文本
@@ -185,7 +185,7 @@ namespace WpfSmoke
             {
                 "globalSoftware", "dashboard", "networkDevices", "opsNavigation",
                 "serviceMonitor", "inventory", "knowledgeBase", "recycleBin",
-                "userManagement", "discovery", "agentConsole"
+                "userManagement", "discovery", "agentConsole", "anomalies", "pivot", "trends"
             };
 
             foreach (var tag in workbenchTags)

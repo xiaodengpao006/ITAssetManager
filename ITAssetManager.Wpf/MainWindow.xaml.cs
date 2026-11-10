@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
@@ -865,6 +865,21 @@ namespace ITAssetManager.Wpf
             {
                 MessageBox.Show("生成 IT 资产综合分析月报失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void MenuItemAnomalyReport_Click(object sender, RoutedEventArgs e)
+        {
+            new AssetAnomalyReportWindow().ShowDialogCentered(this);
+        }
+
+        private void MenuItemPivotReport_Click(object sender, RoutedEventArgs e)
+        {
+            new AssetPivotReportWindow().ShowDialogCentered(this);
+        }
+
+        private void MenuItemTrendAnalysis_Click(object sender, RoutedEventArgs e)
+        {
+            new AssetTrendAnalysisWindow().ShowDialogCentered(this);
         }
     }
 }

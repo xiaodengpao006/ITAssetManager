@@ -1,4 +1,4 @@
-<Window x:Class="ITAssetManager.Wpf.MainWindow"
+﻿<Window x:Class="ITAssetManager.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="IT管理系统"
@@ -833,6 +833,10 @@
                                         <MenuItem Header="闲置资产盘活与调拨建议..." Click="MenuItemAssetReutilization_Click" />
                                         <MenuItem Header="重点商业软件授权审计..." Click="MenuItemSoftwareAudit_Click" />
                                         <MenuItem Header="生成 IT 资产综合分析月报 (HTML/打印)..." Click="MenuItemAssetReport_Click" />
+                                        <Separator />
+                                        <MenuItem Header="资产运行风险与异常预警排查..." Click="MenuItemAnomalyReport_Click" />
+                                        <MenuItem Header="资产二维交叉透视分析..." Click="MenuItemPivotReport_Click" />
+                                        <MenuItem Header="资产月度趋势与历史快照..." Click="MenuItemTrendAnalysis_Click" />
                                         <Separator />
                                         <MenuItem Header="序列号查重检测..." Command="{Binding ShowDuplicateSerialsCommand}" />
                                         <MenuItem Header="自定义显示列..." Click="MenuItemColumnConfig_Click" />

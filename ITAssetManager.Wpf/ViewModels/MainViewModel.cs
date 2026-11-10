@@ -1,4 +1,4 @@
-using ITAssetManager.Wpf.Services;
+﻿using ITAssetManager.Wpf.Services;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Linq;
@@ -49,6 +49,47 @@ namespace ITAssetManager.Wpf.ViewModels
 
         /// <summary>请求切换 SPA 工作台视图事件（通知 MainWindow 挂载对应工作台）</summary>
         public event Action<string>? RequestNavigateView;
+
+        public MainViewModel()
+        {
+            AppNavigation.RequestDrillDown += (dimension, value) =>
+            {
+                // 切回主台账视图
+                CurrentModuleTag = "ledger";
+                CurrentModuleTitle = "电脑终端台账";
+                RequestNavigateView?.Invoke("ledger");
+
+                SelectedTopicFilter = "all";
+
+                if (string.IsNullOrEmpty(value) || value == "全部")
+                {
+                    SelectedStatus = "全部状态";
+                    SelectedDept = "全部部门";
+                    SelectedType = "全部类型";
+                    SelectedSite = "全部厂区";
+                }
+                else
+                {
+                    switch (dimension)
+                    {
+                        case "状态":
+                            SelectedStatus = value;
+                            break;
+                        case "部门":
+                            SelectedDept = value;
+                            break;
+                        case "类型":
+                            SelectedType = value;
+                            break;
+                        case "厂区":
+                            SelectedSite = value;
+                            break;
+                    }
+                }
+                CurrentPage = 0;
+                OnFilterChanged();
+            };
+        }
 
         // ==================== 动感加载状态 / 进度条 ====================
 
@@ -1801,6 +1842,18 @@ namespace ITAssetManager.Wpf.ViewModels
                 case "agentConsole":
                     CurrentModuleTitle = "Agent 采集控制台";
                     CurrentModuleIcon = "IconUpload";
+                    break;
+                case "anomalies":
+                    CurrentModuleTitle = "资产运行风险与异常预警排查";
+                    CurrentModuleIcon = "IconScan";
+                    break;
+                case "pivot":
+                    CurrentModuleTitle = "资产二维交叉透视分析";
+                    CurrentModuleIcon = "IconChart";
+                    break;
+                case "trends":
+                    CurrentModuleTitle = "资产月度趋势与历史快照";
+                    CurrentModuleIcon = "IconChart";
                     break;
             }
 

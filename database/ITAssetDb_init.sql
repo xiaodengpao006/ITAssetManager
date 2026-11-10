@@ -1,4 +1,4 @@
-/* =============================================================================
+﻿/* =============================================================================
  * ITAssetDb 数据库初始化脚本（IT 资产管理系统）
  * -----------------------------------------------------------------------------
  * 用途：内嵌于程序集，每次启动由 DatabaseInitializer.EnsureDatabase 幂等执行，
@@ -503,6 +503,28 @@ BEGIN
         (N'键鼠外设', N'罗技无线键鼠套装', N'MK270 2.4G无线', N'套', 20, 6, N'IT机房 B01货架', 109.00, N'京东企业购', N'新入职员工标准配发外设'),
         (N'线缆转接', N'超六类千兆网线 (3米)', N'Cat6 双屏蔽纯铜', N'条', 45, 10, N'IT服务台 C01货架', 12.00, N'山泽数码', N'工位工卡网络跳线'),
         (N'办公备件', N'联想 65W PD 氮化镓电源', N'Type-C 笔记本便携适配器', N'个', 6, 2, N'IT机房 A03货架', 99.00, N'联想商用直销', N'研发与移动办公应急备用');
+END
+GO
+
+/* ==================== 16. 资产月度快照与历史趋势归档表 ==================== */
+IF OBJECT_ID(N'dbo.Asset_Monthly_Snapshots') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Monthly_Snapshots (
+        Snapshot_ID     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Monthly_Snapshots PRIMARY KEY,
+        Snapshot_Month  NVARCHAR(7) NOT NULL, -- 如 '2026-08', '2026-09', '2026-10', '2026-11'
+        Total_Count     INT NOT NULL,
+        In_Use_Count    INT NOT NULL,
+        Idle_Count      INT NOT NULL,
+        Retired_Count   INT NOT NULL,
+        Total_Buy_Price DECIMAL(18,2) NOT NULL,
+        Total_Net_Value DECIMAL(18,2) NOT NULL,
+        Win11_Count     INT NOT NULL DEFAULT(0),
+        Win10_Count     INT NOT NULL DEFAULT(0),
+        Legacy_OS_Count INT NOT NULL DEFAULT(0),
+        Created_At      DATETIME2 NOT NULL CONSTRAINT DF_Snapshots_Time DEFAULT(GETDATE()),
+        Operator        NVARCHAR(50) NOT NULL
+    );
+    CREATE UNIQUE INDEX IX_Snapshots_Month ON dbo.Asset_Monthly_Snapshots(Snapshot_Month);
 END
 GO
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,7 +32,10 @@ namespace ITAssetManager.Wpf.Utils
                 or "consumables"
                 or "osMigration"
                 or "assetReutilization"
-                or "agentConsole";
+                or "agentConsole"
+                or "anomalies"
+                or "pivot"
+                or "trends";
         }
 
         /// <summary>获取或创建指定工作台视图（内存缓存）</summary>
@@ -70,6 +73,9 @@ namespace ITAssetManager.Wpf.Utils
                 "osMigration" => new OsMigrationWindow(),
                 "assetReutilization" => new AssetReutilizationWindow(),
                 "agentConsole" => new AgentConsoleWindow(),
+                "anomalies" => new AssetAnomalyReportWindow(),
+                "pivot" => new AssetPivotReportWindow(),
+                "trends" => new AssetTrendAnalysisWindow(),
                 _ => throw new ArgumentException($"Unknown workbench tag: {tag}")
             };
 

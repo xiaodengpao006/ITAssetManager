@@ -1,0 +1,94 @@
+﻿<Window x:Class="ITAssetManager.Wpf.AssetTrendAnalysisWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ScottPlot="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+        Title="资产月度趋势与历史快照分析" Height="780" Width="1280"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- 顶部说明 -->
+            <RowDefinition Height="280" />  <!-- 趋势图表区 -->
+            <RowDefinition Height="Auto" /> <!-- 表格工具栏 -->
+            <RowDefinition Height="*" />    <!-- 月度快照数据表格 -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态与操作 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部标题说明 -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel Orientation="Vertical">
+                <TextBlock Text="资产月度趋势与历史快照分析" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Text="追踪每月资产台数增减、资金与累计折旧摊销变动，以及操作系统 Windows 11 合规迁移走势，支持手动或月度自动生成封账快照存根。"
+                           FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- 趋势图表区 -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,8">
+                    <TextBlock Text="📈 趋势分析视角：" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ComboBox x:Name="cboTrendType" Width="220" Height="26" VerticalAlignment="Center" SelectionChanged="CboTrendType_SelectionChanged">
+                        <ComboBoxItem Content="资产规模走势 (总数 / 在用 / 闲置)" IsSelected="True" />
+                        <ComboBoxItem Content="资金与净值走势 (采购原值 / 账面净值)" />
+                        <ComboBoxItem Content="系统合规走势 (Win11 升级推进台数)" />
+                    </ComboBox>
+                </StackPanel>
+
+                <ScottPlot:WpfPlot x:Name="plotTrend" Grid.Row="1" />
+            </Grid>
+        </Border>
+
+        <!-- 表格工具栏 -->
+        <DockPanel Grid.Row="2" Margin="0,0,0,8" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="📋 月度封账快照存档清单：" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="📸 生成当前月度封账快照" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0" Margin="0,0,8,0"
+                        Click="BtnCaptureSnapshot_Click" ToolTip="根据当前最新台账生成或刷新本月封账快照" />
+                <Button Content="导出快照清单 (CSV)" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        Click="BtnExport_Click" />
+                <Button Content="刷新" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        Click="BtnRefresh_Click" />
+                <Button Content="关闭" Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0"
+                        Click="BtnClose_Click" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- 月度快照数据表格 -->
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="6">
+            <DataGrid x:Name="dgvSnapshots" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserSortColumns="True" Background="Transparent" RowHeaderWidth="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="快照月份" Binding="{Binding SnapshotMonth}" Width="90" FontWeight="Bold" />
+                    <DataGridTextColumn Header="资产总台数" Binding="{Binding TotalCount}" Width="85" />
+                    <DataGridTextColumn Header="在用台数" Binding="{Binding InUseCount}" Width="80" />
+                    <DataGridTextColumn Header="闲置备用" Binding="{Binding IdleCount}" Width="80" />
+                    <DataGridTextColumn Header="报废归档" Binding="{Binding RetiredCount}" Width="75" />
+                    <DataGridTextColumn Header="采购总原值" Binding="{Binding TotalBuyPriceDisplay}" Width="110" />
+                    <DataGridTextColumn Header="账面净值" Binding="{Binding TotalNetValueDisplay}" Width="110" Foreground="#f59e0b" />
+                    <DataGridTextColumn Header="累计折旧" Binding="{Binding TotalDepreciationDisplay}" Width="110" />
+                    <DataGridTextColumn Header="Win11 台数" Binding="{Binding Win11Count}" Width="85" Foreground="#10b981" />
+                    <DataGridTextColumn Header="Win11 占比" Binding="{Binding Win11RateDisplay}" Width="85" Foreground="#10b981" />
+                    <DataGridTextColumn Header="Win10 待升级" Binding="{Binding Win10Count}" Width="95" />
+                    <DataGridTextColumn Header="停更旧系统" Binding="{Binding LegacyOsCount}" Width="85" Foreground="#ef4444" />
+                    <DataGridTextColumn Header="封账时间" Binding="{Binding CreatedAt, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}" Width="130" />
+                    <DataGridTextColumn Header="经办人" Binding="{Binding Operator}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 底部状态栏 -->
+        <TextBlock x:Name="lblStatus" Grid.Row="4" Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="共 0 个月度快照" />
+    </Grid>
+</Window>

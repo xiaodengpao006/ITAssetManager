@@ -30,6 +30,7 @@ namespace ITAssetManager.Wpf
         private readonly AssetRepository _assetRepository = new();
         private readonly SoftwareRepository _softwareRepository = new();
         private readonly ObservableCollection<MachineDiscoveryResult> _results = new();
+        private readonly object _resultsLock = new();
         /// <summary>DHCP 租约兜底字典：IP -> 租约信息。采集时若 WMI 取不到 MAC/主机名，回退填充，确保入库 MAC 非空。</summary>
         private Dictionary<string, DhcpLeaseItem> _dhcpByIp = new Dictionary<string, DhcpLeaseItem>(StringComparer.OrdinalIgnoreCase);
         private CancellationTokenSource? _cts;
@@ -58,8 +59,18 @@ namespace ITAssetManager.Wpf
         public AssetDiscoveryWindow(string? initialMode)
         {
             InitializeComponent();
+            BindingOperations.EnableCollectionSynchronization(_results, _resultsLock);
             dgvResults.ItemsSource = _results;
             RestoreWindowGeometry();
+        }
+
+        /// <summary>线程安全获取当前采集结果的快照副本，杜绝多线程遍历与流式上屏之间的并发修改异常</summary>
+        private List<MachineDiscoveryResult> GetResultsSnapshot()
+        {
+            lock (_resultsLock)
+            {
+                return _results.ToList();
+            }
         }
 
         /// <summary>还原上次保存的窗口大小与位置（无记录或已不在屏幕内时保持默认居中）</summary>
@@ -878,7 +889,10 @@ namespace ITAssetManager.Wpf
             }
 
             SetCollectingState(true);
-            _results.Clear();
+            lock (_resultsLock)
+            {
+                _results.Clear();
+            }
             txtLog.Clear();
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
@@ -904,13 +918,13 @@ namespace ITAssetManager.Wpf
                 // 结果已在 CollectRangeAsync 内流式追加到 _results，无需再次批量添加（避免重复行）
 
                 try { await CompareAllAsync(); } catch (Exception ex) { AppendLog("台账比对异常（不影响采集）: " + ex.Message); }
-                UpdateStatBadges();
+                try { UpdateStatBadges(); } catch { }
                 if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
                 {
                     try { ApplyFilter(); } catch { }
                 }
-                AutoFitResultColumns();
-                var snapshot = _results.ToList();
+                try { AutoFitResultColumns(); } catch { }
+                var snapshot = GetResultsSnapshot();
                 int ok = snapshot.Count(x => x.Success);
                 var failures = AssetDiscoveryService.CountFailures(snapshot);
 
@@ -949,6 +963,7 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
+                AppLogger.Error("资产采集流程异常", ex);
                 // 未预期异常：记录并继续，保证 finally 恢复 UI 状态（按钮不会永久禁用）
                 AppendLog("采集流程异常: " + ex.Message);
                 lblStatus.Text = "采集异常：" + ex.Message;
@@ -958,7 +973,7 @@ namespace ITAssetManager.Wpf
                 // 兜底恢复：SetCollectingState 会把结果相关按钮统一禁用，
                 // 这里按结果重新启用（导出 CSV/Excel 此前在任何路径都未启用过，属遗留缺陷一并修复）
                 SetCollectingState(false);
-                var snap = _results.ToList();
+                var snap = GetResultsSnapshot();
                 btnImport.IsEnabled = snap.Any(x => x.IsSelected && x.Success);
                 btnExportCsv.IsEnabled = snap.Any(x => x.Success);
                 btnExportExcel.IsEnabled = snap.Any(x => x.Success);
@@ -1037,7 +1052,10 @@ namespace ITAssetManager.Wpf
                                             try { editableView.CommitEdit(); } catch { try { editableView.CancelEdit(); } catch { } }
                                         }
                                     }
-                                    _results.Add(result);
+                                    lock (_resultsLock)
+                                    {
+                                        _results.Add(result);
+                                    }
                                 }
                                 catch (Exception ex)
                                 {
@@ -1046,7 +1064,7 @@ namespace ITAssetManager.Wpf
 
                                 pgProgress.Value = number;
                                 lblProgressText.Text = number + " / " + hosts.Count;
-                                UpdateStatBadges();
+                                try { UpdateStatBadges(); } catch { }
                             });
                         }
                         catch { }
@@ -1064,14 +1082,14 @@ namespace ITAssetManager.Wpf
             // 全部结束（含取消）后收起进度条（此时已回到 UI 线程，直接安全更新）
             pgProgress.Visibility = Visibility.Collapsed;
             lblProgressText.Visibility = Visibility.Collapsed;
-            UpdateStatBadges();
+            try { UpdateStatBadges(); } catch { }
             return collected.ToList();
         }
 
         /// <summary>P2-A1 失败批量重采：只对失败设备重新采集，成功后替换对应结果行</summary>
         private async void BtnRetryFailed_Click(object sender, RoutedEventArgs e)
         {
-            List<MachineDiscoveryResult> failed = _results.Where(x => !x.Success).ToList();
+            List<MachineDiscoveryResult> failed = GetResultsSnapshot().Where(x => !x.Success).ToList();
             if (failed.Count == 0)
             {
                 MessageBox.Show("没有失败设备需要重采。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1092,22 +1110,25 @@ namespace ITAssetManager.Wpf
                 AppendLog($"开始重采失败设备：{hosts.Count} 台（并发 {_maxConcurrency}，模式 {_collectMode}）");
                 // 重采前先移除被重采主机的旧行，流式上屏时追加全新结果，避免重复行
                 var retryHosts = new HashSet<string>(hosts, StringComparer.OrdinalIgnoreCase);
-                for (int i = _results.Count - 1; i >= 0; i--)
+                lock (_resultsLock)
                 {
-                    if (retryHosts.Contains(_results[i].Host)) _results.RemoveAt(i);
+                    for (int i = _results.Count - 1; i >= 0; i--)
+                    {
+                        if (retryHosts.Contains(_results[i].Host)) _results.RemoveAt(i);
+                    }
                 }
 
                 List<MachineDiscoveryResult> collected = await CollectRangeAsync(hosts, credentials, token, BuildCollectOptions());
                 // 结果已通过流式追加到 _results，无需再合并
 
                 try { await CompareAllAsync(); } catch (Exception ex) { AppendLog("台账比对异常（不影响采集）: " + ex.Message); }
-                UpdateStatBadges();
+                try { UpdateStatBadges(); } catch { }
                 if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
                 {
                     try { ApplyFilter(); } catch { }
                 }
-                AutoFitResultColumns();
-                var snapshot = _results.ToList();
+                try { AutoFitResultColumns(); } catch { }
+                var snapshot = GetResultsSnapshot();
                 int ok = snapshot.Count(x => x.Success);
                 var failures = AssetDiscoveryService.CountFailures(snapshot);
                 string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
@@ -1116,17 +1137,18 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
+                AppLogger.Error("资产重采流程异常", ex);
                 AppendLog("重采流程异常: " + ex.Message);
                 lblStatus.Text = "重采异常：" + ex.Message;
             }
             finally
             {
                 SetCollectingState(false);
-                var snap = _results.ToList();
+                var snap = GetResultsSnapshot();
                 btnImport.IsEnabled = snap.Any(x => x.IsSelected && x.Success);
                 btnExportCsv.IsEnabled = snap.Any(x => x.Success);
                 btnExportExcel.IsEnabled = snap.Any(x => x.Success);
-                btnRetryFailed.IsEnabled = _results.Any(x => !x.Success);
+                btnRetryFailed.IsEnabled = snap.Any(x => !x.Success);
                 _cts?.Dispose();
                 _cts = null;
             }
@@ -1137,7 +1159,7 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                if (_results.Count == 0) return;
+                if (GetResultsSnapshot().Count == 0) return;
 
                 // 临时关闭行虚拟化让全部行参与测量，测完恢复
                 bool wasVirtual = dgvResults.EnableRowVirtualization;
@@ -1183,7 +1205,7 @@ namespace ITAssetManager.Wpf
         /// <summary>刷新状态栏统计徽章：总计 / 成功 / RPC不可达 / 离线 / 权限不足 / 超时 / 其他 / 硬件变更</summary>
         private void UpdateStatBadges()
         {
-            var snapshot = _results.ToList();
+            var snapshot = GetResultsSnapshot();
             int total = snapshot.Count;
             int ok = snapshot.Count(x => x.Success);
             var f = AssetDiscoveryService.CountFailures(snapshot);
@@ -1205,18 +1227,19 @@ namespace ITAssetManager.Wpf
         private void BtnStats_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            if (_results.Count == 0)
+            var snapshot = GetResultsSnapshot();
+            if (snapshot.Count == 0)
             {
                 MessageBox.Show("暂无采集结果，请先执行采集。", "统计", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            new DiscoveryStatsWindow(_results).ShowDialogCentered();
+            new DiscoveryStatsWindow(snapshot).ShowDialogCentered();
         }
 
         /// <summary>采集完成后自动把完整报告写入日志目录（%LOCALAPPDATA%\ITAssetManager\reports），返回文件路径</summary>
         private string? AutoSaveReport()
         {
-            var snapshot = _results.ToList();
+            var snapshot = GetResultsSnapshot();
             if (snapshot.Count == 0) return null;
             string dir = DiscoverySettingsStore.ReportsDirectory;
             Directory.CreateDirectory(dir);
@@ -1243,7 +1266,7 @@ namespace ITAssetManager.Wpf
             btnExportExcel.IsEnabled = false;
             btnPreCheck.IsEnabled = !collecting;
             btnScanLan.IsEnabled = !collecting;
-            btnRetryFailed.IsEnabled = !collecting && _results.Any(x => !x.Success);
+            btnRetryFailed.IsEnabled = !collecting && GetResultsSnapshot().Any(x => !x.Success);
             btnDetail.IsEnabled = !collecting;
             btnHardwareDiff.IsEnabled = !collecting;
             if (collecting)
@@ -1366,7 +1389,7 @@ namespace ITAssetManager.Wpf
         /// <summary>与台账比对：新机 / 配置变化 / 一致</summary>
         private async Task CompareAllAsync()
         {
-            List<MachineDiscoveryResult> targets = _results.Where(x => x.Success).ToList();
+            List<MachineDiscoveryResult> targets = GetResultsSnapshot().Where(x => x.Success).ToList();
             foreach (MachineDiscoveryResult result in targets)
             {
                 result.CompareResult = await CompareWithLedgerAsync(result);
@@ -1452,13 +1475,13 @@ namespace ITAssetManager.Wpf
 
         private void BtnSelectAll_Click(object sender, RoutedEventArgs e)
         {
-            foreach (MachineDiscoveryResult r in _results.ToList()) r.IsSelected = true;
+            foreach (MachineDiscoveryResult r in GetResultsSnapshot()) r.IsSelected = true;
             try { dgvResults.Items.Refresh(); } catch { }
         }
 
         private void BtnClearAll_Click(object sender, RoutedEventArgs e)
         {
-            foreach (MachineDiscoveryResult r in _results.ToList()) r.IsSelected = false;
+            foreach (MachineDiscoveryResult r in GetResultsSnapshot()) r.IsSelected = false;
             try { dgvResults.Items.Refresh(); } catch { }
         }
 
@@ -1483,7 +1506,7 @@ namespace ITAssetManager.Wpf
         private async void BtnImport_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            List<MachineDiscoveryResult> selected = _results.Where(x => x.IsSelected && x.Success).ToList();
+            List<MachineDiscoveryResult> selected = GetResultsSnapshot().Where(x => x.IsSelected && x.Success).ToList();
             if (selected.Count == 0)
             {
                 MessageBox.Show("请至少勾选一条采集成功的记录！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1590,7 +1613,7 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
-                btnImport.IsEnabled = _results.Any(x => x.IsSelected && x.Success);
+                btnImport.IsEnabled = GetResultsSnapshot().Any(x => x.IsSelected && x.Success);
                 lblStatus.Text = $"导入结果：新增 {added} · 更新 {updated} · 失败 {failed}";
                 UpdateStatBadges();
             }
@@ -1600,7 +1623,7 @@ namespace ITAssetManager.Wpf
 
         private List<MachineDiscoveryResult> ExportRows()
         {
-            List<MachineDiscoveryResult> rows = _results.Where(x => x.Success).ToList();
+            List<MachineDiscoveryResult> rows = GetResultsSnapshot().Where(x => x.Success).ToList();
             if (rows.Count == 0)
             {
                 MessageBox.Show("没有可导出的成功结果。", "导出", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1701,7 +1724,8 @@ namespace ITAssetManager.Wpf
         private void BtnExportReport_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
-            if (_results.Count == 0)
+            var snapshot = GetResultsSnapshot();
+            if (snapshot.Count == 0)
             {
                 MessageBox.Show("暂无采集结果，请先执行采集。", "导出报告", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
@@ -1720,7 +1744,7 @@ namespace ITAssetManager.Wpf
                 using (StreamWriter sw = new StreamWriter(dialog.FileName, false, CsvUtils.Utf8Bom))
                 {
                     sw.WriteLine(string.Join(",", AssetDiscoveryService.ReportHeaders.Select(CsvEscape)));
-                    foreach (MachineDiscoveryResult row in _results.ToList().OrderBy(x => x.Host))
+                    foreach (MachineDiscoveryResult row in snapshot.OrderBy(x => x.Host))
                     {
                         sw.WriteLine(string.Join(",", AssetDiscoveryService.BuildReportRow(row).Select(CsvEscape)));
                     }
@@ -1745,7 +1769,7 @@ namespace ITAssetManager.Wpf
             ClosePopups();
 
             MachineDiscoveryResult? selected = dgvResults.SelectedItem as MachineDiscoveryResult;
-            List<string> rpcFailedHosts = AssetDiscoveryService.GetRpcFailedHosts(_results.ToList());
+            List<string> rpcFailedHosts = AssetDiscoveryService.GetRpcFailedHosts(GetResultsSnapshot());
             List<string> targetHosts = new List<string>();
 
             if (selected != null)
