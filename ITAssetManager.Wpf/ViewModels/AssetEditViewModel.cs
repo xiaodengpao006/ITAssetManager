@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Windows;
@@ -496,9 +496,23 @@ namespace ITAssetManager.Wpf.ViewModels
                     AddChange(changeList, "Automox备注", oldAsset.AutomoxRemark, newAsset.AutomoxRemark);
                     AddChange(changeList, "Win11就绪", oldAsset.CanupgradeToWin11, newAsset.CanupgradeToWin11);
                     AddChange(changeList, "Win11升级备注", oldAsset.UpgradeToWin11Remark, newAsset.UpgradeToWin11Remark);
+                    AddChange(changeList, "采购原值", oldAsset.BuyPrice?.ToString("N2") ?? "", newAsset.BuyPrice?.ToString("N2") ?? "");
+                    AddChange(changeList, "采购PO号", oldAsset.PoNumber, newAsset.PoNumber);
+                    AddChange(changeList, "发票号", oldAsset.InvoiceNo, newAsset.InvoiceNo);
+                    AddChange(changeList, "供应商", oldAsset.Vendor, newAsset.Vendor);
+                    AddChange(changeList, "折旧年限", oldAsset.DepreciationYears.ToString(), newAsset.DepreciationYears.ToString());
+                    AddChange(changeList, "残值率", oldAsset.SalvageRate.ToString("P1"), newAsset.SalvageRate.ToString("P1"));
+                    AddChange(changeList, "维保服务级别", oldAsset.WarrantyLevel, newAsset.WarrantyLevel);
+
+                    bool hasFinancialChange = oldAsset.BuyPrice != newAsset.BuyPrice ||
+                                              oldAsset.DepreciationYears != newAsset.DepreciationYears ||
+                                              oldAsset.SalvageRate != newAsset.SalvageRate ||
+                                              oldAsset.PoNumber != newAsset.PoNumber;
+
+                    string logPrefix = hasFinancialChange ? "【财务与合规审计变更】" : "";
 
                     string logDetails = changeList.Count > 0
-                        ? $"{oldAsset.DeviceTag} 修改项：" + string.Join("; ", changeList)
+                        ? $"{logPrefix}{oldAsset.DeviceTag} 修改项：" + string.Join("; ", changeList)
                         : $"{oldAsset.DeviceTag} 未修改任何内容";
 
                     newAsset.SwNo = _editSwNo;

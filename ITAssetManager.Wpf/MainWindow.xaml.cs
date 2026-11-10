@@ -46,11 +46,23 @@ namespace ITAssetManager.Wpf
             ["agentConsole"] = ("Agent 采集", "客户端自动采集与上报管理", true, "IconUpload"),
             ["inventory"] = ("资产盘点", "资产盘点与账实核对", false, "IconInventory"),
 
+            // 资产流转与生命周期
+            ["offboarding"] = ("离职清册", "员工离职资产交接清册与退库中心", false, "IconUsers"),
+            ["consumables"] = ("耗材中心", "IT 耗材与配件库存中心", false, "IconBox"),
+
             // 运维与服务台
             ["dashboard"] = ("图表分析", "多维度资产统计分析看板", false, "IconChart"),
+            ["workOrders"] = ("服务台工单", "故障维修工单登记、排障与闭环跟踪", false, "IconWorkOrder"),
             ["opsNavigation"] = ("运维与监控", "IT 运维门户直达 · 服务健康可用性与脉冲心跳监控", false, "IconPortal"),
             ["serviceMonitor"] = ("运维与监控 (心跳)", "核心服务可用性与脉冲心跳监控", false, "IconPulse"),
             ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
+
+            // 决策分析与合规
+            ["anomalies"] = ("异常预警", "资产运行风险与异常预警排查", false, "IconScan"),
+            ["osMigration"] = ("Win11评估", "Windows 11 升级与硬件兼容评估", false, "IconSettings"),
+            ["assetReutilization"] = ("闲置盘活", "高价值闲置资产盘活与调拨建议", false, "IconTransfer"),
+            ["pivot"] = ("透视分析", "资产二维交叉透视分析", false, "IconChart"),
+            ["trends"] = ("趋势快照", "资产月度趋势与历史快照", false, "IconChart"),
 
             // 基础配置
             ["userManagement"] = ("用户管理", "系统登录账号与角色权限管理", true, "IconUsers")
@@ -130,7 +142,8 @@ namespace ITAssetManager.Wpf
         {
             if (e.PropertyName == nameof(MainViewModel.IsDrawerOpen))
             {
-                AnimateWidth(DetailDrawer, _viewModel.IsDrawerOpen ? DrawerWidth : 0, 0.22);
+                double targetWidth = Math.Min(400, Math.Max(320, ActualWidth * 0.30));
+                AnimateWidth(DetailDrawer, _viewModel.IsDrawerOpen ? targetWidth : 0, 0.22);
             }
             else if (e.PropertyName == nameof(MainViewModel.CurrentViewMode))
             {
@@ -266,6 +279,14 @@ namespace ITAssetManager.Wpf
             if (chkColHardware != null && colHardware != null) chkColHardware.IsChecked = colHardware.Visibility == Visibility.Visible;
             if (chkColCompare != null && colCompare != null) chkColCompare.IsChecked = colCompare.Visibility == Visibility.Visible;
             if (chkColUpdatedAt != null && colUpdatedAt != null) chkColUpdatedAt.IsChecked = colUpdatedAt.Visibility == Visibility.Visible;
+            if (chkColHostSn != null && colHostSn != null) chkColHostSn.IsChecked = colHostSn.Visibility == Visibility.Visible;
+            if (chkColMac != null && colMac != null) chkColMac.IsChecked = colMac.Visibility == Visibility.Visible;
+            if (chkColBuyPrice != null && colBuyPrice != null) chkColBuyPrice.IsChecked = colBuyPrice.Visibility == Visibility.Visible;
+            if (chkColNetBookValue != null && colNetBookValue != null) chkColNetBookValue.IsChecked = colNetBookValue.Visibility == Visibility.Visible;
+            if (chkColPoNumber != null && colPoNumber != null) chkColPoNumber.IsChecked = colPoNumber.Visibility == Visibility.Visible;
+            if (chkColVendor != null && colVendor != null) chkColVendor.IsChecked = colVendor.Visibility == Visibility.Visible;
+            if (chkColWarranty != null && colWarranty != null) chkColWarranty.IsChecked = colWarranty.Visibility == Visibility.Visible;
+            if (chkColIntune != null && colIntune != null) chkColIntune.IsChecked = colIntune.Visibility == Visibility.Visible;
         }
 
         private void ColumnToggle_Click(object sender, RoutedEventArgs e)
@@ -286,6 +307,14 @@ namespace ITAssetManager.Wpf
                 case "colHardware": if (colHardware != null) colHardware.Visibility = vis; break;
                 case "colCompare": if (colCompare != null) colCompare.Visibility = vis; break;
                 case "colUpdatedAt": if (colUpdatedAt != null) colUpdatedAt.Visibility = vis; break;
+                case "colHostSn": if (colHostSn != null) colHostSn.Visibility = vis; break;
+                case "colMac": if (colMac != null) colMac.Visibility = vis; break;
+                case "colBuyPrice": if (colBuyPrice != null) colBuyPrice.Visibility = vis; break;
+                case "colNetBookValue": if (colNetBookValue != null) colNetBookValue.Visibility = vis; break;
+                case "colPoNumber": if (colPoNumber != null) colPoNumber.Visibility = vis; break;
+                case "colVendor": if (colVendor != null) colVendor.Visibility = vis; break;
+                case "colWarranty": if (colWarranty != null) colWarranty.Visibility = vis; break;
+                case "colIntune": if (colIntune != null) colIntune.Visibility = vis; break;
             }
         }
 
@@ -880,6 +909,49 @@ namespace ITAssetManager.Wpf
         private void MenuItemTrendAnalysis_Click(object sender, RoutedEventArgs e)
         {
             new AssetTrendAnalysisWindow().ShowDialogCentered(this);
+        }
+
+        private void MenuItemPrintHandover_Click(object sender, RoutedEventArgs e)
+        {
+            var asset = DgvAssets.SelectedItem as Asset ?? _viewModel.SelectedAsset;
+            if (asset == null)
+            {
+                MessageBox.Show("请先在列表中选中一台需要生成领用/交接单的资产！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                string htmlPath = Utils.AssetHandoverDocumentGenerator.GenerateHandoverDocument(
+                    new List<Asset> { asset },
+                    docType: string.Equals(asset.Status, "闲置", StringComparison.OrdinalIgnoreCase) ? "退库" : "领用",
+                    recipientName: asset.OwnerName,
+                    department: asset.Department,
+                    operatorName: CurrentUser.RealName ?? "IT管理员");
+
+                new AssetHandoverPrintWindow(htmlPath, $"资产【{asset.SwNo}】流转交接确认单").ShowDialogCentered(this);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("生成资产流转交接单失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void MenuItemHardwareUpgrade_Click(object sender, RoutedEventArgs e)
+        {
+            var asset = DgvAssets.SelectedItem as Asset ?? _viewModel.SelectedAsset;
+            if (asset == null)
+            {
+                MessageBox.Show("请先在列表中选中需要加装硬件配件的电脑资产！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var win = new AssetHardwareUpgradeWindow(asset);
+            if (win.ShowDialogCentered(this) == true)
+            {
+                // 加装成功后刷新台账与列表
+                await _viewModel.RefreshCommand.ExecuteAsync(null);
+            }
         }
     }
 }

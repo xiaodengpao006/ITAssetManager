@@ -1,0 +1,198 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace ITAssetManager.Wpf.Utils
+{
+    /// <summary>
+    /// IT 资产领用/交接/退库/借调标准确认单生成器 (A4 打印友好 HTML 与法律责任凭单)
+    /// </summary>
+    public static class AssetHandoverDocumentGenerator
+    {
+        /// <summary>
+        /// 生成单台或多台资产的标准流转交接单 HTML，返回本地临时文件路径供打印或预览
+        /// </summary>
+        public static string GenerateHandoverDocument(
+            List<Asset> assets,
+            string docType = "领用", // 领用 / 退库 / 交接 / 借调
+            string? recipientName = null,
+            string? department = null,
+            string? operatorName = null,
+            string? remark = null)
+        {
+            if (assets == null || assets.Count == 0)
+                throw new ArgumentException("资产列表不能为空");
+
+            var first = assets[0];
+            string recipient = !string.IsNullOrWhiteSpace(recipientName) ? recipientName : (first.OwnerName ?? "未指定");
+            string dept = !string.IsNullOrWhiteSpace(department) ? department : (first.Department ?? "未指定");
+            string op = !string.IsNullOrWhiteSpace(operatorName) ? operatorName : (CurrentUser.RealName ?? "IT管理员");
+            string docNo = $"HD-{DateTime.Now:yyyyMMdd}-{Math.Abs((first.SwNo ?? "").GetHashCode() % 9000 + 1000)}";
+            string dateStr = DateTime.Now.ToString("yyyy 年 MM 月 dd 日");
+
+            string title = docType switch
+            {
+                "退库" => "IT 资产归还与退库移交确认单",
+                "交接" => "IT 资产内部岗位调拨交接确认单",
+                "借调" => "IT 研发与测试设备临时借调登记单",
+                _ => "IT 办公终端与资产领用确认单"
+            };
+
+            var sb = new StringBuilder();
+            sb.AppendLine("<!DOCTYPE html>");
+            sb.AppendLine("<html lang=\"zh-CN\">");
+            sb.AppendLine("<head>");
+            sb.AppendLine("  <meta charset=\"UTF-8\">");
+            sb.AppendLine($"  <title>{title} - {docNo}</title>");
+            sb.AppendLine("  <style>");
+            sb.AppendLine("    @page { size: A4 portrait; margin: 15mm; }");
+            sb.AppendLine("    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'SimSun', sans-serif; }");
+            sb.AppendLine("    body { background: #f1f5f9; color: #0f172a; padding: 20px; }");
+            sb.AppendLine("    .no-print { position: fixed; top: 15px; right: 20px; z-index: 1000; background: #ffffff; padding: 10px 18px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; gap: 10px; align-items: center; border: 1px solid #cbd5e1; }");
+            sb.AppendLine("    .btn { padding: 8px 16px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.15s; }");
+            sb.AppendLine("    .btn-print { background: #2563eb; color: #ffffff; }");
+            sb.AppendLine("    .btn-print:hover { background: #1d4ed8; }");
+            sb.AppendLine("    .btn-save { background: #10b981; color: #ffffff; }");
+            sb.AppendLine("    .page { width: 210mm; min-height: 297mm; padding: 20mm; margin: 0 auto; background: #ffffff; box-shadow: 0 2px 10px rgba(0,0,0,0.06); position: relative; }");
+            sb.AppendLine("    .doc-header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 20px; }");
+            sb.AppendLine("    .company-title { font-size: 16px; color: #64748b; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }");
+            sb.AppendLine("    .main-title { font-size: 24px; font-weight: 800; color: #0f172a; letter-spacing: 3px; }");
+            sb.AppendLine("    .doc-meta { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-top: 10px; }");
+            sb.AppendLine("    .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; font-size: 14px; }");
+            sb.AppendLine("    .info-item { display: flex; }");
+            sb.AppendLine("    .info-label { font-weight: 600; color: #475569; width: 100px; }");
+            sb.AppendLine("    .info-value { color: #0f172a; flex: 1; font-weight: 500; }");
+            sb.AppendLine("    h3 { font-size: 15px; font-weight: 700; color: #1e293b; margin-bottom: 8px; border-left: 4px solid #2563eb; padding-left: 8px; }");
+            sb.AppendLine("    table.asset-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12.5px; }");
+            sb.AppendLine("    table.asset-table th, table.asset-table td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; vertical-align: middle; }");
+            sb.AppendLine("    table.asset-table th { background: #f1f5f9; font-weight: 700; color: #334155; }");
+            sb.AppendLine("    .terms-box { border: 1px solid #e2e8f0; background: #fafafa; border-radius: 6px; padding: 12px 14px; font-size: 12px; color: #475569; line-height: 1.6; margin-bottom: 30px; }");
+            sb.AppendLine("    .terms-box ol { padding-left: 18px; }");
+            sb.AppendLine("    .sign-area { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 25px; font-size: 13.5px; }");
+            sb.AppendLine("    .sign-box { border: 1px dashed #cbd5e1; border-radius: 6px; padding: 14px 12px; height: 120px; display: flex; flex-direction: column; justify-content: space-between; background: #fcfcfc; }");
+            sb.AppendLine("    .sign-line { border-bottom: 1px solid #94a3b8; width: 100%; margin-top: 20px; }");
+            sb.AppendLine("    .footer-note { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 25px; border-top: 1px solid #e2e8f0; padding-top: 8px; }");
+            sb.AppendLine("    @media print {");
+            sb.AppendLine("      body { background: #ffffff; padding: 0; }");
+            sb.AppendLine("      .no-print { display: none !important; }");
+            sb.AppendLine("      .page { box-shadow: none; padding: 0; width: 100%; min-height: auto; }");
+            sb.AppendLine("    }");
+            sb.AppendLine("  </style>");
+            sb.AppendLine("</head>");
+            sb.AppendLine("<body>");
+
+            // 悬浮工具条（打印时自动隐藏）
+            sb.AppendLine("  <div class=\"no-print\">");
+            sb.AppendLine("    <span style=\"font-size:13px;color:#64748b;\">已生成标准 A4 确认单：</span>");
+            sb.AppendLine("    <button class=\"btn btn-print\" onclick=\"window.print()\">🖨️ 立即打印 (Ctrl+P)</button>");
+            sb.AppendLine("  </div>");
+
+            // A4 页面主体
+            sb.AppendLine("  <div class=\"page\">");
+            sb.AppendLine("    <div class=\"doc-header\">");
+            sb.AppendLine("      <div class=\"company-title\">企业 IT 资产与信息技术运维管理中心</div>");
+            sb.AppendLine($"      <div class=\"main-title\">{title}</div>");
+            sb.AppendLine("      <div class=\"doc-meta\">");
+            sb.AppendLine($"        <span>单据编号：<strong>{docNo}</strong></span>");
+            sb.AppendLine($"        <span>签署日期：{dateStr}</span>");
+            sb.AppendLine($"        <span>经办人：{op}</span>");
+            sb.AppendLine("      </div>");
+            sb.AppendLine("    </div>");
+
+            // 人员与流转信息
+            sb.AppendLine("    <div class=\"info-grid\">");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">{(docType == "退库" ? "退库员工" : "领用/使用人")}：</span><span class=\"info-value\">{recipient}</span></div>");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">所属部门：</span><span class=\"info-value\">{dept}</span></div>");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">所在厂区/工位：</span><span class=\"info-value\">{(first.Site ?? "总部")} {(first.Floor ?? "")}</span></div>");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">流转类型：</span><span class=\"info-value\" style=\"color:#2563eb;font-weight:700;\">{docType}</span></div>");
+            if (!string.IsNullOrWhiteSpace(remark))
+            {
+                sb.AppendLine($"      <div class=\"info-item\" style=\"grid-column: span 2;\"><span class=\"info-label\">流转事由/备注：</span><span class=\"info-value\">{remark}</span></div>");
+            }
+            sb.AppendLine("    </div>");
+
+            // 资产硬件清单表
+            sb.AppendLine("    <h3>设备与硬件配置明细清单</h3>");
+            sb.AppendLine("    <table class=\"asset-table\">");
+            sb.AppendLine("      <thead>");
+            sb.AppendLine("        <tr>");
+            sb.AppendLine("          <th style=\"width:35px;\">#</th>");
+            sb.AppendLine("          <th style=\"width:100px;\">资产编号</th>");
+            sb.AppendLine("          <th style=\"width:80px;\">设备类型</th>");
+            sb.AppendLine("          <th>品牌与型号</th>");
+            sb.AppendLine("          <th>核心硬件规格 (CPU / 内存 / 硬盘)</th>");
+            sb.AppendLine("          <th style=\"width:110px;\">序列号 (S/N)</th>");
+            sb.AppendLine("          <th style=\"width:60px;\">成色</th>");
+            sb.AppendLine("        </tr>");
+            sb.AppendLine("      </thead>");
+            sb.AppendLine("      <tbody>");
+
+            for (int i = 0; i < assets.Count; i++)
+            {
+                var a = assets[i];
+                string spec = $"{a.Processor ?? "—"} / {a.RAM ?? "—"} / {a.HardDisk ?? "—"}";
+                sb.AppendLine("        <tr>");
+                sb.AppendLine($"          <td style=\"text-align:center;\">{i + 1}</td>");
+                sb.AppendLine($"          <td style=\"font-weight:700;\">{a.SwNo}</td>");
+                sb.AppendLine($"          <td>{a.DeviceType ?? "台式机"}</td>");
+                sb.AppendLine($"          <td>{a.Brand ?? ""} {a.Model ?? ""}</td>");
+                sb.AppendLine($"          <td style=\"font-size:11.5px;line-height:1.4;\">{spec}</td>");
+                sb.AppendLine($"          <td style=\"font-family:monospace;font-size:11px;\">{a.HostSN ?? "—"}</td>");
+                sb.AppendLine($"          <td>{a.Status ?? "完好在用"}</td>");
+                sb.AppendLine("        </tr>");
+            }
+
+            sb.AppendLine("      </tbody>");
+            sb.AppendLine("    </table>");
+
+            // 资产保管责任与使用守则（针对公司IT资产管理红线）
+            sb.AppendLine("    <h3>资产合规保管责任承诺</h3>");
+            sb.AppendLine("    <div class=\"terms-box\">");
+            sb.AppendLine("      <ol>");
+            sb.AppendLine("        <li><strong>妥善保管与专人专用</strong>：领用人对上述领用 IT 资产负有专人妥善保管与合规使用责任，非经 IT 部门审批不得私自转借他人。</li>");
+            sb.AppendLine("        <li><strong>严禁私拆更换硬件</strong>：严禁私自拆开主机箱体、拔除或调换内部硬件配件（包括但不限于内存条、固态硬盘、机械硬盘、独立显卡等）。</li>");
+            sb.AppendLine("        <li><strong>信息安全与合规守则</strong>：严格遵守公司信息安全制度，不使用公司设备接入非受信任外网，不存储、传播违规数据或未经授权软件。</li>");
+            sb.AppendLine("        <li><strong>故障报修与遗失赔偿</strong>：设备遇故障请第一时间联系 IT 部门维修；若因违规操作、人为恶意损坏或保管不当遗失，按公司固定资产制度承担相应赔偿。</li>");
+            sb.AppendLine("        <li><strong>离职调岗完好交还</strong>：员工工作岗位调动或离职时，须如数如实将上述资产及配套配件移交 IT 部门验收归档，完成清退方可办理离职审批手续。</li>");
+            sb.AppendLine("      </ol>");
+            sb.AppendLine("    </div>");
+
+            // 双方签署盖章区
+            sb.AppendLine("    <div class=\"sign-area\">");
+            sb.AppendLine("      <div class=\"sign-box\">");
+            sb.AppendLine($"        <div><strong>{(docType == "退库" ? "退库/移交人" : "领用/使用人")}确认签字：</strong></div>");
+            sb.AppendLine("        <div class=\"sign-line\"></div>");
+            sb.AppendLine("        <div style=\"font-size:12px;color:#64748b;\">签署日期：202___年____月____日</div>");
+            sb.AppendLine("      </div>");
+
+            sb.AppendLine("      <div class=\"sign-box\">");
+            sb.AppendLine("        <div><strong>IT 资产管理员验收签字：</strong></div>");
+            sb.AppendLine("        <div class=\"sign-line\"></div>");
+            sb.AppendLine("        <div style=\"font-size:12px;color:#64748b;\">签署日期：202___年____月____日</div>");
+            sb.AppendLine("      </div>");
+
+            sb.AppendLine("      <div class=\"sign-box\">");
+            sb.AppendLine("        <div><strong>使用部门主管审批：</strong></div>");
+            sb.AppendLine("        <div class=\"sign-line\"></div>");
+            sb.AppendLine("        <div style=\"font-size:12px;color:#64748b;\">审批日期：202___年____月____日</div>");
+            sb.AppendLine("      </div>");
+            sb.AppendLine("    </div>");
+
+            sb.AppendLine("    <div class=\"footer-note\">");
+            sb.AppendLine("      本单据一式两份，IT 资产管理中心归档一份，领用部门/领用人留存一份。系统电子单号核查无误后即生效。");
+            sb.AppendLine("    </div>");
+            sb.AppendLine("  </div>");
+            sb.AppendLine("</body>");
+            sb.AppendLine("</html>");
+
+            string reportsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ITAssetManager", "handovers");
+            Directory.CreateDirectory(reportsDir);
+            string filePath = Path.Combine(reportsDir, $"handover-{docNo}.html");
+            File.WriteAllText(filePath, sb.ToString(), Encoding.UTF8);
+            return filePath;
+        }
+    }
+}

@@ -64,12 +64,21 @@ namespace ITAssetManager.Wpf
             RestoreWindowGeometry();
         }
 
-        /// <summary>线程安全获取当前采集结果的快照副本，杜绝多线程遍历与流式上屏之间的并发修改异常</summary>
+        /// <summary>线程安全获取当前采集结果的快照副本，采用按索引安全拷贝法，杜绝任何迭代器版本号冲突（彻底免疫 Collection was modified）</summary>
         private List<MachineDiscoveryResult> GetResultsSnapshot()
         {
             lock (_resultsLock)
             {
-                return _results.ToList();
+                int count = _results.Count;
+                var list = new List<MachineDiscoveryResult>(count);
+                for (int i = 0; i < count; i++)
+                {
+                    if (i < _results.Count)
+                    {
+                        list.Add(_results[i]);
+                    }
+                }
+                return list;
             }
         }
 
@@ -924,9 +933,28 @@ namespace ITAssetManager.Wpf
                     try { ApplyFilter(); } catch { }
                 }
                 try { AutoFitResultColumns(); } catch { }
-                var snapshot = GetResultsSnapshot();
-                int ok = snapshot.Count(x => x.Success);
-                var failures = AssetDiscoveryService.CountFailures(snapshot);
+                List<MachineDiscoveryResult> snapshot;
+                try
+                {
+                    snapshot = GetResultsSnapshot();
+                }
+                catch (Exception ex)
+                {
+                    AppendLog("快照安全降级（使用内存副本）: " + ex.Message);
+                    snapshot = collected != null ? new List<MachineDiscoveryResult>(collected) : new List<MachineDiscoveryResult>();
+                }
+
+                int ok = 0;
+                (int Rpc, int Offline, int AccessDenied, int Timeout, int Other) failures = (0, 0, 0, 0, 0);
+                try
+                {
+                    ok = snapshot.Count(x => x.Success);
+                    failures = AssetDiscoveryService.CountFailures(snapshot);
+                }
+                catch (Exception ex)
+                {
+                    AppendLog("统计计算降级: " + ex.Message);
+                }
 
                 // P1-4 回填任务摘要（已完成/已取消 + 成功/失败计数 + 分类明细）；失败不影响采集主流程
                 if (taskId > 0)
@@ -964,8 +992,7 @@ namespace ITAssetManager.Wpf
             catch (Exception ex)
             {
                 AppLogger.Error("资产采集流程异常", ex);
-                // 未预期异常：记录并继续，保证 finally 恢复 UI 状态（按钮不会永久禁用）
-                AppendLog("采集流程异常: " + ex.Message);
+                AppendLog($"采集流程异常 [{ex.GetType().Name}]: {ex.Message}");
                 lblStatus.Text = "采集异常：" + ex.Message;
             }
             finally
@@ -1064,7 +1091,11 @@ namespace ITAssetManager.Wpf
 
                                 pgProgress.Value = number;
                                 lblProgressText.Text = number + " / " + hosts.Count;
-                                try { UpdateStatBadges(); } catch { }
+                                // 统计徽章节流刷新（每 8 台或最后一台刷新一次），避免数百台机器高频全量拷贝挤占 UI 线程
+                                if (number % 8 == 0 || number >= hosts.Count)
+                                {
+                                    try { UpdateStatBadges(); } catch { }
+                                }
                             });
                         }
                         catch { }
@@ -1128,9 +1159,29 @@ namespace ITAssetManager.Wpf
                     try { ApplyFilter(); } catch { }
                 }
                 try { AutoFitResultColumns(); } catch { }
-                var snapshot = GetResultsSnapshot();
-                int ok = snapshot.Count(x => x.Success);
-                var failures = AssetDiscoveryService.CountFailures(snapshot);
+                List<MachineDiscoveryResult> snapshot;
+                try
+                {
+                    snapshot = GetResultsSnapshot();
+                }
+                catch (Exception ex)
+                {
+                    AppendLog("快照安全降级（使用内存副本）: " + ex.Message);
+                    snapshot = collected != null ? new List<MachineDiscoveryResult>(collected) : new List<MachineDiscoveryResult>();
+                }
+
+                int ok = 0;
+                (int Rpc, int Offline, int AccessDenied, int Timeout, int Other) failures = (0, 0, 0, 0, 0);
+                try
+                {
+                    ok = snapshot.Count(x => x.Success);
+                    failures = AssetDiscoveryService.CountFailures(snapshot);
+                }
+                catch (Exception ex)
+                {
+                    AppendLog("重采统计计算降级: " + ex.Message);
+                }
+
                 string stats = $"RPC不可达 {failures.Rpc} · 离线 {failures.Offline} · 权限不足 {failures.AccessDenied} · 超时 {failures.Timeout} · 其他 {failures.Other}";
                 lblStatus.Text = $"重采完成：共 {snapshot.Count} 台，成功 {ok} 台（{stats}）";
                 SaveSessionLog("retry");
@@ -1138,7 +1189,7 @@ namespace ITAssetManager.Wpf
             catch (Exception ex)
             {
                 AppLogger.Error("资产重采流程异常", ex);
-                AppendLog("重采流程异常: " + ex.Message);
+                AppendLog($"重采流程异常 [{ex.GetType().Name}]: {ex.Message}");
                 lblStatus.Text = "重采异常：" + ex.Message;
             }
             finally
@@ -1525,6 +1576,7 @@ namespace ITAssetManager.Wpf
 
             btnImport.IsEnabled = false;
             int added = 0, updated = 0, failed = 0;
+            bool protectOwner = chkProtectOwner.IsChecked == true;
             try
             {
                 foreach (MachineDiscoveryResult result in distinct)
@@ -1541,8 +1593,9 @@ namespace ITAssetManager.Wpf
                             string targetSwNo = existing.SwNo;
                             result.SwNo = targetSwNo;
 
-                            // 台账已有同编号或同物理身份资产：用本次采集结果更新（更新负责人、IP、硬件配置等）
-                            string? changeSummary = await _assetRepository.UpdateAssetFromDiscoveryAsync(targetSwNo, result, CurrentUser.RealName ?? "Admin");
+                            // 台账已有同编号或同物理身份资产：用本次采集结果更新（支持勾选只更新硬件，保护使用人/部门不被覆盖）
+                            string? changeSummary = await _assetRepository.UpdateAssetFromDiscoveryAsync(
+                                targetSwNo, result, CurrentUser.RealName ?? "Admin", preserveOwnerAndDept: protectOwner);
                             // 入库成功后，比对状态重置为“与台账一致”（消警闭环）
                             await _assetRepository.ApplyCompareResultAsync(targetSwNo, "与台账一致", CurrentUser.RealName ?? "Admin");
                             result.CompareResult = "与台账一致";

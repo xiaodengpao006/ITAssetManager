@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.CompilerServices;
 using System.ComponentModel;
 
@@ -203,17 +203,32 @@ namespace ITAssetManager
             set { } // 防止 WPF TwoWay 默认绑定报错
         }
 
+        /// <summary>采购币种标识（如 CNY, USD, EUR, GBP, JPY 等，默认 CNY）</summary>
+        [DisplayName("采购币种")]
+        public string Currency { get; set; } = "CNY";
+
+        /// <summary>根据币种返回符号</summary>
+        [Browsable(false)]
+        public string CurrencySymbol => (Currency ?? "").ToUpperInvariant() switch
+        {
+            "USD" or "$" => "$",
+            "EUR" or "€" => "€",
+            "GBP" or "£" => "£",
+            "JPY" or "円" => "JP¥",
+            _ => "¥"
+        };
+
         /// <summary>格式化展示采购原值字符串</summary>
         [Browsable(false)]
-        public string BuyPriceDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"¥{BuyPrice.Value:N2}" : "-";
+        public string BuyPriceDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"{CurrencySymbol}{BuyPrice.Value:N2}" : "-";
 
         /// <summary>格式化展示累计折旧字符串</summary>
         [Browsable(false)]
-        public string AccumulatedDepreciationDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"¥{AccumulatedDepreciation:N2}" : "-";
+        public string AccumulatedDepreciationDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"{CurrencySymbol}{AccumulatedDepreciation:N2}" : "-";
 
         /// <summary>格式化展示当前账面净值字符串</summary>
         [Browsable(false)]
-        public string NetBookValueDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"¥{NetBookValue:N2}" : "-";
+        public string NetBookValueDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"{CurrencySymbol}{NetBookValue:N2}" : "-";
 
         /// <summary>
         /// 购买日期格式自动归一化（统一存为 yyyy-MM-dd 标准格式）：

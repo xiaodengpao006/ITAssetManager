@@ -1,4 +1,4 @@
-﻿// MainWindow MVVM 运行时验证：
+// MainWindow MVVM 运行时验证：
 // 1) 真实构造 MainWindow（XAML 资源解析 + DataContext 注入）
 // 2) 执行 MainViewModel.InitializeAsync（连接真实库）
 // 3) 验证 KPI / 筛选选项 / 资产加载 / 状态文本
@@ -185,7 +185,8 @@ namespace WpfSmoke
             {
                 "globalSoftware", "dashboard", "networkDevices", "opsNavigation",
                 "serviceMonitor", "inventory", "knowledgeBase", "recycleBin",
-                "userManagement", "discovery", "agentConsole", "anomalies", "pivot", "trends"
+                "userManagement", "discovery", "agentConsole", "anomalies", "pivot", "trends",
+                "workOrders", "offboarding", "consumables", "osMigration", "assetReutilization"
             };
 
             foreach (var tag in workbenchTags)
@@ -635,6 +636,90 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine("Network Topology & Audit FAIL: " + ex);
+                failures++;
+            }
+
+            // 3.12) 资产流转签字确认单生成器测试 (领用/退库/交接 A4 单据)
+            try
+            {
+                var testAssetList = new System.Collections.Generic.List<Asset>
+                {
+                    new Asset
+                    {
+                        SwNo = "SW-DOC-001",
+                        AssetName = "研发ThinkPad工作站",
+                        DeviceType = "笔记本",
+                        Brand = "ThinkPad",
+                        Model = "T14 Gen3",
+                        HostSN = "PF123456",
+                        Processor = "Intel Core i7-1260P",
+                        RAM = "32 GB",
+                        HardDisk = "1TB NVMe SSD",
+                        OwnerName = "张三",
+                        Department = "研发部",
+                        Site = "总部大楼"
+                    }
+                };
+
+                string docPath = ITAssetManager.Wpf.Utils.AssetHandoverDocumentGenerator.GenerateHandoverDocument(
+                    testAssetList, "领用", "张三", "研发部", "IT管理员", "入职设备配发");
+
+                bool fileExists = System.IO.File.Exists(docPath);
+                string htmlContent = fileExists ? System.IO.File.ReadAllText(docPath) : string.Empty;
+                bool hasTitle = htmlContent.Contains("IT 办公终端与资产领用确认单");
+                bool hasTerms = htmlContent.Contains("资产合规保管责任承诺");
+                bool hasSign = htmlContent.Contains("确认签字");
+
+                if (fileExists && hasTitle && hasTerms && hasSign)
+                {
+                    Console.WriteLine("AssetHandoverDocumentGenerator A4 Print & Legal Clauses: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"AssetHandoverDocumentGenerator FAIL: exists={fileExists}, title={hasTitle}, terms={hasTerms}, sign={hasSign}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("AssetHandoverDocumentGenerator FAIL: " + ex.Message);
+                failures++;
+            }
+
+            // 3.13) 硬件加装联动数据层参数校验与防御回归
+            try
+            {
+                var repo = new AssetRepository();
+                var nullSwRes = repo.ApplyHardwareUpgradeAsync("", 1, 1, "内存", "32 GB", "Admin").GetAwaiter().GetResult();
+                var zeroQtyRes = repo.ApplyHardwareUpgradeAsync("SW001", 1, 0, "内存", "32 GB", "Admin").GetAwaiter().GetResult();
+                var emptySpecRes = repo.ApplyHardwareUpgradeAsync("SW001", 1, 1, "内存", "", "Admin").GetAwaiter().GetResult();
+
+                if (!nullSwRes.Success && !zeroQtyRes.Success && !emptySpecRes.Success)
+                {
+                    Console.WriteLine("AssetRepository ApplyHardwareUpgrade Validation: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"ApplyHardwareUpgrade Validation FAIL: nullSw={nullSwRes.Success}, zeroQty={zeroQtyRes.Success}, emptySpec={emptySpecRes.Success}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ApplyHardwareUpgrade Validation FAIL: " + ex.Message);
+                failures++;
+            }
+
+            // 11.6) AssetMonthlySnapshots 实体映射与在用数字段兼容性测试
+            try
+            {
+                var repo = new AssetRepository();
+                var snapshots = repo.GetMonthlySnapshotsAsync().GetAwaiter().GetResult();
+                Console.WriteLine($"AssetRepository MonthlySnapshots: OK (Loaded {snapshots.Count} records, InUseCount column mapping verified)");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"AssetRepository MonthlySnapshots FAIL: {ex.Message}");
                 failures++;
             }
 

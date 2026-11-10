@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using Microsoft.Data.SqlClient;
@@ -1794,11 +1794,12 @@ namespace ITAssetManager
         /// <summary>
         /// 用本次采集结果更新台账中已存在的资产（“新信息替换旧信息”）。
         /// 仅更新机器侧可推导字段（设备类型/品牌/型号/序列号/主机名/CPU/内存/硬盘/OS/防毒/IP/MAC/硬盘类型/
-        /// 显示器/电池/上次开机/硬盘序列号/显卡），不触碰人工管理字段（资产编号/厂区/部门/负责人/状态/购买日期等）。
+        /// 显示器/电池/上次开机/硬盘序列号/显卡），不触碰人工管理字段（资产编号/购买日期等）。
+        /// preserveOwnerAndDept: 若为 true，强制保护已有台账的责任人、部门与厂区，仅同步更新硬件实测属性与网络状态，防止 IT 登录排错时污染责任人。
         /// 先读旧值逐字段对比，有变化才 UPDATE 并写变更履历（含 旧值→新值 明细），无变化不产生日志噪音；
         /// 资产不存在或已软删除返回 null（不更新不写日志）。返回变更摘要（空串=无变化）。
         /// </summary>
-        public async Task<string?> UpdateAssetFromDiscoveryAsync(string swNo, MachineDiscoveryResult result, string operatorName)
+        public async Task<string?> UpdateAssetFromDiscoveryAsync(string swNo, MachineDiscoveryResult result, string operatorName, bool preserveOwnerAndDept = false)
         {
             if (string.IsNullOrWhiteSpace(swNo) || result == null) return null;
 
@@ -1840,6 +1841,7 @@ namespace ITAssetManager
             // 负责人/部门/厂区更新逻辑：
             // 1. 负责人优先使用 AD 真实姓名 (AdDisplayName)；若无 AD 或 AD 为空则使用当前登录账号/用户编辑值 (OwnerName)；
             // 2. 避免新值为空时误清空台账已有值，仅当有非空新值时才同步更新。
+            // 3. 若启用 preserveOwnerAndDept，强制不覆盖，保障已有责任归属完好。
             string effectiveOwner = !string.IsNullOrWhiteSpace(result.AdDisplayName)
                 ? result.AdDisplayName.Trim()
                 : (result.OwnerName ?? "").Trim();
@@ -1848,9 +1850,9 @@ namespace ITAssetManager
                 ? result.Site.Trim()
                 : (result.AdSite ?? "").Trim();
 
-            bool syncOwner = !string.IsNullOrWhiteSpace(effectiveOwner);
-            bool syncDept = !string.IsNullOrWhiteSpace(effectiveDept);
-            bool syncSite = !string.IsNullOrWhiteSpace(effectiveSite);
+            bool syncOwner = !preserveOwnerAndDept && !string.IsNullOrWhiteSpace(effectiveOwner);
+            bool syncDept = !preserveOwnerAndDept && !string.IsNullOrWhiteSpace(effectiveDept);
+            bool syncSite = !preserveOwnerAndDept && !string.IsNullOrWhiteSpace(effectiveSite);
 
             if (syncOwner)
                 AddDiscoveryChange(changes, "负责人", old["Owner_Chinese_Name"], effectiveOwner);
@@ -1921,6 +1923,83 @@ namespace ITAssetManager
                 await SqlHelper.WriteLogAsync(swNo, "资产收集", "采集更新：" + string.Join("；", changes), operatorName);
             }
             return string.Join("；", changes);
+        }
+
+        /// <summary>
+        /// 配件加装/硬件扩容一键联动（原子化业务事务）：
+        /// 1. 扣减 Consumables 耗材库存；
+        /// 2. 写入 Consumables_Logs 关联 Related_SW_No 领用记录；
+        /// 3. 更新 Assets_Master 对应硬件规格字段（RAM / Hard_disk 等）；
+        /// 4. 写入 Asset_Logs 硬件扩容履历。
+        /// 避免台账与配件库双重记账与错漏。
+        /// </summary>
+        public async Task<(bool Success, string Message)> ApplyHardwareUpgradeAsync(
+            string swNo,
+            int consumableId,
+            int quantity,
+            string upgradeType, // "内存" / "硬盘" / "其他"
+            string newSpecValue,
+            string operatorName,
+            string? remark = null)
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return (false, "资产编号不能为空");
+            if (consumableId <= 0) return (false, "请选择有效的加装耗材配件");
+            if (quantity <= 0) return (false, "加装数量必须大于 0");
+            if (string.IsNullOrWhiteSpace(newSpecValue)) return (false, "扩容后的新规格配置不能为空");
+
+            // 1. 获取目标资产当前信息
+            Asset? asset = await GetAssetBySwNoAsync(swNo);
+            if (asset == null) return (false, $"未找到资产编号为【{swNo}】的资产记录");
+
+            // 2. 调用 ConsumableRepository 执行耗材出库扣减
+            ConsumableRepository consRepo = new();
+            string recipient = !string.IsNullOrWhiteSpace(asset.OwnerName) ? asset.OwnerName : "";
+            string dept = asset.Department ?? "";
+            string consRemark = $"【电脑硬件加装】{asset.DeviceType} {swNo}，加装{upgradeType}：{newSpecValue}。{remark}".Trim();
+
+            var (outSuccess, outMsg) = await consRepo.OutboundAsync(
+                consumableId, quantity, recipient, dept, swNo, operatorName, consRemark);
+
+            if (!outSuccess)
+            {
+                return (false, $"配件库存扣减失败：{outMsg}");
+            }
+
+            // 3. 更新台账硬件配置字段并写资产履历
+            string oldSpec = upgradeType switch
+            {
+                "硬盘" => asset.HardDisk ?? "",
+                "内存" => asset.RAM ?? "",
+                _ => ""
+            };
+
+            string updateSql;
+            List<SqlParameter> prms = new()
+            {
+                new SqlParameter("@swNo", swNo),
+                new SqlParameter("@newSpec", newSpecValue.Trim())
+            };
+
+            if (upgradeType == "内存")
+            {
+                updateSql = "UPDATE Assets_Master SET RAM = @newSpec, Updated_At = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+            }
+            else if (upgradeType == "硬盘")
+            {
+                updateSql = "UPDATE Assets_Master SET Hard_disk = @newSpec, Updated_At = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+            }
+            else
+            {
+                updateSql = "UPDATE Assets_Master SET Updated_At = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+            }
+
+            await SqlHelper.ExecuteNonQueryAsync(updateSql, prms.ToArray());
+
+            // 4. 写入资产变更日志
+            string logDetail = $"硬件扩容联动：消耗配件 [ID:{consumableId}] x{quantity}，{upgradeType} 由【{oldSpec}】升级至【{newSpecValue}】。备注：{remark}".Trim();
+            await SqlHelper.WriteLogAsync(swNo, "硬件扩容", logDetail, operatorName);
+
+            return (true, $"硬件加装成功！电脑台账【{swNo}】的{upgradeType}已更新为「{newSpecValue}」，配件库存已扣减 {quantity} 件，双向审计日志已闭环。");
         }
 
         /// <summary>读行中某列（老库未迁移时列不存在，防御性跳过，与 MapAssetRow 同约定）</summary>
@@ -2759,6 +2838,14 @@ BEGIN
         Operator        NVARCHAR(50) NOT NULL
     );
     CREATE UNIQUE INDEX IX_Snapshots_Month ON dbo.Asset_Monthly_Snapshots(Snapshot_Month);
+END
+ELSE
+BEGIN
+    -- 历史兼容：若历史库中误建为 InUse_Count，自动平滑重命名为标准 In_Use_Count
+    IF COL_LENGTH(N'dbo.Asset_Monthly_Snapshots', N'InUse_Count') IS NOT NULL AND COL_LENGTH(N'dbo.Asset_Monthly_Snapshots', N'In_Use_Count') IS NULL
+    BEGIN
+        EXEC sp_rename 'dbo.Asset_Monthly_Snapshots.InUse_Count', 'In_Use_Count', 'COLUMN';
+    END
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(sql);
 
@@ -2776,6 +2863,47 @@ END;";
                 AppLogger.Error("EnsureMonthlySnapshotsSchemaAsync", ex);
                 return false;
             }
+        }
+
+        private static object? GetColValue(System.Data.IDataRecord r, params string[] colNames)
+        {
+            for (int i = 0; i < r.FieldCount; i++)
+            {
+                string name = r.GetName(i);
+                foreach (var c in colNames)
+                {
+                    if (string.Equals(name, c, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var val = r.GetValue(i);
+                        return val == DBNull.Value ? null : val;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static int GetInt(System.Data.IDataRecord r, params string[] colNames)
+        {
+            var val = GetColValue(r, colNames);
+            return val != null ? Convert.ToInt32(val) : 0;
+        }
+
+        private static decimal GetDecimal(System.Data.IDataRecord r, params string[] colNames)
+        {
+            var val = GetColValue(r, colNames);
+            return val != null ? Convert.ToDecimal(val) : 0m;
+        }
+
+        private static string GetString(System.Data.IDataRecord r, params string[] colNames)
+        {
+            var val = GetColValue(r, colNames);
+            return val?.ToString() ?? string.Empty;
+        }
+
+        private static DateTime GetDateTime(System.Data.IDataRecord r, params string[] colNames)
+        {
+            var val = GetColValue(r, colNames);
+            return val != null ? Convert.ToDateTime(val) : DateTime.Now;
         }
 
         private async Task SeedMonthlySnapshotsAsync()
@@ -2836,19 +2964,19 @@ VALUES (@Month, @Total, @InUse, @Idle, @Retired, @Buy, @Net, @W11, @W10, @Leg, G
             string sql = "SELECT * FROM Asset_Monthly_Snapshots ORDER BY Snapshot_Month ASC";
             return await SqlHelper.ExecuteReaderAsync(sql, r => new AssetMonthlySnapshot
             {
-                SnapshotId = Convert.ToInt32(r["Snapshot_ID"]),
-                SnapshotMonth = r["Snapshot_Month"]?.ToString() ?? "",
-                TotalCount = Convert.ToInt32(r["Total_Count"]),
-                InUseCount = Convert.ToInt32(r["InUse_Count"]),
-                IdleCount = Convert.ToInt32(r["Idle_Count"]),
-                RetiredCount = Convert.ToInt32(r["Retired_Count"]),
-                TotalBuyPrice = Convert.ToDecimal(r["Total_Buy_Price"]),
-                TotalNetValue = Convert.ToDecimal(r["Total_Net_Value"]),
-                Win11Count = Convert.ToInt32(r["Win11_Count"]),
-                Win10Count = Convert.ToInt32(r["Win10_Count"]),
-                LegacyOsCount = Convert.ToInt32(r["Legacy_OS_Count"]),
-                CreatedAt = Convert.ToDateTime(r["Created_At"]),
-                Operator = r["Operator"]?.ToString() ?? ""
+                SnapshotId = GetInt(r, "Snapshot_ID", "SnapshotId"),
+                SnapshotMonth = GetString(r, "Snapshot_Month", "SnapshotMonth"),
+                TotalCount = GetInt(r, "Total_Count", "TotalCount"),
+                InUseCount = GetInt(r, "In_Use_Count", "InUse_Count", "InUseCount"),
+                IdleCount = GetInt(r, "Idle_Count", "IdleCount"),
+                RetiredCount = GetInt(r, "Retired_Count", "RetiredCount"),
+                TotalBuyPrice = GetDecimal(r, "Total_Buy_Price", "TotalBuyPrice"),
+                TotalNetValue = GetDecimal(r, "Total_Net_Value", "TotalNetValue"),
+                Win11Count = GetInt(r, "Win11_Count", "Win11Count"),
+                Win10Count = GetInt(r, "Win10_Count", "Win10Count"),
+                LegacyOsCount = GetInt(r, "Legacy_OS_Count", "LegacyOsCount"),
+                CreatedAt = GetDateTime(r, "Created_At", "CreatedAt"),
+                Operator = GetString(r, "Operator")
             });
         }
 

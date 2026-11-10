@@ -126,5 +126,73 @@ namespace ITAssetManager
                 new SqlParameter("@swNo", swNo),
                 new SqlParameter("@limit", limit));
         }
+
+        /// <summary>
+        /// 服务台工单全景大厅查询（支持按分类、状态、关键词检索）
+        /// </summary>
+        public async Task<DataTable> GetAllWorkOrdersAsync(string? category = null, bool? isResolved = null, string? keyword = null, int limit = 300)
+        {
+            string sql = @"
+                SELECT TOP (@limit)
+                    Ticket_ID AS 'TicketId',
+                    Repair_Date AS 'RepairDate',
+                    Issue_Category AS 'Category',
+                    ISNULL(SW_No, '') AS 'SwNo',
+                    ISNULL(Requester, '') AS 'Requester',
+                    ISNULL(Symptom, '') AS 'Symptom',
+                    CASE WHEN Is_Resolved = 1 THEN N'已解决' ELSE N'待跟进' END AS 'StatusText',
+                    Is_Resolved AS 'IsResolved',
+                    ISNULL(Solution, '') AS 'Solution',
+                    ISNULL(Handler, '') AS 'Handler'
+                FROM IT_Troubleshooting_Logs
+                WHERE 1=1";
+
+            var paramList = new System.Collections.Generic.List<SqlParameter>
+            {
+                new SqlParameter("@limit", limit)
+            };
+
+            if (!string.IsNullOrEmpty(category) && category != "全部")
+            {
+                sql += " AND Issue_Category = @cat";
+                paramList.Add(new SqlParameter("@cat", category));
+            }
+
+            if (isResolved.HasValue)
+            {
+                sql += " AND Is_Resolved = @res";
+                paramList.Add(new SqlParameter("@res", isResolved.Value ? 1 : 0));
+            }
+
+            if (!string.IsNullOrEmpty(keyword))
+            {
+                sql += " AND (SW_No LIKE @kw OR Requester LIKE @kw OR Symptom LIKE @kw OR Solution LIKE @kw OR Handler LIKE @kw)";
+                paramList.Add(new SqlParameter("@kw", "%" + keyword + "%"));
+            }
+
+            sql += " ORDER BY Ticket_ID DESC";
+
+            return await SqlHelper.ExecuteTableAsync(sql, paramList.ToArray());
+        }
+
+        /// <summary>
+        /// 办结工单或补充排障 SOP 对策
+        /// </summary>
+        public async Task<bool> ResolveWorkOrderAsync(int ticketId, string solution, string handler)
+        {
+            string sql = @"
+                UPDATE IT_Troubleshooting_Logs
+                SET Is_Resolved = 1,
+                    Solution = @solution,
+                    Handler = @handler
+                WHERE Ticket_ID = @id";
+
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
+                new SqlParameter("@solution", string.IsNullOrWhiteSpace(solution) ? "问题已排查解决并闭环。" : solution),
+                new SqlParameter("@handler", handler),
+                new SqlParameter("@id", ticketId));
+
+            return rows > 0;
+        }
     }
 }

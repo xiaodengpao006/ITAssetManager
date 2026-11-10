@@ -1,0 +1,291 @@
+﻿<Window x:Class="ITAssetManager.Wpf.WorkOrderWorkbenchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="IT 服务台工单大厅" Width="1160" Height="740" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />  <!-- 顶部标头与操作按钮 -->
+            <RowDefinition Height="Auto" />  <!-- KPI 指标与多维过滤条 -->
+            <RowDefinition Height="*" />     <!-- 工单数据大厅 -->
+            <RowDefinition Height="Auto" />  <!-- 底部状态条 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部操作栏与业务说明 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,4" Margin="0,0,10,0">
+                            <Path Data="{StaticResource IconWorkOrder}" Style="{StaticResource IconPath}" Width="16" Height="16"
+                                  Stroke="{DynamicResource BrushPrimary}" />
+                        </Border>
+                        <TextBlock Text="IT 服务台工单大厅 (ITSM Service Desk)" FontSize="16" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="全生命周期运维故障跟踪、服务级别闭环、资产关联诊断与 SOP 排障知识沉淀"
+                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="32,3,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnNewOrder" Content="➕ 登记报修工单" Height="32" Padding="16,0"
+                            Style="{StaticResource PrimaryButton}" Click="BtnNewOrder_Click" Margin="0,0,8,0" />
+                    <Button x:Name="btnExport" Content="📑 导出清单" Height="32" Padding="14,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" Margin="0,0,8,0" />
+                    <Button x:Name="btnRefresh" Content="🔄 刷新" Height="32" Padding="14,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- KPI 统计卡片与多维筛选栏 -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- KPI 指标概览 -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="工单累计总量" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                            <TextBlock x:Name="lblTotalTickets" Text="0" FontSize="18" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="待跟进 / 维修中" FontSize="11" Foreground="#f59e0b" />
+                            <TextBlock x:Name="lblPendingTickets" Text="0" FontSize="18" FontWeight="Bold"
+                                       Foreground="#ef4444" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="已解决闭环" FontSize="11" Foreground="#10b981" />
+                            <TextBlock x:Name="lblResolvedTickets" Text="0" FontSize="18" FontWeight="Bold"
+                                       Foreground="#10b981" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="3" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="12,8">
+                        <StackPanel>
+                            <TextBlock Text="工单解决闭环率" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                            <TextBlock x:Name="lblResolutionRate" Text="0.0%" FontSize="18" FontWeight="Bold"
+                                       Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 组合筛选控制栏 -->
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="140" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="关键词：" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="0,0,6,0" />
+                    <TextBox Grid.Column="1" x:Name="txtKeyword" Height="30" VerticalContentAlignment="Center"
+                             Padding="6,0" Style="{StaticResource FieldInput}" KeyDown="TxtKeyword_KeyDown" />
+
+                    <TextBlock Grid.Column="2" Text="问题分类：" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="14,0,6,0" />
+                    <ComboBox Grid.Column="3" x:Name="cmbCategory" Height="30"
+                              Style="{StaticResource FieldCombo}" SelectionChanged="CmbFilter_SelectionChanged" />
+
+                    <TextBlock Grid.Column="4" Text="状态：" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" FontSize="12" Margin="14,0,6,0" />
+                    <ComboBox Grid.Column="5" x:Name="cmbStatus" Height="30"
+                              Style="{StaticResource FieldCombo}" SelectionChanged="CmbFilter_SelectionChanged" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- 工单表格大厅 -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="8">
+            <DataGrid x:Name="dgvWorkOrders" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
+                      BorderThickness="0" Background="Transparent"
+                      RowHeight="36" FontSize="12" SelectionMode="Single"
+                      CanUserSortColumns="True" EnableRowVirtualization="True">
+                <DataGrid.Columns>
+                    <!-- 工单号 -->
+                    <DataGridTextColumn Header="工单号" Binding="{Binding TicketId}" Width="75">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="6,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 报修时间 -->
+                    <DataGridTextColumn Header="报修时间" Binding="{Binding RepairDate, StringFormat='yyyy-MM-dd HH:mm'}" Width="135">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="4,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 关联资产 -->
+                    <DataGridTextColumn Header="关联资产" Binding="{Binding SwNo}" Width="110">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="Consolas" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="4,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 报修人 -->
+                    <DataGridTextColumn Header="报修人" Binding="{Binding Requester}" Width="90">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="4,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 问题分类 -->
+                    <DataGridTextColumn Header="问题分类" Binding="{Binding Category}" Width="105">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="4,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 故障现象 -->
+                    <DataGridTextColumn Header="故障现象" Binding="{Binding Symptom}" Width="240">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                <Setter Property="ToolTip" Value="{Binding Symptom}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="4,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 解决状态 Badge -->
+                    <DataGridTemplateColumn Header="状态" Width="95">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#2010b981" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsResolved}" Value="False">
+                                                    <Setter Property="Background" Value="#20ef4444" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#10b981" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsResolved}" Value="False">
+                                                        <Setter Property="Foreground" Value="#ef4444" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 解决方案 / 对策 -->
+                    <DataGridTextColumn Header="解决方案 / 处置对策" Binding="{Binding Solution}" Width="*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                <Setter Property="ToolTip" Value="{Binding Solution}" />
+                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="4,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 处理人 -->
+                    <DataGridTextColumn Header="处理人" Binding="{Binding Handler}" Width="85">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Setter Property="VerticalAlignment" Value="Center" />
+                                <Setter Property="Padding" Value="4,0" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <!-- 办结 / 处置按钮 -->
+                    <DataGridTemplateColumn Header="操作" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="办结/对策" Padding="8,2" FontSize="11"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Click="BtnResolveOrder_Click" VerticalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 底部状态条 -->
+        <Grid Grid.Row="3" Margin="4,8,4,0">
+            <TextBlock x:Name="lblStatus" Text="就绪" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" />
+            <TextBlock Text="提示：双击工单或点击【办结/对策】可录入处置排障结论并自动闭环工单"
+                       HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+        </Grid>
+    </Grid>
+</Window>

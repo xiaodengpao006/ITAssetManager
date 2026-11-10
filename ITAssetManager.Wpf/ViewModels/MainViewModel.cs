@@ -249,13 +249,30 @@ namespace ITAssetManager.Wpf.ViewModels
 
         // ==================== 台账分页 ====================
 
-        /// <summary>台账每页条数（服务端 OFFSET/FETCH，避免全表物化进内存）</summary>
-        private const int AssetPageSize = 200;
+        /// <summary>每页显示条数选项</summary>
+        public int[] PageSizeOptions { get; } = new[] { 25, 50, 100, 200, 500 };
+
+        /// <summary>当前选中的每页条数（支持 25/50/100/200/500 自由切换）</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasPrevPage))]
+        [NotifyPropertyChangedFor(nameof(HasNextPage))]
+        [NotifyPropertyChangedFor(nameof(TotalPages))]
+        [NotifyPropertyChangedFor(nameof(PageInfo))]
+        [NotifyCanExecuteChangedFor(nameof(PrevPageCommand))]
+        [NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
+        private int selectedPageSize = 200;
+
+        partial void OnSelectedPageSizeChanged(int value)
+        {
+            CurrentPage = 0;
+            _ = LoadAssetsAsync();
+        }
 
         /// <summary>当前页码（0 起）</summary>
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(HasPrevPage))]
         [NotifyPropertyChangedFor(nameof(HasNextPage))]
+        [NotifyPropertyChangedFor(nameof(TotalPages))]
         [NotifyPropertyChangedFor(nameof(PageInfo))]
         [NotifyCanExecuteChangedFor(nameof(PrevPageCommand))]
         [NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
@@ -265,16 +282,40 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(HasPrevPage))]
         [NotifyPropertyChangedFor(nameof(HasNextPage))]
+        [NotifyPropertyChangedFor(nameof(TotalPages))]
         [NotifyPropertyChangedFor(nameof(PageInfo))]
         [NotifyCanExecuteChangedFor(nameof(PrevPageCommand))]
         [NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
         private int totalCount;
 
+        /// <summary>总页数</summary>
+        public int TotalPages => TotalCount == 0 ? 1 : Math.Max(1, (TotalCount + SelectedPageSize - 1) / SelectedPageSize);
+
         public bool HasPrevPage => CurrentPage > 0;
 
-        public bool HasNextPage => (CurrentPage + 1) * AssetPageSize < TotalCount;
+        public bool HasNextPage => (CurrentPage + 1) * SelectedPageSize < TotalCount;
 
-        public string PageInfo => TotalCount == 0 ? "" : $"第 {CurrentPage + 1} 页 · 共 {TotalCount} 条";
+        public string PageInfo => TotalCount == 0 ? "0 条记录" : $"第 {CurrentPage + 1} / {TotalPages} 页 · 共 {TotalCount} 条";
+
+        /// <summary>跳转目标页输入（1 起）</summary>
+        [ObservableProperty]
+        private string targetPageInput = "1";
+
+        [RelayCommand]
+        private void JumpPage()
+        {
+            if (int.TryParse(TargetPageInput.Trim(), out int target) && target >= 1)
+            {
+                int targetZeroBased = Math.Clamp(target - 1, 0, TotalPages - 1);
+                if (targetZeroBased != CurrentPage)
+                {
+                    CurrentPage = targetZeroBased;
+                    _ = LoadAssetsAsync();
+                    return;
+                }
+            }
+            TargetPageInput = (CurrentPage + 1).ToString();
+        }
 
         // ==================== 台账排序（服务端排序，白名单列名见 AssetRepository.SortableColumns） ====================
 
@@ -321,6 +362,7 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             if (CurrentPage <= 0) return;
             CurrentPage--;
+            TargetPageInput = (CurrentPage + 1).ToString();
             _ = LoadAssetsAsync();
         }
 
@@ -328,6 +370,7 @@ namespace ITAssetManager.Wpf.ViewModels
         private void NextPage()
         {
             CurrentPage++;
+            TargetPageInput = (CurrentPage + 1).ToString();
             _ = LoadAssetsAsync();
         }
 
@@ -1236,16 +1279,17 @@ namespace ITAssetManager.Wpf.ViewModels
                 if (version != _loadVersion) return; // 过期结果丢弃
 
                 // 当前页超出范围（筛选后数据变少）时回退到最后一页
-                int maxPage = Math.Max(0, (total + AssetPageSize - 1) / AssetPageSize - 1);
+                int maxPage = Math.Max(0, (total + SelectedPageSize - 1) / SelectedPageSize - 1);
                 if (CurrentPage > maxPage) CurrentPage = maxPage;
 
                 List<Asset> list = await _assetRepository.GetFilteredAssetListAsync(
                     SelectedSite, SelectedDept, SelectedType, SelectedStatus,
                     ShowRetired, SearchText.Trim(), OnlySuspicious,
-                    CurrentPage * AssetPageSize, AssetPageSize, SortColumn, SortAscending, SelectedTopicFilter);
+                    CurrentPage * SelectedPageSize, SelectedPageSize, SortColumn, SortAscending, SelectedTopicFilter);
                 if (version != _loadVersion) return; // 过期结果丢弃
 
                 TotalCount = total;
+                TargetPageInput = (CurrentPage + 1).ToString();
                 Assets.Clear();
                 foreach (Asset a in list) Assets.Add(a);
                 SelectedAsset = null;
@@ -1854,6 +1898,26 @@ namespace ITAssetManager.Wpf.ViewModels
                 case "trends":
                     CurrentModuleTitle = "资产月度趋势与历史快照";
                     CurrentModuleIcon = "IconChart";
+                    break;
+                case "consumables":
+                    CurrentModuleTitle = "IT 耗材与配件中心";
+                    CurrentModuleIcon = "IconBox";
+                    break;
+                case "osMigration":
+                    CurrentModuleTitle = "Windows 11 升级与兼容评估";
+                    CurrentModuleIcon = "IconSettings";
+                    break;
+                case "assetReutilization":
+                    CurrentModuleTitle = "闲置盘活与调拨建议";
+                    CurrentModuleIcon = "IconTransfer";
+                    break;
+                case "workOrders":
+                    CurrentModuleTitle = "IT 服务台工单大厅";
+                    CurrentModuleIcon = "IconWorkOrder";
+                    break;
+                case "offboarding":
+                    CurrentModuleTitle = "员工离职资产交接与退库";
+                    CurrentModuleIcon = "IconUsers";
                     break;
             }
 

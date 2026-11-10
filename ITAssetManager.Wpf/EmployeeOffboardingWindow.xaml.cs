@@ -201,6 +201,41 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private void BtnPrintHandover_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedAssets = _items.Where(x => x.IsSelected).Select(x => x.Asset).ToList();
+            if (selectedAssets.Count == 0)
+            {
+                selectedAssets = _items.Select(x => x.Asset).ToList();
+            }
+
+            if (selectedAssets.Count == 0)
+            {
+                MessageBox.Show("当前名下无资产可生成退库交接确认单！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                string employeeName = lblEmployee.Text?.Trim() ?? "";
+                string dept = selectedAssets.FirstOrDefault()?.Department ?? "";
+
+                string htmlPath = AssetHandoverDocumentGenerator.GenerateHandoverDocument(
+                    selectedAssets,
+                    docType: "退库",
+                    recipientName: employeeName,
+                    department: dept,
+                    operatorName: CurrentUser.RealName ?? "IT管理员",
+                    remark: "员工离职退库移交，设备经核验完好");
+
+                new AssetHandoverPrintWindow(htmlPath, $"员工【{employeeName}】离职资产退库确认单").ShowDialogCentered(this);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("生成退库交接确认单失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void BtnClose_Click(object sender, RoutedEventArgs e)
         {
             Close();
