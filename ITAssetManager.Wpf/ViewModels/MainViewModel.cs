@@ -138,6 +138,44 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private LedgerViewMode currentViewMode = LedgerViewMode.All;
 
+        // ==================== 专题快捷筛选 ====================
+        /// <summary>当前选中的专题快捷筛选（all / win10 / win11 / incompatible / legacy_os / high_value_idle / overdue_age / depreciated）</summary>
+        [ObservableProperty]
+        private string selectedTopicFilter = "all";
+
+        [ObservableProperty]
+        private int topicCountAll;
+
+        [ObservableProperty]
+        private int topicCountWin10;
+
+        [ObservableProperty]
+        private int topicCountWin11;
+
+        [ObservableProperty]
+        private int topicCountIncompatible;
+
+        [ObservableProperty]
+        private int topicCountLegacyOs;
+
+        [ObservableProperty]
+        private int topicCountHighValueIdle;
+
+        [ObservableProperty]
+        private int topicCountOverdueAge;
+
+        [ObservableProperty]
+        private int topicCountDepreciated;
+
+        public bool IsTopicAll => SelectedTopicFilter == "all";
+        public bool IsTopicWin10 => SelectedTopicFilter == "win10";
+        public bool IsTopicWin11 => SelectedTopicFilter == "win11";
+        public bool IsTopicIncompatible => SelectedTopicFilter == "incompatible";
+        public bool IsTopicLegacyOs => SelectedTopicFilter == "legacy_os";
+        public bool IsTopicHighValueIdle => SelectedTopicFilter == "high_value_idle";
+        public bool IsTopicOverdueAge => SelectedTopicFilter == "overdue_age";
+        public bool IsTopicDepreciated => SelectedTopicFilter == "depreciated";
+
         // ==================== 表格 ====================
 
         public ObservableCollection<Asset> Assets { get; } = new();
@@ -402,6 +440,32 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentViewMode = LedgerViewMode.All;
                     break;
             }
+        }
+
+        [RelayCommand]
+        private void SelectTopic(string? topic)
+        {
+            string target = string.IsNullOrWhiteSpace(topic) ? "all" : topic.Trim().ToLowerInvariant();
+            if (SelectedTopicFilter == target && target != "all")
+            {
+                SelectedTopicFilter = "all";
+            }
+            else
+            {
+                SelectedTopicFilter = target;
+            }
+
+            OnPropertyChanged(nameof(IsTopicAll));
+            OnPropertyChanged(nameof(IsTopicWin10));
+            OnPropertyChanged(nameof(IsTopicWin11));
+            OnPropertyChanged(nameof(IsTopicIncompatible));
+            OnPropertyChanged(nameof(IsTopicLegacyOs));
+            OnPropertyChanged(nameof(IsTopicHighValueIdle));
+            OnPropertyChanged(nameof(IsTopicOverdueAge));
+            OnPropertyChanged(nameof(IsTopicDepreciated));
+
+            CurrentPage = 0;
+            OnFilterChanged();
         }
 
         /// <summary>切换详情抽屉：无选中资产时忽略</summary>
@@ -1102,6 +1166,16 @@ namespace ITAssetManager.Wpf.ViewModels
                 SuspiciousCount = row["SuspiciousCount"]?.ToString() ?? "0";
 
                 RebuildDistribution(row);
+
+                // 同步专题快速切片计数值
+                var topicCounts = await _assetRepository.GetTopicCountsAsync(SelectedSite, SelectedDept, SelectedType);
+                TopicCountAll = topicCounts.GetValueOrDefault("all");
+                TopicCountWin10 = topicCounts.GetValueOrDefault("win10");
+                TopicCountWin11 = topicCounts.GetValueOrDefault("win11");
+                TopicCountLegacyOs = topicCounts.GetValueOrDefault("legacy_os");
+                TopicCountHighValueIdle = topicCounts.GetValueOrDefault("high_value_idle");
+                TopicCountOverdueAge = topicCounts.GetValueOrDefault("overdue_age");
+                TopicCountDepreciated = topicCounts.GetValueOrDefault("depreciated");
             }
             catch (Exception ex)
             {
@@ -1117,7 +1191,7 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 int total = await _assetRepository.GetFilteredAssetCountAsync(
                     SelectedSite, SelectedDept, SelectedType, SelectedStatus,
-                    ShowRetired, SearchText.Trim(), OnlySuspicious);
+                    ShowRetired, SearchText.Trim(), OnlySuspicious, SelectedTopicFilter);
                 if (version != _loadVersion) return; // 过期结果丢弃
 
                 // 当前页超出范围（筛选后数据变少）时回退到最后一页
@@ -1127,7 +1201,7 @@ namespace ITAssetManager.Wpf.ViewModels
                 List<Asset> list = await _assetRepository.GetFilteredAssetListAsync(
                     SelectedSite, SelectedDept, SelectedType, SelectedStatus,
                     ShowRetired, SearchText.Trim(), OnlySuspicious,
-                    CurrentPage * AssetPageSize, AssetPageSize, SortColumn, SortAscending);
+                    CurrentPage * AssetPageSize, AssetPageSize, SortColumn, SortAscending, SelectedTopicFilter);
                 if (version != _loadVersion) return; // 过期结果丢弃
 
                 TotalCount = total;
@@ -1136,7 +1210,19 @@ namespace ITAssetManager.Wpf.ViewModels
                 SelectedAsset = null;
                 MultiSelectedAssets.Clear();
                 MultiSelectedCount = 0;
-                StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? "（仅可疑资产）" : "");
+
+                string topicDesc = SelectedTopicFilter switch
+                {
+                    "win10" => "（Win10 待升级专题）",
+                    "win11" => "（Win11 已合规专题）",
+                    "incompatible" => "（硬件不兼容需换新专题）",
+                    "legacy_os" => "（旧版停更系统专题）",
+                    "high_value_idle" => "（高价值闲置专题）",
+                    "overdue_age" => "（超期服役 ≥5年专题）",
+                    "depreciated" => "（已提足折旧专题）",
+                    _ => ""
+                };
+                StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? "（仅可疑资产）" : "") + topicDesc;
             }
             catch (Exception ex)
             {
@@ -1200,7 +1286,7 @@ namespace ITAssetManager.Wpf.ViewModels
                 List<Asset> list = await _assetRepository.GetFilteredAssetListAsync(
                     SelectedSite, SelectedDept, SelectedType, SelectedStatus,
                     ShowRetired, SearchText.Trim(), OnlySuspicious,
-                    sortColumn: SortColumn, sortAscending: SortAscending);
+                    sortColumn: SortColumn, sortAscending: SortAscending, topicFilter: SelectedTopicFilter);
 
                 if (list.Count == 0)
                 {

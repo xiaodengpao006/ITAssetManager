@@ -824,5 +824,47 @@ namespace ITAssetManager.Wpf
                 lblTroubleshootingStatus.Text = "检索失败：" + ex.Message;
             }
         }
+
+        private void MenuItemOsMigration_Click(object sender, RoutedEventArgs e)
+        {
+            new OsMigrationWindow().ShowDialogCentered(this);
+        }
+
+        private void MenuItemAssetReutilization_Click(object sender, RoutedEventArgs e)
+        {
+            new AssetReutilizationWindow().ShowDialogCentered(this);
+        }
+
+        private void MenuItemSoftwareAudit_Click(object sender, RoutedEventArgs e)
+        {
+            new GlobalSoftwareWindow().ShowDialogCentered(this);
+        }
+
+        private async void MenuItemAssetReport_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var repo = new AssetRepository();
+                var list = await repo.GetAllAssetsForReportAsync();
+                if (list == null || list.Count == 0)
+                {
+                    MessageBox.Show("当前台账暂无资产数据！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                string reportPath = await AssetReportGenerator.GenerateReportHtmlAsync(list);
+
+                // 自动调用系统默认浏览器打开该 HTML 分析月报
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = reportPath,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("生成 IT 资产综合分析月报失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 }

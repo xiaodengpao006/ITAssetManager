@@ -595,10 +595,11 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- 行0：搜索与多维筛选综合栏 -->
-                    <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="False">
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8" LastChildFill="False">
                         <!-- 左侧：搜索框 -->
                         <Border DockPanel.Dock="Left" Width="220" Height="30"
                                 Background="{DynamicResource InputBgBrush}"
@@ -640,8 +641,65 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <!-- 行1：固定高度操作栏（左侧：设备动作；右侧：全局控制） -->
-                    <DockPanel Grid.Row="1" Height="32" LastChildFill="False">
+                    <!-- 行1：专题快捷筛选栏（快速切片） -->
+                    <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="False">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="专题筛选：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="all"
+                                        ToolTip="查看全部资产">
+                                    <TextBlock Text="全部" FontSize="11" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="win10"
+                                        ToolTip="查看运行 Windows 10 的终端（建议排查升级计划）">
+                                    <TextBlock Text="🚨 Win10 待升级" FontSize="11" Foreground="#f59e0b" FontWeight="SemiBold" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="win11"
+                                        ToolTip="查看已完成升级至 Windows 11 的合规终端">
+                                    <TextBlock Text="✅ Win11 已合规" FontSize="11" Foreground="#10b981" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="incompatible"
+                                        ToolTip="查看因硬件配置过旧无法直接运行 Win 11、建议列入换新预算的设备">
+                                    <TextBlock Text="❌ 硬件不满足Win11" FontSize="11" Foreground="#ef4444" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="legacy_os"
+                                        ToolTip="查看运行 Win7 / Win8 / XP 等停更超期系统的设备（高危漏洞风险）">
+                                    <TextBlock Text="⚠️ 旧版停更系统" FontSize="11" Foreground="#e11d48" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="high_value_idle"
+                                        ToolTip="查看处于闲置/备用状态且原值 >= 3000 元的高价值设备（优先盘活调拨）">
+                                    <TextBlock Text="📦 高价值闲置" FontSize="11" Foreground="#38bdf8" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="overdue_age"
+                                        ToolTip="查看服役年限大于等于 5 年的超期设备（建议评估淘汰或置换）">
+                                    <TextBlock Text="⏳ 超期服役 (≥5年)" FontSize="11" Foreground="#a855f7" />
+                                </Button>
+
+                                <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,4,0"
+                                        Command="{Binding SelectTopicCommand}" CommandParameter="depreciated"
+                                        ToolTip="查看已提足折旧、账面净值已降至残值的设备">
+                                    <TextBlock Text="📉 已提足折旧" FontSize="11" Foreground="#94a3b8" />
+                                </Button>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+
+                    <!-- 行2：固定高度操作栏（左侧：设备动作；右侧：全局控制） -->
+                    <DockPanel Grid.Row="2" Height="32" LastChildFill="False">
                         <!-- 左侧 A：单选/未选操作区（多选时隐藏） -->
                         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
                                     Visibility="{Binding HasMultiSelection, Converter={StaticResource InverseBoolToVis}}">
@@ -770,6 +828,11 @@
                                         <MenuItem Header="离职资产交接清册与退库..." Click="MenuItemOffboarding_Click" />
                                         <MenuItem Header="IT 耗材与配件库存中心..." Click="MenuItemConsumables_Click" />
                                         <MenuItem Header="工业级条码/二维码标签批量打印..." Click="MenuItemLabelPrint_Click" />
+                                        <Separator />
+                                        <MenuItem Header="Windows 10/11 升级与硬件兼容性评估..." Click="MenuItemOsMigration_Click" />
+                                        <MenuItem Header="闲置资产盘活与调拨建议..." Click="MenuItemAssetReutilization_Click" />
+                                        <MenuItem Header="重点商业软件授权审计..." Click="MenuItemSoftwareAudit_Click" />
+                                        <MenuItem Header="生成 IT 资产综合分析月报 (HTML/打印)..." Click="MenuItemAssetReport_Click" />
                                         <Separator />
                                         <MenuItem Header="序列号查重检测..." Command="{Binding ShowDuplicateSerialsCommand}" />
                                         <MenuItem Header="自定义显示列..." Click="MenuItemColumnConfig_Click" />

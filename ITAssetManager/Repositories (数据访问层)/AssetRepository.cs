@@ -17,9 +17,9 @@ namespace ITAssetManager
         /// 获取过滤后的强类型资产对象列表；pageSize &lt;= 0 时不分页返回全量（导出报表用）。
         /// sortColumn 为排序白名单列名（见 SortableColumns），为空时默认按资产编号升序。
         /// </summary>
-        public async Task<List<Asset>> GetFilteredAssetListAsync(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, int offset = 0, int pageSize = 0, string? sortColumn = null, bool sortAscending = true)
+        public async Task<List<Asset>> GetFilteredAssetListAsync(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, int offset = 0, int pageSize = 0, string? sortColumn = null, bool sortAscending = true, string? topicFilter = null)
         {
-            var (sql, parameters) = BuildFilteredAssetsQuery(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, offset, pageSize, sortColumn, sortAscending);
+            var (sql, parameters) = BuildFilteredAssetsQuery(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, offset, pageSize, sortColumn, sortAscending, topicFilter);
             return await SqlHelper.ExecuteReaderAsync(sql, reader => new Asset
             {
                 SwNo = reader["资产编号"]?.ToString() ?? string.Empty,
@@ -2318,18 +2318,18 @@ namespace ITAssetManager
         /// <summary>
         /// 异步版：获取主界面过滤后的资产台账数据 DataTable；pageSize &lt;= 0 时不分页。
         /// </summary>
-        public async Task<DataTable> GetFilteredAssetsAsync(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, int offset = 0, int pageSize = 0, string? sortColumn = null, bool sortAscending = true)
+        public async Task<DataTable> GetFilteredAssetsAsync(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, int offset = 0, int pageSize = 0, string? sortColumn = null, bool sortAscending = true, string? topicFilter = null)
         {
-            var (sql, parameters) = BuildFilteredAssetsQuery(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, offset, pageSize, sortColumn, sortAscending);
+            var (sql, parameters) = BuildFilteredAssetsQuery(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, offset, pageSize, sortColumn, sortAscending, topicFilter);
             return await SqlHelper.ExecuteTableAsync(sql, parameters);
         }
 
         /// <summary>
         /// 异步版：获取过滤后资产总条数（供分页显示总页数与记录数，避免物化全表）。
         /// </summary>
-        public async Task<int> GetFilteredAssetCountAsync(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious)
+        public async Task<int> GetFilteredAssetCountAsync(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, string? topicFilter = null)
         {
-            var (whereSql, parameters) = BuildFilteredAssetsWhere(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious);
+            var (whereSql, parameters) = BuildFilteredAssetsWhere(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, topicFilter);
             DataTable dt = await SqlHelper.ExecuteTableAsync($"SELECT COUNT(*) FROM Assets_Master {whereSql}", parameters);
             if (dt == null || dt.Rows.Count == 0) return 0;
             return Convert.ToInt32(dt.Rows[0][0]);
@@ -2338,7 +2338,7 @@ namespace ITAssetManager
         /// <summary>
         /// 组装过滤条件 WHERE 子句（台账列表与计数共用，保证口径一致）。
         /// </summary>
-        private static (string WhereSql, SqlParameter[] Parameters) BuildFilteredAssetsWhere(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious)
+        private static (string WhereSql, SqlParameter[] Parameters) BuildFilteredAssetsWhere(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, string? topicFilter = null)
         {
             string whereSql = "WHERE 1=1 AND (IsDeleted IS NULL OR IsDeleted = 0)";
             List<SqlParameter> paramList = new List<SqlParameter>();
@@ -2413,6 +2413,38 @@ namespace ITAssetManager
                          OR Discovery_Compare LIKE '%比对失败%')";
             }
 
+            // 专题快捷筛选 (Topic Preset Filter)
+            if (!string.IsNullOrWhiteSpace(topicFilter) && topicFilter != "all")
+            {
+                switch (topicFilter.ToLowerInvariant())
+                {
+                    case "win10":
+                        whereSql += " AND (OS LIKE '%Windows 10%' OR OS LIKE '%Win 10%') AND OS NOT LIKE '%Windows 11%'";
+                        break;
+                    case "win11":
+                        whereSql += " AND (OS LIKE '%Windows 11%' OR OS LIKE '%Win 11%')";
+                        break;
+                    case "legacy_os":
+                        whereSql += " AND (OS LIKE '%Windows 7%' OR OS LIKE '%Win 7%' OR OS LIKE '%Windows 8%' OR OS LIKE '%Windows XP%' OR OS LIKE '%Win XP%' OR OS LIKE '%2003%' OR OS LIKE '%2008%')";
+                        break;
+                    case "high_value_idle":
+                        whereSql += " AND (STATUS LIKE '%闲置%' OR STATUS LIKE '%备用%' OR STATUS LIKE '%In Stock%') AND ISNULL(Buy_Price, 0) >= 3000";
+                        break;
+                    case "overdue_age":
+                        whereSql += " AND Buy_Date IS NOT NULL AND Buy_Date <> '' AND DATEDIFF(day, TRY_CONVERT(date, Buy_Date), GETDATE()) >= 1826";
+                        break;
+                    case "depreciated":
+                        whereSql += " AND Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(Depreciation_Years, 5) * 12)";
+                        break;
+                    case "incompatible":
+                        whereSql += @" AND (
+                            (OS LIKE '%Windows 10%' OR OS LIKE '%Win 10%' OR OS LIKE '%Windows 7%' OR OS LIKE '%Windows 8%' OR OS LIKE '%Windows XP%')
+                            AND (Processor NOT LIKE '%i[3579]-8%' AND Processor NOT LIKE '%i[3579]-9%' AND Processor NOT LIKE '%i[3579]-1%' AND Processor NOT LIKE '%Ryzen%')
+                        )";
+                        break;
+                }
+            }
+
             return (whereSql, paramList.ToArray());
         }
 
@@ -2479,9 +2511,9 @@ namespace ITAssetManager
             return "SW_No";
         }
 
-        private static (string Sql, SqlParameter[] Parameters) BuildFilteredAssetsQuery(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, int offset, int pageSize, string? sortColumn = null, bool sortAscending = true)
+        private static (string Sql, SqlParameter[] Parameters) BuildFilteredAssetsQuery(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, int offset, int pageSize, string? sortColumn = null, bool sortAscending = true, string? topicFilter = null)
         {
-            var (whereSql, whereParams) = BuildFilteredAssetsWhere(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious);
+            var (whereSql, whereParams) = BuildFilteredAssetsWhere(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, topicFilter);
 
             string sql = $@"
             SELECT 
@@ -2621,6 +2653,85 @@ namespace ITAssetManager
                 new SqlParameter("@model", model ?? "")
             };
             return await SqlHelper.ExecuteTableAsync(sql, ps);
+        }
+        /// <summary>
+        /// 统计专题快速切片的数据数量（Win10、Win11、硬件不兼容、旧版停更、高价值闲置、超期服役、已提足折旧）
+        /// </summary>
+        public async Task<Dictionary<string, int>> GetTopicCountsAsync(string site, string dept, string deviceType)
+        {
+            var dict = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                string whereBase = "WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
+                var pList = new List<SqlParameter>();
+                if (!string.IsNullOrEmpty(CurrentUser.ScopedSite))
+                {
+                    whereBase += " AND Site = @sSite";
+                    pList.Add(new SqlParameter("@sSite", CurrentUser.ScopedSite));
+                }
+                else if (!string.IsNullOrEmpty(site) && site != "全部厂区")
+                {
+                    whereBase += " AND Site = @site";
+                    pList.Add(new SqlParameter("@site", site));
+                }
+                if (!string.IsNullOrEmpty(dept) && dept != "全部部门")
+                {
+                    whereBase += " AND Department = @dept";
+                    pList.Add(new SqlParameter("@dept", dept));
+                }
+
+                string sql = $@"
+SELECT 
+    COUNT(*) AS Total,
+    ISNULL(SUM(CASE WHEN (OS LIKE '%Windows 10%' OR OS LIKE '%Win 10%') AND OS NOT LIKE '%Windows 11%' THEN 1 ELSE 0 END), 0) AS Win10,
+    ISNULL(SUM(CASE WHEN OS LIKE '%Windows 11%' OR OS LIKE '%Win 11%' THEN 1 ELSE 0 END), 0) AS Win11,
+    ISNULL(SUM(CASE WHEN (OS LIKE '%Windows 7%' OR OS LIKE '%Win 7%' OR OS LIKE '%Windows 8%' OR OS LIKE '%Windows XP%' OR OS LIKE '%Win XP%' OR OS LIKE '%2003%' OR OS LIKE '%2008%') THEN 1 ELSE 0 END), 0) AS LegacyOs,
+    ISNULL(SUM(CASE WHEN (STATUS LIKE '%闲置%' OR STATUS LIKE '%备用%' OR STATUS LIKE '%In Stock%') AND ISNULL(Buy_Price, 0) >= 3000 THEN 1 ELSE 0 END), 0) AS HighValueIdle,
+    ISNULL(SUM(CASE WHEN Buy_Date IS NOT NULL AND Buy_Date <> '' AND DATEDIFF(day, TRY_CONVERT(date, Buy_Date), GETDATE()) >= 1826 THEN 1 ELSE 0 END), 0) AS OverdueAge,
+    ISNULL(SUM(CASE WHEN Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(Depreciation_Years, 5) * 12) THEN 1 ELSE 0 END), 0) AS Depreciated
+FROM Assets_Master {whereBase}";
+
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql, pList.ToArray());
+                if (dt.Rows.Count > 0)
+                {
+                    DataRow r = dt.Rows[0];
+                    dict["all"] = Convert.ToInt32(r["Total"]);
+                    dict["win10"] = Convert.ToInt32(r["Win10"]);
+                    dict["win11"] = Convert.ToInt32(r["Win11"]);
+                    dict["legacy_os"] = Convert.ToInt32(r["LegacyOs"]);
+                    dict["high_value_idle"] = Convert.ToInt32(r["HighValueIdle"]);
+                    dict["overdue_age"] = Convert.ToInt32(r["OverdueAge"]);
+                    dict["depreciated"] = Convert.ToInt32(r["Depreciated"]);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("GetTopicCountsAsync", ex);
+            }
+            return dict;
+        }
+
+        /// <summary>
+        /// 获取所有在网及在库终端资产用于综合分析报告生成与导出
+        /// </summary>
+        public async Task<List<Asset>> GetAllAssetsForReportAsync()
+        {
+            string sql = "SELECT * FROM Assets_Master WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
+            if (!string.IsNullOrEmpty(CurrentUser.ScopedSite))
+            {
+                sql += " AND Site = @scopedSite";
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new[] { new SqlParameter("@scopedSite", CurrentUser.ScopedSite) });
+                List<Asset> list = new();
+                foreach (DataRow r in dt.Rows) list.Add(MapAssetRow(r));
+                return list;
+            }
+            else
+            {
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql);
+                List<Asset> list = new();
+                foreach (DataRow r in dt.Rows) list.Add(MapAssetRow(r));
+                return list;
+            }
         }
     }
 }

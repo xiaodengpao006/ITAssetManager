@@ -319,6 +319,146 @@ namespace ITAssetManager
             ? $"【{DeviceType} {Model} | 名称:{AssetName} | IP:{IPAddress}】"
             : $"【{DeviceType} {Model} | 主机名:{HostName}】";
 
+        #region 操作系统周期与 Windows 11 升级兼容性评估
+
+        [Browsable(false)]
+        public bool IsWin11 => (OS ?? "").Contains("Windows 11", StringComparison.OrdinalIgnoreCase) || (OS ?? "").Contains("Win 11", StringComparison.OrdinalIgnoreCase);
+
+        [Browsable(false)]
+        public bool IsWin10 => !IsWin11 && ((OS ?? "").Contains("Windows 10", StringComparison.OrdinalIgnoreCase) || (OS ?? "").Contains("Win 10", StringComparison.OrdinalIgnoreCase));
+
+        [Browsable(false)]
+        public bool IsLegacyOs => (OS ?? "").Contains("Windows 7", StringComparison.OrdinalIgnoreCase) ||
+                                  (OS ?? "").Contains("Win 7", StringComparison.OrdinalIgnoreCase) ||
+                                  (OS ?? "").Contains("Windows 8", StringComparison.OrdinalIgnoreCase) ||
+                                  (OS ?? "").Contains("Windows XP", StringComparison.OrdinalIgnoreCase) ||
+                                  (OS ?? "").Contains("Win XP", StringComparison.OrdinalIgnoreCase) ||
+                                  (OS ?? "").Contains("2003", StringComparison.OrdinalIgnoreCase) ||
+                                  (OS ?? "").Contains("2008", StringComparison.OrdinalIgnoreCase);
+
+        [Browsable(false)]
+        public bool IsServerOrNetwork => (OS ?? "").Contains("Server", StringComparison.OrdinalIgnoreCase) ||
+                                         (OS ?? "").Contains("Linux", StringComparison.OrdinalIgnoreCase) ||
+                                         AssetDeviceTypes.NetworkTypes.Contains(DeviceType);
+
+        /// <summary>
+        /// 评估硬件配置（CPU 代数、内存）是否达到 Windows 11 官方最低硬件要求
+        /// </summary>
+        [Browsable(false)]
+        public bool IsHardwareWin11Compatible
+        {
+            get
+            {
+                if (IsWin11) return true;
+                if (IsServerOrNetwork) return true;
+
+                // 内存判断：Win11 官方硬性底线 4GB，企业推荐 8GB
+                int memGb = 0;
+                if (!string.IsNullOrEmpty(RAM))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(RAM, @"(\d+)\s*GB", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (m.Success && int.TryParse(m.Groups[1].Value, out int gb))
+                    {
+                        memGb = gb;
+                    }
+                }
+                if (memGb > 0 && memGb < 4) return false;
+
+                // CPU 代数判断：Intel 8代以上 (>=8000) 或 AMD Ryzen 2000+
+                string cpu = Processor ?? "";
+                if (string.IsNullOrWhiteSpace(cpu)) return false;
+
+                if (cpu.Contains("Core Ultra", StringComparison.OrdinalIgnoreCase) ||
+                    cpu.Contains("Xeon E-2", StringComparison.OrdinalIgnoreCase) ||
+                    cpu.Contains("Scalable", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                // Intel Core: i3/i5/i7/i9-XXXX
+                var intelMatch = System.Text.RegularExpressions.Regex.Match(cpu, @"i[3579]-(\d{4,5})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (intelMatch.Success && int.TryParse(intelMatch.Groups[1].Value, out int intelModel))
+                {
+                    return intelModel >= 8000;
+                }
+
+                // AMD Ryzen: Ryzen 3/5/7/9 XXXX
+                var amdMatch = System.Text.RegularExpressions.Regex.Match(cpu, @"Ryzen\s*(?:[3579]|Threadripper)?\s*(?:PRO)?\s*(\d{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (amdMatch.Success && int.TryParse(amdMatch.Groups[1].Value, out int ryzenModel))
+                {
+                    return ryzenModel >= 2000;
+                }
+
+                // 如果未匹配到已知型号且服役年限大于等于 5 年，则大概率不兼容
+                if (AgeYears.HasValue && AgeYears.Value >= 5.0) return false;
+
+                return false;
+            }
+        }
+
+        /// <summary>Windows 11 升级与兼容性状态结论</summary>
+        [Browsable(false)]
+        public string Win11CompatibilityStatus
+        {
+            get
+            {
+                if (IsServerOrNetwork) return "服务器/专用设备";
+                if (IsWin11) return "Windows 11 已合规";
+                if (IsWin10)
+                {
+                    return IsHardwareWin11Compatible
+                        ? "Win10 (满足要求，可就地升级)"
+                        : "Win10 (硬件不满足，建议置换)";
+                }
+                if (IsLegacyOs) return "旧版系统 (已停更超期)";
+                return "未登记/其它系统";
+            }
+        }
+
+        [Browsable(false)]
+        public string Win11StatusBadgeBg => Win11CompatibilityStatus switch
+        {
+            "Windows 11 已合规" => "#2010B981",
+            "Win10 (满足要求，可就地升级)" => "#20F59E0B",
+            "Win10 (硬件不满足，建议置换)" => "#20EF4444",
+            "旧版系统 (已停更超期)" => "#20881337",
+            _ => "#2064748B"
+        };
+
+        [Browsable(false)]
+        public string Win11StatusBadgeFg => Win11CompatibilityStatus switch
+        {
+            "Windows 11 已合规" => "#10B981",
+            "Win10 (满足要求，可就地升级)" => "#F59E0B",
+            "Win10 (硬件不满足，建议置换)" => "#EF4444",
+            "旧版系统 (已停更超期)" => "#E11D48",
+            _ => "#64748B"
+        };
+
+        [Browsable(false)]
+        public string Win11UpgradeAdvice => Win11CompatibilityStatus switch
+        {
+            "Windows 11 已合规" => "系统在正常技术支持周期内，合规安全。",
+            "Win10 (满足要求，可就地升级)" => "处理器与内存满足 Win 11 要求，建议推送就地升级安装包，节约采购成本。",
+            "Win10 (硬件不满足，建议置换)" => "处理器或硬件架构低于 Win 11 底线，建议纳入年度换新预算进行整机置换。",
+            "旧版系统 (已停更超期)" => "微软已彻底停止安全补丁更新，存在重大漏洞横向渗透风险，建议优先淘汰。",
+            _ => "专用或网络系统，按业务部门特定规范维护。"
+        };
+
+        /// <summary>高价值闲置设备 (原值 >= 3000 元且状态为闲置/备用)</summary>
+        [Browsable(false)]
+        public bool IsHighValueIdle => (Status?.Contains("闲置") == true || Status?.Contains("备用") == true) && (BuyPrice ?? 0m) >= 3000m;
+
+        /// <summary>超期服役设备 (服役 >= 5 年)</summary>
+        [Browsable(false)]
+        public bool IsOverdueService => AgeYears.HasValue && AgeYears.Value >= 5.0;
+
+        /// <summary>已提足折旧 (当前净值已降至或低于残值)</summary>
+        [Browsable(false)]
+        public bool IsFullyDepreciated => BuyPrice.HasValue && BuyPrice.Value > 0 && NetBookValue <= (BuyPrice.Value * (SalvageRate / 100m) + 0.05m);
+
+        #endregion
+
         public override bool Equals(object? obj)
         {
             if (ReferenceEquals(this, obj)) return true;

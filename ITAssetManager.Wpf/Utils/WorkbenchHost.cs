@@ -30,6 +30,8 @@ namespace ITAssetManager.Wpf.Utils
                 or "userManagement"
                 or "discovery"
                 or "consumables"
+                or "osMigration"
+                or "assetReutilization"
                 or "agentConsole";
         }
 
@@ -65,6 +67,8 @@ namespace ITAssetManager.Wpf.Utils
                 "userManagement" => new UserManagementWindow(),
                 "discovery" => new AssetDiscoveryWindow(),
                 "consumables" => new ConsumablesWindow(),
+                "osMigration" => new OsMigrationWindow(),
+                "assetReutilization" => new AssetReutilizationWindow(),
                 "agentConsole" => new AgentConsoleWindow(),
                 _ => throw new ArgumentException($"Unknown workbench tag: {tag}")
             };
