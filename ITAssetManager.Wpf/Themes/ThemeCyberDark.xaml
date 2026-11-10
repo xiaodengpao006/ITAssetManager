@@ -104,6 +104,13 @@
     <sys:Double x:Key="FontSizeTitle">17</sys:Double>
     <sys:Double x:Key="FontSizeDisplay">22</sys:Double>
 
+    <!-- ============ 全局统一字体族 FontFamily ============ -->
+    <FontFamily x:Key="FontFamilyDocumentTitle">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyHeading1">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyHeading2">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyDocumentBody">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
+    <FontFamily x:Key="FontFamilyMonospace">Consolas, Cascadia Code, Courier New, monospace</FontFamily>
+
     <!-- ============================================================
          SolidColorBrush 映射
          ============================================================ -->
@@ -142,6 +149,10 @@
     <SolidColorBrush x:Key="BrushTextHigh" Color="{StaticResource ColorTextHigh}" />
     <SolidColorBrush x:Key="BrushTextMedium" Color="{StaticResource ColorTextMedium}" />
     <SolidColorBrush x:Key="BrushTextLow" Color="{StaticResource ColorTextLow}" />
+    <SolidColorBrush x:Key="BrushTextTitle" Color="{StaticResource ColorTextHigh}" />
+    <SolidColorBrush x:Key="BrushTextBody" Color="{StaticResource ColorTextHigh}" />
+    <SolidColorBrush x:Key="BrushTextSecondary" Color="{StaticResource ColorTextMedium}" />
+    <SolidColorBrush x:Key="BrushTextMuted" Color="{StaticResource ColorTextLow}" />
 
     <SolidColorBrush x:Key="BrushStatusInUseBg" Color="{StaticResource ColorStatusInUseBg}" />
     <SolidColorBrush x:Key="BrushStatusInUseFg" Color="{StaticResource ColorStatusInUseFg}" />
