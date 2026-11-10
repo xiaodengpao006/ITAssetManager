@@ -56,7 +56,16 @@ namespace ITAssetManager
                 Automox = reader["Automox"]?.ToString() ?? string.Empty,
                 AutomoxRemark = reader["Automox备注"]?.ToString() ?? string.Empty,
                 CanupgradeToWin11 = reader["Win11就绪"]?.ToString() ?? string.Empty,
-                UpgradeToWin11Remark = reader["Win11评估备注"]?.ToString() ?? string.Empty
+                UpgradeToWin11Remark = reader["Win11评估备注"]?.ToString() ?? string.Empty,
+                BuyPrice = reader["采购原值"] == DBNull.Value ? null : Convert.ToDecimal(reader["采购原值"]),
+                PoNumber = reader["采购合同/PO号"]?.ToString() ?? string.Empty,
+                InvoiceNo = reader["发票号码"]?.ToString() ?? string.Empty,
+                Vendor = reader["供应商"]?.ToString() ?? string.Empty,
+                DepreciationYears = reader["折旧年限"] == DBNull.Value ? 3 : Convert.ToInt32(reader["折旧年限"]),
+                SalvageRate = reader["净残值率"] == DBNull.Value ? 5.0m : Convert.ToDecimal(reader["净残值率"]),
+                WarrantyLevel = reader["维保服务级别"]?.ToString() ?? string.Empty,
+                SupportContact = reader["支持电话/联系人"]?.ToString() ?? string.Empty,
+                Warranty = reader["保修期"]?.ToString() ?? string.Empty
             }, parameters);
         }
 
@@ -124,9 +133,18 @@ namespace ITAssetManager
                         ISNULL(SUM(CASE WHEN name = 'Memory_Type' THEN 1 ELSE 0 END), 0) AS HasMemoryType,
                         ISNULL(SUM(CASE WHEN name = 'Memory_Detail' THEN 1 ELSE 0 END), 0) AS HasMemoryDetail,
                         ISNULL(SUM(CASE WHEN name = 'Memory_Slots' THEN 1 ELSE 0 END), 0) AS HasMemorySlots,
-                        ISNULL(SUM(CASE WHEN name = 'Disk_Model' THEN 1 ELSE 0 END), 0) AS HasDiskModel
+                        ISNULL(SUM(CASE WHEN name = 'Disk_Model' THEN 1 ELSE 0 END), 0) AS HasDiskModel,
+                        ISNULL(SUM(CASE WHEN name = 'Buy_Price' THEN 1 ELSE 0 END), 0) AS HasBuyPrice,
+                        ISNULL(SUM(CASE WHEN name = 'PO_Number' THEN 1 ELSE 0 END), 0) AS HasPoNumber,
+                        ISNULL(SUM(CASE WHEN name = 'Invoice_No' THEN 1 ELSE 0 END), 0) AS HasInvoiceNo,
+                        ISNULL(SUM(CASE WHEN name = 'Vendor' THEN 1 ELSE 0 END), 0) AS HasVendor,
+                        ISNULL(SUM(CASE WHEN name = 'Depreciation_Years' THEN 1 ELSE 0 END), 0) AS HasDepreciationYears,
+                        ISNULL(SUM(CASE WHEN name = 'Salvage_Rate' THEN 1 ELSE 0 END), 0) AS HasSalvageRate,
+                        ISNULL(SUM(CASE WHEN name = 'Warranty_Level' THEN 1 ELSE 0 END), 0) AS HasWarrantyLevel,
+                        ISNULL(SUM(CASE WHEN name = 'Support_Contact' THEN 1 ELSE 0 END), 0) AS HasSupportContact,
+                        ISNULL(SUM(CASE WHEN name = 'Warranty' THEN 1 ELSE 0 END), 0) AS HasWarranty
                       FROM sys.columns
-                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller', 'InTune', 'Automox', 'Automox_Remark', 'CanupgradeToWin11', 'UpgradeToWin11_Remark', 'Memory_Type', 'Memory_Detail', 'Memory_Slots', 'Disk_Model')");
+                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller', 'InTune', 'Automox', 'Automox_Remark', 'CanupgradeToWin11', 'UpgradeToWin11_Remark', 'Memory_Type', 'Memory_Detail', 'Memory_Slots', 'Disk_Model', 'Buy_Price', 'PO_Number', 'Invoice_No', 'Vendor', 'Depreciation_Years', 'Salvage_Rate', 'Warranty_Level', 'Support_Contact', 'Warranty')");
 
                 bool hasIsDeleted = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasIsDeleted"]) > 0;
                 bool hasDeletedAt = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDeletedAt"]) > 0;
@@ -158,6 +176,15 @@ namespace ITAssetManager
                 bool hasMemoryDetail = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasMemoryDetail"]) > 0;
                 bool hasMemorySlots = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasMemorySlots"]) > 0;
                 bool hasDiskModel = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDiskModel"]) > 0;
+                bool hasBuyPrice = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasBuyPrice"]) > 0;
+                bool hasPoNumber = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasPoNumber"]) > 0;
+                bool hasInvoiceNo = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasInvoiceNo"]) > 0;
+                bool hasVendor = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasVendor"]) > 0;
+                bool hasDepreciationYears = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDepreciationYears"]) > 0;
+                bool hasSalvageRate = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasSalvageRate"]) > 0;
+                bool hasWarrantyLevel = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasWarrantyLevel"]) > 0;
+                bool hasSupportContact = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasSupportContact"]) > 0;
+                bool hasWarranty = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasWarranty"]) > 0;
 
                 if (!hasIsDeleted)
                 {
@@ -312,6 +339,78 @@ namespace ITAssetManager
                 {
                     await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Disk_Model NVARCHAR(200) NULL");
                 }
+
+                // —— 财务与采购卡片（采购原值、合同PO、发票号、供应商、折旧、维保级别）——
+                if (!hasBuyPrice) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Buy_Price DECIMAL(18,2) NULL");
+                if (!hasPoNumber) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD PO_Number NVARCHAR(50) NULL");
+                if (!hasInvoiceNo) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Invoice_No NVARCHAR(50) NULL");
+                if (!hasVendor) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Vendor NVARCHAR(100) NULL");
+                if (!hasDepreciationYears) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Depreciation_Years INT NULL");
+                if (!hasSalvageRate) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Salvage_Rate DECIMAL(5,2) NULL");
+                if (!hasWarrantyLevel) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Warranty_Level NVARCHAR(50) NULL");
+                if (!hasSupportContact) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Support_Contact NVARCHAR(100) NULL");
+                if (!hasWarranty) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Warranty NVARCHAR(50) NULL");
+
+                // 用户表分厂区隔离字段：Assigned_Site
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    IF COL_LENGTH('dbo.Users', 'Assigned_Site') IS NULL
+                        ALTER TABLE dbo.Users ADD Assigned_Site NVARCHAR(50) NULL;");
+
+                // 耗材库存表与出入库流水表
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    IF OBJECT_ID(N'dbo.Consumables') IS NULL
+                    BEGIN
+                        CREATE TABLE dbo.Consumables (
+                            Consumable_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables PRIMARY KEY,
+                            Name NVARCHAR(100) NOT NULL,
+                            Category NVARCHAR(50) NOT NULL,
+                            Model NVARCHAR(100) NULL,
+                            Unit NVARCHAR(20) NOT NULL CONSTRAINT DF_Consumables_Unit DEFAULT(N'个'),
+                            Quantity INT NOT NULL CONSTRAINT DF_Consumables_Qty DEFAULT(0),
+                            Safe_Quantity INT NOT NULL CONSTRAINT DF_Consumables_SafeQty DEFAULT(5),
+                            Unit_Price DECIMAL(18,2) NOT NULL CONSTRAINT DF_Consumables_UnitPrice DEFAULT(0),
+                            Location NVARCHAR(100) NULL,
+                            Remark NVARCHAR(255) NULL,
+                            Created_At DATETIME2 NOT NULL CONSTRAINT DF_Consumables_CreatedAt DEFAULT(GETDATE()),
+                            Updated_At DATETIME2 NOT NULL CONSTRAINT DF_Consumables_UpdatedAt DEFAULT(GETDATE())
+                        );
+                        CREATE INDEX IX_Consumables_Category ON dbo.Consumables(Category);
+                    END;
+
+                    IF OBJECT_ID(N'dbo.Consumables_Logs') IS NULL
+                    BEGIN
+                        CREATE TABLE dbo.Consumables_Logs (
+                            Log_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables_Logs PRIMARY KEY,
+                            Consumable_ID INT NOT NULL,
+                            Operation_Type NVARCHAR(20) NOT NULL,
+                            Quantity INT NOT NULL,
+                            Balance INT NOT NULL,
+                            Recipient NVARCHAR(100) NULL,
+                            Department NVARCHAR(100) NULL,
+                            Operator NVARCHAR(50) NOT NULL,
+                            Remark NVARCHAR(255) NULL,
+                            Operated_At DATETIME2 NOT NULL CONSTRAINT DF_Consumables_Logs_OperatedAt DEFAULT(GETDATE())
+                        );
+                        CREATE INDEX IX_Consumables_Logs_ConsumableID ON dbo.Consumables_Logs(Consumable_ID);
+                        CREATE INDEX IX_Consumables_Logs_OperatedAt ON dbo.Consumables_Logs(Operated_At DESC);
+                    END;
+
+                    IF OBJECT_ID(N'dbo.Network_Device_Configs') IS NULL
+                    BEGIN
+                        CREATE TABLE dbo.Network_Device_Configs (
+                            Config_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Network_Device_Configs PRIMARY KEY,
+                            SW_No NVARCHAR(50) NOT NULL,
+                            Device_IP NVARCHAR(50) NULL,
+                            Version_Label NVARCHAR(50) NOT NULL,
+                            Config_Text NVARCHAR(MAX) NOT NULL,
+                            Config_Hash NVARCHAR(64) NOT NULL,
+                            Operator NVARCHAR(50) NOT NULL,
+                            Remark NVARCHAR(255) NULL,
+                            Backup_Time DATETIME2 NOT NULL CONSTRAINT DF_Network_Device_Configs_BackupTime DEFAULT(GETDATE())
+                        );
+                        CREATE INDEX IX_Network_Device_Configs_SWNo ON dbo.Network_Device_Configs(SW_No);
+                        CREATE INDEX IX_Network_Device_Configs_BackupTime ON dbo.Network_Device_Configs(Backup_Time DESC);
+                    END;");
 
                 // 网络检测历史表（幂等）：追加型日志，为 Phase 6 监控预置数据源
                 await SqlHelper.ExecuteNonQueryAsync(@"
@@ -1267,7 +1366,17 @@ namespace ITAssetManager
                 Automox = SafeRowValue(row, "Automox"),
                 AutomoxRemark = SafeRowValue(row, "Automox_Remark"),
                 CanupgradeToWin11 = SafeRowValue(row, "CanupgradeToWin11"),
-                UpgradeToWin11Remark = SafeRowValue(row, "UpgradeToWin11_Remark")
+                UpgradeToWin11Remark = SafeRowValue(row, "UpgradeToWin11_Remark"),
+                // 财务与采购维保属性（老库未迁移时防御性容错）
+                BuyPrice = row.Table.Columns.Contains("Buy_Price") && row["Buy_Price"] != DBNull.Value ? Convert.ToDecimal(row["Buy_Price"]) : null,
+                PoNumber = SafeRowValue(row, "PO_Number"),
+                InvoiceNo = SafeRowValue(row, "Invoice_No"),
+                Vendor = SafeRowValue(row, "Vendor"),
+                DepreciationYears = row.Table.Columns.Contains("Depreciation_Years") && row["Depreciation_Years"] != DBNull.Value ? Convert.ToInt32(row["Depreciation_Years"]) : 3,
+                SalvageRate = row.Table.Columns.Contains("Salvage_Rate") && row["Salvage_Rate"] != DBNull.Value ? Convert.ToDecimal(row["Salvage_Rate"]) : 5.0m,
+                WarrantyLevel = SafeRowValue(row, "Warranty_Level"),
+                SupportContact = SafeRowValue(row, "Support_Contact"),
+                Warranty = SafeRowValue(row, "Warranty")
             };
         }
 
@@ -1306,6 +1415,15 @@ namespace ITAssetManager
                     Automox_Remark = @automoxRemark,
                     CanupgradeToWin11 = @canupgradeToWin11,
                     UpgradeToWin11_Remark = @upgradeToWin11Remark,
+                    Buy_Price = @buyPrice,
+                    PO_Number = @poNumber,
+                    Invoice_No = @invoiceNo,
+                    Vendor = @vendor,
+                    Depreciation_Years = @deprYears,
+                    Salvage_Rate = @salvageRate,
+                    Warranty_Level = @warrantyLevel,
+                    Support_Contact = @supportContact,
+                    Warranty = @warranty,
                     UpdatedAt = GETDATE()
                 WHERE SW_No = @swNo
                   -- 状态机守卫：报废为终态，禁止从报废改回其他状态（仓储层兜底，防绕过 UI 校验）
@@ -1344,6 +1462,15 @@ namespace ITAssetManager
                 new SqlParameter("@automoxRemark", SafeTruncate(asset.AutomoxRemark, 255)),
                 new SqlParameter("@canupgradeToWin11", SafeTruncate(asset.CanupgradeToWin11, 50)),
                 new SqlParameter("@upgradeToWin11Remark", SafeTruncate(asset.UpgradeToWin11Remark, 255)),
+                new SqlParameter("@buyPrice", asset.BuyPrice.HasValue ? (object)asset.BuyPrice.Value : DBNull.Value),
+                new SqlParameter("@poNumber", SafeTruncate(asset.PoNumber, 50)),
+                new SqlParameter("@invoiceNo", SafeTruncate(asset.InvoiceNo, 50)),
+                new SqlParameter("@vendor", SafeTruncate(asset.Vendor, 100)),
+                new SqlParameter("@depYears", asset.DepreciationYears),
+                new SqlParameter("@salvageRate", asset.SalvageRate),
+                new SqlParameter("@warrantyLevel", SafeTruncate(asset.WarrantyLevel, 50)),
+                new SqlParameter("@supportContact", SafeTruncate(asset.SupportContact, 100)),
+                new SqlParameter("@warranty", SafeTruncate(asset.Warranty, 50)),
                 new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value)
             };
 
@@ -1523,12 +1650,14 @@ namespace ITAssetManager
                 (SW_No, Site, Department, Device_Type, Brand, Model, Owner_Chinese_Name, [Host_SN], Host_Name,
                  Processor, RAM, Hard_disk, OS, Antivirus, Buy_Date, STATUS, Asset_Name, IP_Address, MAC_Address,
                  Disk_Type, Disk_Model, Memory_Type, Memory_Detail, Memory_Slots, Monitor, Battery, Last_Boot, Floor, Disk_Serials, Video_Controller,
-                 InTune, Automox, Automox_Remark, CanupgradeToWin11, UpgradeToWin11_Remark, UpdatedAt)
+                 InTune, Automox, Automox_Remark, CanupgradeToWin11, UpgradeToWin11_Remark,
+                 Buy_Price, PO_Number, Invoice_No, Vendor, Depreciation_Years, Salvage_Rate, Warranty_Level, Support_Contact, Warranty, UpdatedAt)
                 VALUES 
                 (@swNo, @site, @department, @deviceType, @brand, @model, @ownerCN, @hostSN, @hostName,
                  @cpu, @ram, @disk, @os, @antivirus, @buyDate, @status, @assetName, @ipAddress, @macAddress,
                  @diskType, @diskModel, @memoryType, @memoryDetail, @memorySlots, @monitor, @battery, @lastBoot, @floor, @diskSerials, @videoController,
-                 @inTune, @automox, @automoxRemark, @canupgradeToWin11, @upgradeToWin11Remark, GETDATE())";
+                 @inTune, @automox, @automoxRemark, @canupgradeToWin11, @upgradeToWin11Remark,
+                 @buyPrice, @poNumber, @invoiceNo, @vendor, @depYears, @salvageRate, @warrantyLevel, @supportContact, @warranty, GETDATE())";
 
             SqlParameter[] parameters = new SqlParameter[]
             {
@@ -1566,7 +1695,16 @@ namespace ITAssetManager
                 new SqlParameter("@automox", SafeTruncate(asset.Automox, 50)),
                 new SqlParameter("@automoxRemark", SafeTruncate(asset.AutomoxRemark, 255)),
                 new SqlParameter("@canupgradeToWin11", SafeTruncate(asset.CanupgradeToWin11, 50)),
-                new SqlParameter("@upgradeToWin11Remark", SafeTruncate(asset.UpgradeToWin11Remark, 255))
+                new SqlParameter("@upgradeToWin11Remark", SafeTruncate(asset.UpgradeToWin11Remark, 255)),
+                new SqlParameter("@buyPrice", asset.BuyPrice.HasValue ? (object)asset.BuyPrice.Value : DBNull.Value),
+                new SqlParameter("@poNumber", SafeTruncate(asset.PoNumber, 50)),
+                new SqlParameter("@invoiceNo", SafeTruncate(asset.InvoiceNo, 50)),
+                new SqlParameter("@vendor", SafeTruncate(asset.Vendor, 100)),
+                new SqlParameter("@depYears", asset.DepreciationYears),
+                new SqlParameter("@salvageRate", asset.SalvageRate),
+                new SqlParameter("@warrantyLevel", SafeTruncate(asset.WarrantyLevel, 50)),
+                new SqlParameter("@supportContact", SafeTruncate(asset.SupportContact, 100)),
+                new SqlParameter("@warranty", SafeTruncate(asset.Warranty, 50))
             };
             return (sql, parameters);
         }
@@ -2205,7 +2343,13 @@ namespace ITAssetManager
             string whereSql = "WHERE 1=1 AND (IsDeleted IS NULL OR IsDeleted = 0)";
             List<SqlParameter> paramList = new List<SqlParameter>();
 
-            if (!string.IsNullOrEmpty(site) && site != "全部厂区")
+            // 多厂区隔离 (SiteAdmin 数据范围拦截)
+            if (!string.IsNullOrEmpty(CurrentUser.ScopedSite))
+            {
+                whereSql += " AND Site = @scopedSite";
+                paramList.Add(new SqlParameter("@scopedSite", CurrentUser.ScopedSite));
+            }
+            else if (!string.IsNullOrEmpty(site) && site != "全部厂区")
             {
                 whereSql += " AND Site = @site";
                 paramList.Add(new SqlParameter("@site", site));
@@ -2375,7 +2519,16 @@ namespace ITAssetManager
                 Automox AS 'Automox',
                 Automox_Remark AS 'Automox备注',
                 CanupgradeToWin11 AS 'Win11就绪',
-                UpgradeToWin11_Remark AS 'Win11评估备注'
+                UpgradeToWin11_Remark AS 'Win11评估备注',
+                Buy_Price AS '采购原值',
+                PO_Number AS '采购合同/PO号',
+                Invoice_No AS '发票号码',
+                Vendor AS '供应商',
+                Depreciation_Years AS '折旧年限',
+                Salvage_Rate AS '净残值率',
+                Warranty_Level AS '维保服务级别',
+                Support_Contact AS '支持电话/联系人',
+                Warranty AS '保修期'
             FROM Assets_Master {whereSql}";
 
             // 解析出白名单内的物理排序列（非法/空值回退为 SW_No）
@@ -2401,6 +2554,73 @@ namespace ITAssetManager
             }
 
             return (sql, whereParams);
+        }
+
+        /// <summary>
+        /// 离职资产交接：按员工姓名或域账号模糊查询其名下领用的所有有效资产
+        /// </summary>
+        public async Task<List<Asset>> GetAssetsByEmployeeAsync(string keyword)
+        {
+            if (string.IsNullOrWhiteSpace(keyword)) return new List<Asset>();
+            string sql = @"
+                SELECT * FROM Assets_Master
+                WHERE IsDeleted = 0 
+                  AND STATUS != N'报废'
+                  AND (Owner_Chinese_Name LIKE @kw OR SW_No LIKE @kw OR Host_Name LIKE @kw)
+                ORDER BY SW_No ASC";
+            SqlParameter[] ps = { new SqlParameter("@kw", "%" + keyword.Trim() + "%") };
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, ps);
+            List<Asset> list = new();
+            foreach (DataRow row in dt.Rows)
+            {
+                list.Add(MapAssetRow(row));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 离职资产一键批量退库：将指定资产置为闲置、清空领用人并落流水审计日志
+        /// </summary>
+        public async Task<int> BatchReturnAssetsAsync(List<string> swNos, string operatorName, string remark)
+        {
+            if (swNos == null || swNos.Count == 0) return 0;
+            int count = 0;
+            foreach (var sw in swNos.Distinct())
+            {
+                string sql = @"
+                    UPDATE Assets_Master
+                    SET STATUS = N'闲置',
+                        Owner_Chinese_Name = '',
+                        UpdatedAt = GETDATE()
+                    WHERE SW_No = @swNo AND IsDeleted = 0";
+                int r = await SqlHelper.ExecuteNonQueryAsync(sql, new[] { new SqlParameter("@swNo", sw) });
+                if (r > 0)
+                {
+                    count++;
+                    await SqlHelper.WriteLogAsync(sw, "离职退库", $"员工离职资产退库：{remark}", operatorName);
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// 知识库机型排障日志联动：按品牌与型号检索历史运维处置记录与排障方案
+        /// </summary>
+        public async Task<DataTable> GetTroubleshootingLogsForModelAsync(string brand, string model)
+        {
+            string sql = @"
+                SELECT TOP 30 l.Log_ID, l.SW_No, a.Brand, a.Model, l.Action_Type, l.Details, l.Operator, l.Timestamp
+                FROM Asset_Logs l
+                JOIN Assets_Master a ON l.SW_No = a.SW_No
+                WHERE (a.Brand = @brand OR @brand = '') 
+                  AND (a.Model = @model OR @model = '')
+                  AND (l.Action_Type LIKE N'%修%' OR l.Action_Type LIKE N'%换%' OR l.Action_Type LIKE N'%障%' OR l.Action_Type LIKE N'%升级%' OR l.Details LIKE N'%故%')
+                ORDER BY l.Timestamp DESC";
+            SqlParameter[] ps = {
+                new SqlParameter("@brand", brand ?? ""),
+                new SqlParameter("@model", model ?? "")
+            };
+            return await SqlHelper.ExecuteTableAsync(sql, ps);
         }
     }
 }

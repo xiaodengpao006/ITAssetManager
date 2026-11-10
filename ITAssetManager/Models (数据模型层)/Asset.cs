@@ -136,6 +136,85 @@ namespace ITAssetManager
         [DisplayName("Win11评估备注")]
         public string UpgradeToWin11Remark { get; set; } = string.Empty;
 
+        // —— 财务、采购与商业资产属性 ——
+        [DisplayName("采购原值")]
+        public decimal? BuyPrice { get; set; }
+
+        [DisplayName("采购合同/PO号")]
+        public string PoNumber { get; set; } = string.Empty;
+
+        [DisplayName("发票号码")]
+        public string InvoiceNo { get; set; } = string.Empty;
+
+        [DisplayName("供应商")]
+        public string Vendor { get; set; } = string.Empty;
+
+        [DisplayName("折旧年限(年)")]
+        public int DepreciationYears { get; set; } = 3;
+
+        [DisplayName("净残值率(%)")]
+        public decimal SalvageRate { get; set; } = 5.0m;
+
+        [DisplayName("维保服务级别")]
+        public string WarrantyLevel { get; set; } = string.Empty;
+
+        [DisplayName("支持电话/联系人")]
+        public string SupportContact { get; set; } = string.Empty;
+
+        /// <summary>当前已计提折旧金额（按直线法/平均年限法月度计提）</summary>
+        [Browsable(false)]
+        public decimal AccumulatedDepreciation
+        {
+            get
+            {
+                if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return 0m;
+                if (!DateTime.TryParse(BuyDate, out DateTime buyDt)) return 0m;
+                int totalMonths = Math.Max(DepreciationYears * 12, 1);
+                int passedMonths = Math.Max(0, ((DateTime.Now.Year - buyDt.Year) * 12) + DateTime.Now.Month - buyDt.Month);
+                decimal depreciableAmount = BuyPrice.Value * (1 - (SalvageRate / 100m));
+                if (passedMonths >= totalMonths) return Math.Round(depreciableAmount, 2);
+                decimal monthlyDepr = depreciableAmount / totalMonths;
+                return Math.Round(monthlyDepr * passedMonths, 2);
+            }
+        }
+
+        /// <summary>当前资产账面净值（原值 - 累计折旧）</summary>
+        [Browsable(false)]
+        public decimal NetBookValue
+        {
+            get
+            {
+                if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return 0m;
+                return Math.Max(Math.Round(BuyPrice.Value - AccumulatedDepreciation, 2), Math.Round(BuyPrice.Value * (SalvageRate / 100m), 2));
+            }
+        }
+
+        /// <summary>折旧进度百分比 (0~100)</summary>
+        [Browsable(false)]
+        public double DepreciationProgress
+        {
+            get
+            {
+                if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return 0;
+                decimal depreciable = BuyPrice.Value * (1 - (SalvageRate / 100m));
+                if (depreciable <= 0) return 100;
+                return Math.Min(100.0, Math.Round((double)(AccumulatedDepreciation / depreciable) * 100, 1));
+            }
+            set { } // 防止 WPF TwoWay 默认绑定报错
+        }
+
+        /// <summary>格式化展示采购原值字符串</summary>
+        [Browsable(false)]
+        public string BuyPriceDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"¥{BuyPrice.Value:N2}" : "-";
+
+        /// <summary>格式化展示累计折旧字符串</summary>
+        [Browsable(false)]
+        public string AccumulatedDepreciationDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"¥{AccumulatedDepreciation:N2}" : "-";
+
+        /// <summary>格式化展示当前账面净值字符串</summary>
+        [Browsable(false)]
+        public string NetBookValueDisplay => BuyPrice.HasValue && BuyPrice.Value > 0 ? $"¥{NetBookValue:N2}" : "-";
+
         /// <summary>
         /// 购买日期格式自动归一化（统一存为 yyyy-MM-dd 标准格式）：
         /// 兼容解析 "2026-8-1", "2026/08/01", "2026.08.01", "20260801" 等常见输入；

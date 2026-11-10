@@ -29,6 +29,7 @@ namespace ITAssetManager.Wpf.Utils
                 or "recycleBin"
                 or "userManagement"
                 or "discovery"
+                or "consumables"
                 or "agentConsole";
         }
 
@@ -63,6 +64,7 @@ namespace ITAssetManager.Wpf.Utils
                 "recycleBin" => new RecycleBinWindow(),
                 "userManagement" => new UserManagementWindow(),
                 "discovery" => new AssetDiscoveryWindow(),
+                "consumables" => new ConsumablesWindow(),
                 "agentConsole" => new AgentConsoleWindow(),
                 _ => throw new ArgumentException($"Unknown workbench tag: {tag}")
             };

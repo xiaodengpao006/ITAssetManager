@@ -780,5 +780,49 @@ namespace ITAssetManager.Wpf
             };
             target.BeginAnimation(FrameworkElement.WidthProperty, anim);
         }
+
+        private void MenuItemOffboarding_Click(object sender, RoutedEventArgs e)
+        {
+            new EmployeeOffboardingWindow().ShowDialogCentered(this);
+        }
+
+        private void MenuItemConsumables_Click(object sender, RoutedEventArgs e)
+        {
+            new ConsumablesWindow().ShowDialogCentered(this);
+        }
+
+        private void MenuItemLabelPrint_Click(object sender, RoutedEventArgs e)
+        {
+            var assets = _viewModel?.MultiSelectedAssets?.ToList() ?? new List<Asset>();
+            if (assets.Count == 0 && _viewModel?.SelectedAsset != null)
+            {
+                assets.Add(_viewModel.SelectedAsset);
+            }
+            new LabelPrintWindow(assets).ShowDialogCentered(this);
+        }
+
+        private async void BtnQueryTroubleshooting_Click(object sender, RoutedEventArgs e)
+        {
+            var asset = _viewModel?.SelectedAsset;
+            if (asset == null)
+            {
+                lblTroubleshootingStatus.Text = "请先选中一台设备！";
+                return;
+            }
+
+            lblTroubleshootingStatus.Text = $"正在检索 [{asset.Brand} {asset.Model}] 历史排障...";
+            try
+            {
+                var dt = await new AssetRepository().GetTroubleshootingLogsForModelAsync(asset.Brand, asset.Model);
+                dgvTroubleshooting.ItemsSource = dt?.DefaultView;
+                lblTroubleshootingStatus.Text = dt != null && dt.Rows.Count > 0
+                    ? $"共匹配到 {dt.Rows.Count} 条处置 SOP / 报修记录"
+                    : $"暂无 [{asset.Brand} {asset.Model}] 历史故障记录";
+            }
+            catch (Exception ex)
+            {
+                lblTroubleshootingStatus.Text = "检索失败：" + ex.Message;
+            }
+        }
     }
 }

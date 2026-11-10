@@ -21,6 +21,7 @@ namespace ITAssetManager.Wpf
         private readonly string _swNo;
         private readonly AssetRepository _assetRepository = new();
         private readonly WorkOrderRepository _workOrderRepository = new();
+        private readonly NetworkDeviceConfigRepository _configRepo = new();
         private List<SwitchPortItem> _switchPorts = new();
 
         public NetworkDeviceDetailWindow() : this("") { }
@@ -94,6 +95,10 @@ namespace ITAssetManager.Wpf
 
                 DataTable checks = await _assetRepository.GetNetworkCheckHistoryAsync(_swNo);
                 dgvChecks.ItemsSource = checks?.DefaultView;
+
+                // 网络设备配置版本库
+                var configs = await _configRepo.GetConfigsAsync(_swNo);
+                dgvConfigs.ItemsSource = configs;
 
                 // 打印机专属 SNMP 智能耗材与印量看板检查
                 string devType = lblType.Text ?? "";
@@ -380,6 +385,135 @@ namespace ITAssetManager.Wpf
             }).ToList();
 
             dgvSwitchPorts.ItemsSource = filtered;
+        }
+
+        private async void BtnBackupConfig_Click(object sender, RoutedEventArgs e)
+        {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色无权备份设备配置！", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string label = Microsoft.VisualBasic.Interaction.InputBox("请输入配置版本标签（例如：v2026.11-vlan调整）：", "配置版本备份", $"v_{DateTime.Now:yyyyMMdd_HHmm}");
+            if (string.IsNullOrWhiteSpace(label)) return;
+
+            string content = Microsoft.VisualBasic.Interaction.InputBox("请输入或粘贴设备 running-config 文本（或点击确定后选择 .txt / .cfg 文件）：", "配置内容录入", "");
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                Microsoft.Win32.OpenFileDialog ofd = new()
+                {
+                    Filter = "配置文件 (*.cfg;*.txt;*.conf)|*.cfg;*.txt;*.conf|所有文件 (*.*)|*.*",
+                    Title = "选择网络设备配置文件"
+                };
+                if (ofd.ShowDialog() == true)
+                {
+                    content = System.IO.File.ReadAllText(ofd.FileName);
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                MessageBox.Show("配置内容为空，已取消备份。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string remark = Microsoft.VisualBasic.Interaction.InputBox("请输入变更说明/工单号（可选）：", "备份备注", "常规配置归档");
+
+            var cfg = new NetworkDeviceConfig
+            {
+                SwNo = _swNo,
+                DeviceIp = lblIp.Text?.Trim() ?? "",
+                VersionLabel = label.Trim(),
+                ConfigText = content,
+                Operator = CurrentUser.RealName ?? "IT管理员",
+                Remark = remark.Trim()
+            };
+
+            int id = await _configRepo.SaveConfigAsync(cfg);
+            if (id > 0)
+            {
+                MessageBox.Show("配置版本备份成功！指纹 SHA256: " + cfg.ConfigHash, "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                var configs = await _configRepo.GetConfigsAsync(_swNo);
+                dgvConfigs.ItemsSource = configs;
+            }
+        }
+
+        private void BtnDiffConfigs_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = dgvConfigs.SelectedItems.Cast<NetworkDeviceConfig>().ToList();
+            var all = dgvConfigs.ItemsSource as List<NetworkDeviceConfig>;
+            if (selected.Count < 2 && (all == null || all.Count < 2))
+            {
+                MessageBox.Show("至少需要 2 个配置版本才能进行比对！请先备份至少 2 个版本。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            NetworkDeviceConfig vOld, vNew;
+            if (selected.Count >= 2)
+            {
+                vOld = selected[1];
+                vNew = selected[0];
+            }
+            else
+            {
+                vNew = all![0];
+                vOld = all[1];
+            }
+
+            lblDiffTitle.Text = $"配置对比: [{vOld.VersionLabel}] -> [{vNew.VersionLabel}]";
+            string diff = GenerateUnifiedDiff(vOld.ConfigText, vNew.ConfigText);
+            txtDiffResult.Text = diff;
+            bdConfigDiff.Visibility = Visibility.Visible;
+        }
+
+        private void BtnCloseDiff_Click(object sender, RoutedEventArgs e)
+        {
+            bdConfigDiff.Visibility = Visibility.Collapsed;
+        }
+
+        private static string GenerateUnifiedDiff(string text1, string text2)
+        {
+            var lines1 = (text1 ?? "").Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+            var lines2 = (text2 ?? "").Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+
+            System.Text.StringBuilder sb = new();
+            sb.AppendLine("--- 旧版本配置");
+            sb.AppendLine("+++ 新版本配置");
+            sb.AppendLine("=========================================================");
+
+            int max = Math.Max(lines1.Length, lines2.Length);
+            int diffCount = 0;
+            for (int i = 0; i < max; i++)
+            {
+                string l1 = i < lines1.Length ? lines1[i] : null!;
+                string l2 = i < lines2.Length ? lines2[i] : null!;
+
+                if (l1 == l2)
+                {
+                    if (i < 3 || i >= max - 3)
+                    {
+                        sb.AppendLine($"  {l1}");
+                    }
+                }
+                else
+                {
+                    diffCount++;
+                    if (l1 != null) sb.AppendLine($"- {l1}");
+                    if (l2 != null) sb.AppendLine($"+ {l2}");
+                }
+            }
+
+            if (diffCount == 0)
+            {
+                sb.AppendLine(">>> 两个版本配置完全一致，无任何增删变动。");
+            }
+            else
+            {
+                sb.AppendLine($"=========================================================\n共发现 {diffCount} 处行级增删差异。");
+            }
+
+            return sb.ToString();
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)

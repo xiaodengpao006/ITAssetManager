@@ -480,6 +480,51 @@
                 </StackPanel>
             </Border>
 
+            <!-- 网络设备配置版本备份与比对 -->
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button x:Name="btnBackupConfig" Content="➕ 备份新配置" Padding="10,4" Margin="0,0,8,0"
+                                    Style="{StaticResource PrimaryButton}" Click="BtnBackupConfig_Click" />
+                            <Button x:Name="btnDiffConfigs" Content="🔍 版本比对 (Diff)" Padding="10,4"
+                                    Style="{StaticResource SecondaryButton}" Click="BtnDiffConfigs_Click" />
+                        </StackPanel>
+                        <TextBlock Text="⚙️ 设备配置版本库 (Running-Config)" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                   FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <DataGrid x:Name="dgvConfigs" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                              BorderThickness="0" Background="Transparent" EnableRowVirtualization="True"
+                              SelectionMode="Extended">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="版本标签" Binding="{Binding VersionLabel}" Width="140" />
+                            <DataGridTextColumn Header="备份时间" Binding="{Binding BackupTime, StringFormat='yyyy-MM-dd HH:mm:ss'}" Width="150" />
+                            <DataGridTextColumn Header="备份人员" Binding="{Binding Operator}" Width="90" />
+                            <DataGridTextColumn Header="SHA-256 指纹" Binding="{Binding ConfigHash}" Width="180" />
+                            <DataGridTextColumn Header="备注说明" Binding="{Binding Remark}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- 配置差异对比结果展示区 (默认折叠) -->
+                    <Border x:Name="bdConfigDiff" Background="#0f172a" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0" Visibility="Collapsed">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button Content="✕ 收起比对" Padding="8,2" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" FontSize="11" Click="BtnCloseDiff_Click" />
+                                <TextBlock x:Name="lblDiffTitle" Text="版本比对结果" FontWeight="Bold" Foreground="#38bdf8" FontSize="13" />
+                            </DockPanel>
+                            <TextBox x:Name="txtDiffResult" Height="180" FontFamily="Consolas, monospace" FontSize="12"
+                                     Background="#020617" Foreground="#e2e8f0" IsReadOnly="True"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     TextWrapping="NoWrap" BorderThickness="0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
             <!-- 底部 -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
                 <Button Content="关闭" Width="90" Height="34" Style="{StaticResource SecondaryButton}"

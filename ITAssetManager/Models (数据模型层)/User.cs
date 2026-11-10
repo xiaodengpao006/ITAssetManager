@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 
 namespace ITAssetManager
@@ -23,19 +23,49 @@ namespace ITAssetManager
         [DisplayName("角色权限")]
         public string Role { get; set; } = "User";
 
+        [DisplayName("管辖厂区")]
+        public string AssignedSite { get; set; } = "全部";
+
         [Browsable(false)]
-        public bool IsAdmin => Role == "Admin";
+        public string AssignedSiteDisplay => string.IsNullOrWhiteSpace(AssignedSite) || AssignedSite == "全部" ? "全部厂区 (不限)" : AssignedSite;
+
+        [Browsable(false)]
+        public bool IsAdmin => Role == "Admin" || Role == "SuperAdmin";
 
         [Browsable(false)]
         public bool IsCurrentLoggedInUser => string.Equals(Username, CurrentUser.Username, StringComparison.OrdinalIgnoreCase);
 
         [Browsable(false)]
-        public string RoleBadgeText => Role == "Admin" ? "管理员 (Admin)" : "标准用户 (User)";
+        public string RoleBadgeText => Role switch
+        {
+            "SuperAdmin" => "超级管理员 (SuperAdmin)",
+            "Admin" => "系统管理员 (Admin)",
+            "SiteAdmin" => $"厂区管理员 ({AssignedSite})",
+            "Helpdesk" => "运维服务台 (Helpdesk)",
+            "Auditor" => "审计专员 (Auditor)",
+            _ => "标准用户 (User)"
+        };
 
         [Browsable(false)]
-        public string RoleBg => Role == "Admin" ? "#182563EB" : "#1864748B";
+        public string RoleBg => Role switch
+        {
+            "SuperAdmin" => "#207C3AED",
+            "Admin" => "#202563EB",
+            "SiteAdmin" => "#200284C7",
+            "Helpdesk" => "#20059669",
+            "Auditor" => "#20D97706",
+            _ => "#2064748B"
+        };
 
         [Browsable(false)]
-        public string RoleFg => Role == "Admin" ? "#2563EB" : "#64748B";
+        public string RoleFg => Role switch
+        {
+            "SuperAdmin" => "#7C3AED",
+            "Admin" => "#2563EB",
+            "SiteAdmin" => "#0284C7",
+            "Helpdesk" => "#059669",
+            "Auditor" => "#D97706",
+            _ => "#64748B"
+        };
     }
 }

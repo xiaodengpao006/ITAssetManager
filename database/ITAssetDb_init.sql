@@ -43,11 +43,12 @@ GO
 IF OBJECT_ID(N'dbo.Users') IS NULL
 BEGIN
     CREATE TABLE dbo.Users (
-        User_ID    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Users PRIMARY KEY,
-        Username   NVARCHAR(50)  NOT NULL,
-        Password   NVARCHAR(128) NOT NULL,   -- PBKDF2+盐 哈希存储（PBKDF2$盐$哈希，约 76 字符，50 宽会截断）
-        Real_Name  NVARCHAR(50)  NOT NULL,
-        Role       NVARCHAR(20)  NULL,       -- Admin / User
+        User_ID       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Users PRIMARY KEY,
+        Username      NVARCHAR(50)  NOT NULL,
+        Password      NVARCHAR(128) NOT NULL,   -- PBKDF2+盐 哈希存储（PBKDF2$盐$哈希，约 76 字符，50 宽会截断）
+        Real_Name     NVARCHAR(50)  NOT NULL,
+        Role          NVARCHAR(20)  NULL,       -- SuperAdmin / Admin / SiteAdmin / Helpdesk / Auditor / User
+        Assigned_Site NVARCHAR(50)  NULL,       -- 管辖厂区（如 '全部' / 'BGX' / 'TRP' / 'BPS'，用于分权分域数据隔离）
         CONSTRAINT UQ_Users_Username UNIQUE (Username)
     );
 END
@@ -86,8 +87,15 @@ BEGIN
         OS                     NVARCHAR(300)  NULL,      -- 操作系统
         Antivirus              NVARCHAR(500)  NULL,      -- 防毒软件
         Buy_Date               DATE           NULL,      -- 购买日期
-        Buy_Price              DECIMAL(18,2)  NULL,      -- 遗留
-        Warranty               NVARCHAR(100)  NULL,      -- 遗留
+        Buy_Price              DECIMAL(18,2)  NULL,      -- 采购原值
+        PO_Number              NVARCHAR(100)  NULL,      -- 采购合同/PO单号
+        Invoice_No             NVARCHAR(100)  NULL,      -- 发票号码
+        Vendor                 NVARCHAR(100)  NULL,      -- 供应商/渠道商
+        Depreciation_Years     INT            NULL CONSTRAINT DF_Assets_Master_DeprYears DEFAULT(3),  -- 折旧年限(年)
+        Salvage_Rate           DECIMAL(5,2)   NULL CONSTRAINT DF_Assets_Master_SalvageRate DEFAULT(5.0), -- 净残值率(%)
+        Warranty_Level         NVARCHAR(50)   NULL,      -- 维保等级(7x24x4h / 5x8 / 原厂延保)
+        Support_Contact        NVARCHAR(100)  NULL,      -- 维保技术支持联系人/电话
+        Warranty               NVARCHAR(100)  NULL,      -- 保修期至 / 维保期限
         Upgrade_Year           INT            NULL,      -- 遗留
         Maintennance_History   NVARCHAR(200)  NULL,      -- 遗留
         Remark                 NVARCHAR(200)  NULL,      -- 遗留
@@ -373,6 +381,128 @@ BEGIN
         (N'Status', N'维修中', 4),
         (N'Status', N'借出',   5),
         (N'Status', N'报废',   6);
+END
+GO
+
+IF COL_LENGTH(N'dbo.Assets_Master', N'PO_Number') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD PO_Number NVARCHAR(100) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Invoice_No') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Invoice_No NVARCHAR(100) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Vendor') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Vendor NVARCHAR(100) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Depreciation_Years') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Depreciation_Years INT NULL CONSTRAINT DF_Assets_Master_DeprYears DEFAULT(3);
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Salvage_Rate') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Salvage_Rate DECIMAL(5,2) NULL CONSTRAINT DF_Assets_Master_SalvageRate DEFAULT(5.0);
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Warranty_Level') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Warranty_Level NVARCHAR(50) NULL;
+END
+IF COL_LENGTH(N'dbo.Assets_Master', N'Support_Contact') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Support_Contact NVARCHAR(100) NULL;
+END
+IF COL_LENGTH(N'dbo.Users', N'Assigned_Site') IS NULL
+BEGIN
+    ALTER TABLE dbo.Users ADD Assigned_Site NVARCHAR(50) NULL;
+END
+IF COL_LENGTH(N'dbo.Asset_Logs', N'Field_Name') IS NULL
+BEGIN
+    ALTER TABLE dbo.Asset_Logs ADD Field_Name NVARCHAR(50) NULL;
+END
+IF COL_LENGTH(N'dbo.Asset_Logs', N'Old_Value') IS NULL
+BEGIN
+    ALTER TABLE dbo.Asset_Logs ADD Old_Value NVARCHAR(500) NULL;
+END
+IF COL_LENGTH(N'dbo.Asset_Logs', N'New_Value') IS NULL
+BEGIN
+    ALTER TABLE dbo.Asset_Logs ADD New_Value NVARCHAR(500) NULL;
+END
+GO
+
+/* ==================== 13. IT 耗材与周边外设库存表 ==================== */
+IF OBJECT_ID(N'dbo.Consumables') IS NULL
+BEGIN
+    CREATE TABLE dbo.Consumables (
+        Consumable_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables PRIMARY KEY,
+        Category      NVARCHAR(50)  NOT NULL,   -- 打印耗材 / 线缆转接 / 键鼠外设 / 办公备件 / 存储介质
+        Name          NVARCHAR(100) NOT NULL,   -- 耗材名称（如：HP CE285A 黑色墨盒）
+        Model         NVARCHAR(100) NULL,       -- 规格型号
+        Unit          NVARCHAR(20)  NOT NULL,   -- 计量单位（支/盒/个/条/包）
+        Current_Stock INT           NOT NULL CONSTRAINT DF_Consumables_Current_Stock DEFAULT(0),
+        Safe_Stock    INT           NOT NULL CONSTRAINT DF_Consumables_Safe_Stock DEFAULT(5), -- 低库存预警线
+        Location      NVARCHAR(100) NULL,       -- 存放位置（如：IT机房 A03 货架第2层）
+        Unit_Price    DECIMAL(18,2) NULL,       -- 参考单价
+        Supplier      NVARCHAR(100) NULL,       -- 供货商
+        Remark        NVARCHAR(200) NULL,
+        Created_At    DATETIME2     NOT NULL CONSTRAINT DF_Consumables_Created_At DEFAULT(GETDATE()),
+        Updated_At    DATETIME2     NOT NULL CONSTRAINT DF_Consumables_Updated_At DEFAULT(GETDATE())
+    );
+    CREATE INDEX IX_Consumables_Category ON dbo.Consumables(Category);
+    CREATE INDEX IX_Consumables_Name ON dbo.Consumables(Name);
+END
+GO
+
+/* ==================== 14. 耗材出入库流水表 ==================== */
+IF OBJECT_ID(N'dbo.Consumables_Logs') IS NULL
+BEGIN
+    CREATE TABLE dbo.Consumables_Logs (
+        Log_ID          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables_Logs PRIMARY KEY,
+        Consumable_ID   INT NOT NULL,           -- 关联耗材
+        Action_Type     NVARCHAR(20) NOT NULL,  -- 入库 / 领用出库 / 损耗报废 / 盘点调整
+        Quantity        INT NOT NULL,           -- 变动数量（正数）
+        Balance_After   INT NOT NULL,           -- 变动后库存结余
+        Recipient_Name  NVARCHAR(50) NULL,      -- 领用人/经办人
+        Department      NVARCHAR(100) NULL,     -- 领用部门
+        Related_SW_No   NVARCHAR(50) NULL,      -- 关联资产编号（如给哪台电脑或打印机领用）
+        Operator        NVARCHAR(50) NOT NULL,  -- 操作网管
+        Log_Time        DATETIME2 NOT NULL CONSTRAINT DF_Consumables_Logs_Log_Time DEFAULT(GETDATE()),
+        Remark          NVARCHAR(200) NULL
+    );
+    CREATE INDEX IX_Consumables_Logs_CID ON dbo.Consumables_Logs(Consumable_ID);
+    CREATE INDEX IX_Consumables_Logs_Time ON dbo.Consumables_Logs(Log_Time);
+END
+GO
+
+/* ==================== 15. 网络设备配置文件版本库 ==================== */
+IF OBJECT_ID(N'dbo.Network_Device_Configs') IS NULL
+BEGIN
+    CREATE TABLE dbo.Network_Device_Configs (
+        Config_ID     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Network_Device_Configs PRIMARY KEY,
+        SW_No         NVARCHAR(50)  NOT NULL,   -- 设备资产编号
+        IP_Address    NVARCHAR(50)  NULL,       -- 设备 IP
+        Config_Type   NVARCHAR(50)  NOT NULL,   -- running-config / startup-config / routing-table
+        Version_Tag   NVARCHAR(50)  NULL,       -- 版本标签（如 v1.0 初始上线 / 202611 割接后）
+        Config_Text   NVARCHAR(MAX) NOT NULL,   -- 完整配置文本
+        File_Hash     NVARCHAR(64)  NULL,       -- SHA256 哈希
+        Backup_Time   DATETIME2     NOT NULL CONSTRAINT DF_NetDev_Configs_Time DEFAULT(GETDATE()),
+        Operator      NVARCHAR(50)  NOT NULL,   -- 备份操作人
+        Remark        NVARCHAR(500) NULL        -- 变更/备份备注
+    );
+    CREATE INDEX IX_NetDev_Configs_SWNo ON dbo.Network_Device_Configs(SW_No);
+END
+GO
+
+-- 种子数据：耗材示例
+IF NOT EXISTS (SELECT 1 FROM dbo.Consumables)
+BEGIN
+    INSERT INTO dbo.Consumables (Category, Name, Model, Unit, Current_Stock, Safe_Stock, Location, Unit_Price, Supplier, Remark)
+    VALUES
+        (N'打印耗材', N'HP 黑色激光硒鼓', N'HP CE285A / 85A', N'盒', 8, 3, N'IT机房 A01货架', 165.00, N'晨光文仪', N'适配各厂区财务与前台激光打印机'),
+        (N'线缆转接', N'Type-C 转 HDMI/VGA 拓展坞', N'绿联 6合1 4K@60Hz', N'个', 15, 5, N'IT服务台抽屉 B02', 129.00, N'京东企业购', N'适配轻薄本与会议室投屏'),
+        (N'键鼠外设', N'罗技无线键鼠套装', N'MK270 2.4G无线', N'套', 20, 6, N'IT机房 B01货架', 109.00, N'京东企业购', N'新入职员工标准配发外设'),
+        (N'线缆转接', N'超六类千兆网线 (3米)', N'Cat6 双屏蔽纯铜', N'条', 45, 10, N'IT服务台 C01货架', 12.00, N'山泽数码', N'工位工卡网络跳线'),
+        (N'办公备件', N'联想 65W PD 氮化镓电源', N'Type-C 笔记本便携适配器', N'个', 6, 2, N'IT机房 A03货架', 99.00, N'联想商用直销', N'研发与移动办公应急备用');
 END
 GO
 

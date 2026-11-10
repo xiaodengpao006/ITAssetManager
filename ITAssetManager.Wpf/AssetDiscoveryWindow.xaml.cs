@@ -903,11 +903,11 @@ namespace ITAssetManager.Wpf
                 List<MachineDiscoveryResult> collected = await CollectRangeAsync(hosts, credentials, token, BuildCollectOptions());
                 // 结果已在 CollectRangeAsync 内流式追加到 _results，无需再次批量添加（避免重复行）
 
-                await CompareAllAsync();
+                try { await CompareAllAsync(); } catch (Exception ex) { AppendLog("台账比对异常（不影响采集）: " + ex.Message); }
                 UpdateStatBadges();
                 if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
                 {
-                    ApplyFilter();
+                    try { ApplyFilter(); } catch { }
                 }
                 AutoFitResultColumns();
                 var snapshot = _results.ToList();
@@ -958,9 +958,10 @@ namespace ITAssetManager.Wpf
                 // 兜底恢复：SetCollectingState 会把结果相关按钮统一禁用，
                 // 这里按结果重新启用（导出 CSV/Excel 此前在任何路径都未启用过，属遗留缺陷一并修复）
                 SetCollectingState(false);
-                btnImport.IsEnabled = _results.Any(x => x.IsSelected && x.Success);
-                btnExportCsv.IsEnabled = _results.Any(x => x.Success);
-                btnExportExcel.IsEnabled = _results.Any(x => x.Success);
+                var snap = _results.ToList();
+                btnImport.IsEnabled = snap.Any(x => x.IsSelected && x.Success);
+                btnExportCsv.IsEnabled = snap.Any(x => x.Success);
+                btnExportExcel.IsEnabled = snap.Any(x => x.Success);
                 _cts?.Dispose();
                 _cts = null;
             }
@@ -1099,11 +1100,11 @@ namespace ITAssetManager.Wpf
                 List<MachineDiscoveryResult> collected = await CollectRangeAsync(hosts, credentials, token, BuildCollectOptions());
                 // 结果已通过流式追加到 _results，无需再合并
 
-                await CompareAllAsync();
+                try { await CompareAllAsync(); } catch (Exception ex) { AppendLog("台账比对异常（不影响采集）: " + ex.Message); }
                 UpdateStatBadges();
                 if (!string.IsNullOrEmpty(_activeBadgeFilter) || !string.IsNullOrWhiteSpace(_quickSearchKeyword))
                 {
-                    ApplyFilter();
+                    try { ApplyFilter(); } catch { }
                 }
                 AutoFitResultColumns();
                 var snapshot = _results.ToList();
@@ -1121,9 +1122,10 @@ namespace ITAssetManager.Wpf
             finally
             {
                 SetCollectingState(false);
-                btnImport.IsEnabled = _results.Any(x => x.IsSelected && x.Success);
-                btnExportCsv.IsEnabled = _results.Any(x => x.Success);
-                btnExportExcel.IsEnabled = _results.Any(x => x.Success);
+                var snap = _results.ToList();
+                btnImport.IsEnabled = snap.Any(x => x.IsSelected && x.Success);
+                btnExportCsv.IsEnabled = snap.Any(x => x.Success);
+                btnExportExcel.IsEnabled = snap.Any(x => x.Success);
                 btnRetryFailed.IsEnabled = _results.Any(x => !x.Success);
                 _cts?.Dispose();
                 _cts = null;
@@ -1133,51 +1135,59 @@ namespace ITAssetManager.Wpf
         /// <summary>结果表格列宽自适应：按当前数据最宽内容自动调整（60~380 限幅），用户仍可拖拽列头手动微调</summary>
         private void AutoFitResultColumns()
         {
-            if (_results.Count == 0) return;
-
-            // 临时关闭行虚拟化让全部行参与测量，测完恢复
-            bool wasVirtual = dgvResults.EnableRowVirtualization;
-            dgvResults.EnableRowVirtualization = false;
             try
             {
-                // 第一步：批量将所有列设为 Auto 准备测量
-                foreach (DataGridColumn col in dgvResults.Columns)
+                if (_results.Count == 0) return;
+
+                // 临时关闭行虚拟化让全部行参与测量，测完恢复
+                bool wasVirtual = dgvResults.EnableRowVirtualization;
+                dgvResults.EnableRowVirtualization = false;
+                try
                 {
-                    if (col is DataGridCheckBoxColumn)
+                    // 第一步：批量将所有列设为 Auto 准备测量
+                    foreach (DataGridColumn col in dgvResults.Columns)
                     {
-                        col.Width = new DataGridLength(45);
+                        if (col is DataGridCheckBoxColumn)
+                        {
+                            col.Width = new DataGridLength(45);
+                        }
+                        else
+                        {
+                            col.Width = DataGridLength.Auto;
+                        }
                     }
-                    else
+
+                    // 第二步：仅执行单次 UpdateLayout 统一计算所有列宽
+                    dgvResults.UpdateLayout();
+
+                    // 第三步：统一读取实际测量宽度，限幅在 60~380 像素，避免单次 UpdateLayout 多达数十次引发假死
+                    foreach (DataGridColumn col in dgvResults.Columns)
                     {
-                        col.Width = DataGridLength.Auto;
+                        if (col is DataGridCheckBoxColumn) continue;
+                        double desired = Math.Ceiling(col.ActualWidth) + 12;
+                        col.Width = new DataGridLength(Math.Clamp(desired, 60, 380));
                     }
                 }
-
-                // 第二步：仅执行单次 UpdateLayout 统一计算所有列宽
-                dgvResults.UpdateLayout();
-
-                // 第三步：统一读取实际测量宽度，限幅在 60~380 像素，避免单次 UpdateLayout 多达数十次引发假死
-                foreach (DataGridColumn col in dgvResults.Columns)
+                finally
                 {
-                    if (col is DataGridCheckBoxColumn) continue;
-                    double desired = Math.Ceiling(col.ActualWidth) + 12;
-                    col.Width = new DataGridLength(Math.Clamp(desired, 60, 380));
+                    dgvResults.EnableRowVirtualization = wasVirtual;
+                    try { dgvResults.Items.Refresh(); } catch { }
                 }
             }
-            finally
+            catch (Exception ex)
             {
-                dgvResults.EnableRowVirtualization = wasVirtual;
-                dgvResults.Items.Refresh();
+                AppendLog("表格列宽自适应异常（不影响采集数据）: " + ex.Message);
             }
         }
 
         /// <summary>刷新状态栏统计徽章：总计 / 成功 / RPC不可达 / 离线 / 权限不足 / 超时 / 其他 / 硬件变更</summary>
         private void UpdateStatBadges()
         {
-            int total = _results.Count;
-            int ok = _results.Count(x => x.Success);
-            var f = AssetDiscoveryService.CountFailures(_results);
-            int diff = _results.Count(x => x.HasHardwareChange);
+            var snapshot = _results.ToList();
+            int total = snapshot.Count;
+            int ok = snapshot.Count(x => x.Success);
+            var f = AssetDiscoveryService.CountFailures(snapshot);
+            int diff = snapshot.Count(x => x.HasHardwareChange);
             lblBadgeTotal.Text = "总计 " + total;
             lblBadgeOk.Text = "成功 " + ok;
             lblBadgeRpc.Text = "RPC不可达 " + f.Rpc;
@@ -1735,7 +1745,7 @@ namespace ITAssetManager.Wpf
             ClosePopups();
 
             MachineDiscoveryResult? selected = dgvResults.SelectedItem as MachineDiscoveryResult;
-            List<string> rpcFailedHosts = AssetDiscoveryService.GetRpcFailedHosts(_results);
+            List<string> rpcFailedHosts = AssetDiscoveryService.GetRpcFailedHosts(_results.ToList());
             List<string> targetHosts = new List<string>();
 
             if (selected != null)

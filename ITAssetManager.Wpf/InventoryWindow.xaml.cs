@@ -483,6 +483,66 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("导出失败，原因：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
+
+        private void BtnMobileInventory_Click(object sender, RoutedEventArgs e)
+        {
+            string hostIp = "127.0.0.1";
+            try
+            {
+                var ips = System.Net.Dns.GetHostAddresses(System.Net.Dns.GetHostName());
+                var local = ips.FirstOrDefault(ip => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !System.Net.IPAddress.IsLoopback(ip));
+                if (local != null) hostIp = local.ToString();
+            }
+            catch { }
+
+            string mobileUrl = $"http://{hostIp}:5188/mobile/inventory";
+            var result = MessageBox.Show(
+                $"📱 移动端自适应扫码盘点门户\n\n" +
+                $"请在智能手机、iPad 或 PDA 浏览器中访问以下局域网链接：\n\n" +
+                $"{mobileUrl}\n\n" +
+                $"★ 特性：支持手机摄像头实时扫码识读条码/二维码、在线核对使用人与位置、即时更新盘点状态。\n\n" +
+                $"是否立即在默认浏览器中打开该移动盘点页面？",
+                "移动端扫码盘点入口",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+
+            if (result == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = mobileUrl,
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("打开浏览器失败：" + ex.Message, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+        }
+
+        private void BtnPrintLabels_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = dgvInventory.ItemsSource as List<InventoryDetailItem>;
+            if (rows == null || rows.Count == 0)
+            {
+                MessageBox.Show("当前盘点任务暂无资产明细可打印！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var assets = rows.Select(r => new Asset
+            {
+                SwNo = r.SwNo,
+                DeviceType = r.DeviceType,
+                Model = r.Model,
+                OwnerName = r.OwnerName,
+                Department = r.Department
+            }).ToList();
+
+            new LabelPrintWindow(assets).ShowDialogCentered(this);
+        }
     }
 
     /// <summary>盘点明细行模型（支持现代胶囊状态徽章配色）</summary>

@@ -101,6 +101,11 @@
                         <ComboBox x:Name="cmbRole" Width="120" Height="28" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
                     </StackPanel>
 
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <TextBlock Text="管辖厂区：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                        <ComboBox x:Name="cmbSite" Width="120" Height="28" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                    </StackPanel>
+
                     <Button x:Name="btnSaveForm" Content="确认保存" Style="{StaticResource PrimaryButton}"
                             Height="28" Padding="14,0" Click="BtnSaveUser_Click" Margin="6,0,0,0" />
                 </WrapPanel>
@@ -186,7 +191,7 @@
                         <DataGridTextColumn Header="真实姓名" Binding="{Binding RealName}" Width="160" FontWeight="SemiBold" />
 
                         <!-- 现代 Apple 胶囊角色权限徽章 (居中) -->
-                        <DataGridTemplateColumn Header="角色权限" Width="130" SortMemberPath="Role">
+                        <DataGridTemplateColumn Header="角色权限" Width="180" SortMemberPath="Role">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Border Background="{Binding RoleBg}" CornerRadius="10" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -195,6 +200,8 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
+
+                        <DataGridTextColumn Header="管辖厂区" Binding="{Binding AssignedSiteDisplay}" Width="120" />
 
                         <!-- 操作快捷按钮列 -->
                         <DataGridTemplateColumn Header="操作" Width="*">

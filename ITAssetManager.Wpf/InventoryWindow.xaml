@@ -30,6 +30,10 @@
 
                 <!-- 右侧：任务操作按钮 -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="btnMobileInventory" Style="{StaticResource SecondaryButton}"
+                            Padding="10,6" Margin="0,0,8,0" Click="BtnMobileInventory_Click" Content="📱 手机扫码盘点" ToolTip="在局域网内使用手机、iPad或工业PDA直接扫码盘点" />
+                    <Button x:Name="btnPrintLabels" Style="{StaticResource SecondaryButton}"
+                            Padding="10,6" Margin="0,0,8,0" Click="BtnPrintLabels_Click" Content="🏷️ 打印标签" ToolTip="批量打印当前任务资产的条码/二维码哑银标签" />
                     <Button x:Name="btnCreateTask" Style="{StaticResource PrimaryButton}"
                             Padding="12,6" Margin="0,0,8,0" Click="BtnCreateTask_Click" Content="+ 发起新盘点" />
                     <Button x:Name="btnFinishTask" Style="{StaticResource SecondaryButton}"

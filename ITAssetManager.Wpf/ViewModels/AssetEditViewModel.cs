@@ -127,6 +127,63 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private string upgradeToWin11Remark = "";
 
+        // ==================== 财务采购与维保属性 ====================
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(AccumulatedDepreciationDisplay))]
+        [NotifyPropertyChangedFor(nameof(NetBookValueDisplay))]
+        private decimal? buyPrice;
+
+        [ObservableProperty]
+        private string poNumber = "";
+
+        [ObservableProperty]
+        private string invoiceNo = "";
+
+        [ObservableProperty]
+        private string vendor = "";
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(AccumulatedDepreciationDisplay))]
+        [NotifyPropertyChangedFor(nameof(NetBookValueDisplay))]
+        private int depreciationYears = 3;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(AccumulatedDepreciationDisplay))]
+        [NotifyPropertyChangedFor(nameof(NetBookValueDisplay))]
+        private decimal salvageRate = 0.05m;
+
+        [ObservableProperty]
+        private string warrantyLevel = "";
+
+        [ObservableProperty]
+        private string supportContact = "";
+
+        [ObservableProperty]
+        private string warranty = "";
+
+        public ObservableCollection<string> WarrantyLevelOptions { get; private set; } = new(new[] { "原厂7x24金牌维保", "原厂5x8次工作日响应", "第三方维保服务", "整机标准质保", "配件延保", "已过保" });
+
+        public string AccumulatedDepreciationDisplay
+        {
+            get
+            {
+                if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return "¥ 0.00";
+                Asset dummy = new Asset { BuyPrice = BuyPrice, BuyDate = BuyDate?.ToString("yyyy-MM-dd") ?? "", DepreciationYears = DepreciationYears, SalvageRate = SalvageRate };
+                return dummy.AccumulatedDepreciationDisplay;
+            }
+        }
+
+        public string NetBookValueDisplay
+        {
+            get
+            {
+                if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return "¥ 0.00";
+                Asset dummy = new Asset { BuyPrice = BuyPrice, BuyDate = BuyDate?.ToString("yyyy-MM-dd") ?? "", DepreciationYears = DepreciationYears, SalvageRate = SalvageRate };
+                return dummy.NetBookValueDisplay;
+            }
+        }
+
         /// <summary>设备类型是否为网络设备 → 控制"名称/IP/楼层"分组显隐（DeviceType 变化时联动通知）</summary>
         [NotifyPropertyChangedFor(nameof(IsNetworkDevice))]
         [NotifyPropertyChangedFor(nameof(IsComputeDevice))]
@@ -250,6 +307,17 @@ namespace ITAssetManager.Wpf.ViewModels
             CanupgradeToWin11 = asset.CanupgradeToWin11 ?? "";
             UpgradeToWin11Remark = asset.UpgradeToWin11Remark ?? "";
 
+            // 财务与维保属性
+            BuyPrice = asset.BuyPrice;
+            PoNumber = asset.PoNumber ?? "";
+            InvoiceNo = asset.InvoiceNo ?? "";
+            Vendor = asset.Vendor ?? "";
+            DepreciationYears = asset.DepreciationYears > 0 ? asset.DepreciationYears : 3;
+            SalvageRate = asset.SalvageRate >= 0 ? asset.SalvageRate : 0.05m;
+            WarrantyLevel = asset.WarrantyLevel ?? "";
+            SupportContact = asset.SupportContact ?? "";
+            Warranty = asset.Warranty ?? "";
+
             // 台账购买日期为空时保持 null（绝不能回退到初始的“今天”，否则编辑一次就把空日期写成今天）
             BuyDate = DateTime.TryParse(asset.BuyDate, out DateTime buy) ? buy : (DateTime?)null;
         }
@@ -366,7 +434,16 @@ namespace ITAssetManager.Wpf.ViewModels
                 Automox = (Automox ?? "").Trim(),
                 AutomoxRemark = (AutomoxRemark ?? "").Trim(),
                 CanupgradeToWin11 = (CanupgradeToWin11 ?? "").Trim(),
-                UpgradeToWin11Remark = (UpgradeToWin11Remark ?? "").Trim()
+                UpgradeToWin11Remark = (UpgradeToWin11Remark ?? "").Trim(),
+                BuyPrice = BuyPrice,
+                PoNumber = (PoNumber ?? "").Trim(),
+                InvoiceNo = (InvoiceNo ?? "").Trim(),
+                Vendor = (Vendor ?? "").Trim(),
+                DepreciationYears = DepreciationYears,
+                SalvageRate = SalvageRate,
+                WarrantyLevel = (WarrantyLevel ?? "").Trim(),
+                SupportContact = (SupportContact ?? "").Trim(),
+                Warranty = (Warranty ?? "").Trim()
             };
 
             try

@@ -26,8 +26,10 @@ namespace ITAssetManager.Wpf
             InitializeComponent();
             GridLayoutStore.Register(this);
 
-            cmbRole.ItemsSource = new[] { "User", "Admin" };
-            cmbRole.SelectedIndex = 0;
+            cmbRole.ItemsSource = new[] { "SuperAdmin", "Admin", "SiteAdmin", "Helpdesk", "Auditor", "User" };
+            cmbRole.SelectedIndex = 5;
+            cmbSite.ItemsSource = new[] { "全部厂区 (不限)", "BGX", "TRP", "BPS" };
+            cmbSite.SelectedIndex = 0;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -122,6 +124,7 @@ namespace ITAssetManager.Wpf
             txtPassword.Text = "123456";
             txtRealName.Text = "";
             cmbRole.SelectedItem = "User";
+            cmbSite.SelectedIndex = 0;
 
             bdFormDrawer.Visibility = Visibility.Visible;
             txtUsername.Focus();
@@ -142,6 +145,8 @@ namespace ITAssetManager.Wpf
             string password = txtPassword.Text.Trim();
             string realName = txtRealName.Text.Trim();
             string role = cmbRole.SelectedItem?.ToString() ?? "User";
+            string siteChoice = cmbSite.SelectedItem?.ToString() ?? "全部厂区 (不限)";
+            string assignedSite = siteChoice.StartsWith("全部") ? "" : siteChoice;
 
             if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(realName))
             {
@@ -156,7 +161,7 @@ namespace ITAssetManager.Wpf
                 if (_isEditingMode)
                 {
                     // 更新资料
-                    bool success = await _userRepository.UpdateUserAsync(_editingUsername, realName, role);
+                    bool success = await _userRepository.UpdateUserAsync(_editingUsername, realName, role, assignedSite);
                     if (success)
                     {
                         MessageBox.Show($"用户【{realName}】资料已更新！", "成功",
@@ -183,7 +188,8 @@ namespace ITAssetManager.Wpf
                         Username = username,
                         Password = password,
                         RealName = realName,
-                        Role = role
+                        Role = role,
+                        AssignedSite = assignedSite
                     };
 
                     bool success = await _userRepository.AddUserAsync(newUser);
@@ -315,6 +321,7 @@ namespace ITAssetManager.Wpf
                 txtPassword.IsEnabled = false;
                 txtRealName.Text = user.RealName;
                 cmbRole.SelectedItem = user.Role;
+                cmbSite.SelectedItem = string.IsNullOrWhiteSpace(user.AssignedSite) ? "全部厂区 (不限)" : user.AssignedSite;
 
                 bdFormDrawer.Visibility = Visibility.Visible;
                 txtRealName.Focus();
@@ -383,6 +390,7 @@ namespace ITAssetManager.Wpf
                 txtPassword.IsEnabled = false;
                 txtRealName.Text = u.RealName;
                 cmbRole.SelectedItem = u.Role;
+                cmbSite.SelectedItem = string.IsNullOrWhiteSpace(u.AssignedSite) ? "全部厂区 (不限)" : u.AssignedSite;
 
                 bdFormDrawer.Visibility = Visibility.Visible;
                 txtRealName.Focus();

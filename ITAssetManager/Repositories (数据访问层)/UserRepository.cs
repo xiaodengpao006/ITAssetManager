@@ -14,7 +14,7 @@ namespace ITAssetManager
         public async Task<List<User>> GetUsersAsync()
         {
             // 不取 Password 列，避免明文/哈希泄露到 UI 层
-            string sql = "SELECT User_ID, Username, Real_Name, Role FROM Users ORDER BY User_ID DESC";
+            string sql = "SELECT User_ID, Username, Real_Name, Role, Assigned_Site FROM Users ORDER BY User_ID DESC";
             DataTable dt = await SqlHelper.ExecuteTableAsync(sql);
 
             List<User> list = new List<User>();
@@ -28,7 +28,8 @@ namespace ITAssetManager
                     Username = row["Username"]?.ToString() ?? string.Empty,
                     Password = string.Empty,
                     RealName = row["Real_Name"]?.ToString() ?? string.Empty,
-                    Role = row["Role"]?.ToString() ?? string.Empty
+                    Role = row["Role"]?.ToString() ?? string.Empty,
+                    AssignedSite = row.Table.Columns.Contains("Assigned_Site") ? (row["Assigned_Site"]?.ToString() ?? string.Empty) : string.Empty
                 });
             }
             return list;
@@ -37,19 +38,20 @@ namespace ITAssetManager
         public async Task<bool> AddUserAsync(User user)
         {
             CurrentUser.EnsureAdmin("添加用户");
-            return await AddUserAsync(user.Username, user.Password, user.RealName, user.Role);
+            return await AddUserAsync(user.Username, user.Password, user.RealName, user.Role, user.AssignedSite);
         }
 
-        public async Task<bool> AddUserAsync(string username, string password, string realName, string role)
+        public async Task<bool> AddUserAsync(string username, string password, string realName, string role, string assignedSite = "")
         {
             CurrentUser.EnsureAdmin("添加用户");
-            string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role) VALUES (@user, @pwd, @realName, @role)";
+            string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role, Assigned_Site) VALUES (@user, @pwd, @realName, @role, @assignedSite)";
             SqlParameter[] parameters = new SqlParameter[]
             {
                 new SqlParameter("@user", username),
                 new SqlParameter("@pwd", CryptoHelper.HashPassword(password)),
                 new SqlParameter("@realName", realName),
-                new SqlParameter("@role", role)
+                new SqlParameter("@role", role),
+                new SqlParameter("@assignedSite", string.IsNullOrWhiteSpace(assignedSite) ? (object)DBNull.Value : assignedSite.Trim())
             };
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(insertSql, parameters);
@@ -111,7 +113,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<User?> AuthenticateAsync(string username, string password)
         {
-            string sql = "SELECT User_ID, Username, Password, Real_Name, Role FROM Users WHERE Username = @user";
+            string sql = "SELECT User_ID, Username, Password, Real_Name, Role, Assigned_Site FROM Users WHERE Username = @user";
             DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@user", username));
             if (dt == null || dt.Rows.Count == 0) return null;
 
@@ -142,7 +144,8 @@ namespace ITAssetManager
                 Username = row["Username"]?.ToString() ?? username,
                 Password = string.Empty,
                 RealName = row["Real_Name"]?.ToString() ?? username,
-                Role = row["Role"]?.ToString() ?? "User"
+                Role = row["Role"]?.ToString() ?? "User",
+                AssignedSite = row.Table.Columns.Contains("Assigned_Site") ? (row["Assigned_Site"]?.ToString() ?? string.Empty) : string.Empty
             };
         }
 
@@ -159,13 +162,14 @@ namespace ITAssetManager
         /// <summary>
         /// 更新用户真实姓名与角色
         /// </summary>
-        public async Task<bool> UpdateUserAsync(string username, string realName, string role)
+        public async Task<bool> UpdateUserAsync(string username, string realName, string role, string assignedSite = "")
         {
-            string sql = "UPDATE Users SET Real_Name = @realName, Role = @role WHERE Username = @user";
+            string sql = "UPDATE Users SET Real_Name = @realName, Role = @role, Assigned_Site = @assignedSite WHERE Username = @user";
             SqlParameter[] parameters = new SqlParameter[]
             {
                 new SqlParameter("@realName", realName),
                 new SqlParameter("@role", role),
+                new SqlParameter("@assignedSite", string.IsNullOrWhiteSpace(assignedSite) ? (object)DBNull.Value : assignedSite.Trim()),
                 new SqlParameter("@user", username)
             };
             return await SqlHelper.ExecuteNonQueryAsync(sql, parameters) > 0;

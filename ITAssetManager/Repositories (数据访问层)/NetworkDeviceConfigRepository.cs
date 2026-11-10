@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using Microsoft.Data.SqlClient;
+
+namespace ITAssetManager
+{
+    /// <summary>
+    /// 网络设备配置版本备份仓储层
+    /// </summary>
+    public class NetworkDeviceConfigRepository
+    {
+        public async Task<bool> EnsureSchemaAsync()
+        {
+            try
+            {
+                string sql = @"
+IF OBJECT_ID(N'dbo.Network_Device_Configs') IS NULL
+BEGIN
+    CREATE TABLE dbo.Network_Device_Configs (
+        Config_ID     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Network_Device_Configs PRIMARY KEY,
+        SW_No         NVARCHAR(50)  NOT NULL,
+        IP_Address    NVARCHAR(50)  NULL,
+        Config_Type   NVARCHAR(50)  NOT NULL,
+        Version_Tag   NVARCHAR(50)  NULL,
+        Config_Text   NVARCHAR(MAX) NOT NULL,
+        File_Hash     NVARCHAR(64)  NULL,
+        Backup_Time   DATETIME2     NOT NULL CONSTRAINT DF_NetDev_Configs_Time DEFAULT(GETDATE()),
+        Operator      NVARCHAR(50)  NOT NULL,
+        Remark        NVARCHAR(500) NULL
+    );
+    CREATE INDEX IX_NetDev_Configs_SWNo ON dbo.Network_Device_Configs(SW_No);
+END;";
+                await SqlHelper.ExecuteNonQueryAsync(sql);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("NetworkDeviceConfigRepository.EnsureSchemaAsync", ex);
+                return false;
+            }
+        }
+
+        public async Task<int> SaveConfigBackupAsync(string swNo, string ip, string configType, string versionTag, string configText, string operatorName, string remark)
+        {
+            await EnsureSchemaAsync();
+            string hash = ComputeSha256(configText ?? "");
+
+            string sql = @"
+INSERT INTO Network_Device_Configs (SW_No, IP_Address, Config_Type, Version_Tag, Config_Text, File_Hash, Backup_Time, Operator, Remark)
+VALUES (@SW_No, @IP, @Type, @Version, @Text, @Hash, GETDATE(), @Op, @Remark);
+SELECT SCOPE_IDENTITY();";
+
+            object res = await SqlHelper.ExecuteScalarAsync(sql,
+                new SqlParameter("@SW_No", swNo ?? ""),
+                new SqlParameter("@IP", ip ?? ""),
+                new SqlParameter("@Type", configType ?? "running-config"),
+                new SqlParameter("@Version", versionTag ?? ""),
+                new SqlParameter("@Text", configText ?? ""),
+                new SqlParameter("@Hash", hash),
+                new SqlParameter("@Op", operatorName ?? CurrentUser.RealName ?? "IT运维"),
+                new SqlParameter("@Remark", remark ?? ""));
+
+            return Convert.ToInt32(res);
+        }
+
+        public Task<List<NetworkDeviceConfig>> GetConfigsAsync(string swNo) => GetConfigsBySwNoAsync(swNo);
+
+        public async Task<int> SaveConfigAsync(NetworkDeviceConfig cfg)
+        {
+            if (string.IsNullOrEmpty(cfg.FileHash))
+            {
+                cfg.FileHash = ComputeSha256(cfg.ConfigText ?? "");
+            }
+            return await SaveConfigBackupAsync(cfg.SwNo, cfg.IPAddress, cfg.ConfigType, cfg.VersionTag, cfg.ConfigText, cfg.Operator, cfg.Remark);
+        }
+
+        public async Task<List<NetworkDeviceConfig>> GetConfigsBySwNoAsync(string swNo)
+        {
+            await EnsureSchemaAsync();
+            string sql = "SELECT * FROM Network_Device_Configs WHERE SW_No = @SW_No ORDER BY Config_ID DESC";
+            return await SqlHelper.ExecuteReaderAsync(sql, reader => new NetworkDeviceConfig
+            {
+                ConfigId = Convert.ToInt32(reader["Config_ID"]),
+                SwNo = reader["SW_No"]?.ToString() ?? string.Empty,
+                IPAddress = reader["IP_Address"]?.ToString() ?? string.Empty,
+                ConfigType = reader["Config_Type"]?.ToString() ?? string.Empty,
+                VersionTag = reader["Version_Tag"]?.ToString() ?? string.Empty,
+                ConfigText = reader["Config_Text"]?.ToString() ?? string.Empty,
+                FileHash = reader["File_Hash"]?.ToString() ?? string.Empty,
+                BackupTime = Convert.ToDateTime(reader["Backup_Time"]),
+                Operator = reader["Operator"]?.ToString() ?? string.Empty,
+                Remark = reader["Remark"]?.ToString() ?? string.Empty
+            }, new SqlParameter("@SW_No", swNo));
+        }
+
+        public async Task<NetworkDeviceConfig?> GetLatestConfigAsync(string swNo)
+        {
+            await EnsureSchemaAsync();
+            string sql = "SELECT TOP 1 * FROM Network_Device_Configs WHERE SW_No = @SW_No ORDER BY Config_ID DESC";
+            var list = await SqlHelper.ExecuteReaderAsync(sql, reader => new NetworkDeviceConfig
+            {
+                ConfigId = Convert.ToInt32(reader["Config_ID"]),
+                SwNo = reader["SW_No"]?.ToString() ?? string.Empty,
+                IPAddress = reader["IP_Address"]?.ToString() ?? string.Empty,
+                ConfigType = reader["Config_Type"]?.ToString() ?? string.Empty,
+                VersionTag = reader["Version_Tag"]?.ToString() ?? string.Empty,
+                ConfigText = reader["Config_Text"]?.ToString() ?? string.Empty,
+                FileHash = reader["File_Hash"]?.ToString() ?? string.Empty,
+                BackupTime = Convert.ToDateTime(reader["Backup_Time"]),
+                Operator = reader["Operator"]?.ToString() ?? string.Empty,
+                Remark = reader["Remark"]?.ToString() ?? string.Empty
+            }, new SqlParameter("@SW_No", swNo));
+
+            return list.Count > 0 ? list[0] : null;
+        }
+
+        public async Task<bool> DeleteConfigAsync(int configId)
+        {
+            CurrentUser.EnsureAdmin("删除网络设备配置备份");
+            string sql = "DELETE FROM Network_Device_Configs WHERE Config_ID = @Id";
+            int affected = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@Id", configId));
+            return affected > 0;
+        }
+
+        private static string ComputeSha256(string input)
+        {
+            byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+            StringBuilder sb = new();
+            foreach (byte b in bytes) sb.Append(b.ToString("x2"));
+            return sb.ToString();
+        }
+    }
+}
