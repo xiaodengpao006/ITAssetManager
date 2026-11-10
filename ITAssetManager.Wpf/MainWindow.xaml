@@ -1,4 +1,4 @@
-﻿<Window x:Class="ITAssetManager.Wpf.MainWindow"
+<Window x:Class="ITAssetManager.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="IT管理系统"
@@ -699,10 +699,16 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- 行0：搜索与多维筛选综合栏 -->
-                    <DockPanel Grid.Row="0" Margin="0,0,0,8" LastChildFill="False">
-                        <!-- 左侧：搜索框 -->
-                        <Border DockPanel.Dock="Left" Width="220" Height="30"
+                    <!-- 行0：搜索与多维筛选综合栏（弹性搜索框 + 拓宽下拉框） -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MinWidth="220" MaxWidth="500" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 左侧：搜索框（弹性伸缩 220~500px） -->
+                        <Border Grid.Column="0" Height="30"
                                 Background="{DynamicResource InputBgBrush}"
                                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                 CornerRadius="4" Padding="6,0">
@@ -729,18 +735,18 @@
                             </Grid>
                         </Border>
 
-                        <!-- 右侧：4个下拉筛选框 -->
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <ComboBox Width="88" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
+                        <!-- 右侧：4个下拉筛选框（使用部门拓宽至 120px 彻底消除长部门名被截断现象） -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ComboBox Width="90" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding SiteOptions}" SelectedItem="{Binding SelectedSite}" />
-                            <ComboBox Width="96" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
+                            <ComboBox Width="120" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding DeptOptions}" SelectedItem="{Binding SelectedDept}" />
-                            <ComboBox Width="88" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
+                            <ComboBox Width="90" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}" />
-                            <ComboBox Width="88" Height="28" Margin="0,0,0,0" VerticalAlignment="Center"
+                            <ComboBox Width="90" Height="28" Margin="0,0,0,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding SelectedStatus}" />
                         </StackPanel>
-                    </DockPanel>
+                    </Grid>
 
                     <!-- 行1：专题快捷筛选栏（快速切片） -->
                     <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="False">
@@ -820,119 +826,10 @@
                         </ScrollViewer>
                     </DockPanel>
 
-                    <!-- 行2：固定高度操作栏（左侧：设备动作；右侧：全局控制） -->
-                    <DockPanel Grid.Row="2" Height="32" LastChildFill="False">
-                        <!-- 左侧 A：单选/未选操作区（多选时隐藏） -->
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
-                                    Visibility="{Binding HasMultiSelection, Converter={StaticResource InverseBoolToVis}}">
-                            <!-- 已选设备徽章 -->
-                            <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4"
-                                    Padding="8,4" VerticalAlignment="Center" Margin="0,0,8,0"
-                                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="已选" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMedium}" />
-                                    <TextBlock Text="{Binding SelectedAsset.SwNo}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Bold"
-                                               Foreground="{DynamicResource BrushPrimary}" Margin="4,0,0,0" />
-                                    <TextBlock Text="{Binding SelectedAsset.OwnerName}" FontSize="{StaticResource FontSizeSmall}"
-                                               Foreground="{DynamicResource BrushTextMedium}" Margin="4,0,0,0" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 设备高频动作（无选择时自然置灰，选中时点亮） -->
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding OpenDrawerCommand}"
-                                    IsEnabled="{Binding HasSelection}" ToolTip="查看设备详情（双击行也可打开）" Content="详情" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding EditAssetCommand}"
-                                    CommandParameter="{Binding SelectedAsset}"
-                                    IsEnabled="{Binding HasSelection}"
-                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                    ToolTip="编辑设备" Content="编辑" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding TransferAssetCommand}"
-                                    CommandParameter="{Binding SelectedAsset}"
-                                    IsEnabled="{Binding HasSelection}"
-                                    ToolTip="办理设备转移" Content="转移" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding ReportWorkOrderCommand}"
-                                    CommandParameter="{Binding SelectedAsset}"
-                                    IsEnabled="{Binding HasSelection}"
-                                    ToolTip="登记设备报修" Content="报修" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding ShowQrCodeCommand}"
-                                    CommandParameter="{Binding SelectedAsset}"
-                                    IsEnabled="{Binding HasSelection}"
-                                    ToolTip="打印导出二维码标签" Content="标签" Margin="4,0,0,0" />
-
-                            <!-- 更多操作下拉菜单 -->
-                            <Button x:Name="btnSelectionMore" Style="{StaticResource ContextBarButton}"
-                                    IsEnabled="{Binding HasSelection}"
-                                    Click="BtnSelectionMore_Click" ToolTip="更多设备操作（复制/履历/关联/报废/删除）"
-                                    Content="更多 ▾" Margin="4,0,0,0" />
-                            <Popup x:Name="popSelectionMore" AllowsTransparency="True" Focusable="False"
-                                   Placement="Bottom" VerticalOffset="4" StaysOpen="False"
-                                   PlacementTarget="{Binding ElementName=btnSelectionMore}">
-                                <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}"
-                                        BorderThickness="1" CornerRadius="4" Padding="6" MinWidth="180">
-                                    <StackPanel>
-                                        <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
-                                                Command="{Binding CopyAssetCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                Click="CloseSelectionMore_Click" Content="复制设备信息" />
-                                        <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
-                                                Command="{Binding ShowLogHistoryCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                Click="CloseSelectionMore_Click" Content="查看变更履历" />
-                                        <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
-                                                Command="{Binding OpenRelationCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                Click="CloseSelectionMore_Click" Content="管理关联 (CMDB)" />
-                                        <Separator Background="{DynamicResource BrushBorder}" Margin="4,4" />
-                                        <Button Style="{StaticResource ContextBarDangerButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
-                                                Command="{Binding RetireAssetCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                                Click="CloseSelectionMore_Click" Content="一键报废" />
-                                        <Button Style="{StaticResource ContextBarDangerButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
-                                                Command="{Binding DeleteAssetCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                                Click="CloseSelectionMore_Click" Content="移入回收站" />
-                                    </StackPanel>
-                                </Border>
-                            </Popup>
-
-                            <!-- 取消选择按钮（仅选中时显示） -->
-                            <Button Style="{StaticResource ContextBarButton}"
-                                    Command="{Binding DeselectAssetCommand}"
-                                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}"
-                                    ToolTip="取消选择 (Esc)" Content="取消 (Esc)" Margin="6,0,0,0" />
-                        </StackPanel>
-
-                        <!-- 左侧 B：多选批量操作区（仅多选 >1 台时显示，与单选区完全同位平替） -->
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
-                                    Visibility="{Binding HasMultiSelection, Converter={StaticResource BoolToVis}}">
-                            <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4"
-                                    Padding="8,4" VerticalAlignment="Center" Margin="0,0,8,0">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="已选中" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMedium}" />
-                                    <TextBlock Text="{Binding MultiSelectedCount}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Bold"
-                                               Foreground="{DynamicResource BrushPrimary}" Margin="4,0,0,0" />
-                                    <TextBlock Text="台" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMedium}" Margin="2,0,0,0" />
-                                </StackPanel>
-                            </Border>
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchStatusCommand}"
-                                    ToolTip="批量修改所选设备状态" Content="批量改状态" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchTransferCommand}"
-                                    ToolTip="批量转移所选设备责任人/部门" Content="批量转移" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchPrintLabelsCommand}"
-                                    ToolTip="批量生成并打印所选设备的资产标签" Content="批量标签" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchExportSelectedCommand}"
-                                    ToolTip="将所选设备导出为 CSV" Content="导出选中" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchCopyIpsCommand}"
-                                    ToolTip="批量复制所选设备的唯一 IP 地址（换行分隔，方便批量Ping/巡检）" Content="复制IP" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarDangerButton}" Command="{Binding BatchRetireCommand}"
-                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                    ToolTip="批量报废所选设备" Content="批量报废" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarDangerButton}" Command="{Binding BatchDeleteCommand}"
-                                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                    ToolTip="将所选设备移入回收站（软删除）" Content="移入回收站" Margin="4,0,0,0" />
-                            <Button Style="{StaticResource ContextBarButton}" Command="{Binding DeselectAssetCommand}"
-                                    ToolTip="取消选择 (Esc)" Content="取消 (Esc)" Margin="6,0,0,0" />
-                        </StackPanel>
-
-                        <!-- 右侧：全局高频动作与数据工具收拢 -->
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- 行2：固定高度操作栏（右侧全局控制保底，左侧动作自适应横滚防截断） -->
+                    <DockPanel Grid.Row="2" Height="32" LastChildFill="True">
+                        <!-- 右侧：全局高频动作与数据工具收拢（先Dock="Right"，保证高频工具永远在最右侧不被顶出视口） -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                             <Button Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
                                     Command="{Binding AddAssetCommand}" Content="新增设备"
                                     Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
@@ -1001,6 +898,120 @@
                                 </Border>
                             </Popup>
                         </StackPanel>
+
+                        <!-- 左侧：单选/多选操作区（包裹在横向滚动容器中，彻底杜绝小屏幕或侧边栏拉大时按钮溢出/截断） -->
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" VerticalAlignment="Center">
+                            <Grid>
+                                <!-- 左侧 A：单选/未选操作区（多选时隐藏） -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding HasMultiSelection, Converter={StaticResource InverseBoolToVis}}">
+                                    <!-- 已选设备徽章 -->
+                                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4"
+                                            Padding="8,4" VerticalAlignment="Center" Margin="0,0,8,0"
+                                            Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="已选" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMedium}" />
+                                            <TextBlock Text="{Binding SelectedAsset.SwNo}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Bold"
+                                                       Foreground="{DynamicResource BrushPrimary}" Margin="4,0,0,0" />
+                                            <TextBlock Text="{Binding SelectedAsset.OwnerName}" FontSize="{StaticResource FontSizeSmall}"
+                                                       Foreground="{DynamicResource BrushTextMedium}" Margin="4,0,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 设备高频动作（无选择时自然置灰，选中时点亮） -->
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding OpenDrawerCommand}"
+                                            IsEnabled="{Binding HasSelection}" ToolTip="查看设备详情（双击行也可打开）" Content="详情" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding EditAssetCommand}"
+                                            CommandParameter="{Binding SelectedAsset}"
+                                            IsEnabled="{Binding HasSelection}"
+                                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="编辑设备" Content="编辑" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding TransferAssetCommand}"
+                                            CommandParameter="{Binding SelectedAsset}"
+                                            IsEnabled="{Binding HasSelection}"
+                                            ToolTip="办理设备转移" Content="转移" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding ReportWorkOrderCommand}"
+                                            CommandParameter="{Binding SelectedAsset}"
+                                            IsEnabled="{Binding HasSelection}"
+                                            ToolTip="登记设备报修" Content="报修" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding ShowQrCodeCommand}"
+                                            CommandParameter="{Binding SelectedAsset}"
+                                            IsEnabled="{Binding HasSelection}"
+                                            ToolTip="打印导出二维码标签" Content="标签" Margin="4,0,0,0" />
+
+                                    <!-- 更多操作下拉菜单 -->
+                                    <Button x:Name="btnSelectionMore" Style="{StaticResource ContextBarButton}"
+                                            IsEnabled="{Binding HasSelection}"
+                                            Click="BtnSelectionMore_Click" ToolTip="更多设备操作（复制/履历/关联/报废/删除）"
+                                            Content="更多 ▾" Margin="4,0,0,0" />
+                                    <Popup x:Name="popSelectionMore" AllowsTransparency="True" Focusable="False"
+                                           Placement="Bottom" VerticalOffset="4" StaysOpen="False"
+                                           PlacementTarget="{Binding ElementName=btnSelectionMore}">
+                                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}"
+                                                BorderThickness="1" CornerRadius="4" Padding="6" MinWidth="180">
+                                            <StackPanel>
+                                                <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
+                                                        Command="{Binding CopyAssetCommand}" CommandParameter="{Binding SelectedAsset}"
+                                                        Click="CloseSelectionMore_Click" Content="复制设备信息" />
+                                                <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
+                                                        Command="{Binding ShowLogHistoryCommand}" CommandParameter="{Binding SelectedAsset}"
+                                                        Click="CloseSelectionMore_Click" Content="查看变更履历" />
+                                                <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
+                                                        Command="{Binding OpenRelationCommand}" CommandParameter="{Binding SelectedAsset}"
+                                                        Click="CloseSelectionMore_Click" Content="管理关联 (CMDB)" />
+                                                <Separator Background="{DynamicResource BrushBorder}" Margin="4,4" />
+                                                <Button Style="{StaticResource ContextBarDangerButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
+                                                        Command="{Binding RetireAssetCommand}" CommandParameter="{Binding SelectedAsset}"
+                                                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                                                        Click="CloseSelectionMore_Click" Content="一键报废" />
+                                                <Button Style="{StaticResource ContextBarDangerButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
+                                                        Command="{Binding DeleteAssetCommand}" CommandParameter="{Binding SelectedAsset}"
+                                                        Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                                                        Click="CloseSelectionMore_Click" Content="移入回收站" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Popup>
+
+                                    <!-- 取消选择按钮（仅选中时显示） -->
+                                    <Button Style="{StaticResource ContextBarButton}"
+                                            Command="{Binding DeselectAssetCommand}"
+                                            Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="取消选择 (Esc)" Content="取消 (Esc)" Margin="6,0,0,0" />
+                                </StackPanel>
+
+                                <!-- 左侧 B：多选批量操作区（仅多选 >1 台时显示，与单选区完全同位平替） -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding HasMultiSelection, Converter={StaticResource BoolToVis}}">
+                                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4"
+                                            Padding="8,4" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="已选中" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMedium}" />
+                                            <TextBlock Text="{Binding MultiSelectedCount}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Bold"
+                                                       Foreground="{DynamicResource BrushPrimary}" Margin="4,0,0,0" />
+                                            <TextBlock Text="台" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushTextMedium}" Margin="2,0,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchStatusCommand}"
+                                            ToolTip="批量修改所选设备状态" Content="批量改状态" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchTransferCommand}"
+                                            ToolTip="批量转移所选设备责任人/部门" Content="批量转移" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchPrintLabelsCommand}"
+                                            ToolTip="批量生成并打印所选设备的资产标签" Content="批量标签" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchExportSelectedCommand}"
+                                            ToolTip="将所选设备导出为 CSV" Content="导出选中" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchCopyIpsCommand}"
+                                            ToolTip="批量复制所选设备的唯一 IP 地址（换行分隔，方便批量Ping/巡检）" Content="复制IP" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarDangerButton}" Command="{Binding BatchRetireCommand}"
+                                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="批量报废所选设备" Content="批量报废" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarDangerButton}" Command="{Binding BatchDeleteCommand}"
+                                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="将所选设备移入回收站（软删除）" Content="移入回收站" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding DeselectAssetCommand}"
+                                            ToolTip="取消选择 (Esc)" Content="取消 (Esc)" Margin="6,0,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
                     </DockPanel>
                 </Grid>
             </Border>
@@ -1010,11 +1021,13 @@
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" MinWidth="320" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <DataGrid x:Name="DgvAssets" Grid.Column="0"
+                              RowHeight="{Binding GridRowHeight}"
                               AutoGenerateColumns="False" IsReadOnly="True"
                               ItemsSource="{Binding Assets}" SelectedItem="{Binding SelectedAsset}"
                               SelectionMode="Extended" SelectionUnit="FullRow"
@@ -1128,8 +1141,8 @@
                             <DataGridTemplateColumn x:Name="colAge" Header="役龄" Width="95"
                                                     SortMemberPath="BuyDate"
                                                     CellTemplate="{StaticResource AgeBadgeTemplate}" />
-                            <!-- 10. 主要配置 -->
-                            <DataGridTemplateColumn x:Name="colHardware" Header="主要配置" Width="260" MinWidth="120" MaxWidth="800" CanUserResize="True"
+                            <!-- 10. 主要配置（* 弹性填充，消除宽屏右侧留白） -->
+                            <DataGridTemplateColumn x:Name="colHardware" Header="主要配置" Width="*" MinWidth="220" CanUserResize="True"
                                                     SortMemberPath="Processor">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -1261,8 +1274,31 @@
                     <TextBlock Grid.Column="0" Style="{StaticResource EmptyHint}" Text="暂无资产数据"
                                Visibility="{Binding Assets.Count, Converter={StaticResource CountToVis}}" />
 
-                    <!-- ============ 侧滑详情抽屉（Detail Drawer） ============ -->
-                    <Border x:Name="DetailDrawer" Grid.Column="1" Width="0"
+                    <!-- 表格与详情抽屉分割条（支持自由拖拽调整抽屉宽度） -->
+                    <GridSplitter x:Name="DrawerSplitter" Grid.Column="1"
+                                  Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                  Background="Transparent" Cursor="SizeWE" Focusable="False"
+                                  ShowsPreview="False" Visibility="Collapsed"
+                                  DragDelta="DrawerSplitter_DragDelta"
+                                  DragCompleted="DrawerSplitter_DragCompleted">
+                        <GridSplitter.Template>
+                            <ControlTemplate TargetType="GridSplitter">
+                                <Border Background="Transparent">
+                                    <Border x:Name="SplitterLine" Width="1" HorizontalAlignment="Center"
+                                            Background="{DynamicResource BrushBorder}" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="SplitterLine" Property="Background" Value="{DynamicResource BrushPrimary}" />
+                                        <Setter TargetName="SplitterLine" Property="Width" Value="2" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </GridSplitter.Template>
+                    </GridSplitter>
+
+                    <!-- ============ 侧滑详情抽屉（Detail Drawer，支持自由拖拉伸缩与用户持久化） ============ -->
+                    <Border x:Name="DetailDrawer" Grid.Column="2" Width="0"
                             Background="{DynamicResource BrushOverlay}"
                             BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1,0,0,0"
                             CornerRadius="0">
@@ -1524,10 +1560,20 @@
                     <Button Content="前往" Command="{Binding JumpPageCommand}"
                             Style="{StaticResource SecondaryButton}" Height="26" Padding="6,0" FontSize="{StaticResource FontSizeTiny}" />
                 </StackPanel>
-                <TextBlock Grid.Column="2" HorizontalAlignment="Right"
-                           Text="Ctrl+K 搜索 · Ctrl+N 新增 · F5 刷新 · Esc 取消"
-                           FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}"
-                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,12,0"
+                            Command="{Binding ToggleDensityCommand}"
+                            ToolTip="切换表格数据密度（紧凑 28px 行高 / 标准 36px 行高）">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="密度: " FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}" />
+                            <TextBlock Text="{Binding DensityText}" FontSize="{StaticResource FontSizeTiny}" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushPrimary}" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="Ctrl+K 搜索 · Ctrl+N 新增 · F5 刷新 · Esc 取消"
+                               FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
             </Grid>
         </Grid>
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
@@ -27,8 +27,8 @@ namespace ITAssetManager.Wpf
         /// <summary>侧边栏个人化设置（收藏 + 折叠分组，按登录用户持久化）</summary>
         private readonly SidebarSettings _sidebarSettings = SidebarSettingsStore.Load();
 
-        /// <summary>详情抽屉宽度（400px 适配已装软件列表等丰富信息）</summary>
-        private const double DrawerWidth = 400;
+        /// <summary>详情抽屉宽度（从用户配置读取，支持拖拽调整与持久化）</summary>
+        private double _drawerWidth = 420;
 
         /// <summary>导航目录：tag → (显示名, 提示, 是否仅管理员, 图标资源键)，侧边栏收藏面板重建时使用</summary>
         private static readonly Dictionary<string, (string Text, string ToolTip, bool AdminOnly, string IconKey)> NavCatalog = new()
@@ -76,6 +76,9 @@ namespace ITAssetManager.Wpf
         {
             InitializeComponent();
             DataContext = _viewModel;
+            _drawerWidth = _sidebarSettings.DrawerWidth >= 320 && _sidebarSettings.DrawerWidth <= 900
+                ? _sidebarSettings.DrawerWidth
+                : 420;
             InitializeSidebar();
 
             // 首次加载：恢复上次保存的表格列布局（列宽/列序/冻结列），再应用当前情境列显隐，最后自动补列、筛选项、KPI、台账
@@ -142,8 +145,18 @@ namespace ITAssetManager.Wpf
         {
             if (e.PropertyName == nameof(MainViewModel.IsDrawerOpen))
             {
-                double targetWidth = Math.Min(400, Math.Max(320, ActualWidth * 0.30));
-                AnimateWidth(DetailDrawer, _viewModel.IsDrawerOpen ? targetWidth : 0, 0.22);
+                if (_viewModel.IsDrawerOpen)
+                {
+                    DrawerSplitter.Visibility = Visibility.Visible;
+                    double maxW = Math.Max(500, ActualWidth * 0.65);
+                    double targetWidth = Math.Clamp(_drawerWidth, 320, maxW);
+                    AnimateWidth(DetailDrawer, targetWidth, 0.22);
+                }
+                else
+                {
+                    DrawerSplitter.Visibility = Visibility.Collapsed;
+                    AnimateWidth(DetailDrawer, 0, 0.22);
+                }
             }
             else if (e.PropertyName == nameof(MainViewModel.CurrentViewMode))
             {
@@ -440,6 +453,32 @@ namespace ITAssetManager.Wpf
             {
                 _sidebarExpandedWidth = ColSidebar.ActualWidth;
                 _sidebarSettings.SidebarWidth = _sidebarExpandedWidth;
+                SidebarSettingsStore.Save(_sidebarSettings);
+            }
+        }
+
+        /// <summary>
+        /// 详情抽屉分割条拖拽处理：
+        /// 向左拖拽（e.HorizontalChange &lt; 0）时拉宽抽屉，向右拖拽时收窄抽屉。
+        /// </summary>
+        private void DrawerSplitter_DragDelta(object sender, DragDeltaEventArgs e)
+        {
+            if (!_viewModel.IsDrawerOpen) return;
+            e.Handled = true;
+            double newWidth = DetailDrawer.ActualWidth - e.HorizontalChange;
+            double maxWidth = Math.Max(500, ActualWidth * 0.65);
+            newWidth = Math.Clamp(newWidth, 320, maxWidth);
+            DetailDrawer.BeginAnimation(FrameworkElement.WidthProperty, null);
+            DetailDrawer.Width = newWidth;
+            _drawerWidth = newWidth;
+        }
+
+        /// <summary>详情抽屉分割条拖拽完成：持久化用户自定义的抽屉宽度到个人配置文件</summary>
+        private void DrawerSplitter_DragCompleted(object sender, DragCompletedEventArgs e)
+        {
+            if (_viewModel.IsDrawerOpen)
+            {
+                _sidebarSettings.DrawerWidth = _drawerWidth;
                 SidebarSettingsStore.Save(_sidebarSettings);
             }
         }

@@ -19,6 +19,12 @@ namespace ITAssetManager
 
         /// <summary>侧边栏自定义展开宽度（默认 220px，支持 160 ~ 450px 自由拖动）</summary>
         public double SidebarWidth { get; set; } = 220;
+
+        /// <summary>设备详情侧滑抽屉展开宽度（默认 420px，支持 320 ~ 800px 自由拖动）</summary>
+        public double DrawerWidth { get; set; } = 420;
+
+        /// <summary>表格行高紧凑模式（true 为 28px 紧凑，false 为 36px 标准）</summary>
+        public bool CompactGrid { get; set; } = false;
     }
 
     /// <summary>

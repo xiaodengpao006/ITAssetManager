@@ -137,7 +137,7 @@
 
     <!-- ============ 行：自适应舒适高度 / 隔行微加深 / 左侧选中指示条 / 平滑过渡 ============ -->
     <Style TargetType="DataGridRow">
-        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="MinHeight" Value="24" />
         <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
         <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />

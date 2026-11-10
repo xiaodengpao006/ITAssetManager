@@ -1,4 +1,4 @@
-﻿using ITAssetManager.Wpf.Services;
+using ITAssetManager.Wpf.Services;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Linq;
@@ -89,6 +89,36 @@ namespace ITAssetManager.Wpf.ViewModels
                 CurrentPage = 0;
                 OnFilterChanged();
             };
+
+            var s = SidebarSettingsStore.Load();
+            isCompactDensity = s.CompactGrid;
+        }
+
+        // ==================== 表格数据密度切换 ====================
+
+        /// <summary>表格数据密度：是否为紧凑模式（28px 行高）</summary>
+        [ObservableProperty]
+        private bool isCompactDensity;
+
+        /// <summary>动态行高：紧凑模式 28px，标准模式 36px</summary>
+        public double GridRowHeight => IsCompactDensity ? 28 : 36;
+
+        /// <summary>表格密度显示文案</summary>
+        public string DensityText => IsCompactDensity ? "紧凑 (28px)" : "标准 (36px)";
+
+        partial void OnIsCompactDensityChanged(bool value)
+        {
+            OnPropertyChanged(nameof(GridRowHeight));
+            OnPropertyChanged(nameof(DensityText));
+            var settings = SidebarSettingsStore.Load();
+            settings.CompactGrid = value;
+            SidebarSettingsStore.Save(settings);
+        }
+
+        [RelayCommand]
+        private void ToggleDensity()
+        {
+            IsCompactDensity = !IsCompactDensity;
         }
 
         // ==================== 动感加载状态 / 进度条 ====================
