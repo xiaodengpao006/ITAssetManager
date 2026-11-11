@@ -892,6 +892,8 @@
                                                 <CheckBox x:Name="chkColVendor" Content="供应商渠道" Margin="0,3" Click="ColumnToggle_Click" Tag="colVendor" />
                                                 <CheckBox x:Name="chkColWarranty" Content="维保服务级别" Margin="0,3" Click="ColumnToggle_Click" Tag="colWarranty" />
                                                 <CheckBox x:Name="chkColIntune" Content="InTune 云管控" Margin="0,3" Click="ColumnToggle_Click" Tag="colIntune" />
+                                                <CheckBox x:Name="chkColGpu" Content="独立显卡" Margin="0,3" Click="ColumnToggle_Click" Tag="colGpu" />
+                                                <CheckBox x:Name="chkColSecurity" Content="安全基线" Margin="0,3" Click="ColumnToggle_Click" Tag="colSecurity" />
                                             </StackPanel>
                                         </ScrollViewer>
                                     </StackPanel>
@@ -1141,30 +1143,56 @@
                             <DataGridTemplateColumn x:Name="colAge" Header="役龄" Width="95"
                                                     SortMemberPath="BuyDate"
                                                     CellTemplate="{StaticResource AgeBadgeTemplate}" />
-                            <!-- 10. 主要配置（* 弹性填充，消除宽屏右侧留白） -->
-                            <DataGridTemplateColumn x:Name="colHardware" Header="主要配置" Width="*" MinWidth="220" CanUserResize="True"
+                            <!-- 10. 主要配置（企业级微标胶囊徽章：CPU代数/核心 + 内存规格/通道 + 存储/NVMe + 独显 + 完整性吻合率） -->
+                            <DataGridTemplateColumn x:Name="colHardware" Header="主要配置" Width="*" MinWidth="260" CanUserResize="True"
                                                     SortMemberPath="Processor">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Style="{StaticResource CellText}">
-                                            <TextBlock.Text>
-                                                <MultiBinding StringFormat="{}{0} · {1} · {2}">
-                                                    <Binding Path="Processor" />
-                                                    <Binding Path="RAM" />
-                                                    <Binding Path="HardDisk" />
-                                                </MultiBinding>
-                                            </TextBlock.Text>
-                                            <TextBlock.ToolTip>
-                                                <MultiBinding StringFormat="{}{0} · {1} · {2}">
-                                                    <Binding Path="Processor" />
-                                                    <Binding Path="RAM" />
-                                                    <Binding Path="HardDisk" />
-                                                </MultiBinding>
-                                            </TextBlock.ToolTip>
-                                        </TextBlock>
+                                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2">
+                                            <!-- CPU 徽章 (蓝色) -->
+                                            <Border Background="#103B82F6" BorderBrush="#303B82F6" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1" ToolTip="{Binding Processor}">
+                                                <TextBlock Text="{Binding CpuBadge}" FontSize="11" Foreground="#2563EB" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </Border>
+                                            <!-- 内存 徽章 (翠绿) -->
+                                            <Border Background="#1010B981" BorderBrush="#3010B981" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1" ToolTip="{Binding RAM}">
+                                                <TextBlock Text="{Binding RamBadge}" FontSize="11" Foreground="#059669" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </Border>
+                                            <!-- 存储 徽章 (板岩灰) -->
+                                            <Border Background="#1064748B" BorderBrush="#3064748B" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1" ToolTip="{Binding HardDisk}">
+                                                <TextBlock Text="{Binding DiskBadge}" FontSize="11" Foreground="#475569" FontWeight="Normal" VerticalAlignment="Center" />
+                                            </Border>
+                                            <!-- 独显 徽章 (紫色，仅有独显时展示) -->
+                                            <Border Background="#158B5CF6" BorderBrush="#358B5CF6" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1"
+                                                    Visibility="{Binding HasDedicatedGpu, Converter={StaticResource BoolToVis}}" ToolTip="{Binding VideoController}">
+                                                <TextBlock Text="{Binding GpuBadge}" FontSize="11" Foreground="#7C3AED" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </Border>
+                                            <!-- 黄金基线完整性告警 徽章 (红色，仅完整率不足100%时展示) -->
+                                            <Border Background="#18EF4444" BorderBrush="#35EF4444" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1"
+                                                    Visibility="{Binding HasHardwareIntegrityIssue, Converter={StaticResource BoolToVis}}" ToolTip="{Binding BaselineSpecs, StringFormat='出厂基线: {0}'}">
+                                                <TextBlock Text="{Binding HardwareIntegrityDisplay}" FontSize="11" Foreground="#DC2626" FontWeight="Bold" VerticalAlignment="Center" />
+                                            </Border>
+                                        </WrapPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
+
+                            <!-- 10.1 独立显卡（专列，默认隐藏可按需勾选） -->
+                            <DataGridTemplateColumn x:Name="colGpu" Header="独立显卡" Width="130" Visibility="Collapsed"
+                                                    SortMemberPath="VideoController">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#158B5CF6" BorderBrush="#358B5CF6" BorderThickness="1" CornerRadius="3"
+                                                Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                Visibility="{Binding HasDedicatedGpu, Converter={StaticResource BoolToVis}}" ToolTip="{Binding VideoController}">
+                                            <TextBlock Text="{Binding GpuBadge}" FontSize="11" Foreground="#7C3AED" FontWeight="SemiBold" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- 10.2 安全基线（专列，默认隐藏可按需勾选） -->
+                            <DataGridTextColumn x:Name="colSecurity" Header="安全基线" Binding="{Binding SecurityBaselineDisplay}" Width="140"
+                                                Visibility="Collapsed" SortMemberPath="SecurityBaseline" />
                             <!-- 10. 采集比对 -->
                             <DataGridTemplateColumn x:Name="colCompare" Header="采集比对" Width="150"
                                                     SortMemberPath="Discovery_Compare"

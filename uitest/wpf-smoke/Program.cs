@@ -812,12 +812,12 @@ namespace WpfSmoke
 
                 bool passA = recA.Status == AssetReconciliationEngine.ReconciliationStatus.MatchAndConsistent;
                 bool passB = recB.Status == AssetReconciliationEngine.ReconciliationStatus.MatchAndMerged;
-                bool passC = recC.Status == AssetReconciliationEngine.ReconciliationStatus.HardwareDrift && recC.IsHardwareDrift;
+                bool passC = recC.Status == AssetReconciliationEngine.ReconciliationStatus.HardwareDrift && recC.IsHardwareDrift && recC.IsUnauthorizedDowngrade;
                 bool passD = recD.Status == AssetReconciliationEngine.ReconciliationStatus.ShadowIT;
 
                 if (passA && passB && passC && passD)
                 {
-                    Console.WriteLine("AssetReconciliationEngine: OK (Consistent, Merged, HardwareDrift Alert, ShadowIT verified 100%)");
+                    Console.WriteLine("AssetReconciliationEngine: OK (Consistent, Merged, HardwareDrift Alert, UnauthorizedDowngrade Block, ShadowIT verified 100%)");
                 }
                 else
                 {
@@ -828,6 +828,107 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine($"AssetReconciliationEngine FAIL: {ex.Message}");
+                failures++;
+            }
+
+            // 11.10) 硬件微标胶囊解析与出厂黄金基线完整性模型回归
+            try
+            {
+                var assetA = new Asset
+                {
+                    SwNo = "SW-TEST-BADGE-1",
+                    Processor = "13th Gen Intel(R) Core(TM) i5-13500 (14 Cores)",
+                    RAM = "32 GB DDR5 5600MHz",
+                    MemorySlots = "已用 2/4 槽",
+                    HardDisk = "512GB NVMe SSD",
+                    DiskType = "NVMe",
+                    VideoController = "NVIDIA GeForce RTX 4070 (12GB)",
+                    HardwareIntegrityRate = 100
+                };
+
+                bool cpuBadgeOk = assetA.CpuBadge.Contains("I5-13500") && assetA.CpuBadge.Contains("14核");
+                bool ramBadgeOk = assetA.RamBadge.Contains("32G") && assetA.RamBadge.Contains("DDR5") && assetA.RamBadge.Contains("2/4槽");
+                bool diskBadgeOk = assetA.DiskBadge.Contains("512GB") && assetA.DiskBadge.Contains("NVMe");
+                bool gpuOk = assetA.HasDedicatedGpu && assetA.GpuBadge.Contains("RTX 4070");
+                bool integrityOk = !assetA.HasHardwareIntegrityIssue;
+
+                var assetDowngraded = new Asset
+                {
+                    SwNo = "SW-TEST-BADGE-2",
+                    HardwareIntegrityRate = 65
+                };
+                bool alertOk = assetDowngraded.HasHardwareIntegrityIssue && assetDowngraded.HardwareIntegrityDisplay == "完整率 65%";
+
+                if (cpuBadgeOk && ramBadgeOk && diskBadgeOk && gpuOk && integrityOk && alertOk)
+                {
+                    Console.WriteLine("Asset Hardware Micro Badges & Baseline Integrity: OK (CPU, RAM, Disk, Dedicated GPU, Integrity Rate verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"Asset Hardware Micro Badges FAIL: cpu={cpuBadgeOk}, ram={ramBadgeOk}, disk={diskBadgeOk}, gpu={gpuOk}, integrity={integrityOk}, alert={alertOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Asset Hardware Micro Badges FAIL: {ex.Message}");
+                failures++;
+            }
+
+            // 11.11) 离职退库移交确认单历史加装配件逆向拆卸核收提示回归
+            try
+            {
+                var returnAssets = new List<Asset>
+                {
+                    new Asset
+                    {
+                        SwNo = "SW-OFFBOARD-01",
+                        AssetName = "研发工作站",
+                        DeviceType = "台式机",
+                        HostSN = "SN-OFF-888"
+                    }
+                };
+                var dummyParts = new List<ConsumableLog>
+                {
+                    new ConsumableLog
+                    {
+                        ConsumableName = "金士顿 32G DDR5 内存条",
+                        ConsumableModel = "Fury 5600MHz",
+                        Quantity = 1,
+                        LogTime = DateTime.Now.AddMonths(-3),
+                        RecipientName = "离职员工",
+                        Department = "研发部"
+                    }
+                };
+
+                string html = ITAssetManager.Wpf.Utils.AssetHandoverDocumentGenerator.GenerateHandoverDocument(
+                    returnAssets,
+                    docType: "退库",
+                    recipientName: "离职员工",
+                    department: "研发部",
+                    operatorName: "Admin",
+                    remark: "员工离职退库",
+                    upgradedParts: dummyParts);
+
+                bool fileExists = System.IO.File.Exists(html);
+                string text = fileExists ? System.IO.File.ReadAllText(html) : "";
+                bool hasAccessoryWarning = text.Contains("高价值历史加装配件逆向核收与拆卸警示清单") &&
+                                           text.Contains("金士顿 32G DDR5 内存条") &&
+                                           text.Contains("已现场拆卸回收");
+
+                if (fileExists && hasAccessoryWarning)
+                {
+                    Console.WriteLine("AssetHandoverDocumentGenerator Reverse Deprovisioning Warning: OK (Historical Upgraded Parts Table & Legal Notice verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"AssetHandoverDocumentGenerator Reverse Deprovisioning Warning FAIL: exists={fileExists}, warning={hasAccessoryWarning}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"AssetHandoverDocumentGenerator Reverse Deprovisioning Warning FAIL: {ex.Message}");
                 failures++;
             }
 

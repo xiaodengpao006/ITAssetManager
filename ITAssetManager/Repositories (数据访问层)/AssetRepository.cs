@@ -351,6 +351,22 @@ namespace ITAssetManager
                 if (!hasSupportContact) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Support_Contact NVARCHAR(100) NULL");
                 if (!hasWarranty) await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Warranty NVARCHAR(50) NULL");
 
+                // —— 出厂黄金基线、硬件配置完整性与系统安全审计字段 ——
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    IF COL_LENGTH('dbo.Assets_Master', 'Baseline_Specs') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Baseline_Specs NVARCHAR(1000) NULL;
+                    IF COL_LENGTH('dbo.Assets_Master', 'Hardware_Integrity_Rate') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Hardware_Integrity_Rate INT NULL CONSTRAINT DF_Assets_Master_IntegrityRate DEFAULT(100);
+                    IF COL_LENGTH('dbo.Assets_Master', 'Security_Baseline') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Security_Baseline NVARCHAR(300) NULL;");
+
+                // 分离执行动态 SQL 填充初始黄金基线，避免与 ALTER TABLE 同批编译导致列名无效异常
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    EXEC(N'UPDATE dbo.Assets_Master 
+                          SET Baseline_Specs = ISNULL(Processor, '''') + '' | '' + ISNULL(RAM, '''') + '' | '' + ISNULL(Hard_disk, '''') + '' | '' + ISNULL(Video_Controller, ''''),
+                              Hardware_Integrity_Rate = 100
+                          WHERE Baseline_Specs IS NULL OR Baseline_Specs = ''''');");
+
                 // 用户表分厂区隔离字段：Assigned_Site
                 await SqlHelper.ExecuteNonQueryAsync(@"
                     IF COL_LENGTH('dbo.Users', 'Assigned_Site') IS NULL
@@ -1376,7 +1392,11 @@ namespace ITAssetManager
                 SalvageRate = row.Table.Columns.Contains("Salvage_Rate") && row["Salvage_Rate"] != DBNull.Value ? Convert.ToDecimal(row["Salvage_Rate"]) : 5.0m,
                 WarrantyLevel = SafeRowValue(row, "Warranty_Level"),
                 SupportContact = SafeRowValue(row, "Support_Contact"),
-                Warranty = SafeRowValue(row, "Warranty")
+                Warranty = SafeRowValue(row, "Warranty"),
+                // 出厂黄金基线与系统安全基线
+                BaselineSpecs = SafeRowValue(row, "Baseline_Specs"),
+                HardwareIntegrityRate = row.Table.Columns.Contains("Hardware_Integrity_Rate") && row["Hardware_Integrity_Rate"] != DBNull.Value ? Convert.ToInt32(row["Hardware_Integrity_Rate"]) : 100,
+                SecurityBaseline = SafeRowValue(row, "Security_Baseline")
             };
         }
 
@@ -1424,6 +1444,9 @@ namespace ITAssetManager
                     Warranty_Level = @warrantyLevel,
                     Support_Contact = @supportContact,
                     Warranty = @warranty,
+                    Baseline_Specs = ISNULL(NULLIF(@baselineSpecs, ''), Baseline_Specs),
+                    Hardware_Integrity_Rate = @hardwareIntegrityRate,
+                    Security_Baseline = @securityBaseline,
                     UpdatedAt = GETDATE()
                 WHERE SW_No = @swNo
                   -- 状态机守卫：报废为终态，禁止从报废改回其他状态（仓储层兜底，防绕过 UI 校验）
@@ -1471,6 +1494,9 @@ namespace ITAssetManager
                 new SqlParameter("@warrantyLevel", SafeTruncate(asset.WarrantyLevel, 50)),
                 new SqlParameter("@supportContact", SafeTruncate(asset.SupportContact, 100)),
                 new SqlParameter("@warranty", SafeTruncate(asset.Warranty, 50)),
+                new SqlParameter("@baselineSpecs", SafeTruncate(string.IsNullOrWhiteSpace(asset.BaselineSpecs) ? $"{asset.Processor} | {asset.RAM} | {asset.HardDisk} | {asset.VideoController} | {asset.HostSN}" : asset.BaselineSpecs, 1000)),
+                new SqlParameter("@hardwareIntegrityRate", asset.HardwareIntegrityRate > 0 ? asset.HardwareIntegrityRate : 100),
+                new SqlParameter("@securityBaseline", SafeTruncate(asset.SecurityBaseline, 300)),
                 new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value)
             };
 
@@ -1651,13 +1677,15 @@ namespace ITAssetManager
                  Processor, RAM, Hard_disk, OS, Antivirus, Buy_Date, STATUS, Asset_Name, IP_Address, MAC_Address,
                  Disk_Type, Disk_Model, Memory_Type, Memory_Detail, Memory_Slots, Monitor, Battery, Last_Boot, Floor, Disk_Serials, Video_Controller,
                  InTune, Automox, Automox_Remark, CanupgradeToWin11, UpgradeToWin11_Remark,
-                 Buy_Price, PO_Number, Invoice_No, Vendor, Depreciation_Years, Salvage_Rate, Warranty_Level, Support_Contact, Warranty, UpdatedAt)
+                 Buy_Price, PO_Number, Invoice_No, Vendor, Depreciation_Years, Salvage_Rate, Warranty_Level, Support_Contact, Warranty,
+                 Baseline_Specs, Hardware_Integrity_Rate, Security_Baseline, UpdatedAt)
                 VALUES 
                 (@swNo, @site, @department, @deviceType, @brand, @model, @ownerCN, @hostSN, @hostName,
                  @cpu, @ram, @disk, @os, @antivirus, @buyDate, @status, @assetName, @ipAddress, @macAddress,
                  @diskType, @diskModel, @memoryType, @memoryDetail, @memorySlots, @monitor, @battery, @lastBoot, @floor, @diskSerials, @videoController,
                  @inTune, @automox, @automoxRemark, @canupgradeToWin11, @upgradeToWin11Remark,
-                 @buyPrice, @poNumber, @invoiceNo, @vendor, @depYears, @salvageRate, @warrantyLevel, @supportContact, @warranty, GETDATE())";
+                 @buyPrice, @poNumber, @invoiceNo, @vendor, @depYears, @salvageRate, @warrantyLevel, @supportContact, @warranty,
+                 @baselineSpecs, @hardwareIntegrityRate, @securityBaseline, GETDATE())";
 
             SqlParameter[] parameters = new SqlParameter[]
             {
@@ -1704,7 +1732,10 @@ namespace ITAssetManager
                 new SqlParameter("@salvageRate", asset.SalvageRate),
                 new SqlParameter("@warrantyLevel", SafeTruncate(asset.WarrantyLevel, 50)),
                 new SqlParameter("@supportContact", SafeTruncate(asset.SupportContact, 100)),
-                new SqlParameter("@warranty", SafeTruncate(asset.Warranty, 50))
+                new SqlParameter("@warranty", SafeTruncate(asset.Warranty, 50)),
+                new SqlParameter("@baselineSpecs", SafeTruncate(string.IsNullOrWhiteSpace(asset.BaselineSpecs) ? $"{asset.Processor} | {asset.RAM} | {asset.HardDisk} | {asset.VideoController} | {asset.HostSN}" : asset.BaselineSpecs, 1000)),
+                new SqlParameter("@hardwareIntegrityRate", asset.HardwareIntegrityRate > 0 ? asset.HardwareIntegrityRate : 100),
+                new SqlParameter("@securityBaseline", SafeTruncate(asset.SecurityBaseline, 300))
             };
             return (sql, parameters);
         }
@@ -1799,7 +1830,14 @@ namespace ITAssetManager
         /// 先读旧值逐字段对比，有变化才 UPDATE 并写变更履历（含 旧值→新值 明细），无变化不产生日志噪音；
         /// 资产不存在或已软删除返回 null（不更新不写日志）。返回变更摘要（空串=无变化）。
         /// </summary>
-        public async Task<string?> UpdateAssetFromDiscoveryAsync(string swNo, MachineDiscoveryResult result, string operatorName, bool preserveOwnerAndDept = false)
+        public async Task<string?> UpdateAssetFromDiscoveryAsync(
+            string swNo,
+            MachineDiscoveryResult result,
+            string operatorName,
+            bool preserveOwnerAndDept = false,
+            string? auditTicket = null,
+            string? auditApprover = null,
+            string? auditReason = null)
         {
             if (string.IsNullOrWhiteSpace(swNo) || result == null) return null;
 
@@ -1875,6 +1913,7 @@ namespace ITAssetManager
                     Disk_Serials = @diskSerials, Video_Controller = @videoController,
                     InTune = @inTune, Automox = @automox, Automox_Remark = @automoxRemark,
                     CanupgradeToWin11 = @canupgradeToWin11, UpgradeToWin11_Remark = @upgradeToWin11Remark,
+                    Hardware_Integrity_Rate = @hardwareIntegrityRate, Security_Baseline = @securityBaseline,
                     UpdatedAt = GETDATE()";
             if (syncOwner) sql += ",\n                    Owner_Chinese_Name = @ownerCN";
             if (syncDept) sql += ",\n                    Department = @department";
@@ -1912,6 +1951,8 @@ namespace ITAssetManager
                 new SqlParameter("@automoxRemark", SafeTruncate(result.AutomoxRemark, 255)),
                 new SqlParameter("@canupgradeToWin11", SafeTruncate(result.CanupgradeToWin11, 50)),
                 new SqlParameter("@upgradeToWin11Remark", SafeTruncate(result.UpgradeToWin11Remark, 255)),
+                new SqlParameter("@hardwareIntegrityRate", result.HardwareIntegrityRate > 0 ? result.HardwareIntegrityRate : 100),
+                new SqlParameter("@securityBaseline", SafeTruncate(result.SecurityBaseline, 300)),
                 new SqlParameter("@swNo", swNo)
             };
             if (syncOwner) updateParams.Add(new SqlParameter("@ownerCN", effectiveOwner));
@@ -1920,7 +1961,11 @@ namespace ITAssetManager
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, updateParams.ToArray());
             if (rows > 0)
             {
-                await SqlHelper.WriteLogAsync(swNo, "资产收集", "采集更新：" + string.Join("；", changes), operatorName);
+                string actionType = !string.IsNullOrWhiteSpace(auditTicket) ? "硬件减配审计" : "资产收集";
+                string logDetail = !string.IsNullOrWhiteSpace(auditTicket)
+                    ? $"[减配审批通过] 工单:{auditTicket} | 审批人:{auditApprover} | 事由:{auditReason} | 变更:{string.Join("；", changes)}"
+                    : "采集更新：" + string.Join("；", changes);
+                await SqlHelper.WriteLogAsync(swNo, actionType, logDetail, operatorName);
             }
             return string.Join("；", changes);
         }

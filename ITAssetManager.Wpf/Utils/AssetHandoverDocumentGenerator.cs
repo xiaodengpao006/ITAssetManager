@@ -21,7 +21,8 @@ namespace ITAssetManager.Wpf.Utils
             string? recipientName = null,
             string? department = null,
             string? operatorName = null,
-            string? remark = null)
+            string? remark = null,
+            List<ConsumableLog>? upgradedParts = null)
         {
             if (assets == null || assets.Count == 0)
                 throw new ArgumentException("资产列表不能为空");
@@ -147,6 +148,54 @@ namespace ITAssetManager.Wpf.Utils
 
             sb.AppendLine("      </tbody>");
             sb.AppendLine("    </table>");
+
+            // 退库场景专属：高价值历史加装配件逆向拆卸核收警示
+            if (docType == "退库")
+            {
+                if (upgradedParts != null && upgradedParts.Count > 0)
+                {
+                    sb.AppendLine("    <div style=\"margin-bottom:20px; border:2px dashed #dc2626; background:#fef2f2; border-radius:6px; padding:12px 16px;\">");
+                    sb.AppendLine("      <div style=\"font-size:14px; font-weight:800; color:#b91c1c; margin-bottom:8px;\">");
+                    sb.AppendLine("        ⚠️ 【高价值历史加装配件逆向核收与拆卸警示清单】");
+                    sb.AppendLine("      </div>");
+                    sb.AppendLine("      <div style=\"font-size:12px; color:#991b1b; margin-bottom:10px; line-height:1.5;\">");
+                    sb.AppendLine("        系统检测到该设备在服役期间曾向 IT 耗材中心申请领用并加装过以下额外高价值配件。办理退库/报废时，IT 验收人员须现场拆卸核对并重新录入配件库，严禁随整机私带或流失！");
+                    sb.AppendLine("      </div>");
+                    sb.AppendLine("      <table class=\"asset-table\" style=\"background:#ffffff; margin-bottom:0;\">");
+                    sb.AppendLine("        <thead>");
+                    sb.AppendLine("          <tr style=\"background:#fee2e2; color:#991b1b;\">");
+                    sb.AppendLine("            <th style=\"width:35px;\">#</th>");
+                    sb.AppendLine("            <th>加装配件名称与型号</th>");
+                    sb.AppendLine("            <th style=\"width:60px;\">数量</th>");
+                    sb.AppendLine("            <th style=\"width:90px;\">加装日期</th>");
+                    sb.AppendLine("            <th style=\"width:100px;\">原申请领用人</th>");
+                    sb.AppendLine("            <th style=\"width:140px;\">现场拆机核收状态</th>");
+                    sb.AppendLine("          </tr>");
+                    sb.AppendLine("        </thead>");
+                    sb.AppendLine("        <tbody>");
+                    for (int k = 0; k < upgradedParts.Count; k++)
+                    {
+                        var part = upgradedParts[k];
+                        sb.AppendLine("          <tr>");
+                        sb.AppendLine($"            <td style=\"text-align:center;\">{k + 1}</td>");
+                        sb.AppendLine($"            <td><strong>{part.ConsumableName}</strong> ({part.ConsumableModel})</td>");
+                        sb.AppendLine($"            <td style=\"text-align:center;font-weight:bold;\">{part.Quantity} 件</td>");
+                        sb.AppendLine($"            <td>{part.LogTime:yyyy-MM-dd}</td>");
+                        sb.AppendLine($"            <td>{part.RecipientName} ({part.Department})</td>");
+                        sb.AppendLine("            <td style=\"color:#b91c1c;font-weight:bold;\">⬜ 已现场拆卸回收</td>");
+                        sb.AppendLine("          </tr>");
+                    }
+                    sb.AppendLine("        </tbody>");
+                    sb.AppendLine("      </table>");
+                    sb.AppendLine("    </div>");
+                }
+                else
+                {
+                    sb.AppendLine("    <div style=\"margin-bottom:16px; border:1px solid #bbf7d0; background:#f0fdf4; border-radius:6px; padding:10px 14px; font-size:12px; color:#166534;\">");
+                    sb.AppendLine("      ✅ <strong>出厂黄金基线核验通过</strong>：该设备在台账服役记录中未曾额外加装过耗材配件，按原厂配置清单标准验收移交即可。");
+                    sb.AppendLine("    </div>");
+                }
+            }
 
             // 资产保管责任与使用守则（针对公司IT资产管理红线）
             sb.AppendLine("    <h3>资产合规保管责任承诺</h3>");

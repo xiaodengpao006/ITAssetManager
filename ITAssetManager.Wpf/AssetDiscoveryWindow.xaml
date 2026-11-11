@@ -433,6 +433,11 @@
                             ToolTip="启动 CMDB 权重对账引擎：深度比对 UUID/SN/MAC，自动识别影子资产、归并网络漫游并检测硬件配置漂移" />
                     <Button x:Name="btnImport" Style="{StaticResource PrimaryButton}"
                             Padding="14,7" Margin="0,0,6,0" Click="BtnImport_Click" Content="批量入库" />
+                    <Button x:Name="btnAuthorizedAudit" Style="{StaticResource SecondaryButton}"
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnAuthorizedAudit_Click"
+                            Foreground="#DC2626" BorderBrush="#DC2626"
+                            ToolTip="针对内存缩水、独显拆除等硬件减配异常设备，录入 ITSM 工单号与主管审批进行合规审计入库"
+                            Content="⚠️ 减配审计复核" />
                     <Button x:Name="btnDetail" Style="{StaticResource SecondaryButton}"
                             Padding="12,7" Margin="0,0,6,0" Click="BtnDetail_Click" Content="详情" />
                     <Button x:Name="btnHardwareDiff" Style="{StaticResource SecondaryButton}"

@@ -1663,6 +1663,29 @@ namespace ITAssetManager.Wpf
                 AppendLog($"检测到 {selected.Count - distinct.Count} 条重复机器记录（同一台机器多个 IP），已自动去重，实际入库 {distinct.Count} 台。");
             }
 
+            // 🚨 全球 IT 审计防盗与减配拦截：
+            // 检测勾选项中是否存在硬件缩水/私拆/调包盗窃嫌疑设备，严禁直接常规入库洗白
+            List<MachineDiscoveryResult> downgrades = distinct.Where(x => x.IsUnauthorizedDowngrade).ToList();
+            if (downgrades.Count > 0)
+            {
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine($"【安全拦截】检测到勾选入库列表中有 {downgrades.Count} 台设备存在【严重硬件私拆或非授权减配】风险：\n");
+                foreach (var d in downgrades.Take(5))
+                {
+                    sb.AppendLine($"• 资产编号: {d.SwNo} ({d.HostName} / S/N: {d.HostSN})");
+                    sb.AppendLine($"  风险明细: {d.DriftDetails}\n");
+                }
+                if (downgrades.Count > 5)
+                {
+                    sb.AppendLine($"... 等共 {downgrades.Count} 台设备\n");
+                }
+                sb.AppendLine("⚠️ 严密防盗守则：为杜绝高价值内存条、独显等配件被私自拔取后借由常规批量入库被“合法洗白”，系统已自动锁定并阻断常规入库。");
+                sb.AppendLine("若确属正常报废拆解、原厂保修降频或合规硬件调拨，请点击【⚠️ 减配审计复核】录入审批工单号与复核主管后合规入库！");
+
+                MessageBox.Show(sb.ToString(), "🚨 硬件防盗与非授权减配阻断", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             btnImport.IsEnabled = false;
             int added = 0, updated = 0, failed = 0;
             bool protectOwner = chkProtectOwner.IsChecked == true;
@@ -1758,6 +1781,78 @@ namespace ITAssetManager.Wpf
                 btnImport.IsEnabled = GetResultsSnapshot().Any(x => x.IsSelected && x.Success);
                 lblStatus.Text = $"导入结果：新增 {added} · 更新 {updated} · 失败 {failed}";
                 UpdateStatBadges();
+            }
+        }
+
+        private async void BtnAuthorizedAudit_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            List<MachineDiscoveryResult> selected = GetResultsSnapshot().Where(x => x.IsSelected && x.Success).ToList();
+            List<MachineDiscoveryResult> downgrades = selected.Where(x => x.IsUnauthorizedDowngrade).ToList();
+
+            // 若勾选项中无异常但全部结果中有，提示用户自动选定待审计的异常设备
+            if (downgrades.Count == 0)
+            {
+                var allDowngrades = GetResultsSnapshot().Where(x => x.Success && x.IsUnauthorizedDowngrade).ToList();
+                if (allDowngrades.Count == 0)
+                {
+                    MessageBox.Show("当前采集列表中未检测到任何硬件缩水、独显拆除或异常减配设备，无需执行审计复核，可直接点击【批量入库】。",
+                        "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                downgrades = allDowngrades;
+            }
+
+            var dlg = new HardwareAuditDialog(downgrades) { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+
+            btnAuthorizedAudit.IsEnabled = false;
+            int auditedCount = 0;
+            bool protectOwner = chkProtectOwner.IsChecked == true;
+
+            try
+            {
+                foreach (var result in downgrades)
+                {
+                    try
+                    {
+                        Asset? existing = await _assetRepository.GetAssetByHostKeyAsync(result.HostName, result.HostSN, result.MacAddress)
+                            ?? (await _assetRepository.IsSwNoExistsAsync(result.SwNo) ? await _assetRepository.GetAssetBySwNoAsync(result.SwNo) : null);
+
+                        if (existing != null)
+                        {
+                            string targetSwNo = existing.SwNo;
+                            result.SwNo = targetSwNo;
+
+                            await _assetRepository.UpdateAssetFromDiscoveryAsync(
+                                targetSwNo, result, CurrentUser.RealName ?? "Admin",
+                                preserveOwnerAndDept: protectOwner,
+                                auditTicket: dlg.TicketNo,
+                                auditApprover: dlg.Approver,
+                                auditReason: dlg.Reason);
+
+                            await _assetRepository.ApplyCompareResultAsync(targetSwNo, "与台账一致", CurrentUser.RealName ?? "Admin");
+                            result.CompareResult = "与台账一致";
+                            result.HardwareChange = string.Empty;
+                            result.IsUnauthorizedDowngrade = false;
+                            auditedCount++;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        AppendLog($"[审计复核失败] 设备 {result.Host}（{result.SwNo}）: {ex.Message}");
+                    }
+                }
+
+                AppendLog($"[硬件减配审计通过] 已核准 {auditedCount} 台设备减配入库，工单号: {dlg.TicketNo}，核准人: {dlg.Approver}，事由: {dlg.Reason}");
+                MessageBox.Show($"成功完成 {auditedCount} 台减配设备的合规审计入库！\n审批工单与变更痕迹已写入系统不可篡改日志。",
+                    "减配审计完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                try { dgvResults.Items.Refresh(); } catch { }
+                UpdateStatBadges();
+            }
+            finally
+            {
+                btnAuthorizedAudit.IsEnabled = true;
             }
         }
 

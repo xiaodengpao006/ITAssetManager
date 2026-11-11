@@ -30,6 +30,12 @@ namespace ITAssetManager
             public List<string> DriftDetails { get; set; } = new List<string>();
             public string DriftSummary => DriftDetails.Count > 0 ? string.Join("; ", DriftDetails) : "配置无漂移";
             public bool IsHardwareDrift => DriftDetails.Count > 0;
+
+            /// <summary>是否属于未经授权的硬件异常降级/私拆盗窃嫌疑（内存缩水、独显拆除、硬盘调包）</summary>
+            public bool IsUnauthorizedDowngrade { get; set; }
+
+            /// <summary>硬件配置吻合率/完整性得分 (0~100)</summary>
+            public int HardwareIntegrityRate { get; set; } = 100;
         }
 
         /// <summary>
@@ -71,14 +77,19 @@ namespace ITAssetManager
                 disc.SwNo = bestMatch.SwNo;
 
                 // 2. 深度硬件漂移比对 (检测内存、硬盘、显卡是否被篡改或私自拆卸)
-                CheckHardwareDrift(disc, bestMatch, result.DriftDetails);
+                var (isDowngrade, integrityRate) = CheckHardwareDrift(disc, bestMatch, result.DriftDetails);
+                result.IsUnauthorizedDowngrade = isDowngrade;
+                result.HardwareIntegrityRate = integrityRate;
+                disc.IsUnauthorizedDowngrade = isDowngrade;
+                disc.HardwareIntegrityRate = integrityRate;
 
                 if (result.IsHardwareDrift)
                 {
                     result.Status = ReconciliationStatus.HardwareDrift;
-                    result.StatusDisplay = "硬件配置漂移";
-                    disc.CompareResult = "硬件配置漂移";
+                    result.StatusDisplay = isDowngrade ? "🚨 硬件私拆/减配预警" : "硬件配置漂移";
+                    disc.CompareResult = result.StatusDisplay;
                     disc.DriftDetails = result.DriftSummary;
+                    disc.HardwareChange = result.DriftSummary;
                 }
                 else
                 {
@@ -167,18 +178,23 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 硬件漂移检测：检测内存是否减少、硬盘是否更换或容量缩水、CPU 是否变动
+        /// 硬件漂移检测：检测内存是否减少、独立显卡是否拆除、硬盘是否更换或容量缩水、CPU 是否变动
         /// </summary>
-        private static void CheckHardwareDrift(MachineDiscoveryResult disc, Asset asset, List<string> driftList)
+        private static (bool isDowngrade, int integrityRate) CheckHardwareDrift(MachineDiscoveryResult disc, Asset asset, List<string> driftList)
         {
-            // 1. 内存比对 (检测是否有内存条损坏或被私自拔出)
+            bool isDowngrade = false;
+            int penalty = 0;
+
+            // 1. 内存比对 (检测是否有内存条损坏或被私自拔出盗窃)
             double discRamGb = ParseMemoryGb(disc.RAM);
             double assetRamGb = ParseMemoryGb(asset.RAM);
             if (discRamGb > 0 && assetRamGb > 0)
             {
                 if (discRamGb < assetRamGb * 0.85) // 采集内存显著小于台账 (如原 32G 现 16G)
                 {
-                    driftList.Add($"⚠️ 内存缩水：原台账为 {asset.RAM}，本次仅采集到 {disc.RAM}（疑似内存条丢失/拔除）");
+                    driftList.Add($"🚨 硬件私拆/缩水：原基线内存为 {asset.RAM}，实测仅为 {disc.RAM}（疑似内存条被拔除盗窃）");
+                    isDowngrade = true;
+                    penalty += 35;
                 }
                 else if (discRamGb > assetRamGb * 1.15)
                 {
@@ -186,7 +202,15 @@ namespace ITAssetManager
                 }
             }
 
-            // 2. CPU 架构或核心型号显著变化
+            // 2. 高价值独立显卡丢失/拆除检测
+            if (asset.HasDedicatedGpu && !disc.HasDedicatedGpu)
+            {
+                driftList.Add($"🚨 高危硬件私拆：原基线配备独立显卡 [{asset.GpuBadge}]，实测丢失或被拆除（现为: {disc.VideoController}）");
+                isDowngrade = true;
+                penalty += 40;
+            }
+
+            // 3. CPU 架构或核心型号显著变化
             if (!string.IsNullOrWhiteSpace(disc.Processor) && !string.IsNullOrWhiteSpace(asset.Processor))
             {
                 string p1 = NormalizeCpuName(disc.Processor);
@@ -194,15 +218,27 @@ namespace ITAssetManager
                 if (!string.IsNullOrEmpty(p1) && !string.IsNullOrEmpty(p2) && !p1.Equals(p2, StringComparison.OrdinalIgnoreCase))
                 {
                     driftList.Add($"🔄 CPU变动：原 [{asset.Processor}] 现为 [{disc.Processor}]");
+                    penalty += 15;
                 }
             }
 
-            // 3. 硬盘序列号被替换
-            if (!string.IsNullOrWhiteSpace(disc.DiskSerials) && !string.IsNullOrWhiteSpace(asset.HardDisk))
+            // 4. 硬盘序列号被替换或调包
+            if (!string.IsNullOrWhiteSpace(disc.DiskSerials) && !string.IsNullOrWhiteSpace(asset.DiskSerials))
             {
-                // 若原台账记录过特定 SN 但本次采集完全不同
-                // (此处可作为深入扩展点)
+                var baseSerials = asset.DiskSerials.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                                                   .Select(s => s.Trim()).Where(s => s.Length > 3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var discSerials = disc.DiskSerials.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                                                   .Select(s => s.Trim()).Where(s => s.Length > 3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (baseSerials.Count > 0 && discSerials.Count > 0 && !baseSerials.Overlaps(discSerials))
+                {
+                    driftList.Add($"🚨 硬盘疑似调包：原序列号 [{asset.DiskSerials}] 与当前采集 [{disc.DiskSerials}] 无一吻合");
+                    isDowngrade = true;
+                    penalty += 25;
+                }
             }
+
+            int integrityRate = Math.Max(0, 100 - penalty);
+            return (isDowngrade, integrityRate);
         }
 
         private static bool IsValidSerialNumber(string sn)

@@ -292,6 +292,37 @@ WHERE 1=1";
             }, prms.ToArray());
         }
 
+        /// <summary>
+        /// 查询指定设备历史加装过的所有高价值配件记录（退库验收时供逆向核收与拆卸警示）
+        /// </summary>
+        public async Task<List<ConsumableLog>> GetUpgradedPartsForSwNoAsync(string swNo)
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return new List<ConsumableLog>();
+            await EnsureSchemaAsync();
+            string sql = @"
+SELECT L.*, C.Name AS Consumable_Name, C.Model AS Consumable_Model
+FROM Consumables_Logs L
+LEFT JOIN Consumables C ON L.Consumable_ID = C.Consumable_ID
+WHERE L.Related_SW_No = @SwNo AND (L.Action_Type LIKE N'%出库%' OR L.Action_Type LIKE N'%加装%')
+ORDER BY L.Log_ID DESC";
+            return await SqlHelper.ExecuteReaderAsync(sql, reader => new ConsumableLog
+            {
+                LogId = Convert.ToInt32(reader["Log_ID"]),
+                ConsumableId = Convert.ToInt32(reader["Consumable_ID"]),
+                ConsumableName = reader["Consumable_Name"]?.ToString() ?? string.Empty,
+                ConsumableModel = reader["Consumable_Model"]?.ToString() ?? string.Empty,
+                ActionType = reader["Action_Type"]?.ToString() ?? string.Empty,
+                Quantity = Convert.ToInt32(reader["Quantity"]),
+                BalanceAfter = Convert.ToInt32(reader["Balance_After"]),
+                RecipientName = reader["Recipient_Name"]?.ToString() ?? string.Empty,
+                Department = reader["Department"]?.ToString() ?? string.Empty,
+                RelatedSwNo = reader["Related_SW_No"]?.ToString() ?? string.Empty,
+                Operator = reader["Operator"]?.ToString() ?? string.Empty,
+                LogTime = Convert.ToDateTime(reader["Log_Time"]),
+                Remark = reader["Remark"]?.ToString() ?? string.Empty
+            }, new SqlParameter("@SwNo", swNo.Trim()));
+        }
+
         public async Task<bool> DeleteConsumableAsync(int id)
         {
             CurrentUser.EnsureAdmin("删除耗材");

@@ -37,6 +37,33 @@ namespace ITAssetManager
         /// <summary>硬件配置漂移详情（如内存降级、硬盘被拔除/替换）</summary>
         public string DriftDetails { get; set; } = string.Empty;
 
+        /// <summary>
+        /// 是否属于未经授权的硬件异常降级/私拆盗窃嫌疑（如内存缩水、独显拆除、硬盘调包）
+        /// 当此标志为 true 时，强行拦截普通“批量入库”，必须走“硬件变更与减配审计复核”审批流
+        /// </summary>
+        public bool IsUnauthorizedDowngrade { get; set; }
+
+        /// <summary>硬件配置吻合率/完整性得分 (0~100)</summary>
+        public int HardwareIntegrityRate { get; set; } = 100;
+
+        /// <summary>是否配备高价值独立显卡 (NVIDIA / AMD / Intel Arc)</summary>
+        public bool HasDedicatedGpu
+        {
+            get
+            {
+                string vc = VideoController ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(vc)) return false;
+                return vc.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
+                       vc.Contains("GeForce", StringComparison.OrdinalIgnoreCase) ||
+                       vc.Contains("RTX", StringComparison.OrdinalIgnoreCase) ||
+                       vc.Contains("GTX", StringComparison.OrdinalIgnoreCase) ||
+                       vc.Contains("Quadro", StringComparison.OrdinalIgnoreCase) ||
+                       vc.Contains("Tesla", StringComparison.OrdinalIgnoreCase) ||
+                       vc.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ||
+                       vc.Contains("Arc", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
         /// <summary>对账对齐度得分（0~100）</summary>
         public int ReconciliationScore { get; set; }
 

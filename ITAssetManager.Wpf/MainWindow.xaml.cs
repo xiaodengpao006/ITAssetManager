@@ -300,6 +300,8 @@ namespace ITAssetManager.Wpf
             if (chkColVendor != null && colVendor != null) chkColVendor.IsChecked = colVendor.Visibility == Visibility.Visible;
             if (chkColWarranty != null && colWarranty != null) chkColWarranty.IsChecked = colWarranty.Visibility == Visibility.Visible;
             if (chkColIntune != null && colIntune != null) chkColIntune.IsChecked = colIntune.Visibility == Visibility.Visible;
+            if (chkColGpu != null && colGpu != null) chkColGpu.IsChecked = colGpu.Visibility == Visibility.Visible;
+            if (chkColSecurity != null && colSecurity != null) chkColSecurity.IsChecked = colSecurity.Visibility == Visibility.Visible;
         }
 
         private void ColumnToggle_Click(object sender, RoutedEventArgs e)
@@ -328,6 +330,8 @@ namespace ITAssetManager.Wpf
                 case "colVendor": if (colVendor != null) colVendor.Visibility = vis; break;
                 case "colWarranty": if (colWarranty != null) colWarranty.Visibility = vis; break;
                 case "colIntune": if (colIntune != null) colIntune.Visibility = vis; break;
+                case "colGpu": if (colGpu != null) colGpu.Visibility = vis; break;
+                case "colSecurity": if (colSecurity != null) colSecurity.Visibility = vis; break;
             }
         }
 

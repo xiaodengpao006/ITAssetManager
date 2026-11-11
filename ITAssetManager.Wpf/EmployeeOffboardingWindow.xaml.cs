@@ -201,7 +201,7 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private void BtnPrintHandover_Click(object sender, RoutedEventArgs e)
+        private async void BtnPrintHandover_Click(object sender, RoutedEventArgs e)
         {
             var selectedAssets = _items.Where(x => x.IsSelected).Select(x => x.Asset).ToList();
             if (selectedAssets.Count == 0)
@@ -220,13 +220,29 @@ namespace ITAssetManager.Wpf
                 string employeeName = lblEmployee.Text?.Trim() ?? "";
                 string dept = selectedAssets.FirstOrDefault()?.Department ?? "";
 
+                // 逆向核收：异步检索当前退库设备历史加装的所有高价值配件记录
+                var consumableRepo = new ConsumableRepository();
+                var allUpgradedParts = new List<ConsumableLog>();
+                foreach (var asset in selectedAssets)
+                {
+                    if (!string.IsNullOrWhiteSpace(asset.SwNo))
+                    {
+                        var parts = await consumableRepo.GetUpgradedPartsForSwNoAsync(asset.SwNo);
+                        if (parts != null && parts.Count > 0)
+                        {
+                            allUpgradedParts.AddRange(parts);
+                        }
+                    }
+                }
+
                 string htmlPath = AssetHandoverDocumentGenerator.GenerateHandoverDocument(
                     selectedAssets,
                     docType: "退库",
                     recipientName: employeeName,
                     department: dept,
                     operatorName: CurrentUser.RealName ?? "IT管理员",
-                    remark: "员工离职退库移交，设备经核验完好");
+                    remark: "员工离职退库移交，设备经核验完好",
+                    upgradedParts: allUpgradedParts);
 
                 new AssetHandoverPrintWindow(htmlPath, $"员工【{employeeName}】离职资产退库确认单").ShowDialogCentered(this);
             }
