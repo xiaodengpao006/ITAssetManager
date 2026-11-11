@@ -349,12 +349,14 @@ namespace ITAssetManager.Wpf
             return dgvInventory.SelectedItems.OfType<InventoryDetailItem>().ToList();
         }
 
-        /// <summary>双击行 = 打开该资产的台账详情/编辑窗口</summary>
+        /// <summary>双击行 = 打开该资产的台账详情/编辑窗口；双击列头 = 自适应列宽</summary>
         private void DgvInventory_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            if (dgvInventory.SelectedItem is not InventoryDetailItem row) return;
-            if (string.IsNullOrEmpty(row.SwNo)) return;
-            new AssetEditWindow(row.SwNo).ShowDialogCentered(this);
+            UiHelper.HandleDataGridDoubleClick<InventoryDetailItem>(dgvInventory, e, row =>
+            {
+                if (string.IsNullOrEmpty(row.SwNo)) return;
+                new AssetEditWindow(row.SwNo).ShowDialogCentered(this);
+            });
         }
 
         private async void MiMarkInventoried_Click(object sender, RoutedEventArgs e)

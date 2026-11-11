@@ -972,10 +972,13 @@ namespace ITAssetManager.Wpf
 
         private void DgvSla_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            if (dgvSla.SelectedItem is OpsNavigationItem item && !string.IsNullOrWhiteSpace(item.EffectiveUrl))
+            UiHelper.HandleDataGridDoubleClick<OpsNavigationItem>(dgvSla, e, item =>
             {
-                LaunchUrl(item.EffectiveUrl);
-            }
+                if (!string.IsNullOrWhiteSpace(item.EffectiveUrl))
+                {
+                    LaunchUrl(item.EffectiveUrl);
+                }
+            });
         }
 
         private void LaunchUrl(string rawUrl)

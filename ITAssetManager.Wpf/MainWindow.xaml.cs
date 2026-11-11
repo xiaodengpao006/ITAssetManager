@@ -147,6 +147,8 @@ namespace ITAssetManager.Wpf
             {
                 if (_viewModel.IsDrawerOpen)
                 {
+                    ColDrawer.Width = GridLength.Auto;
+                    DetailDrawer.Visibility = Visibility.Visible;
                     DrawerSplitter.Visibility = Visibility.Visible;
                     double maxW = Math.Max(500, ActualWidth * 0.65);
                     double targetWidth = Math.Clamp(_drawerWidth, 320, maxW);
@@ -155,7 +157,20 @@ namespace ITAssetManager.Wpf
                 else
                 {
                     DrawerSplitter.Visibility = Visibility.Collapsed;
-                    AnimateWidth(DetailDrawer, 0, 0.22);
+                    AnimateWidth(DetailDrawer, 0, 0.18, () =>
+                    {
+                        if (!_viewModel.IsDrawerOpen)
+                        {
+                            DetailDrawer.Visibility = Visibility.Collapsed;
+                            ColDrawer.Width = new GridLength(0);
+                        }
+                    });
+                    if (DetailDrawer.ActualWidth <= 0 || !IsLoaded)
+                    {
+                        DetailDrawer.Visibility = Visibility.Collapsed;
+                        DetailDrawer.Width = 0;
+                        ColDrawer.Width = new GridLength(0);
+                    }
                 }
             }
             else if (e.PropertyName == nameof(MainViewModel.CurrentViewMode))
@@ -475,6 +490,7 @@ namespace ITAssetManager.Wpf
             DetailDrawer.BeginAnimation(FrameworkElement.WidthProperty, null);
             DetailDrawer.Width = newWidth;
             _drawerWidth = newWidth;
+            ColDrawer.Width = GridLength.Auto;
         }
 
         /// <summary>详情抽屉分割条拖拽完成：持久化用户自定义的抽屉宽度到个人配置文件</summary>
@@ -482,6 +498,7 @@ namespace ITAssetManager.Wpf
         {
             if (_viewModel.IsDrawerOpen)
             {
+                ColDrawer.Width = GridLength.Auto;
                 _sidebarSettings.DrawerWidth = _drawerWidth;
                 SidebarSettingsStore.Save(_sidebarSettings);
             }
@@ -842,15 +859,32 @@ namespace ITAssetManager.Wpf
             popSelectionMore.IsOpen = false;
         }
 
-        /// <summary>通用宽度动画（CubicEase 缓出）</summary>
-        private static void AnimateWidth(FrameworkElement target, double to, double seconds)
+        /// <summary>通用宽度动画（CubicEase 缓出，支持完成回调）</summary>
+        private static void AnimateWidth(FrameworkElement target, double to, double seconds, System.Action? onCompleted = null)
         {
             double from = target.ActualWidth > 0 ? target.ActualWidth : to;
             var anim = new DoubleAnimation(from, to, System.TimeSpan.FromSeconds(seconds))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             };
+            if (onCompleted != null)
+            {
+                anim.Completed += (_, _) =>
+                {
+                    target.BeginAnimation(FrameworkElement.WidthProperty, null);
+                    target.Width = to;
+                    onCompleted();
+                };
+            }
             target.BeginAnimation(FrameworkElement.WidthProperty, anim);
+        }
+
+        private void DgvSoftware_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is DataGrid dg)
+            {
+                UiHelper.HandleDataGridDoubleClick<SoftwareInfo>(dg, e, _ => { });
+            }
         }
 
         private void MenuItemOffboarding_Click(object sender, RoutedEventArgs e)

@@ -32,12 +32,14 @@ namespace ITAssetManager.Wpf
             await LoadDataAsync();
         }
 
-        /// <summary>双击行 = 打开该资产的台账详情/编辑窗口（与主台账双击语义一致，便于核对重复序列号）</summary>
+        /// <summary>双击行 = 打开该资产的台账详情/编辑窗口；双击列头 = 自适应列宽</summary>
         private void Dgv_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            if (dgv.SelectedItem is not DuplicateSerialItem row) return;
-            if (string.IsNullOrEmpty(row.SwNo)) return;
-            new AssetEditWindow(row.SwNo).ShowDialogCentered();
+            UiHelper.HandleDataGridDoubleClick<DuplicateSerialItem>(dgv, e, row =>
+            {
+                if (string.IsNullOrEmpty(row.SwNo)) return;
+                new AssetEditWindow(row.SwNo).ShowDialogCentered();
+            });
         }
 
         private async System.Threading.Tasks.Task LoadDataAsync()

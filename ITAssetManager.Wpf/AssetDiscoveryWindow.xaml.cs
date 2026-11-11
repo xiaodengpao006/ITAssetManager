@@ -1421,9 +1421,7 @@ namespace ITAssetManager.Wpf
 
         private void DgvResults_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            // 双击勾选列（多选用）不应弹出详情：沿可视树向上确认是否命中 CheckBox
-            if (e.OriginalSource is DependencyObject src && FindVisualParent<CheckBox>(src) != null) return;
-            ShowDetail();
+            UiHelper.HandleDataGridDoubleClick<MachineDiscoveryResult>(dgvResults, e, _ => ShowDetail());
         }
 
         /// <summary>沿可视树向上查找指定类型的祖先元素（null 表示未找到）</summary>

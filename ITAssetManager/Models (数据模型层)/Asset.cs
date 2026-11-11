@@ -567,7 +567,7 @@ namespace ITAssetManager
             }
         }
 
-        /// <summary>存储精炼容量与形态徽章（如 512G NVMe SSD + 1TB HDD）</summary>
+        /// <summary>存储精炼容量与形态徽章（如 512GB NVMe / 500GB HDD）</summary>
         [Browsable(false)]
         public string DiskBadge
         {
@@ -576,8 +576,30 @@ namespace ITAssetManager
                 string raw = HardDisk ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(raw)) return "未知存储";
 
-                string type = !string.IsNullOrWhiteSpace(DiskType) && DiskType.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ? " NVMe" : "";
-                return $"{raw}{type}".Trim();
+                // 移除括号内冗长的详细型号与剩余容量信息，如 (BC711 NVMe SK hynix 512GB) (C: 剩余 38 GB / 205 GB (18%))
+                string cleaned = System.Text.RegularExpressions.Regex.Replace(raw, @"\([^)]*\)", "").Trim();
+
+                // 规范化多驱动器连接符与多余空白
+                cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim();
+
+                // 进一步精炼：如果是 "500GB SCSI HDD"，简化为 "500GB HDD"
+                cleaned = cleaned.Replace("SCSI HDD", "HDD").Replace("IDE HDD", "HDD").Replace("SATA HDD", "HDD");
+
+                // 如果包含 NVMe，统一确保 NVMe 标识清晰且不重复追加
+                bool hasNvme = cleaned.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ||
+                               (!string.IsNullOrWhiteSpace(DiskType) && DiskType.Contains("NVMe", StringComparison.OrdinalIgnoreCase));
+
+                if (hasNvme && !cleaned.Contains("NVMe", StringComparison.OrdinalIgnoreCase))
+                {
+                    cleaned = $"{cleaned} NVMe";
+                }
+
+                if (cleaned.Length > 28)
+                {
+                    cleaned = cleaned.Substring(0, 26) + "…";
+                }
+
+                return string.IsNullOrWhiteSpace(cleaned) ? "存储" : cleaned;
             }
         }
 

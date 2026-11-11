@@ -1015,7 +1015,7 @@ namespace ITAssetManager.Wpf
 
         private void Dgv_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            OpenSelectedDetail();
+            UiHelper.HandleDataGridDoubleClick<NetworkDeviceItem>(dgv, e, _ => OpenSelectedDetail());
         }
 
         private void BtnDetail_Click(object sender, RoutedEventArgs e)

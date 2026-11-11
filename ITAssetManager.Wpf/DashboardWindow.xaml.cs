@@ -183,11 +183,11 @@ namespace ITAssetManager.Wpf
 
         private void DgvBreakdown_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            if (dgvBreakdown.SelectedItem is DashboardBreakdownItem item)
+            UiHelper.HandleDataGridDoubleClick<DashboardBreakdownItem>(dgvBreakdown, e, item =>
             {
                 string dimension = cmbAnalyze.SelectedItem?.ToString() ?? "状态";
                 ExecuteDrillDown(dimension, item.Label);
-            }
+            });
         }
 
         private void ExecuteDrillDown(string dimension, string value)

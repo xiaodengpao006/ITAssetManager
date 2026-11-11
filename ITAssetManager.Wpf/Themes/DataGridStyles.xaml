@@ -40,7 +40,7 @@
         <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="BorderThickness" Value="0,0,1,1" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
         <Setter Property="Padding" Value="12,0,8,0" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />

@@ -1024,8 +1024,8 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MinWidth="320" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition x:Name="ColDrawerSplitter" Width="Auto" />
+                        <ColumnDefinition x:Name="ColDrawer" Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <DataGrid x:Name="DgvAssets" Grid.Column="0"
@@ -1148,30 +1148,30 @@
                                                     SortMemberPath="Processor">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2">
                                             <!-- CPU 徽章 (蓝色) -->
-                                            <Border Background="#103B82F6" BorderBrush="#303B82F6" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1" ToolTip="{Binding Processor}">
+                                            <Border Background="#103B82F6" BorderBrush="#303B82F6" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,0,4,0" ToolTip="{Binding Processor}">
                                                 <TextBlock Text="{Binding CpuBadge}" FontSize="11" Foreground="#2563EB" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             </Border>
                                             <!-- 内存 徽章 (翠绿) -->
-                                            <Border Background="#1010B981" BorderBrush="#3010B981" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1" ToolTip="{Binding RAM}">
+                                            <Border Background="#1010B981" BorderBrush="#3010B981" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,0,4,0" ToolTip="{Binding RAM}">
                                                 <TextBlock Text="{Binding RamBadge}" FontSize="11" Foreground="#059669" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             </Border>
                                             <!-- 存储 徽章 (板岩灰) -->
-                                            <Border Background="#1064748B" BorderBrush="#3064748B" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1" ToolTip="{Binding HardDisk}">
-                                                <TextBlock Text="{Binding DiskBadge}" FontSize="11" Foreground="#475569" FontWeight="Normal" VerticalAlignment="Center" />
+                                            <Border Background="#1064748B" BorderBrush="#3064748B" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,0,4,0" ToolTip="{Binding HardDisk}">
+                                                <TextBlock Text="{Binding DiskBadge}" FontSize="11" Foreground="#475569" FontWeight="Normal" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="160" />
                                             </Border>
                                             <!-- 独显 徽章 (紫色，仅有独显时展示) -->
-                                            <Border Background="#158B5CF6" BorderBrush="#358B5CF6" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1"
+                                            <Border Background="#158B5CF6" BorderBrush="#358B5CF6" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,0,4,0"
                                                     Visibility="{Binding HasDedicatedGpu, Converter={StaticResource BoolToVis}}" ToolTip="{Binding VideoController}">
                                                 <TextBlock Text="{Binding GpuBadge}" FontSize="11" Foreground="#7C3AED" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             </Border>
                                             <!-- 黄金基线完整性告警 徽章 (红色，仅完整率不足100%时展示) -->
-                                            <Border Background="#18EF4444" BorderBrush="#35EF4444" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,1,4,1"
+                                            <Border Background="#18EF4444" BorderBrush="#35EF4444" BorderThickness="1" CornerRadius="3" Padding="5,1.5" Margin="0,0,4,0"
                                                     Visibility="{Binding HasHardwareIntegrityIssue, Converter={StaticResource BoolToVis}}" ToolTip="{Binding BaselineSpecs, StringFormat='出厂基线: {0}'}">
                                                 <TextBlock Text="{Binding HardwareIntegrityDisplay}" FontSize="11" Foreground="#DC2626" FontWeight="Bold" VerticalAlignment="Center" />
                                             </Border>
-                                        </WrapPanel>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -1471,16 +1471,18 @@
                                         <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
                                                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
                                             <Grid>
-                                                <DataGrid ItemsSource="{Binding FilteredSoftware}" AutoGenerateColumns="False" IsReadOnly="True"
+                                                <DataGrid x:Name="DgvSoftware" ItemsSource="{Binding FilteredSoftware}" AutoGenerateColumns="False" IsReadOnly="True"
                                                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                                                           BorderThickness="0" Background="{DynamicResource CardBrush}"
-                                                          CanUserSortColumns="True" EnableRowVirtualization="True"
+                                                          CanUserSortColumns="True" CanUserResizeColumns="True" CanUserReorderColumns="True"
+                                                          EnableRowVirtualization="True"
+                                                          MouseDoubleClick="DgvSoftware_MouseDoubleClick"
                                                           FontSize="{StaticResource FontSizeSmall}">
                                                     <DataGrid.Columns>
-                                                        <DataGridTextColumn Header="软件名称" Binding="{Binding DisplayName}" Width="*" MinWidth="130" />
-                                                        <DataGridTextColumn Header="版本" Binding="{Binding DisplayVersion}" Width="75" />
-                                                        <DataGridTextColumn Header="厂商" Binding="{Binding Publisher}" Width="75" />
+                                                        <DataGridTextColumn Header="软件名称" Binding="{Binding DisplayName}" Width="2*" MinWidth="130" />
+                                                        <DataGridTextColumn Header="版本" Binding="{Binding DisplayVersion}" Width="1*" MinWidth="75" />
+                                                        <DataGridTextColumn Header="厂商" Binding="{Binding Publisher}" Width="1.5*" MinWidth="90" />
                                                     </DataGrid.Columns>
                                                 </DataGrid>
                                                 <TextBlock Style="{StaticResource EmptyHint}" Text="未采集到已装软件"
