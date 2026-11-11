@@ -193,6 +193,12 @@ namespace WpfSmoke
             {
                 try
                 {
+                    if (!WorkbenchHost.IsWorkbench(tag))
+                    {
+                        Console.WriteLine($"SPA Workbench {tag} FAIL: WorkbenchHost.IsWorkbench returned false!");
+                        failures++;
+                    }
+
                     mainVm.SwitchToWorkbench(tag);
                     var workbench = WorkbenchHost.GetOrCreateWorkbench(tag);
                     if (workbench == null)

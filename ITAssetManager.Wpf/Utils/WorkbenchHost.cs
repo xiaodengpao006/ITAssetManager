@@ -38,7 +38,9 @@ namespace ITAssetManager.Wpf.Utils
                 or "trends"
                 or "workOrders"
                 or "offboarding"
-                or "classification";
+                or "classification"
+                or "statusGovernance"
+                or "statusFsm";
         }
 
         /// <summary>获取或创建指定工作台视图（内存缓存）</summary>
