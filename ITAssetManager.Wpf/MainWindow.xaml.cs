@@ -1063,6 +1063,14 @@ namespace ITAssetManager.Wpf
                 res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
 
+        private void MenuItemClassificationWorkbench_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel != null)
+            {
+                _viewModel.NavigateCommand.Execute("classification");
+            }
+        }
+
         private async void MenuItemOfflineCollector_Click(object sender, RoutedEventArgs e)
         {
             var msg = MessageBox.Show(

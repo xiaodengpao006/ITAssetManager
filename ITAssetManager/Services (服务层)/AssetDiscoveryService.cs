@@ -545,7 +545,7 @@ namespace ITAssetManager
                 result.MemorySlots = memInfo.MemorySlots;
                 result.MemoryDetail = memInfo.MemoryDetail;
                 result.OS = BuildOsString(scope);
-                result.DeviceType = DetectDeviceType(scope);
+                result.DeviceType = DetectDeviceType(scope, result.Brand, result.Model, result.HostName);
 
                 // 网络（IP/MAC，过滤虚拟网卡）/ 上次开机（全部模式必采，速度快）
                 (List<string> ips, List<string> macs) = QueryNetwork(scope);
@@ -2309,8 +2309,9 @@ namespace ITAssetManager
         /// 采集端直接产出中文规范值，避免英文值（Desktop/Laptop）入库后与字典值并存、
         /// 要等下次启动迁移才统一的口径分裂。
         /// </summary>
-        private static string DetectDeviceType(ManagementScope scope)
+        private static string DetectDeviceType(ManagementScope scope, string brand = "", string model = "", string hostname = "", string ip = "", string mac = "")
         {
+            ushort[]? chassisTypes = null;
             try
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
@@ -2323,24 +2324,56 @@ namespace ITAssetManager
                         {
                             if (obj["ChassisTypes"] is ushort[] types)
                             {
-                                foreach (ushort t in types)
-                                {
-                                    switch (t)
-                                    {
-                                        case 8: case 9: case 10: case 14: case 30: case 31: case 32:
-                                            return AssetDeviceTypes.Laptop;
-                                        case 17: case 23: case 28:
-                                            return AssetDeviceTypes.Server;
-                                        default:
-                                            return AssetDeviceTypes.Desktop;
-                                    }
-                                }
+                                chassisTypes = types;
+                                break;
                             }
                         }
                     }
                 }
             }
-            catch { /* 默认台式电脑 */ }
+            catch { /* 忽略查询异常 */ }
+
+            var ctx = new AssetClassificationContext
+            {
+                HostName = hostname,
+                Manufacturer = brand,
+                Model = model,
+                IPAddress = ip,
+                MacAddress = mac,
+                ChassisTypes = chassisTypes
+            };
+
+            // 优先调用系统分类引擎规则，解耦硬编码
+            try
+            {
+                var repo = new ClassificationRepository();
+                var rules = repo.GetAllRulesAsync(enabledOnly: true).GetAwaiter().GetResult();
+                if (rules != null && rules.Count > 0)
+                {
+                    var decision = AssetClassificationEngine.Evaluate(ctx, rules);
+                    if (!string.IsNullOrEmpty(decision.DeviceType)) return decision.DeviceType;
+                }
+            }
+            catch { }
+
+            // 兜底机箱判定
+            if (chassisTypes != null)
+            {
+                foreach (ushort t in chassisTypes)
+                {
+                    switch (t)
+                    {
+                        case 8: case 9: case 10: case 14: case 30: case 31: case 32:
+                            return AssetDeviceTypes.Laptop;
+                        case 17: case 23: case 28:
+                            return AssetDeviceTypes.Server;
+                    }
+                }
+            }
+
+            if (model.Contains("Virtual", StringComparison.OrdinalIgnoreCase) || brand.Contains("VMware", StringComparison.OrdinalIgnoreCase))
+                return "虚拟机·计算节点";
+
             return AssetDeviceTypes.Desktop;
         }
 

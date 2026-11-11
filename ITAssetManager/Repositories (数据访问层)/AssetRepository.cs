@@ -390,6 +390,10 @@ namespace ITAssetManager
                           SET Network_Mode = N''办公网在线''
                           WHERE Network_Mode IS NULL OR Network_Mode = '''';');");
 
+                // —— 自动化分类规则引擎与虚拟化识别架构 ——
+                var classRepo = new ClassificationRepository();
+                await classRepo.EnsureClassificationSchemaAsync();
+
                 // 用户表分厂区隔离字段：Assigned_Site
                 await SqlHelper.ExecuteNonQueryAsync(@"
                     IF COL_LENGTH('dbo.Users', 'Assigned_Site') IS NULL
@@ -1423,7 +1427,12 @@ namespace ITAssetManager
                 // 网络隔离与生命体征治理
                 NetworkMode = row.Table.Columns.Contains("Network_Mode") && !string.IsNullOrWhiteSpace(row["Network_Mode"]?.ToString()) ? row["Network_Mode"]!.ToString()! : "办公网在线",
                 LastAuditDate = row.Table.Columns.Contains("Last_Audit_Date") && row["Last_Audit_Date"] != DBNull.Value ? Convert.ToDateTime(row["Last_Audit_Date"]) : null,
-                AuditOperator = SafeRowValue(row, "Audit_Operator")
+                AuditOperator = SafeRowValue(row, "Audit_Operator"),
+                // 虚拟化与自动化分类治理
+                IsVirtual = row.Table.Columns.Contains("Is_Virtual") && row["Is_Virtual"] != DBNull.Value && Convert.ToBoolean(row["Is_Virtual"]),
+                VirtualPlatform = SafeRowValue(row, "Virtual_Platform"),
+                ClassificationConfidence = row.Table.Columns.Contains("Classification_Confidence") && row["Classification_Confidence"] != DBNull.Value ? Convert.ToInt32(row["Classification_Confidence"]) : 100,
+                ClassifiedByRule = SafeRowValue(row, "Classified_By_Rule")
             };
         }
 

@@ -93,6 +93,22 @@ namespace ITAssetManager
         [DisplayName("核验人")]
         public string AuditOperator { get; set; } = string.Empty;
 
+        /// <summary>是否为虚拟机/云计算实例</summary>
+        [DisplayName("是否虚拟机")]
+        public bool IsVirtual { get; set; }
+
+        /// <summary>虚拟化平台：物理机 / VMware / Hyper-V / KVM / 云主机</summary>
+        [DisplayName("虚拟化平台")]
+        public string VirtualPlatform { get; set; } = "物理机";
+
+        /// <summary>自动化分类置信度 (0~100)</summary>
+        [DisplayName("分类置信度")]
+        public int ClassificationConfidence { get; set; } = 100;
+
+        /// <summary>命中命名的分类规则名称</summary>
+        [DisplayName("分类命中规则")]
+        public string ClassifiedByRule { get; set; } = string.Empty;
+
         [DisplayName("采集比对")]
         public string DiscoveryCompare { get; set; } = string.Empty;
 
@@ -747,6 +763,16 @@ namespace ITAssetManager
                 return !string.IsNullOrWhiteSpace(Status) ? Status : "闲置/在库";
             }
         }
+
+        /// <summary>虚拟化微标文本</summary>
+        [Browsable(false)]
+        public string VirtualBadge => IsVirtual ? $"☁️ {VirtualPlatform}" : "💻 物理机";
+
+        [Browsable(false)]
+        public string VirtualBadgeBg => IsVirtual ? "#312E81" : "#1E293B";
+
+        [Browsable(false)]
+        public string VirtualBadgeFg => IsVirtual ? "#A5B4FC" : "#94A3B8";
 
         /// <summary>生命体征微标胶囊（含 Emoji 图标）</summary>
         [Browsable(false)]

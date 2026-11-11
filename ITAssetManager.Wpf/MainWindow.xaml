@@ -870,6 +870,7 @@
                                         <MenuItem Header="工业级条码/二维码标签批量打印..." Click="MenuItemLabelPrint_Click" />
                                         <Separator />
                                         <MenuItem Header="💾 离线资产绿色采集包 (U盘/无网机巡检)..." Click="MenuItemOfflineCollector_Click" />
+                                        <MenuItem Header="🏷️ 自动化分类机与规则配置中心 (CMDB)..." Click="MenuItemClassificationWorkbench_Click" />
                                         <MenuItem Header="序列号查重检测..." Command="{Binding ShowDuplicateSerialsCommand}" />
                                         <MenuItem Header="自定义显示列..." Click="MenuItemColumnConfig_Click" />
                                     </ContextMenu>

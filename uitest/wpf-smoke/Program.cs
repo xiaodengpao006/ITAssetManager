@@ -186,7 +186,7 @@ namespace WpfSmoke
                 "globalSoftware", "dashboard", "networkDevices", "opsNavigation",
                 "serviceMonitor", "inventory", "knowledgeBase", "recycleBin",
                 "userManagement", "discovery", "agentConsole", "anomalies", "pivot", "trends",
-                "workOrders", "offboarding", "consumables", "osMigration", "assetReutilization"
+                "workOrders", "offboarding", "consumables", "osMigration", "assetReutilization", "classification"
             };
 
             foreach (var tag in workbenchTags)
@@ -1000,6 +1000,49 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine($"USB Governance Smoke Test FAIL: {ex.Message}");
+                failures++;
+            }
+
+                        // 3.8) AssetClassificationEngine & IPAM Subnet Rule Verification
+            try
+            {
+                bool inSubnet = ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.48.55", "10.190.48.0/24");
+                bool outSubnet = !ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.50.12", "10.190.48.0/24");
+
+                var testCtx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "SMT-LINE1-AOI",
+                    Manufacturer = "Advantech",
+                    Model = "IPC-610",
+                    IPAddress = "10.190.48.20"
+                };
+
+                var dummyRule = new ITAssetManager.ClassificationRule
+                {
+                    RuleName = "测试工控机规则",
+                    Priority = 1,
+                    ManufacturerPattern = "Advantech",
+                    TargetDeviceType = "工业工控机",
+                    TargetNetworkMode = "生产网隔离",
+                    Confidence = 99
+                };
+
+                var decision = ITAssetManager.AssetClassificationEngine.Evaluate(testCtx, new List<ITAssetManager.ClassificationRule> { dummyRule });
+                bool ruleOk = decision.DeviceType == "工业工控机" && decision.NetworkMode == "生产网隔离" && decision.Confidence == 99;
+
+                if (inSubnet && outSubnet && ruleOk)
+                {
+                    Console.WriteLine("AssetClassificationEngine & Subnet CIDR: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"AssetClassificationEngine FAIL: inSubnet={inSubnet}, outSubnet={outSubnet}, ruleOk={ruleOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("AssetClassificationEngine test FAIL: " + ex.Message);
                 failures++;
             }
 

@@ -1,0 +1,313 @@
+<Window x:Class="ITAssetManager.Wpf.AssetClassificationWorkbenchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="自动化资产分类机与规则配置中心" Height="780" Width="1320"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
+        Background="{DynamicResource WindowBgBrush}">
+
+    <Window.Resources>
+        <Style x:Key="KpiCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="4,0" />
+        </Style>
+        <Style x:Key="CapsuleBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- 顶部标题与主要操作 -->
+            <RowDefinition Height="Auto" /> <!-- KPI 统计卡片 -->
+            <RowDefinition Height="*" />    <!-- Tab 主控面板 -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部标题与主要操作 -->
+        <Border Grid.Row="0" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="🏷️ 自动化资产分类机与规则配置中心"
+                                   FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        <Border Background="#1E293B" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="CMDB Auto-Classification Engine" FontSize="11" Foreground="#94A3B8" FontWeight="SemiBold" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="多维动态规则判定 · 物理机/虚拟机/工控机/网络设备分层解耦 · IPAM 网段安全区域联动 · 全网零风险试运行仿真 (Dry-Run)"
+                               FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+
+                <!-- 顶部快捷操作栏 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Width="76" Height="32" Margin="0,0,8,0"
+                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnRefresh_Click" />
+
+                    <Button x:Name="BtnAddRule" Content="➕ 新增分类规则" Height="32" Padding="12,0" Margin="0,0,8,0"
+                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnAddRule_Click" />
+
+                    <Button x:Name="BtnAddSubnet" Content="🌐 新增网段映射" Height="32" Padding="12,0" Margin="0,0,8,0"
+                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnAddSubnet_Click" />
+
+                    <Button x:Name="BtnDryRun" Content="⚡ 全网仿真试运行 (Dry-Run)" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF" FontWeight="Bold"
+                            Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
+
+                    <Button x:Name="BtnApplyBatch" Content="🚀 确认分类批量生效" Height="32" Padding="14,0"
+                            Background="#10B981" Foreground="#FFFFFF" FontWeight="Bold"
+                            Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- KPI 统计卡片 -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 资产总数 -->
+            <Border Grid.Column="0" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="台账评估总数" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiTotalAssets" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 生效规则 -->
+            <Border Grid.Column="1" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="生效分类规则" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiActiveRules" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- IPAM 网段 -->
+            <Border Grid.Column="2" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="IPAM 规划网段" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiSubnetZones" Text="0" FontSize="22" FontWeight="Bold" Foreground="#3B82F6" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 识别虚拟机 -->
+            <Border Grid.Column="3" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="虚拟化/云主机" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiVirtualCount" Text="0" FontSize="22" FontWeight="Bold" Foreground="#8B5CF6" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 车间工控机 -->
+            <Border Grid.Column="4" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="车间工业工控机" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiIndustrialCount" Text="0" FontSize="22" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 变更预警 / 待复核 -->
+            <Border Grid.Column="5" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="仿真拟变更资产" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiChangedCount" Text="0" FontSize="22" FontWeight="Bold" Foreground="#EC4899" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Tab 主控面板 -->
+        <TabControl Grid.Row="2" x:Name="MainTabControl" Background="Transparent" BorderThickness="0">
+            <!-- Tab 1: 规则管理中心 -->
+            <TabItem Header="📋 分类规则库 (Priority Rules)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="💡 规则引擎按【优先级数值 (Priority)】升序求值（数值越小越优先）；一旦命中条件组合即赋予相应资产类型与网络模式，不再继续向下匹配。"
+                                       FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="双击表格行即可快速编辑该规则" Foreground="{DynamicResource PrimaryBrush}" FontSize="12" />
+                        </Grid>
+                    </Border>
+
+                    <DataGrid Grid.Row="1" x:Name="DgvRules" AutoGenerateColumns="False" CanUserAddRows="False"
+                              IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single"
+                              Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                              RowHeight="36" MouseDoubleClick="DgvRules_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="优先级" Binding="{Binding Priority}" Width="70" />
+                            <DataGridTextColumn Header="规则名称" Binding="{Binding RuleName}" Width="160" FontWeight="Bold" />
+                            <DataGridTemplateColumn Header="状态" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="8" Padding="6,2" HorizontalAlignment="Center"
+                                                Background="{Binding IsEnabled, Converter={x:Null}}">
+                                            <TextBlock Text="{Binding IsEnabled, Converter={x:Null}}"
+                                                       Foreground="#FFFFFF" FontSize="11" FontWeight="Bold" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="赋予动作摘要" Binding="{Binding ActionSummary}" Width="220" />
+                            <DataGridTextColumn Header="置信度" Binding="{Binding Confidence, StringFormat={}{0}%}" Width="80" />
+                            <DataGridTextColumn Header="规则描述" Binding="{Binding Description}" Width="*" />
+                            <DataGridTemplateColumn Header="操作" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button Content="编辑" Padding="8,2" Margin="0,0,6,0" Click="BtnEditRule_Click" />
+                                            <Button Content="删除" Padding="8,2" Background="#EF4444" Foreground="#FFFFFF" Click="BtnDeleteRule_Click" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 2: IPAM 网段与安全区域规划 -->
+            <TabItem Header="🌐 IPAM 网段与网络隔离 (Subnet Zones)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+                        <TextBlock Text="💡 企业网段空间治理：设备只要分配在对应 CIDR 子网内，系统将自动继承网络安全属性（生产网隔离/办公网在线）与默认设备类型，杜绝隔离网台账误标。"
+                                   FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    </Border>
+
+                    <DataGrid Grid.Row="1" x:Name="DgvSubnets" AutoGenerateColumns="False" CanUserAddRows="False"
+                              IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single"
+                              Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                              RowHeight="36" MouseDoubleClick="DgvSubnets_MouseDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="网段 CIDR" Binding="{Binding SubnetCidr}" Width="140" FontWeight="Bold" />
+                            <DataGridTextColumn Header="安全区域名称" Binding="{Binding ZoneName}" Width="160" />
+                            <DataGridTextColumn Header="所属厂区" Binding="{Binding Site}" Width="110" />
+                            <DataGridTextColumn Header="所属部门" Binding="{Binding Dept}" Width="110" />
+                            <DataGridTextColumn Header="网络模式" Binding="{Binding NetworkMode}" Width="110" />
+                            <DataGridTextColumn Header="默认设备类型" Binding="{Binding DefaultDeviceType}" Width="120" />
+                            <DataGridTextColumn Header="安全等级" Binding="{Binding SecurityLevel}" Width="110" />
+                            <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" />
+                            <DataGridTemplateColumn Header="操作" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button Content="编辑" Padding="8,2" Margin="0,0,6,0" Click="BtnEditSubnet_Click" />
+                                            <Button Content="删除" Padding="8,2" Background="#EF4444" Foreground="#FFFFFF" Click="BtnDeleteSubnet_Click" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 3: 全网试运行仿真与变更对账 -->
+            <TabItem Header="⚡ 试运行对账 (Dry-Run Simulation)" x:Name="TabSimulation">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 仿真筛选与说明 -->
+                    <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="🔬 仿真对账视图：高亮显示当前台账 vs 规则引擎最新决策差异。核验无误后，点击上方绿色【确认分类批量生效】一键安全入库。"
+                                       FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="1" x:Name="ChkOnlyShowChanges" Content="仅显示拟发生变更的资产"
+                                      IsChecked="True" VerticalAlignment="Center" FontWeight="Bold"
+                                      Foreground="{DynamicResource TextBrush}" Checked="ChkOnlyShowChanges_Changed" Unchecked="ChkOnlyShowChanges_Changed" />
+                        </Grid>
+                    </Border>
+
+                    <DataGrid Grid.Row="1" x:Name="DgvSimulation" AutoGenerateColumns="False" CanUserAddRows="False"
+                              IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single"
+                              Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                              RowHeight="36">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="100" FontWeight="Bold" />
+                            <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="130" />
+                            <DataGridTextColumn Header="IP地址" Binding="{Binding IPAddress}" Width="120" />
+                            <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="140" />
+                            <DataGridTextColumn Header="部门" Binding="{Binding Dept}" Width="110" />
+
+                            <DataGridTemplateColumn Header="原类型 → 拟变更为" Width="200">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock VerticalAlignment="Center">
+                                            <Run Text="{Binding OldDeviceType}" Foreground="{DynamicResource SubTextBrush}" />
+                                            <Run Text=" → " Foreground="{DynamicResource PrimaryBrush}" FontWeight="Bold" />
+                                            <Run Text="{Binding NewDeviceType}" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTemplateColumn Header="网络模式" Width="170">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock VerticalAlignment="Center">
+                                            <Run Text="{Binding OldNetworkMode}" Foreground="{DynamicResource SubTextBrush}" />
+                                            <Run Text=" → " />
+                                            <Run Text="{Binding NewNetworkMode}" FontWeight="Bold" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="命中规则" Binding="{Binding MatchedRuleName}" Width="170" />
+                            <DataGridTextColumn Header="置信度" Binding="{Binding Confidence, StringFormat={}{0}%}" Width="80" />
+                            <DataGridTextColumn Header="差异变更摘要" Binding="{Binding ChangeSummary}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="3" Padding="0,8,0,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <TextBlock x:Name="TxtStatus" Text="就绪：规则引擎已装载" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                <TextBlock HorizontalAlignment="Right" Text="ITAssetManager Enterprise Classification v2.1" FontSize="11" Foreground="{DynamicResource SubTextBrush}" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -37,7 +37,8 @@ namespace ITAssetManager.Wpf.Utils
                 or "pivot"
                 or "trends"
                 or "workOrders"
-                or "offboarding";
+                or "offboarding"
+                or "classification";
         }
 
         /// <summary>获取或创建指定工作台视图（内存缓存）</summary>
@@ -80,6 +81,7 @@ namespace ITAssetManager.Wpf.Utils
                 "trends" => new AssetTrendAnalysisWindow(),
                 "workOrders" => new WorkOrderWorkbenchWindow(),
                 "offboarding" => new EmployeeOffboardingWindow(),
+                "classification" => new AssetClassificationWorkbenchWindow(),
                 _ => throw new ArgumentException($"Unknown workbench tag: {tag}")
             };
 
