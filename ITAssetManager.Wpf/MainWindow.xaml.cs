@@ -47,15 +47,15 @@ namespace ITAssetManager.Wpf
             ["inventory"] = ("资产盘点", "资产盘点与账实核对", false, "IconInventory"),
 
             // 资产流转与生命周期
-            ["offboarding"] = ("离职清册", "员工离职资产交接清册与退库中心", false, "IconUsers"),
+            ["offboarding"] = ("离职退库", "员工离职资产交接清册与退库中心", false, "IconUsers"),
             ["consumables"] = ("耗材中心", "IT 耗材与配件库存中心", false, "IconBox"),
             ["statusGovernance"] = ("状态治理", "有限状态机状态自动化与智能建议审核中心", false, "IconSettings"),
 
             // 运维与服务台
             ["dashboard"] = ("图表分析", "多维度资产统计分析看板", false, "IconChart"),
-            ["workOrders"] = ("服务台工单", "故障维修工单登记、排障与闭环跟踪", false, "IconWorkOrder"),
-            ["opsNavigation"] = ("运维与监控", "IT 运维门户直达 · 服务健康可用性与脉冲心跳监控", false, "IconPortal"),
-            ["serviceMonitor"] = ("运维与监控 (心跳)", "核心服务可用性与脉冲心跳监控", false, "IconPulse"),
+            ["workOrders"] = ("工单大厅", "故障维修工单登记、排障与闭环跟踪", false, "IconWorkOrder"),
+            ["opsNavigation"] = ("运维导航", "IT 运维门户直达 · 常用工具与服务监控", false, "IconPortal"),
+            ["serviceMonitor"] = ("服务监控", "核心服务可用性与脉冲心跳监控", false, "IconPulse"),
             ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
 
             // 决策分析与合规

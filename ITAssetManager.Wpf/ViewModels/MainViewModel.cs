@@ -2074,7 +2074,7 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentModuleIcon = "IconUsers";
                     break;
                 case "discovery":
-                    CurrentModuleTitle = "网络扫描探测清点";
+                    CurrentModuleTitle = "网络扫描与清点";
                     CurrentModuleIcon = "IconScan";
                     break;
                 case "agentConsole":
@@ -2082,15 +2082,15 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentModuleIcon = "IconUpload";
                     break;
                 case "anomalies":
-                    CurrentModuleTitle = "资产运行风险与异常预警排查";
+                    CurrentModuleTitle = "资产异常预警排查";
                     CurrentModuleIcon = "IconScan";
                     break;
                 case "pivot":
-                    CurrentModuleTitle = "资产二维交叉透视分析";
+                    CurrentModuleTitle = "二维交叉透视分析";
                     CurrentModuleIcon = "IconChart";
                     break;
                 case "trends":
-                    CurrentModuleTitle = "资产月度趋势与历史快照";
+                    CurrentModuleTitle = "月度趋势与快照";
                     CurrentModuleIcon = "IconChart";
                     break;
                 case "consumables":
@@ -2098,7 +2098,7 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentModuleIcon = "IconBox";
                     break;
                 case "osMigration":
-                    CurrentModuleTitle = "Windows 11 升级与兼容评估";
+                    CurrentModuleTitle = "Win11 升级与兼容评估";
                     CurrentModuleIcon = "IconSettings";
                     break;
                 case "assetReutilization":
@@ -2106,19 +2106,19 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentModuleIcon = "IconTransfer";
                     break;
                 case "classification":
-                    CurrentModuleTitle = "自动化资产分类机与规则配置中心";
+                    CurrentModuleTitle = "资产分类规则中心";
                     CurrentModuleIcon = "IconSettings";
                     break;
                 case "statusGovernance":
-                    CurrentModuleTitle = "资产状态全生命周期自动化与有限状态机治理中心";
+                    CurrentModuleTitle = "资产状态治理中心";
                     CurrentModuleIcon = "IconSettings";
                     break;
                 case "workOrders":
-                    CurrentModuleTitle = "IT 服务台工单大厅";
+                    CurrentModuleTitle = "服务工单大厅";
                     CurrentModuleIcon = "IconWorkOrder";
                     break;
                 case "offboarding":
-                    CurrentModuleTitle = "员工离职资产交接与退库";
+                    CurrentModuleTitle = "离职交接与退库";
                     CurrentModuleIcon = "IconUsers";
                     break;
             }

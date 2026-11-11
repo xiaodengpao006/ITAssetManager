@@ -1,7 +1,7 @@
 <Window x:Class="ITAssetManager.Wpf.AssetClassificationWorkbenchWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="自动化资产分类机与规则配置中心" Height="780" Width="1320"
+        Title="资产分类中心" Height="780" Width="1320"
         WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
         Background="{DynamicResource WindowBgBrush}">
 
@@ -39,14 +39,14 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="🏷️ 自动化资产分类机与规则配置中心"
+                        <TextBlock Text="🏷️ 资产分类中心"
                                    FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
                                    Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
                         <Border Background="#1E293B" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="CMDB Auto-Classification Engine" FontSize="11" Foreground="#94A3B8" FontWeight="SemiBold" />
+                            <TextBlock Text="CMDB Classification" FontSize="11" Foreground="#94A3B8" FontWeight="SemiBold" />
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="多维动态规则判定 · 物理机/虚拟机/工控机/网络设备分层解耦 · IPAM 网段安全区域联动 · 全网零风险试运行仿真 (Dry-Run)"
+                    <TextBlock Text="多维动态规则判定 · 物理机/虚机/工控机分层解耦 · IPAM 网段安全映射 · 全网零风险仿真对账"
                                FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" />
                 </StackPanel>
 
@@ -56,19 +56,19 @@
                             Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnRefresh_Click" />
 
-                    <Button x:Name="BtnAddRule" Content="➕ 新增分类规则" Height="32" Padding="12,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnAddRule" Content="➕ 新增规则" Height="32" Padding="12,0" Margin="0,0,8,0"
                             Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnAddRule_Click" />
 
-                    <Button x:Name="BtnAddSubnet" Content="🌐 新增网段映射" Height="32" Padding="12,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnAddSubnet" Content="🌐 新增网段" Height="32" Padding="12,0" Margin="0,0,8,0"
                             Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnAddSubnet_Click" />
 
-                    <Button x:Name="BtnDryRun" Content="⚡ 全网仿真试运行 (Dry-Run)" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnDryRun" Content="⚡ 仿真运行" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF" FontWeight="Bold"
                             Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
 
-                    <Button x:Name="BtnApplyBatch" Content="🚀 确认分类批量生效" Height="32" Padding="14,0"
+                    <Button x:Name="BtnApplyBatch" Content="🚀 批量生效" Height="32" Padding="14,0"
                             Background="#10B981" Foreground="#FFFFFF" FontWeight="Bold"
                             Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
                 </StackPanel>
@@ -138,7 +138,7 @@
         <!-- Tab 主控面板 -->
         <TabControl Grid.Row="2" x:Name="MainTabControl" Background="Transparent" BorderThickness="0">
             <!-- Tab 1: 规则管理中心 -->
-            <TabItem Header="📋 分类规则库 (Priority Rules)">
+            <TabItem Header="📋 规则库 (Rules)">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -195,7 +195,7 @@
             </TabItem>
 
             <!-- Tab 2: IPAM 网段与安全区域规划 -->
-            <TabItem Header="🌐 IPAM 网段与网络隔离 (Subnet Zones)">
+            <TabItem Header="🌐 IPAM 网段 (Subnets)">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -236,7 +236,7 @@
             </TabItem>
 
             <!-- Tab 3: 全网试运行仿真与变更对账 -->
-            <TabItem Header="⚡ 试运行对账 (Dry-Run Simulation)" x:Name="TabSimulation">
+            <TabItem Header="⚡ 仿真对账 (Dry-Run)" x:Name="TabSimulation">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

@@ -274,7 +274,7 @@
                             <!-- 离职资产交接与退库 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="offboarding" ToolTip="员工离职名下资产归集、交接清册与退库" Content="离职清册"
+                                        CommandParameter="offboarding" ToolTip="员工离职名下资产归集、交接清册与退库" Content="离职退库"
                                         Tag="{StaticResource IconUsers}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starOffboarding" Style="{StaticResource SidebarStarButton}" Tag="offboarding"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -365,7 +365,7 @@
                             <!-- 服务台工单大厅 (ITSM) -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="workOrders" ToolTip="故障维修工单登记、跟踪、排障对策与闭环大厅" Content="服务台工单"
+                                        CommandParameter="workOrders" ToolTip="故障维修工单登记、跟踪、排障对策与闭环大厅" Content="工单大厅"
                                         Tag="{StaticResource IconWorkOrder}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starWorkOrders" Style="{StaticResource SidebarStarButton}" Tag="workOrders"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -376,7 +376,7 @@
                             <!-- 运维门户与服务监控 (已融合) -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="opsNavigation" ToolTip="IT 运维门户与服务监控" Content="运维与监控"
+                                        CommandParameter="opsNavigation" ToolTip="IT 运维门户与服务可用性心跳监控" Content="运维导航"
                                         Tag="{StaticResource IconPortal}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starOpsNavigation" Style="{StaticResource SidebarStarButton}" Tag="opsNavigation"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -870,20 +870,20 @@
                                 <TextBlock Text="数据与工具 ▾" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="menuDataTools">
-                                        <MenuItem Header="批量导入 (Excel)..." Command="{Binding ImportCommand}"
+                                        <MenuItem Header="📥 批量导入..." Command="{Binding ImportCommand}" ToolTip="从 Excel 模板批量导入资产台账"
                                                   Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
-                                        <MenuItem Header="导出当前台账 (Excel / CSV)..." Command="{Binding ExportReportCommand}" />
-                                        <MenuItem Header="生成 IT 资产综合分析月报 (HTML/打印)..." Click="MenuItemAssetReport_Click" />
+                                        <MenuItem Header="📤 导出台账..." Command="{Binding ExportReportCommand}" ToolTip="导出当前筛选台账为 Excel / CSV 文件" />
+                                        <MenuItem Header="📊 资产月报..." Click="MenuItemAssetReport_Click" ToolTip="生成 IT 资产综合分析月报 (HTML / A4打印)" />
                                         <Separator />
-                                        <MenuItem Header="🖨️ 生成资产领用/交接单 (打印签字)..." Click="MenuItemPrintHandover_Click" />
-                                        <MenuItem Header="🛠️ 电脑硬件扩容 / 配件加装联动..." Click="MenuItemHardwareUpgrade_Click" />
-                                        <MenuItem Header="工业级条码/二维码标签批量打印..." Click="MenuItemLabelPrint_Click" />
+                                        <MenuItem Header="🖨️ 领用交接单..." Click="MenuItemPrintHandover_Click" ToolTip="生成符合法务规范的 A4 资产领用/交接单，支持打印与签字" />
+                                        <MenuItem Header="🛠️ 硬件扩容..." Click="MenuItemHardwareUpgrade_Click" ToolTip="电脑内存/硬盘等配件加装升级与硬件基线联动" />
+                                        <MenuItem Header="🏷️ 标签打印..." Click="MenuItemLabelPrint_Click" ToolTip="工业级 Code128 条码与高密二维码资产标签批量连续打印" />
                                         <Separator />
-                                        <MenuItem Header="💾 离线资产绿色采集包 (U盘/无网机巡检)..." Click="MenuItemOfflineCollector_Click" />
-                                        <MenuItem Header="🏷️ 自动化分类机与规则配置中心 (CMDB)..." Click="MenuItemClassificationWorkbench_Click" />
-                                        <MenuItem Header="🔄 资产状态全生命周期自动化与有限状态机治理中心 (FSM)..." Click="MenuItemStatusGovernance_Click" />
-                                        <MenuItem Header="序列号查重检测..." Command="{Binding ShowDuplicateSerialsCommand}" />
-                                        <MenuItem Header="自定义显示列..." Click="MenuItemColumnConfig_Click" />
+                                        <MenuItem Header="💾 离线采集..." Click="MenuItemOfflineCollector_Click" ToolTip="制作 U 盘绿色离线采集包 / 导入生产隔离车间清点包" />
+                                        <MenuItem Header="⚙️ 资产分类..." Click="MenuItemClassificationWorkbench_Click" ToolTip="CMDB 自动化分类引擎与 IPAM 网段安全区域映射" />
+                                        <MenuItem Header="🔄 状态治理..." Click="MenuItemStatusGovernance_Click" ToolTip="有限状态机 FSM：自愈激活、僵尸机审核、工单闭环与报废拦截" />
+                                        <MenuItem Header="🔍 序列号查重..." Command="{Binding ShowDuplicateSerialsCommand}" ToolTip="全网主机序列号与唯一性重复冲突检测" />
+                                        <MenuItem Header="📋 列配置..." Click="MenuItemColumnConfig_Click" ToolTip="自定义与保存数据表格显示列及排序布局" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
