@@ -1943,6 +1943,18 @@ namespace ITAssetManager
             if (syncSite)
                 AddDiscoveryChange(changes, "厂区", old["Site"], effectiveSite);
 
+            // 触发状态机自动化评估 (通电自愈激活 / 报废非法连网拦截)
+            try
+            {
+                string currStatus = old["STATUS"]?.ToString() ?? string.Empty;
+                await AssetStatusAutomationEngine.Instance.OnDeviceOnlineDiscoveredAsync(
+                    swNo, currStatus, result.IPAddress, effectiveOwner, operatorName);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("自动化状态流转触发异常: " + ex.Message);
+            }
+
             if (changes.Count == 0) return string.Empty;
 
             string sql = @"
@@ -2821,6 +2833,13 @@ namespace ITAssetManager
                 {
                     count++;
                     await SqlHelper.WriteLogAsync(sw, "离职退库", $"员工离职资产退库：{remark}", operatorName);
+                    try
+                    {
+                        await AssetStatusAutomationEngine.Instance.Repository.RecordStatusAuditLogAsync(
+                            sw, AssetStatus.InUse, AssetStatus.InStock, StatusTransitionTrigger.OffboardingReturn,
+                            $"员工离职交接批量退库: {remark}", 100, operatorName);
+                    }
+                    catch { }
                 }
             }
             return count;

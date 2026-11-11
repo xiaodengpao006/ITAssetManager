@@ -82,6 +82,8 @@ namespace ITAssetManager.Wpf.Utils
                 "workOrders" => new WorkOrderWorkbenchWindow(),
                 "offboarding" => new EmployeeOffboardingWindow(),
                 "classification" => new AssetClassificationWorkbenchWindow(),
+                "statusGovernance" => new AssetStatusGovernanceWorkbenchWindow(),
+                "statusFsm" => new AssetStatusGovernanceWorkbenchWindow(),
                 _ => throw new ArgumentException($"Unknown workbench tag: {tag}")
             };
 

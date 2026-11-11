@@ -2109,6 +2109,10 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentModuleTitle = "自动化资产分类机与规则配置中心";
                     CurrentModuleIcon = "IconSettings";
                     break;
+                case "statusGovernance":
+                    CurrentModuleTitle = "资产状态全生命周期自动化与有限状态机治理中心";
+                    CurrentModuleIcon = "IconSettings";
+                    break;
                 case "workOrders":
                     CurrentModuleTitle = "IT 服务台工单大厅";
                     CurrentModuleIcon = "IconWorkOrder";

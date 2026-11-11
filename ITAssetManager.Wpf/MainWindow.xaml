@@ -291,6 +291,16 @@
                                     <TextBlock x:Name="starGlyphConsumables" Text="☆" />
                                 </Button>
                             </Grid>
+                            <!-- 资产状态全生命周期自动化与有限状态机治理中心 -->
+                            <Grid Margin="0,1,8,1">
+                                <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
+                                        CommandParameter="statusGovernance" ToolTip="资产状态自动化跃迁、智能建议审核池与FSM策略中心" Content="状态治理"
+                                        Tag="{StaticResource IconSettings}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
+                                <Button x:Name="starStatusGovernance" Style="{StaticResource SidebarStarButton}" Tag="statusGovernance"
+                                        Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
+                                    <TextBlock x:Name="starGlyphStatusGovernance" Text="☆" />
+                                </Button>
+                            </Grid>
                         </StackPanel>
 
                         <!-- 4. 自动发现与清点 (Discovery & Inventory) -->
@@ -871,6 +881,7 @@
                                         <Separator />
                                         <MenuItem Header="💾 离线资产绿色采集包 (U盘/无网机巡检)..." Click="MenuItemOfflineCollector_Click" />
                                         <MenuItem Header="🏷️ 自动化分类机与规则配置中心 (CMDB)..." Click="MenuItemClassificationWorkbench_Click" />
+                                        <MenuItem Header="🔄 资产状态全生命周期自动化与有限状态机治理中心 (FSM)..." Click="MenuItemStatusGovernance_Click" />
                                         <MenuItem Header="序列号查重检测..." Command="{Binding ShowDuplicateSerialsCommand}" />
                                         <MenuItem Header="自定义显示列..." Click="MenuItemColumnConfig_Click" />
                                     </ContextMenu>

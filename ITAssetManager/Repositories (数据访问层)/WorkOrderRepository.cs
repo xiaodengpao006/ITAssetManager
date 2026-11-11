@@ -176,10 +176,14 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 办结工单或补充排障 SOP 对策
+        /// 办结工单或补充排障 SOP 对策，并联动状态机闭环（自动解除维修中）
         /// </summary>
         public async Task<bool> ResolveWorkOrderAsync(int ticketId, string solution, string handler)
         {
+            string querySwSql = "SELECT ISNULL(SW_No, '') FROM IT_Troubleshooting_Logs WHERE Ticket_ID = @id";
+            object? swObj = await SqlHelper.ExecuteScalarAsync(querySwSql, new SqlParameter("@id", ticketId));
+            string swNo = swObj?.ToString() ?? string.Empty;
+
             string sql = @"
                 UPDATE IT_Troubleshooting_Logs
                 SET Is_Resolved = 1,
@@ -191,6 +195,18 @@ namespace ITAssetManager
                 new SqlParameter("@solution", string.IsNullOrWhiteSpace(solution) ? "问题已排查解决并闭环。" : solution),
                 new SqlParameter("@handler", handler),
                 new SqlParameter("@id", ticketId));
+
+            if (rows > 0 && !string.IsNullOrWhiteSpace(swNo))
+            {
+                try
+                {
+                    await AssetStatusAutomationEngine.Instance.OnWorkOrderResolvedAsync(swNo, handler);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("联动状态机关闭维修中异常: " + ex.Message);
+                }
+            }
 
             return rows > 0;
         }

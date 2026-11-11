@@ -186,7 +186,7 @@ namespace WpfSmoke
                 "globalSoftware", "dashboard", "networkDevices", "opsNavigation",
                 "serviceMonitor", "inventory", "knowledgeBase", "recycleBin",
                 "userManagement", "discovery", "agentConsole", "anomalies", "pivot", "trends",
-                "workOrders", "offboarding", "consumables", "osMigration", "assetReutilization", "classification"
+                "workOrders", "offboarding", "consumables", "osMigration", "assetReutilization", "classification", "statusGovernance"
             };
 
             foreach (var tag in workbenchTags)
@@ -1043,6 +1043,34 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine("AssetClassificationEngine test FAIL: " + ex.Message);
+                failures++;
+            }
+
+            // 3.9) AssetStatusAutomationEngine & FSM Rule Verification
+            try
+            {
+                var fsm = ITAssetManager.AssetStatusAutomationEngine.Instance;
+                bool initOk = fsm.EnsureInitializedAsync().GetAwaiter().GetResult();
+                var policy = fsm.Repository.GetPoliciesAsync().GetAwaiter().GetResult();
+                bool policyOk = policy != null && policy.ZombieDaysThreshold >= 7;
+
+                // 验证已报废设备非法连网单向拦截 (不可自动复活为在用)
+                bool resurrected = fsm.OnDeviceOnlineDiscoveredAsync("TEST-SCRAP-999", "报废", "10.0.0.99", "hacker", "SmokeTest").GetAwaiter().GetResult();
+                bool rogueBlocked = !resurrected; // 必须返回 false，严禁复活
+
+                if (initOk && policyOk && rogueBlocked)
+                {
+                    Console.WriteLine("AssetStatusAutomationEngine & Lifecycle FSM: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"AssetStatusAutomationEngine FAIL: initOk={initOk}, policyOk={policyOk}, rogueBlocked={rogueBlocked}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("AssetStatusAutomationEngine test FAIL: " + ex.Message);
                 failures++;
             }
 

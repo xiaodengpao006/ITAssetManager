@@ -1,0 +1,368 @@
+<Window x:Class="ITAssetManager.Wpf.AssetStatusGovernanceWorkbenchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="资产状态全生命周期自动化与有限状态机治理中心" Height="820" Width="1360"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
+        Background="{DynamicResource WindowBgBrush}">
+
+    <Window.Resources>
+        <Style x:Key="KpiCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="4,0" />
+        </Style>
+        <Style x:Key="CapsuleBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- 顶部标题与主要操作 -->
+            <RowDefinition Height="Auto" /> <!-- KPI 统计卡片 -->
+            <RowDefinition Height="*" />    <!-- Tab 主控面板 -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部标题与主要操作 -->
+        <Border Grid.Row="0" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="🔄 资产状态全生命周期自动化与有限状态机治理中心"
+                                   FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        <Border Background="#1E293B" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Lifecycle FSM Engine" FontSize="11" Foreground="#94A3B8" FontWeight="SemiBold" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="双轨制解耦架构 · 闲置/备用机联网自愈激活 · 办公网长周期失联僵尸审核 · 报修工单完工闭环回滚 · 已报废非法连网单向防御拦截"
+                               FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+
+                <!-- 顶部快捷操作栏 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Width="76" Height="32" Margin="0,0,8,0"
+                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnRefresh_Click" />
+
+                    <Button x:Name="BtnRunAudit" Content="⚡ 全网状态自动化体检 (Run FSM)" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF" FontWeight="Bold"
+                            Click="BtnRunAudit_Click" ToolTip="全网扫描匹配疑似僵尸机、失联设备，生成智能建议审核池" />
+
+                    <Button x:Name="BtnApproveBatch" Content="✅ 批量批准所选建议" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Background="#10B981" Foreground="#FFFFFF" FontWeight="Bold"
+                            Click="BtnApproveBatch_Click" ToolTip="将选中的建议项批量落库（如将长期失联设备变更为闲置，释放责任人）" />
+
+                    <Button x:Name="BtnExportAuditLogs" Content="📊 导出审计流水" Height="32" Padding="12,0"
+                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnExportAuditLogs_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- KPI 统计卡片 (6 维度) -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 资产总数 / 在用 -->
+            <Border Grid.Column="0" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="资产总台账 / 在用" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiTotalInUse" Text="0 / 0" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 待审核僵尸建议 (中风险) -->
+            <Border Grid.Column="1" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="待审核失联建议 (僵尸机)" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiPendingZombies" Text="0" FontSize="22" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 今日自愈激活 -->
+            <Border Grid.Column="2" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="今日自动跃迁 / 自愈激活" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiTodayAuto" Text="0" FontSize="22" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 维修中资产 -->
+            <Border Grid.Column="3" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="维修中资产 (闭环联动)" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiInRepair" Text="0" FontSize="22" FontWeight="Bold" Foreground="#3B82F6" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 库房闲置与备用 -->
+            <Border Grid.Column="4" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="闲置 / 备用机库房存量" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiInStockSpare" Text="0 / 0" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 报废非法复活警报 (红线防御) -->
+            <Border Grid.Column="5" Style="{StaticResource KpiCard}">
+                <StackPanel>
+                    <TextBlock Text="🚨 报废非法连网拦截告警" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock x:Name="TxtKpiRogueAlerts" Text="0" FontSize="22" FontWeight="Bold" Foreground="#EF4444" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Tab 主控面板 -->
+        <TabControl x:Name="TabControlMain" Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}">
+            <!-- Tab 1: 待审核状态建议池 (Level 2 智能建议) -->
+            <TabItem Header="🚨 智能建议审核池 (Pending Recommendations)">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 操作与过滤器 -->
+                    <Border Grid.Row="0" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnSelectAllRecs" Content="全选" Width="60" Height="28" Margin="0,0,6,0"
+                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnSelectAllRecs_Click" />
+                                <Button x:Name="BtnUnselectAllRecs" Content="全不选" Width="66" Height="28" Margin="0,0,12,0"
+                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnUnselectAllRecs_Click" />
+
+                                <TextBlock Text="过滤触发源:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextBrush}" />
+                                <ComboBox x:Name="CmbTriggerFilter" Width="140" Height="28" SelectionChanged="CmbTriggerFilter_SelectionChanged">
+                                    <ComboBoxItem Content="全部" IsSelected="True" />
+                                    <ComboBoxItem Content="办公网失联预警" />
+                                    <ComboBoxItem Content="借用超期催还" />
+                                    <ComboBoxItem Content="通电自愈激活" />
+                                </ComboBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnBatchDismiss" Content="❌ 批量忽略/驳回" Height="28" Padding="10,0" Margin="0,0,8,0"
+                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnBatchDismiss_Click" />
+                                <Button x:Name="BtnCreateDispatchTicket" Content="📋 一键派发核查工单" Height="28" Padding="12,0"
+                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnCreateDispatchTicket_Click" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 建议池表格 -->
+                    <DataGrid x:Name="DgvRecommendations" Grid.Row="1" AutoGenerateColumns="False"
+                              CanUserAddRows="False" SelectionMode="Single"
+                              Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="48" />
+                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" IsReadOnly="True" />
+                            <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceType}" Width="95" IsReadOnly="True" />
+                            <DataGridTextColumn Header="品牌/型号" Binding="{Binding Model}" Width="140" IsReadOnly="True" />
+                            <DataGridTextColumn Header="当前状态" Binding="{Binding CurrentStatus}" Width="80" IsReadOnly="True" />
+                            
+                            <!-- 建议状态胶囊 -->
+                            <DataGridTemplateColumn Header="建议跃迁" Width="95">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource CapsuleBadge}" Background="#FEF3C7">
+                                            <TextBlock Text="{Binding RecommendedStatus}" Foreground="#B45309" FontWeight="Bold" FontSize="11" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="触发原因与判定依据" Binding="{Binding Reason}" Width="*" IsReadOnly="True" />
+                            <DataGridTextColumn Header="失联天数" Binding="{Binding DaysInactive, StringFormat='{}{0} 天'}" Width="80" IsReadOnly="True" />
+                            <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" IsReadOnly="True" />
+                            <DataGridTextColumn Header="所属部门" Binding="{Binding Department}" Width="100" IsReadOnly="True" />
+                            <DataGridTextColumn Header="最后更新/IP" Binding="{Binding IpAddress}" Width="110" IsReadOnly="True" />
+
+                            <!-- 操作列 -->
+                            <DataGridTemplateColumn Header="操作" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button Content="批准" Height="24" Padding="8,0" Margin="0,0,4,0"
+                                                    Background="#10B981" Foreground="#FFFFFF" FontWeight="SemiBold"
+                                                    Click="BtnSingleApprove_Click" Tag="{Binding RecommendationId}" />
+                                            <Button Content="驳回" Height="24" Padding="8,0"
+                                                    Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                    Click="BtnSingleDismiss_Click" Tag="{Binding RecommendationId}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 2: 全生命周期状态审计流水 (Audit Trail) -->
+            <TabItem Header="📜 全生命周期状态审计流水 (Audit Trail)">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="搜索编号:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextBrush}" />
+                                <TextBox x:Name="TxtSearchSwNo" Width="140" Height="28" Margin="0,0,10,0" KeyDown="TxtSearchSwNo_KeyDown" />
+
+                                <TextBlock Text="触发动作:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextBrush}" />
+                                <ComboBox x:Name="CmbLogTriggerFilter" Width="140" Height="28" Margin="0,0,10,0" SelectionChanged="CmbLogTriggerFilter_SelectionChanged">
+                                    <ComboBoxItem Content="全部" IsSelected="True" />
+                                    <ComboBoxItem Content="通电自愈激活" />
+                                    <ComboBoxItem Content="办公网失联预警" />
+                                    <ComboBoxItem Content="管理审核生效" />
+                                    <ComboBoxItem Content="维修办结闭环" />
+                                    <ComboBoxItem Content="离职交接退库" />
+                                    <ComboBoxItem Content="报废非法连网拦截" />
+                                </ComboBox>
+                                <Button x:Name="BtnQueryLogs" Content="🔍 查询流水" Width="85" Height="28" Click="BtnQueryLogs_Click" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <DataGrid x:Name="DgvAuditLogs" Grid.Row="1" AutoGenerateColumns="False"
+                              IsReadOnly="True" SelectionMode="Single"
+                              Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="流水ID" Binding="{Binding LogId}" Width="65" />
+                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" />
+                            
+                            <!-- 跃迁方向 -->
+                            <DataGridTemplateColumn Header="状态跃迁" Width="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding OldStatus}" Foreground="{DynamicResource SubTextBrush}" />
+                                            <TextBlock Text=" ➔ " Foreground="{DynamicResource PrimaryBrush}" FontWeight="Bold" />
+                                            <TextBlock Text="{Binding NewStatus}" Foreground="{DynamicResource TextBrush}" FontWeight="Bold" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="触发源" Binding="{Binding TriggerType}" Width="120" />
+                            <DataGridTextColumn Header="原因与判定依据" Binding="{Binding Reason}" Width="*" />
+                            <DataGridTextColumn Header="操作人/引擎" Binding="{Binding Operator}" Width="105" />
+                            <DataGridTextColumn Header="记录时间" Binding="{Binding CreatedAt, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}" Width="140" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 3: 有限状态机 (FSM) 自动化策略配置 -->
+            <TabItem Header="⚙️ 自动化状态机策略配置 (FSM Policies)">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16" MaxWidth="900" HorizontalAlignment="Left">
+                        <TextBlock Text="全球 IT 经理级有限状态机 (FSM) 治理策略与置信度护栏"
+                                   FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,16" />
+
+                        <!-- Group 1: 僵尸机与失联判定 -->
+                        <Border Style="{StaticResource KpiCard}" Margin="0,0,0,14" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="1. 办公网长周期失联与僵尸机策略 (Zombie Assets Policy)"
+                                           FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="定义办公网在线资产连续无心跳且无 AD 登录的阈值。超期资产将推入【智能建议审核池】，防范无脑一刀切导致财务乱账。"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="失联天数判定阈值:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBox x:Name="TxtZombieDays" Width="80" Height="28" Text="90" Margin="0,0,8,0" VerticalContentAlignment="Center" />
+                                    <TextBlock Text="天（建议企业标准设定为 90 天，严格模式为 60 天）" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" />
+                                </StackPanel>
+                                <CheckBox x:Name="ChkEnableZombieSuggestion" Content="开启失联超期设备自动生成【智能审核建议池】" IsChecked="True"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Group 2: 通电自愈激活 -->
+                        <Border Style="{StaticResource KpiCard}" Margin="0,0,0,14" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="2. 闲置/备用机联网【通电自愈激活】策略 (Zero-Touch In-Use Activation)"
+                                           FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="当库房闲置或备用机被员工抱走、通电开机并接入网络时，引擎自动识别并自愈变更为【在用】，消灭 Shadow IT 盲区。"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <CheckBox x:Name="ChkEnableZeroTouch" Content="开启闲置/备用机通电连网时【全自动激活为在用】" IsChecked="True"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                <CheckBox x:Name="ChkAutoAssignUser" Content="自愈激活时，自动将抓取到的当前活跃域用户填入【使用人】" IsChecked="True"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,0,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Group 3: 维修工单联动 -->
+                        <Border Style="{StaticResource KpiCard}" Margin="0,0,0,14" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="3. 服务台工单办结维修闭环策略 (Repair Ticket Sync)"
+                                           FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="当设备的所有报修工单均已办结，且无遗留故障时，引擎自动将【维修中】资产恢复为【在用】（若有领用人）或退回【备用】库，消灭维修黑洞。"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <CheckBox x:Name="ChkEnableRepairSync" Content="开启维修工单办结时自动解除【维修中】状态" IsChecked="True"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,0,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Group 4: 报废红线防御 -->
+                        <Border Style="{StaticResource KpiCard}" Margin="0,0,0,16" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="4. 已报废资产单向不可逆与非法连网拦截 (Rogue Retired Prevention)"
+                                           FontSize="13" FontWeight="Bold" Foreground="#EF4444" Margin="0,0,0,8" />
+                                <TextBlock Text="财务报废资产具备绝对单向锁定性。已报废设备再次联网通电时，坚决不自动复活为在用，立即拉响最高级安全警报。"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <CheckBox x:Name="ChkEnableRogueAlert" Content="开启已报废资产非法连网实时拦截与告警（红线防御）" IsChecked="True"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,0,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 保存策略按钮 -->
+                        <Button x:Name="BtnSavePolicies" Content="💾 保存并应用策略配置" Height="36" Padding="20,0"
+                                Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF" FontWeight="Bold"
+                                HorizontalAlignment="Left" Click="BtnSavePolicies_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="3" Margin="0,8,0,0">
+            <TextBlock x:Name="TxtStatusBar" Text="就绪 - 有限状态机运行正常" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+        </Border>
+    </Grid>
+</Window>

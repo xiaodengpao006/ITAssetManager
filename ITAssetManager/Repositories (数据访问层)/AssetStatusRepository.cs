@@ -1,0 +1,740 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Data.SqlClient;
+
+namespace ITAssetManager
+{
+    /// <summary>
+    /// 全球IT经理级资产状态自动化与有限状态机 (FSM) 仓储访问层
+    /// </summary>
+    public class AssetStatusRepository
+    {
+        /// <summary>
+        /// 确保状态自动化所需的策略表、建议池表和状态变更审计流水表存在
+        /// </summary>
+        public async Task<bool> EnsureStatusAutomationSchemaAsync()
+        {
+            try
+            {
+                // 1. 策略配置表 Asset_Status_Policies
+                string createPoliciesSql = @"
+IF OBJECT_ID(N'dbo.Asset_Status_Policies') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Policies (
+        Policy_Key NVARCHAR(50) NOT NULL CONSTRAINT PK_Asset_Status_Policies PRIMARY KEY,
+        Policy_Value NVARCHAR(200) NOT NULL,
+        Description NVARCHAR(200) NULL,
+        Updated_At DATETIME2 NOT NULL CONSTRAINT DF_Asset_Status_Policies_Updated_At DEFAULT(GETDATE())
+    );
+
+    INSERT INTO dbo.Asset_Status_Policies (Policy_Key, Policy_Value, Description)
+    VALUES
+    (N'ZombieDaysThreshold', N'90', N'办公网在线设备连续无心跳判定为僵尸/闲置天数阈值'),
+    (N'OverdueLoanGraceDays', N'7', N'借出设备超出预计归还日的宽限预警天数'),
+    (N'EnableZeroTouchActivation', N'1', N'是否开启闲置/备用机联网通电自愈激活为在用'),
+    (N'AutoAssignLoggedInUser', N'1', N'通电自愈激活时是否自动将检测到的活动域账号设置为使用人'),
+    (N'EnableZombieSuggestion', N'1', N'是否开启失联超期设备生成智能建议审核池'),
+    (N'EnableRepairClosureSync', N'1', N'是否开启服务台工单办结时自动将维修中资产恢复为备用/在用'),
+    (N'EnableRogueRetiredAlert', N'1', N'是否开启已报废资产非法复活连网最高级安全拦截与警报');
+END;";
+                await SqlHelper.ExecuteNonQueryAsync(createPoliciesSql);
+
+                // 2. 状态自动化待审核建议池表 Asset_Status_Recommendations
+                string createRecsSql = @"
+IF OBJECT_ID(N'dbo.Asset_Status_Recommendations') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Recommendations (
+        Recommendation_Id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Status_Recommendations PRIMARY KEY,
+        SW_No NVARCHAR(50) NOT NULL,
+        Asset_Name NVARCHAR(100) NULL,
+        Device_Type NVARCHAR(50) NULL,
+        Brand NVARCHAR(50) NULL,
+        Model NVARCHAR(100) NULL,
+        Current_Status NVARCHAR(50) NOT NULL,
+        Recommended_Status NVARCHAR(50) NOT NULL,
+        Trigger_Type NVARCHAR(50) NOT NULL,
+        Reason NVARCHAR(500) NOT NULL,
+        Risk_Level NVARCHAR(20) NOT NULL CONSTRAINT DF_Asset_Status_Recs_Risk DEFAULT(N'中风险'),
+        Confidence INT NOT NULL CONSTRAINT DF_Asset_Status_Recs_Confidence DEFAULT(90),
+        Days_Inactive INT NOT NULL CONSTRAINT DF_Asset_Status_Recs_Days DEFAULT(0),
+        Department NVARCHAR(100) NULL,
+        Owner_Name NVARCHAR(100) NULL,
+        IP_Address NVARCHAR(50) NULL,
+        Last_Seen_Date DATETIME2 NULL,
+        Review_Status NVARCHAR(20) NOT NULL CONSTRAINT DF_Asset_Status_Recs_Status DEFAULT(N'待审核'),
+        Created_At DATETIME2 NOT NULL CONSTRAINT DF_Asset_Status_Recs_Created DEFAULT(GETDATE()),
+        Processed_At DATETIME2 NULL,
+        Processed_By NVARCHAR(50) NULL
+    );
+    CREATE INDEX IX_Asset_Status_Recs_Status ON dbo.Asset_Status_Recommendations(Review_Status);
+    CREATE INDEX IX_Asset_Status_Recs_SW_No ON dbo.Asset_Status_Recommendations(SW_No);
+END;";
+                await SqlHelper.ExecuteNonQueryAsync(createRecsSql);
+
+                // 3. 状态全生命周期审计流水表 Asset_Status_Audit_Logs
+                string createLogsSql = @"
+IF OBJECT_ID(N'dbo.Asset_Status_Audit_Logs') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Audit_Logs (
+        Log_Id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Status_Audit_Logs PRIMARY KEY,
+        SW_No NVARCHAR(50) NOT NULL,
+        Old_Status NVARCHAR(50) NOT NULL,
+        New_Status NVARCHAR(50) NOT NULL,
+        Trigger_Type NVARCHAR(50) NOT NULL,
+        Reason NVARCHAR(500) NOT NULL,
+        Confidence INT NOT NULL CONSTRAINT DF_Asset_Status_Logs_Confidence DEFAULT(100),
+        Operator NVARCHAR(50) NOT NULL CONSTRAINT DF_Asset_Status_Logs_Op DEFAULT(N'系统状态引擎'),
+        Details NVARCHAR(1000) NULL,
+        Created_At DATETIME2 NOT NULL CONSTRAINT DF_Asset_Status_Logs_Created DEFAULT(GETDATE())
+    );
+    CREATE INDEX IX_Asset_Status_Logs_SW_No ON dbo.Asset_Status_Audit_Logs(SW_No);
+    CREATE INDEX IX_Asset_Status_Logs_Created ON dbo.Asset_Status_Audit_Logs(Created_At DESC);
+END;";
+                await SqlHelper.ExecuteNonQueryAsync(createLogsSql);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("EnsureStatusAutomationSchemaAsync 失败: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 获取当前生效的状态自动化引擎策略
+        /// </summary>
+        public async Task<AssetStatusPolicy> GetPoliciesAsync()
+        {
+            var policy = new AssetStatusPolicy();
+            try
+            {
+                string sql = "SELECT Policy_Key, Policy_Value FROM dbo.Asset_Status_Policies";
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql);
+                foreach (DataRow row in dt.Rows)
+                {
+                    string key = row["Policy_Key"]?.ToString() ?? string.Empty;
+                    string val = row["Policy_Value"]?.ToString() ?? string.Empty;
+                    switch (key)
+                    {
+                        case nameof(policy.ZombieDaysThreshold):
+                            if (int.TryParse(val, out int zd)) policy.ZombieDaysThreshold = zd;
+                            break;
+                        case nameof(policy.OverdueLoanGraceDays):
+                            if (int.TryParse(val, out int gd)) policy.OverdueLoanGraceDays = gd;
+                            break;
+                        case nameof(policy.EnableZeroTouchActivation):
+                            policy.EnableZeroTouchActivation = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            break;
+                        case nameof(policy.AutoAssignLoggedInUser):
+                            policy.AutoAssignLoggedInUser = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            break;
+                        case nameof(policy.EnableZombieSuggestion):
+                            policy.EnableZombieSuggestion = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            break;
+                        case nameof(policy.EnableRepairClosureSync):
+                            policy.EnableRepairClosureSync = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            break;
+                        case nameof(policy.EnableRogueRetiredAlert):
+                            policy.EnableRogueRetiredAlert = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            break;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("GetPoliciesAsync 异常: " + ex.Message);
+            }
+            return policy;
+        }
+
+        /// <summary>
+        /// 保存并更新策略配置
+        /// </summary>
+        public async Task<bool> SavePolicyAsync(AssetStatusPolicy policy)
+        {
+            try
+            {
+                var dict = new Dictionary<string, string>
+                {
+                    [nameof(policy.ZombieDaysThreshold)] = policy.ZombieDaysThreshold.ToString(),
+                    [nameof(policy.OverdueLoanGraceDays)] = policy.OverdueLoanGraceDays.ToString(),
+                    [nameof(policy.EnableZeroTouchActivation)] = policy.EnableZeroTouchActivation ? "1" : "0",
+                    [nameof(policy.AutoAssignLoggedInUser)] = policy.AutoAssignLoggedInUser ? "1" : "0",
+                    [nameof(policy.EnableZombieSuggestion)] = policy.EnableZombieSuggestion ? "1" : "0",
+                    [nameof(policy.EnableRepairClosureSync)] = policy.EnableRepairClosureSync ? "1" : "0",
+                    [nameof(policy.EnableRogueRetiredAlert)] = policy.EnableRogueRetiredAlert ? "1" : "0"
+                };
+
+                foreach (var kv in dict)
+                {
+                    string sql = @"
+IF EXISTS (SELECT 1 FROM dbo.Asset_Status_Policies WHERE Policy_Key = @key)
+    UPDATE dbo.Asset_Status_Policies SET Policy_Value = @val, Updated_At = GETDATE() WHERE Policy_Key = @key
+ELSE
+    INSERT INTO dbo.Asset_Status_Policies (Policy_Key, Policy_Value, Updated_At) VALUES (@key, @val, GETDATE())";
+                    await SqlHelper.ExecuteNonQueryAsync(sql,
+                        new SqlParameter("@key", kv.Key),
+                        new SqlParameter("@val", kv.Value));
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("SavePolicyAsync 异常: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 记录单次状态跃迁审计流水（双写至 Asset_Status_Audit_Logs 与主台账 Asset_Logs）
+        /// </summary>
+        public async Task RecordStatusAuditLogAsync(
+            string swNo, string oldStatus, string newStatus,
+            string triggerType, string reason, int confidence,
+            string operatorName, string details = "")
+        {
+            try
+            {
+                string sql = @"
+INSERT INTO dbo.Asset_Status_Audit_Logs 
+(SW_No, Old_Status, New_Status, Trigger_Type, Reason, Confidence, Operator, Details, Created_At)
+VALUES
+(@swNo, @oldStatus, @newStatus, @triggerType, @reason, @confidence, @operator, @details, GETDATE())";
+
+                await SqlHelper.ExecuteNonQueryAsync(sql,
+                    new SqlParameter("@swNo", swNo),
+                    new SqlParameter("@oldStatus", oldStatus ?? string.Empty),
+                    new SqlParameter("@newStatus", newStatus ?? string.Empty),
+                    new SqlParameter("@triggerType", triggerType ?? string.Empty),
+                    new SqlParameter("@reason", reason ?? string.Empty),
+                    new SqlParameter("@confidence", confidence),
+                    new SqlParameter("@operator", string.IsNullOrWhiteSpace(operatorName) ? "系统状态引擎" : operatorName),
+                    new SqlParameter("@details", details ?? string.Empty));
+
+                // 同步记录通用资产主审计日志
+                string mainLog = $"[{triggerType}] 状态变更: {oldStatus} -> {newStatus}。原因: {reason}";
+                await SqlHelper.WriteLogAsync(swNo, "状态流转", mainLog, operatorName);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("RecordStatusAuditLogAsync 异常: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 向建议池中添加待处理审核项（若已存在待审核相同项则避免重复插入）
+        /// </summary>
+        public async Task<bool> AddRecommendationAsync(StatusRecommendationItem item)
+        {
+            try
+            {
+                string checkSql = @"
+SELECT COUNT(1) FROM dbo.Asset_Status_Recommendations 
+WHERE SW_No = @swNo AND Review_Status = N'待审核' AND Trigger_Type = @triggerType";
+
+                object? exists = await SqlHelper.ExecuteScalarAsync(checkSql,
+                    new SqlParameter("@swNo", item.SwNo),
+                    new SqlParameter("@triggerType", item.TriggerType));
+
+                if (Convert.ToInt32(exists) > 0)
+                {
+                    return false; // 已在审核池中，跳过
+                }
+
+                string insertSql = @"
+INSERT INTO dbo.Asset_Status_Recommendations
+(SW_No, Asset_Name, Device_Type, Brand, Model, Current_Status, Recommended_Status, Trigger_Type, Reason, Risk_Level, Confidence, Days_Inactive, Department, Owner_Name, IP_Address, Last_Seen_Date, Review_Status, Created_At)
+VALUES
+(@swNo, @name, @deviceType, @brand, @model, @currStatus, @recStatus, @triggerType, @reason, @risk, @confidence, @days, @dept, @owner, @ip, @lastSeen, N'待审核', GETDATE())";
+
+                await SqlHelper.ExecuteNonQueryAsync(insertSql,
+                    new SqlParameter("@swNo", item.SwNo),
+                    new SqlParameter("@name", (object?)item.AssetName ?? DBNull.Value),
+                    new SqlParameter("@deviceType", (object?)item.DeviceType ?? DBNull.Value),
+                    new SqlParameter("@brand", (object?)item.Brand ?? DBNull.Value),
+                    new SqlParameter("@model", (object?)item.Model ?? DBNull.Value),
+                    new SqlParameter("@currStatus", item.CurrentStatus),
+                    new SqlParameter("@recStatus", item.RecommendedStatus),
+                    new SqlParameter("@triggerType", item.TriggerType),
+                    new SqlParameter("@reason", item.Reason),
+                    new SqlParameter("@risk", item.RiskLevel),
+                    new SqlParameter("@confidence", item.Confidence),
+                    new SqlParameter("@days", item.DaysInactive),
+                    new SqlParameter("@dept", (object?)item.Department ?? DBNull.Value),
+                    new SqlParameter("@owner", (object?)item.OwnerName ?? DBNull.Value),
+                    new SqlParameter("@ip", (object?)item.IpAddress ?? DBNull.Value),
+                    new SqlParameter("@lastSeen", item.LastSeenDate.HasValue ? (object)item.LastSeenDate.Value : DBNull.Value));
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("AddRecommendationAsync 异常: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 获取待审核建议池列表
+        /// </summary>
+        public async Task<List<StatusRecommendationItem>> GetPendingRecommendationsAsync(string? triggerType = null)
+        {
+            var list = new List<StatusRecommendationItem>();
+            try
+            {
+                string sql = @"
+SELECT 
+    Recommendation_Id, SW_No, ISNULL(Asset_Name, '') AS Asset_Name,
+    ISNULL(Device_Type, '') AS Device_Type, ISNULL(Brand, '') AS Brand,
+    ISNULL(Model, '') AS Model, Current_Status, Recommended_Status,
+    Trigger_Type, Reason, Risk_Level, Confidence, Days_Inactive,
+    ISNULL(Department, '') AS Department, ISNULL(Owner_Name, '') AS Owner_Name,
+    ISNULL(IP_Address, '') AS IP_Address, Last_Seen_Date, Review_Status, Created_At
+FROM dbo.Asset_Status_Recommendations
+WHERE Review_Status = N'待审核'";
+
+                var paramList = new List<SqlParameter>();
+                if (!string.IsNullOrEmpty(triggerType) && triggerType != "全部")
+                {
+                    sql += " AND Trigger_Type = @trigger";
+                    paramList.Add(new SqlParameter("@trigger", triggerType));
+                }
+
+                sql += " ORDER BY Days_Inactive DESC, Created_At DESC";
+
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql, paramList.ToArray());
+                foreach (DataRow r in dt.Rows)
+                {
+                    list.Add(new StatusRecommendationItem
+                    {
+                        RecommendationId = Convert.ToInt32(r["Recommendation_Id"]),
+                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
+                        AssetName = r["Asset_Name"]?.ToString() ?? string.Empty,
+                        DeviceType = r["Device_Type"]?.ToString() ?? string.Empty,
+                        Brand = r["Brand"]?.ToString() ?? string.Empty,
+                        Model = r["Model"]?.ToString() ?? string.Empty,
+                        CurrentStatus = r["Current_Status"]?.ToString() ?? string.Empty,
+                        RecommendedStatus = r["Recommended_Status"]?.ToString() ?? string.Empty,
+                        TriggerType = r["Trigger_Type"]?.ToString() ?? string.Empty,
+                        Reason = r["Reason"]?.ToString() ?? string.Empty,
+                        RiskLevel = r["Risk_Level"]?.ToString() ?? "中风险",
+                        Confidence = r["Confidence"] != DBNull.Value ? Convert.ToInt32(r["Confidence"]) : 90,
+                        DaysInactive = r["Days_Inactive"] != DBNull.Value ? Convert.ToInt32(r["Days_Inactive"]) : 0,
+                        Department = r["Department"]?.ToString() ?? string.Empty,
+                        OwnerName = r["Owner_Name"]?.ToString() ?? string.Empty,
+                        IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
+                        LastSeenDate = r["Last_Seen_Date"] != DBNull.Value ? Convert.ToDateTime(r["Last_Seen_Date"]) : null,
+                        ReviewStatus = r["Review_Status"]?.ToString() ?? "待审核",
+                        CreatedAt = Convert.ToDateTime(r["Created_At"]),
+                        IsSelected = true
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("GetPendingRecommendationsAsync 异常: " + ex.Message);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 批准建议并落库变更主台账资产状态
+        /// </summary>
+        public async Task<bool> ApproveRecommendationAsync(int recommendationId, string operatorName)
+        {
+            try
+            {
+                string queryRecSql = @"
+SELECT SW_No, Current_Status, Recommended_Status, Trigger_Type, Reason, Confidence
+FROM dbo.Asset_Status_Recommendations
+WHERE Recommendation_Id = @id AND Review_Status = N'待审核'";
+
+                DataTable dt = await SqlHelper.ExecuteTableAsync(queryRecSql, new SqlParameter("@id", recommendationId));
+                if (dt.Rows.Count == 0) return false;
+
+                DataRow row = dt.Rows[0];
+                string swNo = row["SW_No"].ToString()!;
+                string oldStatus = row["Current_Status"].ToString()!;
+                string newStatus = row["Recommended_Status"].ToString()!;
+                string trigger = row["Trigger_Type"].ToString()!;
+                string reason = row["Reason"].ToString()!;
+                int conf = Convert.ToInt32(row["Confidence"]);
+
+                // 1. 更新主台账
+                string updateAssetSql;
+                if (newStatus == AssetStatus.InStock)
+                {
+                    // 若转为闲置，清空原使用人并记录更新
+                    updateAssetSql = @"
+UPDATE dbo.Assets_Master 
+SET STATUS = @newStatus, Owner_Chinese_Name = '', UpdatedAt = GETDATE()
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                }
+                else
+                {
+                    updateAssetSql = @"
+UPDATE dbo.Assets_Master 
+SET STATUS = @newStatus, UpdatedAt = GETDATE()
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                }
+
+                await SqlHelper.ExecuteNonQueryAsync(updateAssetSql,
+                    new SqlParameter("@newStatus", newStatus),
+                    new SqlParameter("@swNo", swNo));
+
+                // 2. 更新建议表状态
+                string updateRecSql = @"
+UPDATE dbo.Asset_Status_Recommendations
+SET Review_Status = N'已批准', Processed_At = GETDATE(), Processed_By = @op
+WHERE Recommendation_Id = @id";
+                await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                    new SqlParameter("@op", operatorName),
+                    new SqlParameter("@id", recommendationId));
+
+                // 3. 记录全量审计日志
+                await RecordStatusAuditLogAsync(swNo, oldStatus, newStatus,
+                    StatusTransitionTrigger.RecommendationApproved,
+                    $"管理员批准 [{trigger}] 建议: {reason}",
+                    conf, operatorName);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ApproveRecommendationAsync 异常: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 驳回或忽略建议（保留原状态）
+        /// </summary>
+        public async Task<bool> DismissRecommendationAsync(int recommendationId, string operatorName, string reason = "管理员人工驳回")
+        {
+            try
+            {
+                string updateRecSql = @"
+UPDATE dbo.Asset_Status_Recommendations
+SET Review_Status = N'已驳回', Processed_At = GETDATE(), Processed_By = @op, Reason = Reason + N' [驳回说明: ' + @reason + N']'
+WHERE Recommendation_Id = @id";
+
+                int affected = await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                    new SqlParameter("@op", operatorName),
+                    new SqlParameter("@reason", reason),
+                    new SqlParameter("@id", recommendationId));
+
+                return affected > 0;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("DismissRecommendationAsync 异常: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 查询全网状态变更审计流水
+        /// </summary>
+        public async Task<List<StatusAuditLogItem>> GetStatusAuditLogsAsync(string? swNo = null, string? triggerType = null, int limit = 200)
+        {
+            var list = new List<StatusAuditLogItem>();
+            try
+            {
+                string sql = $@"
+SELECT TOP ({limit})
+    Log_Id, SW_No, Old_Status, New_Status, Trigger_Type, Reason, Confidence, Operator, Details, Created_At
+FROM dbo.Asset_Status_Audit_Logs
+WHERE 1=1";
+
+                var paramList = new List<SqlParameter>();
+                if (!string.IsNullOrEmpty(swNo))
+                {
+                    sql += " AND SW_No LIKE @swNo";
+                    paramList.Add(new SqlParameter("@swNo", "%" + swNo + "%"));
+                }
+                if (!string.IsNullOrEmpty(triggerType) && triggerType != "全部")
+                {
+                    sql += " AND Trigger_Type = @trigger";
+                    paramList.Add(new SqlParameter("@trigger", triggerType));
+                }
+
+                sql += " ORDER BY Log_Id DESC";
+
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql, paramList.ToArray());
+                foreach (DataRow r in dt.Rows)
+                {
+                    list.Add(new StatusAuditLogItem
+                    {
+                        LogId = Convert.ToInt32(r["Log_Id"]),
+                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
+                        OldStatus = r["Old_Status"]?.ToString() ?? string.Empty,
+                        NewStatus = r["New_Status"]?.ToString() ?? string.Empty,
+                        TriggerType = r["Trigger_Type"]?.ToString() ?? string.Empty,
+                        Reason = r["Reason"]?.ToString() ?? string.Empty,
+                        Confidence = r["Confidence"] != DBNull.Value ? Convert.ToInt32(r["Confidence"]) : 100,
+                        Operator = r["Operator"]?.ToString() ?? string.Empty,
+                        Details = r["Details"]?.ToString() ?? string.Empty,
+                        CreatedAt = Convert.ToDateTime(r["Created_At"])
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("GetStatusAuditLogsAsync 异常: " + ex.Message);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 状态治理中心全局 KPI 仪表盘指标统计
+        /// </summary>
+        public async Task<StatusGovernanceKpi> GetStatusGovernanceKpiAsync()
+        {
+            var kpi = new StatusGovernanceKpi();
+            try
+            {
+                string sql = @"
+SELECT
+    COUNT(1) AS TotalAssets,
+    SUM(CASE WHEN STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%' THEN 1 ELSE 0 END) AS InUseCount,
+    SUM(CASE WHEN STATUS LIKE '%闲置%' OR STATUS LIKE '%In Stock%' THEN 1 ELSE 0 END) AS InStockCount,
+    SUM(CASE WHEN STATUS LIKE '%备用%' OR STATUS LIKE '%Spare%' THEN 1 ELSE 0 END) AS SpareCount,
+    SUM(CASE WHEN STATUS LIKE '%维修中%' OR STATUS LIKE '%In Repair%' THEN 1 ELSE 0 END) AS InRepairCount,
+    SUM(CASE WHEN STATUS LIKE '%借出%' OR STATUS LIKE '%Borrowed%' THEN 1 ELSE 0 END) AS BorrowedCount,
+    SUM(CASE WHEN STATUS LIKE '%报废%' OR STATUS LIKE '%Retired%' THEN 1 ELSE 0 END) AS RetiredCount
+FROM dbo.Assets_Master
+WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
+
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql);
+                if (dt.Rows.Count > 0)
+                {
+                    DataRow r = dt.Rows[0];
+                    kpi.TotalAssets = r["TotalAssets"] != DBNull.Value ? Convert.ToInt32(r["TotalAssets"]) : 0;
+                    kpi.InUseCount = r["InUseCount"] != DBNull.Value ? Convert.ToInt32(r["InUseCount"]) : 0;
+                    kpi.InStockCount = r["InStockCount"] != DBNull.Value ? Convert.ToInt32(r["InStockCount"]) : 0;
+                    kpi.SpareCount = r["SpareCount"] != DBNull.Value ? Convert.ToInt32(r["SpareCount"]) : 0;
+                    kpi.InRepairCount = r["InRepairCount"] != DBNull.Value ? Convert.ToInt32(r["InRepairCount"]) : 0;
+                    kpi.BorrowedCount = r["BorrowedCount"] != DBNull.Value ? Convert.ToInt32(r["BorrowedCount"]) : 0;
+                    kpi.RetiredCount = r["RetiredCount"] != DBNull.Value ? Convert.ToInt32(r["RetiredCount"]) : 0;
+                }
+
+                // 统计今日自动跃迁数
+                string todaySql = @"
+SELECT COUNT(1) FROM dbo.Asset_Status_Audit_Logs
+WHERE Created_At >= CAST(GETDATE() AS DATE)";
+                object? todayObj = await SqlHelper.ExecuteScalarAsync(todaySql);
+                kpi.TodayAutoTransitions = Convert.ToInt32(todayObj);
+
+                // 统计待审核建议数
+                string pendingSql = @"
+SELECT COUNT(1) FROM dbo.Asset_Status_Recommendations
+WHERE Review_Status = N'待审核'";
+                object? pendingObj = await SqlHelper.ExecuteScalarAsync(pendingSql);
+                kpi.PendingZombieRecommendations = Convert.ToInt32(pendingObj);
+
+                // 统计非法报废复活拦截数
+                string rogueSql = @"
+SELECT COUNT(1) FROM dbo.Asset_Status_Audit_Logs
+WHERE Trigger_Type = @rogueTrigger";
+                object? rogueObj = await SqlHelper.ExecuteScalarAsync(rogueSql,
+                    new SqlParameter("@rogueTrigger", StatusTransitionTrigger.RogueRetiredAlert));
+                kpi.RogueRetiredAlerts = Convert.ToInt32(rogueObj);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("GetStatusGovernanceKpiAsync 异常: " + ex.Message);
+            }
+            return kpi;
+        }
+
+        /// <summary>
+        /// 查询符合“办公网在线且长周期（>Threshold天）无心跳”的疑似僵尸/闲置设备
+        /// </summary>
+        public async Task<List<StatusRecommendationItem>> FindZombieCandidatesAsync(int daysThreshold)
+        {
+            var list = new List<StatusRecommendationItem>();
+            try
+            {
+                string sql = @"
+SELECT 
+    SW_No,
+    ISNULL(Device_Type, '') AS Device_Type,
+    ISNULL(Brand, '') AS Brand,
+    ISNULL(Model, '') AS Model,
+    ISNULL(STATUS, '') AS STATUS,
+    ISNULL(Department, '') AS Department,
+    ISNULL(Owner_Chinese_Name, '') AS Owner_Chinese_Name,
+    ISNULL(IP_Address, '') AS IP_Address,
+    UpdatedAt,
+    DATEDIFF(day, ISNULL(UpdatedAt, '2000-01-01'), GETDATE()) AS DaysInactive
+FROM dbo.Assets_Master
+WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+  AND ISNULL(Network_Mode, '办公网在线') <> '生产网隔离'
+  AND (STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%')
+  AND (UpdatedAt IS NULL OR UpdatedAt < DATEADD(day, -@days, GETDATE()))";
+
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@days", daysThreshold));
+                foreach (DataRow r in dt.Rows)
+                {
+                    int days = r["DaysInactive"] != DBNull.Value ? Convert.ToInt32(r["DaysInactive"]) : daysThreshold;
+                    list.Add(new StatusRecommendationItem
+                    {
+                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
+                        DeviceType = r["Device_Type"]?.ToString() ?? string.Empty,
+                        Brand = r["Brand"]?.ToString() ?? string.Empty,
+                        Model = r["Model"]?.ToString() ?? string.Empty,
+                        CurrentStatus = r["STATUS"]?.ToString() ?? "在用",
+                        RecommendedStatus = AssetStatus.InStock,
+                        TriggerType = StatusTransitionTrigger.ZombieDetected,
+                        Reason = $"办公网设备已连续 {days} 天无网络心跳/无更新，疑似员工换机后旧设备留置吃灰或离职未交接",
+                        RiskLevel = "中风险",
+                        Confidence = days > 180 ? 95 : 85,
+                        DaysInactive = days,
+                        Department = r["Department"]?.ToString() ?? string.Empty,
+                        OwnerName = r["Owner_Chinese_Name"]?.ToString() ?? string.Empty,
+                        IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
+                        LastSeenDate = r["UpdatedAt"] != DBNull.Value ? Convert.ToDateTime(r["UpdatedAt"]) : null
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FindZombieCandidatesAsync 异常: " + ex.Message);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 执行 Level 1 通电自愈激活：将 闲置/备用 资产自动跃迁为 在用
+        /// </summary>
+        public async Task<bool> ExecuteZeroTouchActivationAsync(
+            string swNo, string currentStatus, string discoveredUser,
+            string discoveredIp, bool assignUser, string operatorName)
+        {
+            try
+            {
+                string updateSql;
+                var paramList = new List<SqlParameter>
+                {
+                    new SqlParameter("@swNo", swNo),
+                    new SqlParameter("@inUse", AssetStatus.InUse)
+                };
+
+                if (assignUser && !string.IsNullOrWhiteSpace(discoveredUser))
+                {
+                    updateSql = @"
+UPDATE dbo.Assets_Master
+SET STATUS = @inUse,
+    Owner_Chinese_Name = @user,
+    IP_Address = CASE WHEN @ip <> '' THEN @ip ELSE IP_Address END,
+    UpdatedAt = GETDATE()
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                    paramList.Add(new SqlParameter("@user", discoveredUser));
+                    paramList.Add(new SqlParameter("@ip", discoveredIp ?? string.Empty));
+                }
+                else
+                {
+                    updateSql = @"
+UPDATE dbo.Assets_Master
+SET STATUS = @inUse,
+    IP_Address = CASE WHEN @ip <> '' THEN @ip ELSE IP_Address END,
+    UpdatedAt = GETDATE()
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                    paramList.Add(new SqlParameter("@ip", discoveredIp ?? string.Empty));
+                }
+
+                int affected = await SqlHelper.ExecuteNonQueryAsync(updateSql, paramList.ToArray());
+                if (affected > 0)
+                {
+                    string reason = $"网络探针/域服务发现设备通电上线 (IP: {discoveredIp})";
+                    if (!string.IsNullOrWhiteSpace(discoveredUser))
+                    {
+                        reason += $"，检测到当前登录域用户: [{discoveredUser}]，已自愈激活并绑定责任人";
+                    }
+
+                    await RecordStatusAuditLogAsync(swNo, currentStatus, AssetStatus.InUse,
+                        StatusTransitionTrigger.ZeroTouchActivation,
+                        reason, 98, operatorName, $"IP: {discoveredIp}, User: {discoveredUser}");
+                    return true;
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ExecuteZeroTouchActivationAsync 异常: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 办结工单时的维修状态回滚闭环：若无其他未决工单，将 维修中 资产自动恢复为 备用 或 在用
+        /// </summary>
+        public async Task<bool> TryAutoCloseRepairAsync(string swNo, string operatorName)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(swNo)) return false;
+
+                // 检查该设备是否还有其他未解决工单
+                string openTicketSql = @"
+SELECT COUNT(1) FROM dbo.IT_Troubleshooting_Logs
+WHERE SW_No = @swNo AND (Is_Resolved IS NULL OR Is_Resolved = 0)";
+                object? openCount = await SqlHelper.ExecuteScalarAsync(openTicketSql, new SqlParameter("@swNo", swNo));
+                if (Convert.ToInt32(openCount) > 0)
+                {
+                    return false; // 尚有未结工单，不闭环
+                }
+
+                // 检查资产当前状态与使用人
+                string assetSql = @"
+SELECT STATUS, ISNULL(Owner_Chinese_Name, '') AS Owner_Name
+FROM dbo.Assets_Master
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                DataTable dt = await SqlHelper.ExecuteTableAsync(assetSql, new SqlParameter("@swNo", swNo));
+                if (dt.Rows.Count == 0) return false;
+
+                string currStatus = dt.Rows[0]["STATUS"]?.ToString() ?? string.Empty;
+                string owner = dt.Rows[0]["Owner_Name"]?.ToString() ?? string.Empty;
+
+                if (!currStatus.Contains("维修中") && !currStatus.Equals("In Repair", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false; // 不是维修中，不处理
+                }
+
+                // 如果有名下领用人，则返还在用；若无领用人，则退回备用库
+                string targetStatus = !string.IsNullOrWhiteSpace(owner) ? AssetStatus.InUse : AssetStatus.Spare;
+
+                string updateSql = @"
+UPDATE dbo.Assets_Master
+SET STATUS = @targetStatus, UpdatedAt = GETDATE()
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+
+                int rows = await SqlHelper.ExecuteNonQueryAsync(updateSql,
+                    new SqlParameter("@targetStatus", targetStatus),
+                    new SqlParameter("@swNo", swNo));
+
+                if (rows > 0)
+                {
+                    string reason = !string.IsNullOrWhiteSpace(owner)
+                        ? $"服务台维修工单已全量办结，设备自动返还使用人 [{owner}] 并重置为【在用】"
+                        : "服务台维修工单已全量办结，设备检验合格并自动转入【备用】库房";
+
+                    await RecordStatusAuditLogAsync(swNo, currStatus, targetStatus,
+                        StatusTransitionTrigger.RepairCompleted,
+                        reason, 99, operatorName);
+                    return true;
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("TryAutoCloseRepairAsync 异常: " + ex.Message);
+                return false;
+            }
+        }
+    }
+}

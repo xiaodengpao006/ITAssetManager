@@ -49,6 +49,7 @@ namespace ITAssetManager.Wpf
             // 资产流转与生命周期
             ["offboarding"] = ("离职清册", "员工离职资产交接清册与退库中心", false, "IconUsers"),
             ["consumables"] = ("耗材中心", "IT 耗材与配件库存中心", false, "IconBox"),
+            ["statusGovernance"] = ("状态治理", "有限状态机状态自动化与智能建议审核中心", false, "IconSettings"),
 
             // 运维与服务台
             ["dashboard"] = ("图表分析", "多维度资产统计分析看板", false, "IconChart"),
@@ -1068,6 +1069,14 @@ namespace ITAssetManager.Wpf
             if (_viewModel != null)
             {
                 _viewModel.NavigateCommand.Execute("classification");
+            }
+        }
+
+        private void MenuItemStatusGovernance_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel != null)
+            {
+                _viewModel.NavigateCommand.Execute("statusGovernance");
             }
         }
 

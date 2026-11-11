@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace ITAssetManager
+{
+    /// <summary>
+    /// 全球IT经理级资产状态自动化与有限状态机 (FSM) 核心引擎
+    /// 涵盖：
+    /// 1. 闲置/备用机联网自愈激活 (Level 1)
+    /// 2. 办公网长周期失联僵尸机智能建议池与审核箱 (Level 2)
+    /// 3. 服务台工单办结维修状态回滚闭环 (Level 1)
+    /// 4. 已报废资产单向锁定与非法复活实时拦截告警 (Level 3 安全红线)
+    /// </summary>
+    public class AssetStatusAutomationEngine
+    {
+        private static readonly Lazy<AssetStatusAutomationEngine> _instance =
+            new(() => new AssetStatusAutomationEngine());
+
+        public static AssetStatusAutomationEngine Instance => _instance.Value;
+
+        public AssetStatusRepository Repository { get; } = new();
+
+        /// <summary>
+        /// 确保引擎基础数据库模式与策略初始化
+        /// </summary>
+        public async Task<bool> EnsureInitializedAsync()
+        {
+            return await Repository.EnsureStatusAutomationSchemaAsync();
+        }
+
+        /// <summary>
+        /// 当网络扫描、WMI、ARP、DHCP 租约或 Agent 探针发现设备活跃上线时调用
+        /// 执行自愈激活或报废拦截
+        /// </summary>
+        public async Task<bool> OnDeviceOnlineDiscoveredAsync(
+            string swNo,
+            string currentStatus,
+            string ip,
+            string? loggedInUser = null,
+            string operatorName = "网络发现探针")
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return false;
+
+            await EnsureInitializedAsync();
+            var policy = await Repository.GetPoliciesAsync();
+
+            // 1. 安全红线：已报废资产非法连网单向拦截 (Rogue Resurrected Asset)
+            if (currentStatus.Contains("报废") || currentStatus.Equals("Retired", StringComparison.OrdinalIgnoreCase))
+            {
+                if (policy.EnableRogueRetiredAlert)
+                {
+                    string alertReason = $"🚨 警报：已报废资产非法通电连网 (IP: {ip})，系统已坚决阻止状态复活，请立即前往现场核实是否存在报废资产流失或挪用！";
+                    await Repository.RecordStatusAuditLogAsync(swNo, currentStatus, currentStatus,
+                        StatusTransitionTrigger.RogueRetiredAlert, alertReason, 100, operatorName, $"IP: {ip}, User: {loggedInUser}");
+                }
+                return false; // 坚决不改回在用
+            }
+
+            // 2. 通电自愈激活：闲置/备用机 通电且有域登录或活跃IP → 自动跃迁为在用
+            if (policy.EnableZeroTouchActivation)
+            {
+                bool isIdleOrSpare = currentStatus.Contains("闲置") || currentStatus.Contains("备用") ||
+                                     currentStatus.Equals("In Stock", StringComparison.OrdinalIgnoreCase) ||
+                                     currentStatus.Equals("Spare", StringComparison.OrdinalIgnoreCase);
+
+                if (isIdleOrSpare)
+                {
+                    return await Repository.ExecuteZeroTouchActivationAsync(
+                        swNo, currentStatus, loggedInUser ?? string.Empty, ip,
+                        policy.AutoAssignLoggedInUser, operatorName);
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 服务台工单办结时联动恢复维修状态
+        /// </summary>
+        public async Task<bool> OnWorkOrderResolvedAsync(string swNo, string operatorName)
+        {
+            await EnsureInitializedAsync();
+            var policy = await Repository.GetPoliciesAsync();
+            if (!policy.EnableRepairClosureSync) return false;
+
+            return await Repository.TryAutoCloseRepairAsync(swNo, operatorName);
+        }
+
+        /// <summary>
+        /// 全网执行状态自动化体检评估（生成僵尸机建议、执行闭环统计）
+        /// </summary>
+        public async Task<StatusEvaluationSummary> RunFullEvaluationAsync(string operatorName = "系统自动化引擎")
+        {
+            var sw = Stopwatch.StartNew();
+            await EnsureInitializedAsync();
+
+            var policy = await Repository.GetPoliciesAsync();
+            var summary = new StatusEvaluationSummary();
+
+            try
+            {
+                // 1. 查询疑似僵尸机并填充审核建议池
+                if (policy.EnableZombieSuggestion)
+                {
+                    var candidates = await Repository.FindZombieCandidatesAsync(policy.ZombieDaysThreshold);
+                    summary.EvaluatedTotal = candidates.Count;
+                    int addedCount = 0;
+
+                    foreach (var cand in candidates)
+                    {
+                        bool added = await Repository.AddRecommendationAsync(cand);
+                        if (added)
+                        {
+                            addedCount++;
+                            summary.GeneratedRecommendations.Add(cand);
+                        }
+                    }
+                    summary.ZombieRecommendationsCount = addedCount;
+                }
+
+                // 2. 统计今日指标
+                var kpi = await Repository.GetStatusGovernanceKpiAsync();
+                summary.AutoActivatedCount = kpi.TodayAutoTransitions;
+                summary.RogueAlertCount = kpi.RogueRetiredAlerts;
+
+                sw.Stop();
+                summary.ExecutionTime = sw.Elapsed;
+                summary.Message = $"全网状态自动化体检完成！耗时 {sw.ElapsedMilliseconds} ms，发现并新增 {summary.ZombieRecommendationsCount} 台失联超期建议项，今日累计自愈跃迁 {summary.AutoActivatedCount} 次。";
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                summary.ExecutionTime = sw.Elapsed;
+                summary.Message = "体检执行异常: " + ex.Message;
+            }
+
+            return summary;
+        }
+
+        /// <summary>
+        /// 批量批准建议（转为闲置并清空领用人）
+        /// </summary>
+        public async Task<int> BatchApproveRecommendationsAsync(List<int> ids, string operatorName)
+        {
+            if (ids == null || ids.Count == 0) return 0;
+            int count = 0;
+            foreach (int id in ids)
+            {
+                if (await Repository.ApproveRecommendationAsync(id, operatorName))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// 批量驳回/忽略建议
+        /// </summary>
+        public async Task<int> BatchDismissRecommendationsAsync(List<int> ids, string operatorName, string reason = "管理员人工驳回")
+        {
+            if (ids == null || ids.Count == 0) return 0;
+            int count = 0;
+            foreach (int id in ids)
+            {
+                if (await Repository.DismissRecommendationAsync(id, operatorName, reason))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+}
