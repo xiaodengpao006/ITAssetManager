@@ -127,6 +127,16 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private string upgradeToWin11Remark = "";
 
+        [ObservableProperty]
+        private string networkMode = "办公网在线";
+
+        public ObservableCollection<string> NetworkModeOptions { get; } = new()
+        {
+            "办公网在线",
+            "生产网隔离",
+            "移动备用"
+        };
+
         // ==================== 财务采购与维保属性 ====================
 
         [ObservableProperty]
@@ -306,6 +316,7 @@ namespace ITAssetManager.Wpf.ViewModels
             AutomoxRemark = asset.AutomoxRemark ?? "";
             CanupgradeToWin11 = asset.CanupgradeToWin11 ?? "";
             UpgradeToWin11Remark = asset.UpgradeToWin11Remark ?? "";
+            NetworkMode = string.IsNullOrWhiteSpace(asset.NetworkMode) ? "办公网在线" : asset.NetworkMode;
 
             // 财务与维保属性
             BuyPrice = asset.BuyPrice;
@@ -443,7 +454,8 @@ namespace ITAssetManager.Wpf.ViewModels
                 SalvageRate = SalvageRate,
                 WarrantyLevel = (WarrantyLevel ?? "").Trim(),
                 SupportContact = (SupportContact ?? "").Trim(),
-                Warranty = (Warranty ?? "").Trim()
+                Warranty = (Warranty ?? "").Trim(),
+                NetworkMode = (NetworkMode ?? "办公网在线").Trim()
             };
 
             try
@@ -473,6 +485,7 @@ namespace ITAssetManager.Wpf.ViewModels
                     AddChange(changeList, "设备类型", oldAsset.DeviceType, newAsset.DeviceType);
                     AddChange(changeList, "姓名", oldAsset.OwnerName, newAsset.OwnerName);
                     AddChange(changeList, "状态", oldAsset.Status, newAsset.Status);
+                    AddChange(changeList, "网络维护模式", oldAsset.NetworkMode, newAsset.NetworkMode);
                     AddChange(changeList, "序列号", oldAsset.HostSN, newAsset.HostSN);
                     AddChange(changeList, "主机名", oldAsset.HostName, newAsset.HostName);
                     AddChange(changeList, "品牌", oldAsset.Brand, newAsset.Brand);

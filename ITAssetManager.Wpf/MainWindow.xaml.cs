@@ -204,6 +204,7 @@ namespace ITAssetManager.Wpf
                     colAge.Visibility = Visibility.Visible;
                     colHardware.Visibility = Visibility.Visible;
                     colCompare.Visibility = Visibility.Visible;
+                    if (colVitality != null) colVitality.Visibility = Visibility.Visible;
                     colUpdatedAt.Visibility = Visibility.Collapsed;
                     break;
 
@@ -216,6 +217,7 @@ namespace ITAssetManager.Wpf
                     colAge.Visibility = Visibility.Visible; // 备品役龄排查
                     colHardware.Visibility = Visibility.Visible; // 关键展示：配置用于领用调拨
                     colCompare.Visibility = Visibility.Collapsed;
+                    if (colVitality != null) colVitality.Visibility = Visibility.Visible;
                     colUpdatedAt.Visibility = Visibility.Collapsed;
                     break;
 
@@ -230,6 +232,7 @@ namespace ITAssetManager.Wpf
                     colAge.Visibility = Visibility.Collapsed;
                     colHardware.Visibility = Visibility.Collapsed;
                     colCompare.Visibility = Visibility.Collapsed;
+                    if (colVitality != null) colVitality.Visibility = Visibility.Collapsed;
                     colUpdatedAt.Visibility = Visibility.Visible;
                     colUpdatedAt.Header = "报废时间";
                     break;
@@ -245,6 +248,7 @@ namespace ITAssetManager.Wpf
                     colAge.Visibility = Visibility.Visible;
                     colHardware.Visibility = Visibility.Visible;
                     colCompare.Visibility = Visibility.Visible;
+                    if (colVitality != null) colVitality.Visibility = Visibility.Visible;
                     colUpdatedAt.Visibility = Visibility.Visible;
                     colUpdatedAt.Header = "最近发现时间";
                     break;
@@ -260,6 +264,7 @@ namespace ITAssetManager.Wpf
                     colAge.Visibility = Visibility.Visible;
                     colHardware.Visibility = Visibility.Visible;
                     colCompare.Visibility = Visibility.Visible;
+                    if (colVitality != null) colVitality.Visibility = Visibility.Visible;
                     colUpdatedAt.Visibility = Visibility.Collapsed;
                     break;
             }
@@ -300,6 +305,7 @@ namespace ITAssetManager.Wpf
             if (chkColType != null && colType != null) chkColType.IsChecked = colType.Visibility == Visibility.Visible;
             if (chkColOwner != null && colOwner != null) chkColOwner.IsChecked = colOwner.Visibility == Visibility.Visible;
             if (chkColStatus != null && colStatus != null) chkColStatus.IsChecked = colStatus.Visibility == Visibility.Visible;
+            if (chkColVitality != null && colVitality != null) chkColVitality.IsChecked = colVitality.Visibility == Visibility.Visible;
             if (chkColDept != null && colDept != null) chkColDept.IsChecked = colDept.Visibility == Visibility.Visible;
             if (chkColIp != null && colIp != null) chkColIp.IsChecked = colIp.Visibility == Visibility.Visible;
             if (chkColFloor != null && colFloor != null) chkColFloor.IsChecked = colFloor.Visibility == Visibility.Visible;
@@ -330,6 +336,7 @@ namespace ITAssetManager.Wpf
                 case "colType": if (colType != null) colType.Visibility = vis; break;
                 case "colOwner": if (colOwner != null) colOwner.Visibility = vis; break;
                 case "colStatus": if (colStatus != null) colStatus.Visibility = vis; break;
+                case "colVitality": if (colVitality != null) colVitality.Visibility = vis; break;
                 case "colDept": if (colDept != null) colDept.Visibility = vis; break;
                 case "colIp": if (colIp != null) colIp.Visibility = vis; break;
                 case "colFloor": if (colFloor != null) colFloor.Visibility = vis; break;
@@ -1054,6 +1061,65 @@ namespace ITAssetManager.Wpf
             var res = UsbPolicyService.SetPolicyMode(UsbPolicyMode.Blocked);
             MessageBox.Show(res.Message, res.Success ? "策略生效" : "策略设置失败", MessageBoxButton.OK,
                 res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        private async void MenuItemOfflineCollector_Click(object sender, RoutedEventArgs e)
+        {
+            var msg = MessageBox.Show(
+                "【企业 IT 资产离线采集与巡检工具】\n\n" +
+                "• 点击【是 (Yes)】：制作/导出 U 盘免安装离线采集包（可拷贝到 U 盘带往隔离车间运行）\n" +
+                "• 点击【否 (No)】：选择并导入已采集的离线核验数据包（.asset.json），完成批量现场打卡入库\n" +
+                "• 点击【取消】：返回",
+                "离线资产采集与巡检",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+
+            if (msg == MessageBoxResult.Yes)
+            {
+                var ofd = new Microsoft.Win32.OpenFolderDialog
+                {
+                    Title = "请选择制作导出 U 盘绿色采集工具包的目标文件夹（建议选择 U 盘根目录）："
+                };
+                if (ofd.ShowDialog() == true)
+                {
+                    try
+                    {
+                        var service = new ITAssetManager.OfflineAssetCollectorService();
+                        service.ExportCollectorPackage(ofd.FolderName);
+                        MessageBox.Show($"离线采集工具包已成功导出至：\n{ofd.FolderName}\n\n将此文件夹或 U 盘带到隔离机台双击运行脚本即可自动采集！",
+                            "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("导出失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+            }
+            else if (msg == MessageBoxResult.No)
+            {
+                var ofd = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = "选择离线巡检资产数据包 (.asset.json)",
+                    Filter = "离线资产数据包 (*.asset.json;*.json)|*.asset.json;*.json|所有文件 (*.*)|*.*",
+                    Multiselect = true
+                };
+
+                if (ofd.ShowDialog() == true)
+                {
+                    int successCount = 0;
+                    var service = new ITAssetManager.OfflineAssetCollectorService();
+                    foreach (var file in ofd.FileNames)
+                    {
+                        var res = await service.ImportOfflinePackageAsync(file, CurrentUser.RealName ?? "IT管理员");
+                        if (res.Success) successCount++;
+                    }
+
+                    if (_viewModel != null) await _viewModel.RefreshCommand.ExecuteAsync(null);
+
+                    MessageBox.Show($"离线采集数据包导入完成！共成功对账核验打卡 {successCount} 台设备。",
+                        "导入完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
         }
     }
 }

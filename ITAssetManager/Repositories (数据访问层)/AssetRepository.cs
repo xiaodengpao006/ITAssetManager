@@ -367,6 +367,29 @@ namespace ITAssetManager
                               Hardware_Integrity_Rate = 100
                           WHERE Baseline_Specs IS NULL OR Baseline_Specs = ''''');");
 
+                // —— 网络隔离与生命体征治理字段（生产网物理隔离 / 现场核验打卡）——
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    IF COL_LENGTH('dbo.Assets_Master', 'Network_Mode') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Network_Mode NVARCHAR(50) NULL CONSTRAINT DF_Assets_Master_NetworkMode DEFAULT(N'办公网在线');
+                    IF COL_LENGTH('dbo.Assets_Master', 'Last_Audit_Date') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Last_Audit_Date DATETIME2 NULL;
+                    IF COL_LENGTH('dbo.Assets_Master', 'Audit_Operator') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Audit_Operator NVARCHAR(50) NULL;");
+
+                // 智能分类存量设备：车间/制造/SMT/测试/工模/生产网段自动初设为“生产网隔离”，其余为“办公网在线”
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    EXEC(N'UPDATE dbo.Assets_Master
+                          SET Network_Mode = N''生产网隔离''
+                          WHERE (Network_Mode IS NULL OR Network_Mode = '''')
+                            AND (Department LIKE N''%生产%'' OR Department LIKE N''%制造%'' OR Department LIKE N''%SMT%'' 
+                              OR Department LIKE N''%车间%'' OR Department LIKE N''%测试%'' OR Department LIKE N''%工模%'' 
+                              OR Department LIKE N''%产线%'' OR Device_Type LIKE N''%工控%'' OR Usage LIKE N''%生产%''
+                              OR IP_Address LIKE N''192.168.100.%'' OR IP_Address LIKE N''10.0.%'');
+                          
+                          UPDATE dbo.Assets_Master
+                          SET Network_Mode = N''办公网在线''
+                          WHERE Network_Mode IS NULL OR Network_Mode = '''';');");
+
                 // 用户表分厂区隔离字段：Assigned_Site
                 await SqlHelper.ExecuteNonQueryAsync(@"
                     IF COL_LENGTH('dbo.Users', 'Assigned_Site') IS NULL
@@ -1396,7 +1419,11 @@ namespace ITAssetManager
                 // 出厂黄金基线与系统安全基线
                 BaselineSpecs = SafeRowValue(row, "Baseline_Specs"),
                 HardwareIntegrityRate = row.Table.Columns.Contains("Hardware_Integrity_Rate") && row["Hardware_Integrity_Rate"] != DBNull.Value ? Convert.ToInt32(row["Hardware_Integrity_Rate"]) : 100,
-                SecurityBaseline = SafeRowValue(row, "Security_Baseline")
+                SecurityBaseline = SafeRowValue(row, "Security_Baseline"),
+                // 网络隔离与生命体征治理
+                NetworkMode = row.Table.Columns.Contains("Network_Mode") && !string.IsNullOrWhiteSpace(row["Network_Mode"]?.ToString()) ? row["Network_Mode"]!.ToString()! : "办公网在线",
+                LastAuditDate = row.Table.Columns.Contains("Last_Audit_Date") && row["Last_Audit_Date"] != DBNull.Value ? Convert.ToDateTime(row["Last_Audit_Date"]) : null,
+                AuditOperator = SafeRowValue(row, "Audit_Operator")
             };
         }
 
@@ -1447,6 +1474,7 @@ namespace ITAssetManager
                     Baseline_Specs = ISNULL(NULLIF(@baselineSpecs, ''), Baseline_Specs),
                     Hardware_Integrity_Rate = @hardwareIntegrityRate,
                     Security_Baseline = @securityBaseline,
+                    Network_Mode = @networkMode,
                     UpdatedAt = GETDATE()
                 WHERE SW_No = @swNo
                   -- 状态机守卫：报废为终态，禁止从报废改回其他状态（仓储层兜底，防绕过 UI 校验）
@@ -1497,6 +1525,7 @@ namespace ITAssetManager
                 new SqlParameter("@baselineSpecs", SafeTruncate(string.IsNullOrWhiteSpace(asset.BaselineSpecs) ? $"{asset.Processor} | {asset.RAM} | {asset.HardDisk} | {asset.VideoController} | {asset.HostSN}" : asset.BaselineSpecs, 1000)),
                 new SqlParameter("@hardwareIntegrityRate", asset.HardwareIntegrityRate > 0 ? asset.HardwareIntegrityRate : 100),
                 new SqlParameter("@securityBaseline", SafeTruncate(asset.SecurityBaseline, 300)),
+                new SqlParameter("@networkMode", SafeTruncate(string.IsNullOrWhiteSpace(asset.NetworkMode) ? "办公网在线" : asset.NetworkMode, 50)),
                 new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value)
             };
 
@@ -2578,6 +2607,14 @@ namespace ITAssetManager
                             AND (Processor NOT LIKE '%i[3579]-8%' AND Processor NOT LIKE '%i[3579]-9%' AND Processor NOT LIKE '%i[3579]-1%' AND Processor NOT LIKE '%Ryzen%')
                         )";
                         break;
+                    case "office_zombie":
+                        whereSql += @" AND ISNULL(Network_Mode, '办公网在线') <> '生产网隔离' 
+                                       AND (STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%') 
+                                       AND (UpdatedAt IS NULL OR UpdatedAt < DATEADD(day, -90, GETDATE()))";
+                        break;
+                    case "air_gapped":
+                        whereSql += " AND ISNULL(Network_Mode, '') = '生产网隔离'";
+                        break;
                 }
             }
 
@@ -2634,7 +2671,13 @@ namespace ITAssetManager
             { "硬盘型号", "Disk_Model" },
             { "MemoryType", "Memory_Type" },
             { "Memory_Type", "Memory_Type" },
-            { "内存类型", "Memory_Type" }
+            { "内存类型", "Memory_Type" },
+            { "NetworkMode", "Network_Mode" },
+            { "Network_Mode", "Network_Mode" },
+            { "网络维护模式", "Network_Mode" },
+            { "LastAuditDate", "Last_Audit_Date" },
+            { "Last_Audit_Date", "Last_Audit_Date" },
+            { "最后核验日期", "Last_Audit_Date" }
         };
 
         /// <summary>把外部传入的排序列解析为白名单内的物理列名（属性名或物理列名均可，不区分大小写；非法/空值回退为默认列）</summary>
@@ -2696,7 +2739,10 @@ namespace ITAssetManager
                 Salvage_Rate AS '净残值率',
                 Warranty_Level AS '维保服务级别',
                 Support_Contact AS '支持电话/联系人',
-                Warranty AS '保修期'
+                Warranty AS '保修期',
+                Network_Mode AS '网络维护模式',
+                Last_Audit_Date AS '最后核验日期',
+                Audit_Operator AS '核验人'
             FROM Assets_Master {whereSql}";
 
             // 解析出白名单内的物理排序列（非法/空值回退为 SW_No）
@@ -2772,6 +2818,61 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 批量更新设备网络维护模式（办公网在线 / 生产网隔离 / 移动备用）并记入审计履历
+        /// </summary>
+        public async Task<int> BatchUpdateNetworkModeAsync(List<string> swNos, string mode, string operatorName)
+        {
+            if (swNos == null || swNos.Count == 0) return 0;
+            int count = 0;
+            foreach (var sw in swNos.Distinct())
+            {
+                string sql = @"
+                    UPDATE Assets_Master
+                    SET Network_Mode = @mode,
+                        UpdatedAt = GETDATE()
+                    WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                int r = await SqlHelper.ExecuteNonQueryAsync(sql, new[] {
+                    new SqlParameter("@swNo", sw),
+                    new SqlParameter("@mode", mode)
+                });
+                if (r > 0)
+                {
+                    count++;
+                    await SqlHelper.WriteLogAsync(sw, "网络维护模式变更", $"网络维护模式批量变更为【{mode}】", operatorName);
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// 批量现场核验打卡：更新最后核验日期与核验人，用于生产网隔离设备免拆机现场实物核实
+        /// </summary>
+        public async Task<int> BatchMarkAuditedAsync(List<string> swNos, string operatorName, string remark = "现场实物核验打卡")
+        {
+            if (swNos == null || swNos.Count == 0) return 0;
+            int count = 0;
+            foreach (var sw in swNos.Distinct())
+            {
+                string sql = @"
+                    UPDATE Assets_Master
+                    SET Last_Audit_Date = GETDATE(),
+                        Audit_Operator = @op,
+                        UpdatedAt = GETDATE()
+                    WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                int r = await SqlHelper.ExecuteNonQueryAsync(sql, new[] {
+                    new SqlParameter("@swNo", sw),
+                    new SqlParameter("@op", operatorName)
+                });
+                if (r > 0)
+                {
+                    count++;
+                    await SqlHelper.WriteLogAsync(sw, "现场核验打卡", $"{remark} (核验人: {operatorName})", operatorName);
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
         /// 知识库机型排障日志联动：按品牌与型号检索历史运维处置记录与排障方案
         /// </summary>
         public async Task<DataTable> GetTroubleshootingLogsForModelAsync(string brand, string model)
@@ -2824,7 +2925,11 @@ SELECT
     ISNULL(SUM(CASE WHEN (OS LIKE '%Windows 7%' OR OS LIKE '%Win 7%' OR OS LIKE '%Windows 8%' OR OS LIKE '%Windows XP%' OR OS LIKE '%Win XP%' OR OS LIKE '%2003%' OR OS LIKE '%2008%') THEN 1 ELSE 0 END), 0) AS LegacyOs,
     ISNULL(SUM(CASE WHEN (STATUS LIKE '%闲置%' OR STATUS LIKE '%备用%' OR STATUS LIKE '%In Stock%') AND ISNULL(Buy_Price, 0) >= 3000 THEN 1 ELSE 0 END), 0) AS HighValueIdle,
     ISNULL(SUM(CASE WHEN Buy_Date IS NOT NULL AND Buy_Date <> '' AND DATEDIFF(day, TRY_CONVERT(date, Buy_Date), GETDATE()) >= 1826 THEN 1 ELSE 0 END), 0) AS OverdueAge,
-    ISNULL(SUM(CASE WHEN Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(Depreciation_Years, 5) * 12) THEN 1 ELSE 0 END), 0) AS Depreciated
+    ISNULL(SUM(CASE WHEN Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(Depreciation_Years, 5) * 12) THEN 1 ELSE 0 END), 0) AS Depreciated,
+    ISNULL(SUM(CASE WHEN ISNULL(Network_Mode, '办公网在线') <> '生产网隔离' 
+                    AND (STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%') 
+                    AND (UpdatedAt IS NULL OR UpdatedAt < DATEADD(day, -90, GETDATE())) THEN 1 ELSE 0 END), 0) AS OfficeZombie,
+    ISNULL(SUM(CASE WHEN ISNULL(Network_Mode, '') = '生产网隔离' THEN 1 ELSE 0 END), 0) AS AirGapped
 FROM Assets_Master {whereBase}";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, pList.ToArray());
@@ -2838,6 +2943,8 @@ FROM Assets_Master {whereBase}";
                     dict["high_value_idle"] = Convert.ToInt32(r["HighValueIdle"]);
                     dict["overdue_age"] = Convert.ToInt32(r["OverdueAge"]);
                     dict["depreciated"] = Convert.ToInt32(r["Depreciated"]);
+                    dict["office_zombie"] = Convert.ToInt32(r["OfficeZombie"]);
+                    dict["air_gapped"] = Convert.ToInt32(r["AirGapped"]);
                 }
             }
             catch (Exception ex)

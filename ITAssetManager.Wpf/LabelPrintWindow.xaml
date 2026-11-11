@@ -37,10 +37,10 @@
         </Border>
 
         <!-- 中间：预览区域 -->
-        <Border Grid.Row="1" Background="#0b0f19" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
+        <Border Grid.Row="1" Background="{DynamicResource BrushWindowBg}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="标签视觉效果预览（50 × 30 mm 哑银标签模板）：" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,10" />
+                    <TextBlock Text="标签视觉效果预览（50 × 30 mm 哑银标签模板）：" FontSize="12" Foreground="{DynamicResource TextBrush}" FontWeight="Medium" Margin="0,0,0,10" />
 
                     <!-- 标签纸模拟视图 (按比例缩放呈现) -->
                     <Border x:Name="bdLabelVisual" Width="380" Height="220" Background="#ffffff" BorderBrush="#94a3b8" BorderThickness="2" CornerRadius="4" Padding="14">

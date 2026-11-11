@@ -33,17 +33,19 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="btnPrint" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Padding="16,7" Click="BtnPrint_Click">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🖨️ 立即打印单据" />
+                            <TextBlock Text="🖨️ 立即打印单据" Foreground="#FFFFFF" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="btnOpenBrowser" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Padding="14,7" Click="BtnOpenBrowser_Click">
+                    <Button x:Name="btnOpenBrowser" Margin="0,0,8,0" Padding="14,7" Click="BtnOpenBrowser_Click"
+                            Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1" Cursor="Hand">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🌐 浏览器打开" />
+                            <TextBlock Text="🌐 浏览器打开" Foreground="{DynamicResource TextBrush}" FontWeight="Medium" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="btnSaveAs" Style="{StaticResource SecondaryButton}" Padding="14,7" Click="BtnSaveAs_Click">
+                    <Button x:Name="btnSaveAs" Padding="14,7" Click="BtnSaveAs_Click"
+                            Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1" Cursor="Hand">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="💾 另存为..." />
+                            <TextBlock Text="💾 另存为..." Foreground="{DynamicResource TextBrush}" FontWeight="Medium" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -59,7 +61,9 @@
         <Grid Grid.Row="2" Margin="0,12,0,0">
             <TextBlock Text="提示：单据已自动归档至系统日志目录，双方签字盖章后可作为公司资产安全合规依据留存。"
                        FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
-            <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Padding="20,7" Content="关闭" Click="BtnClose_Click" />
+            <Button HorizontalAlignment="Right" Padding="20,7" Content="关闭" Click="BtnClose_Click"
+                    Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1"
+                    Foreground="{DynamicResource TextBrush}" FontWeight="Medium" Cursor="Hand" />
         </Grid>
     </Grid>
 </Window>

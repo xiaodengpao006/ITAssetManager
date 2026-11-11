@@ -41,28 +41,28 @@
                     <Border Width="1" Height="24" Background="{DynamicResource BorderBrush}" Margin="20,0" />
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="#1E293B" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock Text="核心/出口层" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
+                                <TextBlock Text="核心/出口层" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border Background="#1E293B" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="7" Height="7" Fill="#0EA5E9" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock Text="汇聚层" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
+                                <TextBlock Text="汇聚层" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border Background="#1E293B" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock Text="接入层" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
+                                <TextBlock Text="接入层" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border Background="#1E293B" CornerRadius="4" Padding="6,2">
+                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="7" Height="7" Fill="#8B5CF6" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock Text="终端/打印机" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
+                                <TextBlock Text="终端/打印机" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

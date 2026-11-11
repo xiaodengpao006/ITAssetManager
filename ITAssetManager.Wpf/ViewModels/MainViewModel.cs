@@ -239,6 +239,12 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private int topicCountDepreciated;
 
+        [ObservableProperty]
+        private int topicCountOfficeZombie;
+
+        [ObservableProperty]
+        private int topicCountAirGapped;
+
         public bool IsTopicAll => SelectedTopicFilter == "all";
         public bool IsTopicWin10 => SelectedTopicFilter == "win10";
         public bool IsTopicWin11 => SelectedTopicFilter == "win11";
@@ -247,6 +253,8 @@ namespace ITAssetManager.Wpf.ViewModels
         public bool IsTopicHighValueIdle => SelectedTopicFilter == "high_value_idle";
         public bool IsTopicOverdueAge => SelectedTopicFilter == "overdue_age";
         public bool IsTopicDepreciated => SelectedTopicFilter == "depreciated";
+        public bool IsTopicOfficeZombie => SelectedTopicFilter == "office_zombie";
+        public bool IsTopicAirGapped => SelectedTopicFilter == "air_gapped";
 
         // ==================== 表格 ====================
 
@@ -273,6 +281,10 @@ namespace ITAssetManager.Wpf.ViewModels
         [NotifyCanExecuteChangedFor(nameof(ReportWorkOrderCommand))]
         [NotifyCanExecuteChangedFor(nameof(OpenRelationCommand))]
         [NotifyCanExecuteChangedFor(nameof(SyncDiscoveryCommand))]
+        [NotifyPropertyChangedFor(nameof(HasSelectionOrMulti))]
+        [NotifyCanExecuteChangedFor(nameof(BatchSetAirGappedCommand))]
+        [NotifyCanExecuteChangedFor(nameof(BatchSetOfficeOnlineCommand))]
+        [NotifyCanExecuteChangedFor(nameof(BatchMarkAuditedCommand))]
         private Asset? selectedAsset;
 
         /// <summary>是否已选中资产：true 时筛选栏下方出现选中项操作栏</summary>
@@ -489,10 +501,17 @@ namespace ITAssetManager.Wpf.ViewModels
         [NotifyCanExecuteChangedFor(nameof(BatchExportSelectedCommand))]
         [NotifyCanExecuteChangedFor(nameof(BatchDeleteCommand))]
         [NotifyCanExecuteChangedFor(nameof(BatchCopyIpsCommand))]
+        [NotifyPropertyChangedFor(nameof(HasSelectionOrMulti))]
+        [NotifyCanExecuteChangedFor(nameof(BatchSetAirGappedCommand))]
+        [NotifyCanExecuteChangedFor(nameof(BatchSetOfficeOnlineCommand))]
+        [NotifyCanExecuteChangedFor(nameof(BatchMarkAuditedCommand))]
         private int multiSelectedCount;
 
         /// <summary>是否处于多选状态（>1 台）</summary>
         public bool HasMultiSelection => MultiSelectedCount > 1;
+
+        /// <summary>是否有单选或多选（用于批量治理操作）</summary>
+        public bool HasSelectionOrMulti => HasSelection || MultiSelectedCount > 0;
 
         /// <summary>显示单选上下文命令栏（选中 1 台且非多选）</summary>
         public bool ShowSelectionBar => HasSelection && !HasMultiSelection;
@@ -578,6 +597,8 @@ namespace ITAssetManager.Wpf.ViewModels
             OnPropertyChanged(nameof(IsTopicHighValueIdle));
             OnPropertyChanged(nameof(IsTopicOverdueAge));
             OnPropertyChanged(nameof(IsTopicDepreciated));
+            OnPropertyChanged(nameof(IsTopicOfficeZombie));
+            OnPropertyChanged(nameof(IsTopicAirGapped));
 
             CurrentPage = 0;
             OnFilterChanged();
@@ -1142,6 +1163,81 @@ namespace ITAssetManager.Wpf.ViewModels
             }
         }
 
+        private List<string> GetOperableSwNos()
+        {
+            if (MultiSelectedAssets.Count > 0)
+                return MultiSelectedAssets.Select(a => a.SwNo).Distinct().ToList();
+            if (SelectedAsset != null && !string.IsNullOrWhiteSpace(SelectedAsset.SwNo))
+                return new List<string> { SelectedAsset.SwNo };
+            return new List<string>();
+        }
+
+        /// <summary>批量设为生产网隔离（车间/SMT/工模专用，免于网络掉线失联超时告警）</summary>
+        [RelayCommand(CanExecute = nameof(HasSelectionOrMulti))]
+        private async Task BatchSetAirGappedAsync()
+        {
+            var targets = GetOperableSwNos();
+            if (targets.Count == 0) return;
+            var confirm = MessageBox.Show($"确定将选中的 {targets.Count} 台设备设置为【生产网隔离】模式吗？\n设置为隔离模式后，设备将纳入受控物理隔离台账，免于网络掉线失联超时告警，支持现场核验打卡与离线巡检收集。",
+                "设为生产网隔离", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                int n = await _assetRepository.BatchUpdateNetworkModeAsync(targets, "生产网隔离", CurrentUser.RealName ?? "IT管理员");
+                await ReloadAsync();
+                MessageBox.Show($"已成功将 {n} 台设备设为【生产网隔离】模式。", "设置成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("批量设置失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>批量设为办公网在线（恢复日常网络扫描探测与在线心跳监测）</summary>
+        [RelayCommand(CanExecute = nameof(HasSelectionOrMulti))]
+        private async Task BatchSetOfficeOnlineAsync()
+        {
+            var targets = GetOperableSwNos();
+            if (targets.Count == 0) return;
+            var confirm = MessageBox.Show($"确定将选中的 {targets.Count} 台设备恢复为【办公网在线】模式吗？\n恢复后将受日常全自动网络扫描探测与心跳监测，超 90 天未通信将自动触发失联预警。",
+                "设为办公网在线", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                int n = await _assetRepository.BatchUpdateNetworkModeAsync(targets, "办公网在线", CurrentUser.RealName ?? "IT管理员");
+                await ReloadAsync();
+                MessageBox.Show($"已成功将 {n} 台设备设为【办公网在线】模式。", "设置成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("批量设置失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>批量现场核验打卡（针对生产网离线电脑现场核实实物正常，刷新巡检周期）</summary>
+        [RelayCommand(CanExecute = nameof(HasSelectionOrMulti))]
+        private async Task BatchMarkAuditedAsync()
+        {
+            var targets = GetOperableSwNos();
+            if (targets.Count == 0) return;
+            var confirm = MessageBox.Show($"确定对选中的 {targets.Count} 台设备执行【现场核验打卡】吗？\n系统将记录核验人【{CurrentUser.RealName ?? "IT管理员"}】与核验时间为今日，刷新受控巡检周期状态。",
+                "现场核验打卡", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                int n = await _assetRepository.BatchMarkAuditedAsync(targets, CurrentUser.RealName ?? "IT管理员");
+                await ReloadAsync();
+                MessageBox.Show($"已成功完成 {n} 台设备的现场实物核验打卡！", "打卡成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("现场核验打卡失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         /// <summary>状态分布条：在用 / 闲置 / 备用 / 报废 按占比伸缩</summary>
         private void RebuildDistribution(DataRow row)
         {
@@ -1354,6 +1450,8 @@ namespace ITAssetManager.Wpf.ViewModels
                 TopicCountHighValueIdle = topicCounts.GetValueOrDefault("high_value_idle");
                 TopicCountOverdueAge = topicCounts.GetValueOrDefault("overdue_age");
                 TopicCountDepreciated = topicCounts.GetValueOrDefault("depreciated");
+                TopicCountOfficeZombie = topicCounts.GetValueOrDefault("office_zombie");
+                TopicCountAirGapped = topicCounts.GetValueOrDefault("air_gapped");
             }
             catch (Exception ex)
             {
@@ -1399,6 +1497,8 @@ namespace ITAssetManager.Wpf.ViewModels
                     "high_value_idle" => "（高价值闲置专题）",
                     "overdue_age" => "（超期服役 ≥5年专题）",
                     "depreciated" => "（已提足折旧专题）",
+                    "office_zombie" => "（🚨 办公网失联 ≥90天专题）",
+                    "air_gapped" => "（🏭 生产网物理隔离专题）",
                     _ => ""
                 };
                 StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? "（仅可疑资产）" : "") + topicDesc;

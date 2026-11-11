@@ -81,6 +81,18 @@ namespace ITAssetManager
         [DisplayName("最后修改时间")]
         public DateTime? UpdatedAt { get; set; }
 
+        /// <summary>网络维护模式：办公网在线 / 生产网隔离 / 移动备用</summary>
+        [DisplayName("网络维护模式")]
+        public string NetworkMode { get; set; } = "办公网在线";
+
+        /// <summary>最后现场核验/盘点打卡日期</summary>
+        [DisplayName("最后核验日期")]
+        public DateTime? LastAuditDate { get; set; }
+
+        /// <summary>最后核验/盘点操作人</summary>
+        [DisplayName("核验人")]
+        public string AuditOperator { get; set; } = string.Empty;
+
         [DisplayName("采集比对")]
         public string DiscoveryCompare { get; set; } = string.Empty;
 
@@ -689,6 +701,103 @@ namespace ITAssetManager
                 return $"🖥️ {CpuBadge}  ⚡ {RamBadge}  💾 {DiskBadge}{gpu}";
             }
         }
+
+        #endregion
+
+        #region 网络隔离与生命体征治理 (生产网隔离 / 办公网在线 / 现场核验打卡)
+
+        /// <summary>是否为生产网/物理隔离设备（免于网络扫描超时告警）</summary>
+        [Browsable(false)]
+        public bool IsAirGapped => string.Equals(NetworkMode, "生产网隔离", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>最后通信或核验距今天数</summary>
+        [Browsable(false)]
+        public int? DaysSinceLastSeen
+        {
+            get
+            {
+                var dt = UpdatedAt ?? LastAuditDate;
+                if (!dt.HasValue) return null;
+                var days = (int)(DateTime.Today - dt.Value.Date).TotalDays;
+                return days < 0 ? 0 : days;
+            }
+        }
+
+        /// <summary>生命体征状态文字描述</summary>
+        [Browsable(false)]
+        public string VitalityStatus
+        {
+            get
+            {
+                if (IsAirGapped)
+                {
+                    if (LastAuditDate.HasValue && (DateTime.Today - LastAuditDate.Value.Date).TotalDays > 180)
+                        return "待周期巡检";
+                    return "受控离线";
+                }
+
+                if (Status.Contains("在用", StringComparison.OrdinalIgnoreCase) || Status.Contains("In Use", StringComparison.OrdinalIgnoreCase))
+                {
+                    var days = DaysSinceLastSeen;
+                    if (!days.HasValue || days.Value > 90) return "办公网失联 (>3个月)";
+                    if (days.Value > 30) return "阶段静默";
+                    return "活跃在线";
+                }
+
+                return !string.IsNullOrWhiteSpace(Status) ? Status : "闲置/在库";
+            }
+        }
+
+        /// <summary>生命体征微标胶囊（含 Emoji 图标）</summary>
+        [Browsable(false)]
+        public string VitalityBadge
+        {
+            get
+            {
+                if (IsAirGapped)
+                {
+                    if (LastAuditDate.HasValue && (DateTime.Today - LastAuditDate.Value.Date).TotalDays > 180)
+                        return "📋 待周期巡检";
+                    return "🏭 生产网·受控离线";
+                }
+
+                if (Status.Contains("在用", StringComparison.OrdinalIgnoreCase) || Status.Contains("In Use", StringComparison.OrdinalIgnoreCase))
+                {
+                    var days = DaysSinceLastSeen;
+                    if (!days.HasValue || days.Value > 90) return "🚨 办公网失联 (>3个月)";
+                    if (days.Value > 30) return "🟡 阶段静默";
+                    return "🟢 活跃在线";
+                }
+
+                if (Status.Contains("报废", StringComparison.OrdinalIgnoreCase)) return "📦 已报废";
+                if (Status.Contains("借", StringComparison.OrdinalIgnoreCase)) return "🟣 借出在途";
+                return "🔵 " + (string.IsNullOrWhiteSpace(Status) ? "闲置在库" : Status);
+            }
+        }
+
+        /// <summary>生命体征徽章背景色（Hex）</summary>
+        [Browsable(false)]
+        public string VitalityBadgeBg => VitalityStatus switch
+        {
+            "活跃在线" => "#1510B981",           // 柔和翡翠绿底
+            "阶段静默" => "#15F59E0B",           // 柔和琥珀黄底
+            "办公网失联 (>3个月)" => "#20EF4444",    // 警告红底
+            "受控离线" => "#150284C7",           // 沉稳工业蓝底
+            "待周期巡检" => "#20D97706",         // 巡检橙底
+            _ => "#1264748B"                     // 中性板岩底
+        };
+
+        /// <summary>生命体征徽章文字与边框色（Hex）</summary>
+        [Browsable(false)]
+        public string VitalityBadgeFg => VitalityStatus switch
+        {
+            "活跃在线" => "#10B981",
+            "阶段静默" => "#F59E0B",
+            "办公网失联 (>3个月)" => "#EF4444",
+            "受控离线" => "#0284C7",
+            "待周期巡检" => "#D97706",
+            _ => "#64748B"
+        };
 
         #endregion
 

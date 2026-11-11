@@ -80,6 +80,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="{Binding OwnerFieldLabel}" Style="{StaticResource FieldLabel}" />
@@ -90,6 +92,12 @@
                             <TextBlock Text="状态" Style="{StaticResource FieldLabel}" />
                             <ComboBox ItemsSource="{Binding StatusOptions}"
                                       SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
+                                      Style="{StaticResource FieldCombo}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="网络维护模式" Style="{StaticResource FieldLabel}" />
+                            <ComboBox ItemsSource="{Binding NetworkModeOptions}"
+                                      SelectedItem="{Binding NetworkMode, UpdateSourceTrigger=PropertyChanged}"
                                       Style="{StaticResource FieldCombo}" />
                         </StackPanel>
                     </Grid>
@@ -351,18 +359,18 @@
                     </Grid>
 
                     <!-- 动态折旧测算看板 -->
-                    <Border Margin="0,10,0,0" Padding="12,8" Background="#1e293b" BorderBrush="#334155" BorderThickness="1" CornerRadius="6">
+                    <Border Margin="0,10,0,0" Padding="12,8" Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1" CornerRadius="6">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="当前累计折旧 (自动测算)" FontSize="11" Foreground="#94a3b8" />
+                                <TextBlock Text="当前累计折旧 (自动测算)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock Text="{Binding AccumulatedDepreciationDisplay}" FontSize="15" FontWeight="Bold" Foreground="#f59e0b" Margin="0,2,0,0" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="当前账面净值" FontSize="11" Foreground="#94a3b8" />
+                                <TextBlock Text="当前账面净值" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock Text="{Binding NetBookValueDisplay}" FontSize="15" FontWeight="Bold" Foreground="#10b981" Margin="0,2,0,0" />
                             </StackPanel>
                         </Grid>
