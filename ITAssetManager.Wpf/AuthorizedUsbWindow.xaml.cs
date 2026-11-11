@@ -1,3 +1,4 @@
+using ITAssetManager.Wpf.Utils;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -35,8 +36,8 @@ namespace ITAssetManager.Wpf
 
         private async void BtnAddDevice_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new AuthorizedUsbAddDialog { Owner = this };
-            if (dlg.ShowDialog() == true)
+            var dlg = new AuthorizedUsbAddDialog();
+            if (dlg.ShowDialogCentered(this) == true)
             {
                 bool ok = await _usbRepository.SaveAuthorizedUsbDeviceAsync(dlg.ResultDevice, CurrentUser.RealName ?? "Admin");
                 if (ok)

@@ -1801,8 +1801,8 @@ namespace ITAssetManager.Wpf
                 downgrades = allDowngrades;
             }
 
-            var dlg = new HardwareAuditDialog(downgrades) { Owner = this };
-            if (dlg.ShowDialog() != true) return;
+            var dlg = new HardwareAuditDialog(downgrades);
+            if (dlg.ShowDialogCentered() != true) return;
 
             btnAuthorizedAudit.IsEnabled = false;
             int auditedCount = 0;

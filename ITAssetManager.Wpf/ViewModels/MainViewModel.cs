@@ -1620,7 +1620,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
             // 批量大量模式：弹出现代化动感流光进度条与实时百分比对话框
             var dlg = new ProgressDialog(title, "正在准备数据环境与模板...");
-            dlg.Owner = Application.Current?.MainWindow;
+            dlg.SetSafeOwner();
 
             var progress = new Progress<(int Percent, string Status)>(report =>
             {

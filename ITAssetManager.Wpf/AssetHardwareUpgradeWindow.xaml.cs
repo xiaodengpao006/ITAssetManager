@@ -1,3 +1,4 @@
+using ITAssetManager.Wpf.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,7 +30,7 @@ namespace ITAssetManager.Wpf
 
         public bool? ShowDialogCentered(Window? owner = null)
         {
-            Owner = owner ?? Application.Current.MainWindow;
+            this.SetSafeOwner(owner);
             return ShowDialog();
         }
 

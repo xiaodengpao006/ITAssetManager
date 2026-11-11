@@ -1,3 +1,4 @@
+using ITAssetManager.Wpf.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -66,8 +67,8 @@ namespace ITAssetManager.Wpf
 
         private void BtnAddRule_Click(object sender, RoutedEventArgs e)
         {
-            var win = new ClassificationRuleEditWindow { Owner = this };
-            if (win.ShowDialog() == true)
+            var win = new ClassificationRuleEditWindow();
+            if (win.ShowDialogCentered() == true)
             {
                 _ = LoadRulesAndSubnetsAsync();
             }
@@ -91,8 +92,8 @@ namespace ITAssetManager.Wpf
 
         private void EditRule(ClassificationRule rule)
         {
-            var win = new ClassificationRuleEditWindow(rule) { Owner = this };
-            if (win.ShowDialog() == true)
+            var win = new ClassificationRuleEditWindow(rule);
+            if (win.ShowDialogCentered() == true)
             {
                 _ = LoadRulesAndSubnetsAsync();
             }
@@ -113,8 +114,8 @@ namespace ITAssetManager.Wpf
 
         private void BtnAddSubnet_Click(object sender, RoutedEventArgs e)
         {
-            var win = new SubnetZoneRuleEditWindow { Owner = this };
-            if (win.ShowDialog() == true)
+            var win = new SubnetZoneRuleEditWindow();
+            if (win.ShowDialogCentered() == true)
             {
                 _ = LoadRulesAndSubnetsAsync();
             }
@@ -138,8 +139,8 @@ namespace ITAssetManager.Wpf
 
         private void EditSubnet(SubnetZoneRule subnet)
         {
-            var win = new SubnetZoneRuleEditWindow(subnet) { Owner = this };
-            if (win.ShowDialog() == true)
+            var win = new SubnetZoneRuleEditWindow(subnet);
+            if (win.ShowDialogCentered() == true)
             {
                 _ = LoadRulesAndSubnetsAsync();
             }

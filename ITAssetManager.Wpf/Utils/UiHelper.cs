@@ -6,7 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace ITAssetManager.Wpf.Utils
+namespace ITAssetManager.Wpf
 {
     /// <summary>
     /// 为对话框窗口统一初始化 Owner，从而使 WindowStartupLocation=CenterOwner 生效。
@@ -25,6 +25,23 @@ namespace ITAssetManager.Wpf.Utils
         {
             if (window == null) return;
 
+            // 防御性清理：如果当前 window.Owner 已被错误设置成了未展示或句柄无效的 Window，先行清理
+            try
+            {
+                if (window.Owner != null)
+                {
+                    var curHelper = new WindowInteropHelper(window.Owner);
+                    if (curHelper.Handle == IntPtr.Zero || !window.Owner.IsVisible)
+                    {
+                        window.Owner = null;
+                    }
+                }
+            }
+            catch
+            {
+                try { window.Owner = null; } catch { }
+            }
+
             // 1. 优先尝试指定的 preferredOwner
             if (preferredOwner != null && !ReferenceEquals(window, preferredOwner))
             {
@@ -38,9 +55,9 @@ namespace ITAssetManager.Wpf.Utils
                         return;
                     }
                 }
-                catch (InvalidOperationException)
+                catch (Exception)
                 {
-                    // 忽略“无法将 Owner 属性设置为之前未显示的 Window”
+                    // 忽略“无法将 Owner 属性设置为之前未显示的 Window”，静默降级
                 }
             }
 
@@ -57,7 +74,7 @@ namespace ITAssetManager.Wpf.Utils
                         return;
                     }
                 }
-                catch (InvalidOperationException)
+                catch (Exception)
                 {
                 }
             }
@@ -67,7 +84,7 @@ namespace ITAssetManager.Wpf.Utils
             {
                 window.Owner = null;
             }
-            catch (InvalidOperationException)
+            catch (Exception)
             {
             }
             window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -75,8 +92,25 @@ namespace ITAssetManager.Wpf.Utils
 
         public static bool? ShowDialogCentered(this Window window, Window? preferredOwner = null)
         {
-            window.SetSafeOwner(preferredOwner ?? window.Owner);
-            return window.ShowDialog();
+            window.SetSafeOwner(preferredOwner);
+            try
+            {
+                return window.ShowDialog();
+            }
+            catch (InvalidOperationException)
+            {
+                // 二重保险：若因不可预期的 Owner 异常抛出，强制清空 Owner 并居中屏幕重试
+                try
+                {
+                    window.Owner = null;
+                    window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                    return window.ShowDialog();
+                }
+                catch
+                {
+                    return false;
+                }
+            }
         }
 
         /// <summary>在可视化树向上查找指定类型的元素，null 表示未找到</summary>

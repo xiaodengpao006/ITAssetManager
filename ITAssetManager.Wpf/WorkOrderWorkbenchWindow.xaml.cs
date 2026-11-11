@@ -123,8 +123,7 @@ namespace ITAssetManager.Wpf
         private async void BtnNewOrder_Click(object sender, RoutedEventArgs e)
         {
             var win = new WorkOrderWindow();
-            win.Owner = this;
-            if (win.ShowDialog() == true)
+            if (win.ShowDialogCentered() == true)
             {
                 await LoadWorkOrdersAsync();
             }

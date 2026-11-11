@@ -262,7 +262,7 @@ namespace ITAssetManager.Wpf
 
         private void BtnAuthorizedUsb_Click(object sender, RoutedEventArgs e)
         {
-            new AuthorizedUsbWindow { Owner = this }.ShowDialogCentered(this);
+            new AuthorizedUsbWindow().ShowDialogCentered();
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e)

@@ -285,7 +285,7 @@ namespace ITAssetManager.Wpf
             grid.Children.Add(btm);
 
             pasteWin.Content = grid;
-            pasteWin.ShowDialog();
+            pasteWin.ShowDialogCentered(this);
         }
 
         // ==================== 5. 过滤与筛选 ====================
