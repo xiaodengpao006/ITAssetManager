@@ -146,6 +146,10 @@ namespace ITAssetManager
         [DisplayName("Win11评估备注")]
         public string UpgradeToWin11Remark { get; set; } = string.Empty;
 
+        // —— 移动存储插拔取证与数字痕迹 ——
+        [Browsable(false)]
+        public List<UsbHistoryRecord> UsbHistories { get; set; } = new List<UsbHistoryRecord>();
+
         // —— 财务、采购与商业资产属性 ——
         [DisplayName("采购原值")]
         public decimal? BuyPrice { get; set; }

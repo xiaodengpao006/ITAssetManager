@@ -223,6 +223,9 @@ namespace ITAssetManager.Wpf
                 // 逆向核收：异步检索当前退库设备历史加装的所有高价值配件记录
                 var consumableRepo = new ConsumableRepository();
                 var allUpgradedParts = new List<ConsumableLog>();
+                var usbRepo = new UsbRepository();
+                UsbRiskAssessment? consolidatedUsbRisk = null;
+
                 foreach (var asset in selectedAssets)
                 {
                     if (!string.IsNullOrWhiteSpace(asset.SwNo))
@@ -231,6 +234,21 @@ namespace ITAssetManager.Wpf
                         if (parts != null && parts.Count > 0)
                         {
                             allUpgradedParts.AddRange(parts);
+                        }
+
+                        // 离职前夕移动存储泄密风险排查 (近 30 天未受控私人 U 盘)
+                        var risk = await usbRepo.CheckOffboardingUsbRiskAsync(asset.SwNo, days: 30);
+                        if (risk != null && risk.HasRecentUncontrolledUsb)
+                        {
+                            if (consolidatedUsbRisk == null)
+                            {
+                                consolidatedUsbRisk = risk;
+                            }
+                            else
+                            {
+                                consolidatedUsbRisk.UncontrolledUsbCount += risk.UncontrolledUsbCount;
+                                consolidatedUsbRisk.RiskyDevices.AddRange(risk.RiskyDevices);
+                            }
                         }
                     }
                 }
@@ -242,7 +260,14 @@ namespace ITAssetManager.Wpf
                     department: dept,
                     operatorName: CurrentUser.RealName ?? "IT管理员",
                     remark: "员工离职退库移交，设备经核验完好",
-                    upgradedParts: allUpgradedParts);
+                    upgradedParts: allUpgradedParts,
+                    usbRisk: consolidatedUsbRisk);
+
+                if (consolidatedUsbRisk != null && consolidatedUsbRisk.HasRecentUncontrolledUsb)
+                {
+                    MessageBox.Show($"【🚨 离职安全审计警告】\n检测到该员工电脑在近 30 天内曾接入过 {consolidatedUsbRisk.UncontrolledUsbCount} 次未经授权的私人外来移动存储！\n退库移交单中已自动标注【移动存储泄密风险警示】，请主管核对签字！",
+                        "外接移动存储预警", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
 
                 new AssetHandoverPrintWindow(htmlPath, $"员工【{employeeName}】离职资产退库确认单").ShowDialogCentered(this);
             }

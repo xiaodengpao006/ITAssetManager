@@ -23,6 +23,7 @@ namespace ITAssetManager.Wpf.ViewModels
     {
         private readonly AssetRepository _assetRepository = new();
         private readonly SoftwareRepository _softwareRepository = new();
+        private readonly UsbRepository _usbRepository = new();
 
         /// <summary>加载版本号：防止快速切换筛选时旧查询结果覆盖新结果</summary>
         private int _loadVersion;
@@ -626,6 +627,10 @@ namespace ITAssetManager.Wpf.ViewModels
                 SoftwareTabHeader = "软件";
                 HasRiskSoftware = false;
                 RiskSoftwareSummary = string.Empty;
+                SelectedUsbHistories.Clear();
+                UsbTabHeader = "移动存储";
+                HasUncontrolledUsb = false;
+                UsbRiskSummary = string.Empty;
                 HasHardwareUpgradeAdvice = false;
                 HardwareUpgradeAdvice = string.Empty;
                 return;
@@ -642,9 +647,14 @@ namespace ITAssetManager.Wpf.ViewModels
             SoftwareTabHeader = "软件";
             HasRiskSoftware = false;
             RiskSoftwareSummary = string.Empty;
+            SelectedUsbHistories.Clear();
+            UsbTabHeader = "移动存储";
+            HasUncontrolledUsb = false;
+            UsbRiskSummary = string.Empty;
             _ = LoadLogPageAsync(value.SwNo);
             _ = LoadRelationsAsync(value.SwNo);
             _ = LoadSoftwareAsync(value.SwNo);
+            _ = LoadUsbHistoriesAsync(value.SwNo);
         }
 
         private void RebuildSelectedDetails(Asset a)
@@ -865,6 +875,60 @@ namespace ITAssetManager.Wpf.ViewModels
             catch (Exception ex)
             {
                 Console.WriteLine("抽屉软件加载失败：" + ex.Message);
+            }
+        }
+
+        public ObservableCollection<UsbHistoryRecord> SelectedUsbHistories { get; } = new ObservableCollection<UsbHistoryRecord>();
+
+        private string _usbTabHeader = "移动存储";
+        public string UsbTabHeader
+        {
+            get => _usbTabHeader;
+            set => SetProperty(ref _usbTabHeader, value);
+        }
+
+        private bool _hasUncontrolledUsb;
+        public bool HasUncontrolledUsb
+        {
+            get => _hasUncontrolledUsb;
+            set => SetProperty(ref _hasUncontrolledUsb, value);
+        }
+
+        private string _usbRiskSummary = string.Empty;
+        public string UsbRiskSummary
+        {
+            get => _usbRiskSummary;
+            set => SetProperty(ref _usbRiskSummary, value);
+        }
+
+        public async Task LoadUsbHistoriesAsync(string swNo)
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return;
+            try
+            {
+                var list = await _usbRepository.GetUsbLogsBySwNoAsync(swNo);
+                if (SelectedAsset?.SwNo != swNo) return;
+
+                SelectedUsbHistories.Clear();
+                foreach (var item in list) SelectedUsbHistories.Add(item);
+
+                int unauthorizedCount = list.Count(x => !x.IsAuthorized);
+                UsbTabHeader = list.Count > 0 ? $"移动存储 ({list.Count})" : "移动存储";
+
+                if (unauthorizedCount > 0)
+                {
+                    HasUncontrolledUsb = true;
+                    UsbRiskSummary = $"🚨 该终端存在 {unauthorizedCount} 个未经 IT 白名单认证的私人外来移动介质历史接入记录！";
+                }
+                else
+                {
+                    HasUncontrolledUsb = false;
+                    UsbRiskSummary = string.Empty;
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("LoadUsbHistoriesAsync 异常", ex);
             }
         }
 

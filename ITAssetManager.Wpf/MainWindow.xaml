@@ -1549,6 +1549,52 @@
                                         </StackPanel>
                                     </ScrollViewer>
                                 </TabItem>
+
+                                <!-- 移动存储：U 盘插拔底层数字取证与白名单审计 -->
+                                <TabItem Header="{Binding UsbTabHeader, FallbackValue='移动存储'}" Style="{StaticResource DrawerTabItem}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,2,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="移动存储插拔取证与管控" Style="{StaticResource DrawerSectionTitle}" />
+
+                                            <!-- 风险警示条（若有未受信私人 U 盘） -->
+                                            <Border Margin="0,4,0,8" Padding="10,8" Background="#26EF4444" BorderBrush="#80EF4444" BorderThickness="1" CornerRadius="8"
+                                                    Visibility="{Binding HasUncontrolledUsb, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding UsbRiskSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#EF4444" TextWrapping="Wrap" />
+                                            </Border>
+
+                                            <!-- 快捷操作区 -->
+                                            <Border Margin="0,0,0,8" Padding="10,8" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                                                <StackPanel>
+                                                    <TextBlock Text="🛡️ 移动存储管控安全策略（全局/单机）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
+                                                    <WrapPanel Orientation="Horizontal">
+                                                        <Button Content="🛡️ 强制只读防泄密" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" Margin="0,0,6,4"
+                                                                ToolTip="开启后允许读取 U 盘，严禁向 U 盘写入或拷出任何公司数据" Click="BtnSetUsbReadOnly_Click" />
+                                                        <Button Content="🟢 正常放行模式" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" Margin="0,0,6,4"
+                                                                ToolTip="恢复全量读写移动存储" Click="BtnSetUsbNormal_Click" />
+                                                        <Button Content="⛔ 彻底禁用存储" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" Margin="0,0,6,4"
+                                                                ToolTip="阻断所有 USB 移动存储设备（键鼠不受影响）" Click="BtnSetUsbBlocked_Click" />
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- U 盘插拔记录列表 -->
+                                            <TextBlock Text="历史插拔记录清单 (USBSTOR 取证)：" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="4,4,0,4" />
+                                            <DataGrid ItemsSource="{Binding SelectedUsbHistories}" AutoGenerateColumns="False" IsReadOnly="True"
+                                                      HeadersVisibility="Column" Background="Transparent" BorderThickness="0" RowHeaderWidth="0">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="判定" Binding="{Binding StatusBadge}" Width="85" FontWeight="SemiBold" />
+                                                    <DataGridTextColumn Header="介质型号" Binding="{Binding DeviceName}" Width="*" />
+                                                    <DataGridTextColumn Header="硬件 S/N" Binding="{Binding DeviceSerial}" Width="110" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                                                    <DataGridTextColumn Header="盘符" Binding="{Binding DriveLetter}" Width="45" />
+                                                    <DataGridTextColumn Header="接入时间" Binding="{Binding LastConnectedDisplay}" Width="105" />
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+
+                                            <TextBlock Style="{StaticResource EmptyHint}" Text="未检测到移动存储接入痕迹"
+                                                       Visibility="{Binding SelectedUsbHistories.Count, Converter={StaticResource CountToVis}}" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </TabItem>
                             </TabControl>
                         </Grid>
                     </Border>

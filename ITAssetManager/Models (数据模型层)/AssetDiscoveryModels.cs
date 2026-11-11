@@ -113,6 +113,11 @@ namespace ITAssetManager
         public List<HotfixInfo> Hotfixes { get; set; } = new List<HotfixInfo>();
         public SecurityHealthInfo SecurityHealth { get; set; } = new SecurityHealthInfo();
 
+        // —— 移动存储插拔取证与数字痕迹 ——
+        public List<UsbHistoryRecord> UsbHistories { get; set; } = new List<UsbHistoryRecord>();
+        public int UsbHistoryCount => UsbHistories.Count;
+        public bool HasUncontrolledUsb => UsbHistories.Any(x => !x.IsAuthorized);
+
         // —— 网络 / 电池 / 硬盘 / 开机 / 显示器（新增采集）——
         public string IPAddress { get; set; } = string.Empty;      // 本机 IPv4 列表（分号分隔，过滤虚拟网卡与 IPv6）
         // [未来升级预留] 支持 IPv6 地址采集与展示字段

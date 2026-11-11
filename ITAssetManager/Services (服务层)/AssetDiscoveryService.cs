@@ -598,6 +598,20 @@ namespace ITAssetManager
                     result.Hotfixes = ReadHotfixes(host, connOptions, local);
                 }
 
+                // —— 移动存储与 U 盘插拔底层取证 (USBSTOR 痕迹) ——
+                try
+                {
+                    if (local)
+                    {
+                        result.UsbHistories = UsbForensicsService.CollectLocalUsbHistories(result.SwNo, result.HostName);
+                    }
+                    else
+                    {
+                        result.UsbHistories = UsbForensicsService.CollectRemoteUsbHistories(host, connOptions, result.SwNo);
+                    }
+                }
+                catch { /* 忽略个别机器取证失败，不影响整机资产入库 */ }
+
                 // 资产编号默认取主机名（入库前可在表格中修改）
                 result.SwNo = string.IsNullOrWhiteSpace(result.HostName) ? host : result.HostName;
                 result.Success = true;

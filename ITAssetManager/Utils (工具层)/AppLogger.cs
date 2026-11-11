@@ -40,6 +40,20 @@ namespace ITAssetManager
             Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
         }
 
+        /// <summary>记录警告信息</summary>
+        public static void Warn(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return;
+            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [WARN] {message}{Environment.NewLine}");
+        }
+
+        /// <summary>记录警告异常（含上下文）</summary>
+        public static void Warn(string context, Exception ex)
+        {
+            if (ex == null) return;
+            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [WARN] [{context}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}");
+        }
+
         /// <summary>
         /// 落盘采集会话日志（每次采集/重采/巡检一份独立文件，按 类型-时间戳 命名）。
         /// 与 error.log 分工：本方法记录采集过程的完整窗口日志（含逐台成败/重试/比对），

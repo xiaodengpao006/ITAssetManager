@@ -1777,6 +1777,12 @@ namespace ITAssetManager
 
             await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
             await SqlHelper.WriteLogAsync(asset.SwNo, "新增设备", $"新设备入库 {asset.DeviceTag}，姓名:[{asset.OwnerName}]", operatorName);
+
+            // 同步保存移动存储插拔取证日志
+            if (asset.UsbHistories != null && asset.UsbHistories.Count > 0)
+            {
+                try { await new UsbRepository().BatchSaveUsbLogsAsync(asset.SwNo, asset.HostName, asset.UsbHistories); } catch { }
+            }
             return true;
         }
 
@@ -1966,6 +1972,12 @@ namespace ITAssetManager
                     ? $"[减配审批通过] 工单:{auditTicket} | 审批人:{auditApprover} | 事由:{auditReason} | 变更:{string.Join("；", changes)}"
                     : "采集更新：" + string.Join("；", changes);
                 await SqlHelper.WriteLogAsync(swNo, actionType, logDetail, operatorName);
+
+                // 同步保存移动存储插拔取证日志
+                if (result.UsbHistories != null && result.UsbHistories.Count > 0)
+                {
+                    try { await new UsbRepository().BatchSaveUsbLogsAsync(swNo, result.HostName, result.UsbHistories); } catch { }
+                }
             }
             return string.Join("；", changes);
         }

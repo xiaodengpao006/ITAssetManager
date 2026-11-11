@@ -996,5 +996,30 @@ namespace ITAssetManager.Wpf
                 await _viewModel.RefreshCommand.ExecuteAsync(null);
             }
         }
+
+        private void BtnSetUsbReadOnly_Click(object sender, RoutedEventArgs e)
+        {
+            var res = UsbPolicyService.SetPolicyMode(UsbPolicyMode.ReadOnly);
+            MessageBox.Show(res.Message, res.Success ? "策略生效" : "策略设置失败", MessageBoxButton.OK,
+                res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        private void BtnSetUsbNormal_Click(object sender, RoutedEventArgs e)
+        {
+            var res = UsbPolicyService.SetPolicyMode(UsbPolicyMode.Normal);
+            MessageBox.Show(res.Message, res.Success ? "策略生效" : "策略设置失败", MessageBoxButton.OK,
+                res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        private void BtnSetUsbBlocked_Click(object sender, RoutedEventArgs e)
+        {
+            var confirm = MessageBox.Show("确定要彻底禁用本机 USB 移动存储吗？\n开启后将阻断所有 U 盘与移动硬盘接入（键盘鼠标等外设不受影响）。",
+                "确认禁用移动存储", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            var res = UsbPolicyService.SetPolicyMode(UsbPolicyMode.Blocked);
+            MessageBox.Show(res.Message, res.Success ? "策略生效" : "策略设置失败", MessageBoxButton.OK,
+                res.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
     }
 }

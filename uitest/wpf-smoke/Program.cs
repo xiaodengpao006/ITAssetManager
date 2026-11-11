@@ -932,6 +932,77 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 11.12) USB 移动存储底层取证、白名单治理、只读策略与离职退库风险筛查回归
+            try
+            {
+                // 1) 验证本地 USB 痕迹取证提取 (Windows 环境下应能成功安全执行并返回非空列表或空列表但无异常)
+                var localUsbs = UsbForensicsService.CollectLocalUsbHistories();
+                Console.WriteLine($"UsbForensicsService: OK (Extracted {localUsbs.Count} local USB artifacts safely)");
+
+                // 2) 验证 USB 只读防泄密与封禁策略管理引擎
+                var currentPolicy = UsbPolicyService.GetPolicyMode();
+                string policyDesc = UsbPolicyService.GetPolicyDescription(currentPolicy);
+                Console.WriteLine($"UsbPolicyService: OK (Detected Mode: {currentPolicy}, Description: {policyDesc})");
+
+                // 3) 验证离职退库外接存储(U盘) 30天高危泄密审计与交接确认单红标预警
+                var testAsset = new Asset
+                {
+                    SwNo = "SW-USB-TEST-01",
+                    AssetName = "高密研发机",
+                    DeviceType = "笔记本",
+                    HostSN = "SN-USB-999"
+                };
+
+                var highRiskAssessment = new UsbRiskAssessment
+                {
+                    HasRecentUncontrolledUsb = true,
+                    RecentDays = 30,
+                    UncontrolledUsbCount = 2
+                };
+
+                highRiskAssessment.RiskyDevices.Add(new UsbHistoryRecord
+                {
+                    DeviceName = "Kingston DataTraveler 3.0",
+                    DeviceSerial = "001A4D67B89C",
+                    VendorId = "0951",
+                    DriveLetter = "E:",
+                    FirstConnected = DateTime.Now.AddDays(-15),
+                    LastConnected = DateTime.Now.AddDays(-2),
+                    IsAuthorized = false
+                });
+
+                string handoverHtml = ITAssetManager.Wpf.Utils.AssetHandoverDocumentGenerator.GenerateHandoverDocument(
+                    new List<Asset> { testAsset },
+                    docType: "退库",
+                    recipientName: "离职工程师",
+                    department: "核心架构组",
+                    operatorName: "Admin",
+                    remark: "离职退库并审计外接存储",
+                    usbRisk: highRiskAssessment);
+
+                bool handoverExists = System.IO.File.Exists(handoverHtml);
+                string handoverContent = handoverExists ? System.IO.File.ReadAllText(handoverHtml) : "";
+                bool hasUsbWarning = handoverContent.Contains("【离职前夕外接移动存储(U盘)审计与泄密风险警示】") &&
+                                     handoverContent.Contains("Kingston DataTraveler 3.0") &&
+                                     handoverContent.Contains("001A4D67B89C") &&
+                                     handoverContent.Contains("未经 IT 资产白名单认证的私人外来移动存储");
+
+                if (handoverExists && hasUsbWarning)
+                {
+                    Console.WriteLine("AssetHandoverDocumentGenerator USB Risk Audit: OK (Risk Banner, Unauthorized USB Table & Security Undertaking verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"AssetHandoverDocumentGenerator USB Risk Audit FAIL: exists={handoverExists}, warning={hasUsbWarning}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"USB Governance Smoke Test FAIL: {ex.Message}");
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

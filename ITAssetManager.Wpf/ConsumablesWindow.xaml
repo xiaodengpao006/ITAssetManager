@@ -29,6 +29,7 @@
                     <Button x:Name="btnAddConsumable" Content="➕ 新增品类" Height="32" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnAddConsumable_Click" Margin="0,0,8,0" />
                     <Button x:Name="btnInbound" Content="📥 采购入库" Height="32" Padding="14,0" Style="{StaticResource PrimaryButton}" Click="BtnInbound_Click" Margin="0,0,8,0" />
                     <Button x:Name="btnOutbound" Content="📤 领用出库" Height="32" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnOutbound_Click" Margin="0,0,8,0" />
+                    <Button x:Name="btnAuthorizedUsb" Content="🛡️ 受信 U 盘白名单" Height="32" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnAuthorizedUsb_Click" Margin="0,0,8,0" ToolTip="管理企业合规受控 U 盘/移动存储介质白名单，精准识别非受控私人 U 盘" />
                     <Button x:Name="btnLogs" Content="📜 流水日志" Height="32" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnLogs_Click" Margin="0,0,8,0" />
                     <Button x:Name="btnExport" Content="📑 导出台账" Height="32" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" />
                 </StackPanel>
