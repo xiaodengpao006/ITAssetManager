@@ -19,45 +19,63 @@
                 BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
             <StackPanel>
                 <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="预设网段：" VerticalAlignment="Center" Margin="0,0,4,0"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                    <ComboBox x:Name="cboSubnetPreset" Width="240" Height="30" VerticalAlignment="Center" Margin="0,0,12,0"
+                              FontSize="{StaticResource FontSizeSmall}" SelectionChanged="CboSubnetPreset_SelectionChanged" />
+
                     <TextBlock Text="IP 范围" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
                                FontSize="{StaticResource FontSizeBody}" Margin="0,0,10,0" />
                     <TextBlock Text="开始：" VerticalAlignment="Center" Margin="0,0,4,0"
                                Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                    <TextBox x:Name="txtStart" Width="120" Height="30" VerticalAlignment="Center"
+                    <TextBox x:Name="txtStart" Width="115" Height="30" VerticalAlignment="Center"
                              FontSize="{StaticResource FontSizeBody}" Padding="6,2" Text="10.10.1.1" />
                     <TextBlock Text="结束：" VerticalAlignment="Center" Margin="10,0,4,0"
                                Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                    <TextBox x:Name="txtEnd" Width="120" Height="30" VerticalAlignment="Center"
+                    <TextBox x:Name="txtEnd" Width="115" Height="30" VerticalAlignment="Center"
                              FontSize="{StaticResource FontSizeBody}" Padding="6,2" Text="10.10.1.254" />
 
-                    <CheckBox x:Name="chkFilterPc" Content="仅扫描网络设备与打印机 (自动过滤电脑、平板与共享端)" IsChecked="True"
-                              VerticalAlignment="Center" Margin="16,0,0,0" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
-                              ToolTip="强烈推荐开启：扫描时若识别出普通电脑、笔记本、移动平板/PDA或挂靠USB共享打印机的PC终端，将自动剔除排除，绝不污染网络设备资产库！" />
+                    <TextBlock Text="速率档位：" VerticalAlignment="Center" Margin="12,0,4,0"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                    <ComboBox x:Name="cboScanProfile" Width="150" Height="30" VerticalAlignment="Center" Margin="0,0,10,0"
+                              FontSize="{StaticResource FontSizeSmall}">
+                        <ComboBoxItem Content="⚖️ 标准模式 (推荐)" IsSelected="True" ToolTip="并发16 / 超时800ms，适合大部分企业普通网段" />
+                        <ComboBoxItem Content="🚀 极速模式 (机房/万兆)" ToolTip="并发32 / 超时400ms，适合数据中心与万兆高密机房" />
+                        <ComboBoxItem Content="🛡️ 工控温和档 (防冲击)" ToolTip="并发2 / 延迟40ms，仅测安全基础端口，保护车间PLC/老旧工控机与打印机防假死" />
+                    </ComboBox>
                 </WrapPanel>
 
                 <WrapPanel VerticalAlignment="Center" Margin="0,10,0,0">
+                    <CheckBox x:Name="chkFilterPc" Content="仅扫描网络设备与打印机 (自动过滤电脑、平板与共享端)" IsChecked="True"
+                              VerticalAlignment="Center" Margin="0,0,14,0" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                              ToolTip="强烈推荐开启：扫描时若识别出普通电脑、笔记本、移动平板/PDA或挂靠USB共享打印机的PC终端，将自动剔除排除，绝不污染网络设备资产库！" />
+
                     <CheckBox x:Name="chkSnmp" Content="SNMP 资产采集" IsChecked="True"
                               ToolTip="启用 SNMP v1/v2c 采集设备真实 SysName、SysDescr、打印机总印量等数据"
-                              VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextBrush}" />
-                    <TextBlock Text="团体名：" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                    <TextBox x:Name="txtCommunity" Width="75" Height="28" VerticalAlignment="Center" Text="public"
-                             FontSize="{StaticResource FontSizeSmall}" Padding="4,2" Margin="0,0,14,0" />
+                              VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="凭据池：" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                    <TextBox x:Name="txtCommunity" Width="145" Height="28" VerticalAlignment="Center" Text="public, readonly, monitor2026"
+                             FontSize="{StaticResource FontSizeSmall}" Padding="4,2" Margin="0,0,12,0"
+                             ToolTip="支持配置多个只读凭据，以逗号/分号隔开，系统将自动依次轮询，大幅提升跨厂区异构设备采集成功率" />
 
-                    <CheckBox x:Name="chkTcp" Content="端口指纹探测" IsChecked="True"
+                    <CheckBox x:Name="chkTcp" Content="端口指纹" IsChecked="True"
                               ToolTip="探测 9100/515/631(打印机)、22/23(管理)、80/443(Web)"
-                              VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}" />
+                              VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextBrush}" />
 
-                    <CheckBox x:Name="chkArpOnlineOnly" Content="跳过 ARP 缓存残留" IsChecked="True"
-                              VerticalAlignment="Center" Margin="0,0,14,0" Foreground="{DynamicResource TextBrush}"
+                    <CheckBox x:Name="chkArpOnlineOnly" Content="跳过残留ARP" IsChecked="True"
+                              VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource TextBrush}"
                               ToolTip="仅采纳活跃邻居设备，避免网络中离线主机的残留缓存干扰" />
 
-                    <Button x:Name="btnStart" Style="{StaticResource PrimaryButton}" Padding="16,6" Margin="6,0,0,0"
+                    <Button x:Name="btnStart" Style="{StaticResource PrimaryButton}" Padding="14,6" Margin="4,0,0,0"
                             Click="BtnStartScan_Click">
                         <TextBlock x:Name="txtBtnStart" Text="开始扫描" />
                     </Button>
-                    <Button x:Name="btnDhcp" Style="{StaticResource SecondaryButton}" Padding="12,6" Margin="8,0,0,0"
+                    <Button x:Name="btnDhcp" Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="6,0,0,0"
                             Click="BtnDhcpImport_Click" Content="从 DHCP 导入"
                             ToolTip="连接 Windows DHCP 服务器或导入路由器 DHCP 租约列表，自动进行指纹探测与入库" />
+                    <Button x:Name="btnViewTopology" Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="6,0,0,0"
+                            Click="BtnViewTopology_Click" Content="拓扑联动 ↗"
+                            ToolTip="基于本次扫描与 LLDP 邻居链路，打开全网设备矢量网络拓扑图" />
                 </WrapPanel>
             </StackPanel>
         </Border>
@@ -88,13 +106,29 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
                         <TextBlock FontWeight="Bold" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeBody}">
-                            <Run Text="发现设备清单" />
+                            <Run Text="发现设备与差异对账清单" />
                         </TextBlock>
                         <TextBlock x:Name="lblResultCount" Text="" Foreground="{DynamicResource MutedTextBrush}" Margin="8,0,0,0" VerticalAlignment="Center" />
+
+                        <TextBlock Text="差异对账筛选：" VerticalAlignment="Center" Margin="14,0,4,0"
+                                   Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                        <ComboBox x:Name="cboReconciliationFilter" Width="175" Height="28" VerticalAlignment="Center"
+                                  FontSize="{StaticResource FontSizeSmall}" SelectionChanged="CboReconciliationFilter_SelectionChanged">
+                            <ComboBoxItem Content="全部设备 (0)" IsSelected="True" />
+                            <ComboBoxItem Content="🔥 影子IT (0)" ToolTip="网络在线但在系统资产台账中未建档的高危未知设备" />
+                            <ComboBoxItem Content="⚠️ 属性漂移 (0)" ToolTip="MAC已登记但IP变更、或存在IP冲突冒用的设备" />
+                            <ComboBoxItem Content="✅ 完全吻合 (0)" ToolTip="台账与物理网络完全一致且在线的设备" />
+                            <ComboBoxItem Content="💤 存量失联 (0)" ToolTip="台账已登记在用但本次扫描未能探测到的离线设备" />
+                        </ComboBox>
                     </StackPanel>
+
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="btnExportReport" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
+                                Content="📊 导出对账报告" Click="BtnExportReport_Click" ToolTip="导出当前网段物理设备与系统资产台账的差异比对审计报告" />
+                        <Button x:Name="btnBatchShadow" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
+                                Content="🔥 仅选影子IT" Click="BtnBatchShadow_Click" ToolTip="快速仅勾选所有未建档的影子IT设备，便于一键纳管入库" />
                         <Button Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0" Content="全选" Click="BtnSelectAll_Click" />
                         <Button Style="{StaticResource SecondaryButton}" Padding="8,3" Content="反选" Click="BtnInvertSelect_Click" />
                     </StackPanel>
@@ -107,6 +141,7 @@
                           SelectionMode="Extended">
                     <DataGrid.Columns>
                         <DataGridCheckBoxColumn Header="入库" Binding="{Binding IsSelected}" Width="45" />
+                        <DataGridTextColumn Header="对账状态" Binding="{Binding ReconciliationStatus}" Width="105" />
                         <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceTypeDisplay}" Width="135" />
                         <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="105" />
                         <DataGridTextColumn Header="型号 / 描述" Binding="{Binding Model}" Width="140" />
@@ -124,7 +159,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="75" />
+                        <DataGridTextColumn Header="状态 / 资产编号" Binding="{Binding StatusDisplay}" Width="110" />
                     </DataGrid.Columns>
                 </DataGrid>
                 <TextBlock Style="{StaticResource EmptyHint}" Text="点击「开始网络扫描」或「从 DHCP 租约导入」自动探测网络设备与打印机"

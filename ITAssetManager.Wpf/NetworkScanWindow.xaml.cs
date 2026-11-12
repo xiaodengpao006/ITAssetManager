@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -16,14 +17,18 @@ using ITAssetManager.Wpf.Utils;
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 网络设备扫描发现中心：
-    /// 结合 Ping + ARP + 反向 DNS + TCP 端口指纹 + SNMP OID + Web Title 探测，
-    /// 自动分类 交换机/路由器/网络打印机/防火墙/NAS，并自动过滤排除普通 PC 电脑。
+    /// 网络设备扫描发现与企业级 CMDB 差异对账中心：
+    /// 结合 Ping + ARP + 反向 DNS + TCP 端口指纹 + SNMP OID + Web Title 探测 + LLDP 拓扑链路，
+    /// 自动分类 交换机/路由器/网络打印机/防火墙/无线AC/AP，并自动过滤排除普通 PC 电脑与移动平板。
+    /// 内置四态差异对账引擎 (完全吻合 / 属性漂移 / 影子IT / 存量失联)，支持工控安全防冲击、多SNMP凭据池与跨三层物理MAC穿透。
     /// </summary>
     public partial class NetworkScanWindow : Window
     {
         private readonly AssetRepository _assetRepository = new();
+        private readonly ClassificationRepository _classificationRepo = new();
         private readonly ObservableCollection<ScanResultItem> _results = new();
+        private readonly List<ScanResultItem> _allReconciledItems = new();
+        private List<SubnetZoneRule> _subnetRules = new();
         private CancellationTokenSource? _scanCts;
 
         public NetworkScanWindow()
@@ -33,10 +38,114 @@ namespace ITAssetManager.Wpf
             dgvResults.ItemsSource = _results;
         }
 
-        private void Window_Loaded(object sender, RoutedEventArgs e)
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            await LoadSubnetPresetsAsync();
             txtStart.Focus();
         }
+
+        #region 网段预设联动与 CIDR 换算
+
+        private async Task LoadSubnetPresetsAsync()
+        {
+            try
+            {
+                _subnetRules = await _classificationRepo.GetAllSubnetRulesAsync();
+                cboSubnetPreset.Items.Clear();
+                cboSubnetPreset.Items.Add(new ComboBoxItem { Content = "⚙️ 自定义 IP 范围", Tag = null });
+
+                foreach (var rule in _subnetRules.Where(r => r.IsEnabled))
+                {
+                    var item = new ComboBoxItem
+                    {
+                        Content = $"🌐 {rule.ZoneName} ({rule.SubnetCidr} · {rule.Site})",
+                        Tag = rule,
+                        ToolTip = $"网络属性: {rule.NetworkMode} | 安全等级: {rule.SecurityLevel} | 部门: {rule.Dept}"
+                    };
+                    cboSubnetPreset.Items.Add(item);
+                }
+                cboSubnetPreset.SelectedIndex = 0;
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"[载入网段预设异常] {ex.Message}");
+            }
+        }
+
+        private void CboSubnetPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded || cboSubnetPreset.SelectedItem is not ComboBoxItem selected || selected.Tag is not SubnetZoneRule rule)
+            {
+                return;
+            }
+
+            var (start, end) = ParseCidrRange(rule.SubnetCidr);
+            if (start != null && end != null)
+            {
+                txtStart.Text = start.ToString();
+                txtEnd.Text = end.ToString();
+
+                // 根据网段安全属性自动匹配最佳速率与安全模式
+                bool isOtZone = rule.ZoneName.Contains("工控", StringComparison.OrdinalIgnoreCase) ||
+                                rule.ZoneName.Contains("车间", StringComparison.OrdinalIgnoreCase) ||
+                                rule.ZoneName.Contains("生产", StringComparison.OrdinalIgnoreCase) ||
+                                rule.ZoneName.Contains("SCADA", StringComparison.OrdinalIgnoreCase) ||
+                                rule.ZoneName.Contains("OT", StringComparison.OrdinalIgnoreCase) ||
+                                rule.NetworkMode.Contains("隔离", StringComparison.OrdinalIgnoreCase) ||
+                                rule.SecurityLevel.Contains("隔离", StringComparison.OrdinalIgnoreCase);
+
+                bool isDcZone = rule.ZoneName.Contains("机房", StringComparison.OrdinalIgnoreCase) ||
+                                rule.ZoneName.Contains("核心", StringComparison.OrdinalIgnoreCase) ||
+                                rule.ZoneName.Contains("数据中心", StringComparison.OrdinalIgnoreCase) ||
+                                rule.ZoneName.Contains("Server", StringComparison.OrdinalIgnoreCase);
+
+                if (isOtZone)
+                {
+                    cboScanProfile.SelectedIndex = 2; // 工控温和档
+                    AppendLog($"[安全策略联动] 检测到【{rule.ZoneName}】属于工业工控/生产车间网段，已自动切换至「🛡️ 工控温和档」，并发收敛至 2 并开启 40ms 缓冲防冲击。");
+                }
+                else if (isDcZone)
+                {
+                    cboScanProfile.SelectedIndex = 1; // 极速模式
+                    AppendLog($"[速率联动] 检测到【{rule.ZoneName}】属于机房核心网段，已自动切换至「🚀 极速模式」，开启 32 并发高速探测。");
+                }
+                else
+                {
+                    cboScanProfile.SelectedIndex = 0; // 标准模式
+                    AppendLog($"[策略联动] 已切换至网段【{rule.ZoneName}】({rule.SubnetCidr})，速率设为标准模式。");
+                }
+            }
+        }
+
+        private static (IPAddress? Start, IPAddress? End) ParseCidrRange(string cidr)
+        {
+            if (string.IsNullOrWhiteSpace(cidr)) return (null, null);
+            var parts = cidr.Split('/');
+            if (parts.Length != 2 || !IPAddress.TryParse(parts[0].Trim(), out var baseIp) || !int.TryParse(parts[1].Trim(), out int prefix) || prefix < 1 || prefix > 32)
+            {
+                return (null, null);
+            }
+            uint ipInt = IpToUInt32(baseIp);
+            uint mask = prefix == 0 ? 0 : 0xFFFFFFFFU << (32 - prefix);
+            uint netInt = ipInt & mask;
+            uint bcastInt = netInt | ~mask;
+            uint startInt = (prefix >= 31) ? netInt : netInt + 1;
+            uint endInt = (prefix >= 31) ? bcastInt : bcastInt - 1;
+            return (UInt32ToIp(startInt), UInt32ToIp(endInt));
+        }
+
+        private static uint IpToUInt32(IPAddress ip)
+        {
+            byte[] b = ip.GetAddressBytes();
+            return ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3];
+        }
+
+        private static IPAddress UInt32ToIp(uint v)
+        {
+            return new IPAddress(new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v });
+        }
+
+        #endregion
 
         /// <summary>开始扫描；运行中再点变为取消</summary>
         private async void BtnStartScan_Click(object sender, RoutedEventArgs e)
@@ -52,29 +161,39 @@ namespace ITAssetManager.Wpf
                 start.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
                 end.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
             {
-                // [未来升级预留] 若后续升级支持 IPv6 网段扫描，可在此扩展 AddressFamily.InterNetworkV6 校验分支
                 MessageBox.Show("请输入合法的 IPv4 开始/结束地址！", "提示",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             _scanCts = new CancellationTokenSource();
-            txtStart.IsEnabled = false;
-            txtEnd.IsEnabled = false;
-            chkFilterPc.IsEnabled = false;
-            chkSnmp.IsEnabled = false;
-            txtCommunity.IsEnabled = false;
-            chkTcp.IsEnabled = false;
-            chkArpOnlineOnly.IsEnabled = false;
+            SetControlsRunning(true);
             txtBtnStart.Text = "取消扫描";
             txtLog.Clear();
             _results.Clear();
+            _allReconciledItems.Clear();
             lblResultCount.Text = "";
             lblScanProgress.Text = "正在探测网段活跃 IP…";
 
             bool enableSnmp = chkSnmp.IsChecked == true;
             string snmpCommunity = txtCommunity.Text.Trim();
             bool filterPc = chkFilterPc.IsChecked == true;
+
+            ScanSafetyProfile profile = cboScanProfile.SelectedIndex switch
+            {
+                1 => ScanSafetyProfile.Rapid,
+                2 => ScanSafetyProfile.OtSafe,
+                _ => ScanSafetyProfile.Standard
+            };
+
+            int maxConcurrency = profile switch
+            {
+                ScanSafetyProfile.Rapid => 32,
+                ScanSafetyProfile.OtSafe => 2,
+                _ => 16
+            };
+
+            AppendLog($"启动网络资产探测：模式={cboScanProfile.Text.Trim()}，并发={maxConcurrency}，SNMP凭据池=\"{snmpCommunity}\"");
 
             try
             {
@@ -87,12 +206,12 @@ namespace ITAssetManager.Wpf
                 AppendLog($"网段发现 {found.Count} 个活跃 IP，开始深度指纹识别（SNMP/Web/端口）…");
                 lblScanProgress.Text = $"正在识别 {found.Count} 台设备指纹…";
 
-                // 2) 并发深度指纹识别（按主机并行 16）
+                // 2) 并发深度指纹识别
                 CancellationToken probeToken = _scanCts.Token;
                 int totalScanned = 0;
                 int filteredPcCount = 0;
 
-                using (SemaphoreSlim gate = new SemaphoreSlim(16))
+                using (SemaphoreSlim gate = new SemaphoreSlim(maxConcurrency))
                 {
                     List<Task> tasks = found.Select(entry => Task.Run(async () =>
                     {
@@ -100,9 +219,14 @@ namespace ITAssetManager.Wpf
                         await gate.WaitAsync(probeToken);
                         try
                         {
+                            if (profile == ScanSafetyProfile.OtSafe)
+                            {
+                                await Task.Delay(40, probeToken); // 工控防冲击保护延时
+                            }
+
                             NetworkDeviceFingerprint fp = await NetworkFingerprintService.IdentifyAsync(
                                 entry.Ip, entry.DnsName, entry.MacAddress,
-                                enableSnmp, snmpCommunity, probeToken);
+                                enableSnmp, snmpCommunity, profile, probeToken);
 
                             Interlocked.Increment(ref totalScanned);
 
@@ -124,19 +248,21 @@ namespace ITAssetManager.Wpf
                                 return;
                             }
 
+                            string finalMac = !string.IsNullOrWhiteSpace(fp.Mac) ? fp.Mac : (entry.MacAddress ?? "");
+
                             var item = new ScanResultItem
                             {
                                 Ip = entry.Ip,
                                 RoundTripMs = entry.RoundTripMs,
                                 DeviceName = fp.DeviceName,
-                                MacAddress = entry.MacAddress ?? "",
+                                MacAddress = finalMac,
                                 DeviceType = fp.DeviceType,
                                 Brand = fp.Brand,
                                 Model = fp.Model,
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,
                                 PortsText = fp.PortsText,
-                                IsSelected = fp.DeviceType != "PC共享打印机" && fp.DeviceType != "平板电脑" // PC共享端与移动平板默认不预选入库，实施防呆保护
+                                IsSelected = fp.DeviceType != "PC共享打印机" && fp.DeviceType != "平板电脑"
                             };
 
                             _ = Dispatcher.BeginInvoke(new Action(() =>
@@ -158,8 +284,12 @@ namespace ITAssetManager.Wpf
                     await Task.WhenAll(tasks);
                 }
 
-                AppendLog($"扫描完成！共探测 {found.Count} 个 IP，保留网络设备 {_results.Count} 台，自动排除终端电脑/平板/共享端 {filteredPcCount} 台。");
-                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤终端: {filteredPcCount}）";
+                AppendLog($"物理指纹探测完成！探测 {found.Count} 个活跃 IP，识别网络设备 {_results.Count} 台，自动排除终端电脑/平板/共享端 {filteredPcCount} 台。");
+
+                // 3) 四态差异对账 (完全吻合 / 属性漂移 / 影子IT / 存量失联)
+                await ReconcileWithAssetLedgerAsync(start, end);
+
+                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，过滤终端: {filteredPcCount}）";
 
                 int printerCount = _results.Count(x => x.DeviceType == "打印机" || x.DeviceType == "网络打印机");
                 int pcPrinterCount = _results.Count(x => x.DeviceType == "PC共享打印机");
@@ -207,16 +337,28 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
-                txtStart.IsEnabled = true;
-                txtEnd.IsEnabled = true;
-                chkFilterPc.IsEnabled = true;
-                chkSnmp.IsEnabled = true;
-                txtCommunity.IsEnabled = true;
-                chkTcp.IsEnabled = true;
-                chkArpOnlineOnly.IsEnabled = true;
+                SetControlsRunning(false);
                 txtBtnStart.Text = "开始扫描";
                 _scanCts = null;
             }
+        }
+
+        private void SetControlsRunning(bool isRunning)
+        {
+            txtStart.IsEnabled = !isRunning;
+            txtEnd.IsEnabled = !isRunning;
+            cboSubnetPreset.IsEnabled = !isRunning;
+            cboScanProfile.IsEnabled = !isRunning;
+            chkFilterPc.IsEnabled = !isRunning;
+            chkSnmp.IsEnabled = !isRunning;
+            txtCommunity.IsEnabled = !isRunning;
+            chkTcp.IsEnabled = !isRunning;
+            chkArpOnlineOnly.IsEnabled = !isRunning;
+            btnDhcp.IsEnabled = !isRunning;
+            btnViewTopology.IsEnabled = !isRunning;
+            cboReconciliationFilter.IsEnabled = !isRunning;
+            btnExportReport.IsEnabled = !isRunning;
+            btnBatchShadow.IsEnabled = !isRunning;
         }
 
         private async void BtnDhcpImport_Click(object sender, RoutedEventArgs e)
@@ -226,6 +368,7 @@ namespace ITAssetManager.Wpf
             {
                 txtLog.Clear();
                 _results.Clear();
+                _allReconciledItems.Clear();
                 AppendLog($"[DHCP] 已从 DHCP 租约获取 {dlg.SelectedLeases.Count} 个目标，开始并发执行指纹识别与分类…");
                 lblScanProgress.Text = $"正在识别 {dlg.SelectedLeases.Count} 台设备指纹…";
 
@@ -233,10 +376,18 @@ namespace ITAssetManager.Wpf
                 string snmpCommunity = txtCommunity.Text.Trim();
                 bool filterPc = chkFilterPc.IsChecked == true;
 
+                ScanSafetyProfile profile = cboScanProfile.SelectedIndex switch
+                {
+                    1 => ScanSafetyProfile.Rapid,
+                    2 => ScanSafetyProfile.OtSafe,
+                    _ => ScanSafetyProfile.Standard
+                };
+                int maxConcurrency = profile == ScanSafetyProfile.OtSafe ? 2 : 16;
+
                 int totalScanned = 0;
                 int filteredPcCount = 0;
 
-                using (SemaphoreSlim gate = new SemaphoreSlim(16))
+                using (SemaphoreSlim gate = new SemaphoreSlim(maxConcurrency))
                 {
                     List<Task> tasks = dlg.SelectedLeases.Select(lease => Task.Run(async () =>
                     {
@@ -245,7 +396,7 @@ namespace ITAssetManager.Wpf
                         {
                             NetworkDeviceFingerprint fp = await NetworkFingerprintService.IdentifyAsync(
                                 lease.IpAddress, lease.HostName, lease.MacAddress,
-                                enableSnmp, snmpCommunity);
+                                enableSnmp, snmpCommunity, profile, CancellationToken.None);
 
                             Interlocked.Increment(ref totalScanned);
 
@@ -267,18 +418,20 @@ namespace ITAssetManager.Wpf
                                 return;
                             }
 
+                            string finalMac = !string.IsNullOrWhiteSpace(fp.Mac) ? fp.Mac : lease.MacAddress;
+
                             var item = new ScanResultItem
                             {
                                 Ip = lease.IpAddress,
                                 DeviceName = !string.IsNullOrWhiteSpace(fp.DeviceName) ? fp.DeviceName : lease.HostName,
-                                MacAddress = !string.IsNullOrWhiteSpace(fp.Mac) ? fp.Mac : lease.MacAddress,
+                                MacAddress = finalMac,
                                 DeviceType = fp.DeviceType,
                                 Brand = fp.Brand,
                                 Model = fp.Model,
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,
                                 PortsText = fp.PortsText,
-                                IsSelected = fp.DeviceType != "PC共享打印机" && fp.DeviceType != "平板电脑" // PC挂靠共享端与移动平板默认不预选入库
+                                IsSelected = fp.DeviceType != "PC共享打印机" && fp.DeviceType != "平板电脑"
                             };
 
                             _ = Dispatcher.BeginInvoke(new Action(() =>
@@ -295,6 +448,10 @@ namespace ITAssetManager.Wpf
                 }
 
                 AppendLog($"DHCP 识别完成！共导入 {dlg.SelectedLeases.Count} 个租约，生成网络设备 {_results.Count} 台，自动排除电脑/平板/共享端 {filteredPcCount} 台。");
+
+                // 执行差异对账
+                await ReconcileWithAssetLedgerAsync(null, null);
+
                 lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤终端: {filteredPcCount}）";
 
                 int printerCount = _results.Count(x => x.DeviceType == "打印机" || x.DeviceType == "网络打印机");
@@ -315,30 +472,307 @@ namespace ITAssetManager.Wpf
                 if (tabletCount > 0) summarySb.Append($" · 📱 移动平板 {tabletCount} 台");
                 if (otherCount > 0) summarySb.Append($" · 其他网络设备 {otherCount} 台");
                 lblBottomSummary.Text = summarySb.ToString();
+            }
+        }
 
-                int coreInfraCount = switchCount + routerCount + acCount;
-                int endpointCount = filteredPcCount + pcPrinterCount + tabletCount;
-                if (coreInfraCount > 0 && endpointCount > 0)
+        #region 四态差异对账与资产审计 (完全吻合 / 属性漂移 / 影子IT / 存量失联)
+
+        private async Task ReconcileWithAssetLedgerAsync(IPAddress? startIp, IPAddress? endIp)
+        {
+            try
+            {
+                AppendLog("正在与资产库执行四态差异对账 (影子IT / 属性漂移 / 完全吻合 / 存量失联)...");
+                List<Asset> allAssets = await _assetRepository.GetAllAssetsForReportAsync();
+
+                Dictionary<string, List<Asset>> macDict = new(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, List<Asset>> ipDict = new(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var a in allAssets)
                 {
-                    AppendLog("--------------------------------------------------------------------------------");
-                    AppendLog("⚠️【全球IT经理·网络架构安全合规基线警报】：");
-                    AppendLog($"   本次探测网段内混合存在【核心骨干网络设备 ({coreInfraCount}台)】与【普通办公电脑/移动平板 ({endpointCount}台)】！");
-                    AppendLog("   该拓扑特征属于典型「扁平化网络 (Flat Network)」，违反 CIS Controls 与等保三级管理面物理/逻辑隔离规范。");
-                    AppendLog("   安全治理建议：请尽快规划独立的带外管理网段 (OOBM / Management VLAN)，彻底杜绝来自终端的横向渗透风险。");
-                    AppendLog("--------------------------------------------------------------------------------");
+                    string normMac = NormalizeMac(a.MacAddress);
+                    if (!string.IsNullOrEmpty(normMac))
+                    {
+                        if (!macDict.TryGetValue(normMac, out var list))
+                        {
+                            list = new List<Asset>();
+                            macDict[normMac] = list;
+                        }
+                        list.Add(a);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(a.IPAddress))
+                    {
+                        string ip = a.IPAddress.Trim();
+                        if (!ipDict.TryGetValue(ip, out var list))
+                        {
+                            list = new List<Asset>();
+                            ipDict[ip] = list;
+                        }
+                        list.Add(a);
+                    }
+                }
+
+                HashSet<string> matchedSwNos = new(StringComparer.OrdinalIgnoreCase);
+
+                // 1. 比对当前扫描发现的在线设备
+                foreach (var item in _results)
+                {
+                    string normMac = NormalizeMac(item.MacAddress);
+                    Asset? matchedByMac = null;
+                    if (!string.IsNullOrEmpty(normMac) && macDict.TryGetValue(normMac, out var macAssets))
+                    {
+                        matchedByMac = macAssets.FirstOrDefault();
+                    }
+
+                    Asset? matchedByIp = null;
+                    if (!string.IsNullOrWhiteSpace(item.Ip) && ipDict.TryGetValue(item.Ip.Trim(), out var ipAssets))
+                    {
+                        matchedByIp = ipAssets.FirstOrDefault();
+                    }
+
+                    if (matchedByMac != null)
+                    {
+                        matchedSwNos.Add(matchedByMac.SwNo);
+                        item.ExistingSwNo = matchedByMac.SwNo;
+
+                        bool ipMatches = string.Equals(matchedByMac.IPAddress?.Trim(), item.Ip?.Trim(), StringComparison.OrdinalIgnoreCase);
+                        if (ipMatches)
+                        {
+                            item.ReconciliationStatus = "✅ 完全吻合";
+                            item.Status = $"已纳管 ({matchedByMac.SwNo})";
+                            item.IsSelected = false; // 已完全吻合的默认不勾选入库
+                        }
+                        else
+                        {
+                            item.ReconciliationStatus = "⚠️ 属性漂移";
+                            item.Status = $"IP漂移 ({matchedByMac.SwNo})";
+                            item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") +
+                                                $"台账原IP: {matchedByMac.IPAddress} (SwNo:{matchedByMac.SwNo})";
+                            item.IsSelected = false;
+                        }
+                    }
+                    else if (matchedByIp != null)
+                    {
+                        // IP 吻合但 MAC 不同（可能是换机冒用、或DHCP重新分配给新设备）
+                        matchedSwNos.Add(matchedByIp.SwNo);
+                        item.ExistingSwNo = matchedByIp.SwNo;
+                        item.ReconciliationStatus = "⚠️ 属性漂移";
+                        item.Status = $"MAC变动 ({matchedByIp.SwNo})";
+                        item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") +
+                                            $"台账原MAC: {matchedByIp.MacAddress} (SwNo:{matchedByIp.SwNo})";
+                        item.IsSelected = true;
+                    }
+                    else
+                    {
+                        // 既无 MAC 又无 IP 匹配 → 影子IT
+                        item.ReconciliationStatus = "🔥 影子IT";
+                        item.Status = "未纳管(影子IT)";
+                        item.IsSelected = item.DeviceType != "PC共享打印机" && item.DeviceType != "平板电脑";
+                    }
+                }
+
+                // 2. 统计网段内存量失联资产 (台账在用但本次未扫描到)
+                if (startIp != null && endIp != null)
+                {
+                    uint startInt = IpToUInt32(startIp);
+                    uint endInt = IpToUInt32(endIp);
+
+                    var offlineAssets = allAssets.Where(a =>
+                    {
+                        if (matchedSwNos.Contains(a.SwNo)) return false;
+                        if (string.Equals(a.Status, "报废", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(a.Status, "退役", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(a.Status, "闲置", StringComparison.OrdinalIgnoreCase)) return false;
+
+                        if (IPAddress.TryParse(a.IPAddress?.Trim(), out var ip))
+                        {
+                            uint val = IpToUInt32(ip);
+                            return val >= startInt && val <= endInt;
+                        }
+                        return false;
+                    }).ToList();
+
+                    foreach (var off in offlineAssets)
+                    {
+                        var offlineItem = new ScanResultItem
+                        {
+                            Ip = off.IPAddress ?? "-",
+                            DeviceName = !string.IsNullOrWhiteSpace(off.AssetName) ? off.AssetName : (!string.IsNullOrWhiteSpace(off.HostName) ? off.HostName : (off.Model ?? "离线设备")),
+                            MacAddress = off.MacAddress ?? "-",
+                            DeviceType = off.DeviceType ?? "网络设备",
+                            Brand = off.Brand ?? "-",
+                            Model = off.Model ?? "-",
+                            ExistingSwNo = off.SwNo,
+                            ReconciliationStatus = "💤 存量失联",
+                            Status = $"脱机失联 ({off.SwNo})",
+                            ExtraDetails = $"责任人: {(string.IsNullOrWhiteSpace(off.OwnerName) ? "-" : off.OwnerName)} · 部门: {(string.IsNullOrWhiteSpace(off.Department) ? "-" : off.Department)} · 状态: {off.Status}",
+                            IsSelected = false,
+                            IsOfflineAsset = true
+                        };
+                        _results.Add(offlineItem);
+                    }
+                }
+
+                // 更新全部缓存副本
+                _allReconciledItems.Clear();
+                _allReconciledItems.AddRange(_results);
+
+                // 更新下拉筛选框计数
+                UpdateReconciliationFilterCounts();
+
+                // 日志输出对账结论
+                int shadowCount = _results.Count(r => r.ReconciliationStatus.Contains("影子IT"));
+                int driftCount = _results.Count(r => r.ReconciliationStatus.Contains("属性漂移"));
+                int matchCount = _results.Count(r => r.ReconciliationStatus.Contains("完全吻合"));
+                int offlineCount = _results.Count(r => r.ReconciliationStatus.Contains("存量失联"));
+
+                AppendLog("--------------------------------------------------------------------------------");
+                AppendLog("📊【企业级 CMDB 差异对账与资产审计报告】：");
+                AppendLog($"   ✅ 完全吻合：{matchCount} 台 (台账与网络一致，正常在线)");
+                AppendLog($"   ⚠️ 属性漂移：{driftCount} 台 (MAC已登记但IP变动/或IP重分配)");
+                AppendLog($"   🔥 影子IT：{shadowCount} 台 (网络在线但从未在台账建档的高危资产)");
+                AppendLog($"   💤 存量失联：{offlineCount} 台 (台账记录在用但未响应Ping/ARP脱机设备)");
+                if (shadowCount > 0)
+                {
+                    AppendLog("   🚨【合规行动指引】：检测到全网存在未建档的【影子IT】，请点击上方「🔥 仅选影子IT」并执行「批量入库」纳管！");
+                }
+                AppendLog("--------------------------------------------------------------------------------");
+
+                dgvResults.Items.Refresh();
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"[对账比对异常] {ex.Message}");
+            }
+        }
+
+        private static string NormalizeMac(string? mac)
+        {
+            if (string.IsNullOrWhiteSpace(mac)) return string.Empty;
+            return new string(mac.Where(c => char.IsAsciiHexDigit(c)).ToArray()).ToUpperInvariant();
+        }
+
+        private void UpdateReconciliationFilterCounts()
+        {
+            int total = _allReconciledItems.Count;
+            int shadow = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("影子IT"));
+            int drift = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("属性漂移"));
+            int match = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("完全吻合"));
+            int offline = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("存量失联"));
+
+            if (cboReconciliationFilter.Items.Count >= 5)
+            {
+                ((ComboBoxItem)cboReconciliationFilter.Items[0]).Content = $"全部设备 ({total})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[1]).Content = $"🔥 影子IT ({shadow})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[2]).Content = $"⚠️ 属性漂移 ({drift})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[3]).Content = $"✅ 完全吻合 ({match})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[4]).Content = $"💤 存量失联 ({offline})";
+            }
+        }
+
+        private void CboReconciliationFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded || _allReconciledItems.Count == 0) return;
+            int index = cboReconciliationFilter.SelectedIndex;
+
+            _results.Clear();
+            IEnumerable<ScanResultItem> filtered = index switch
+            {
+                1 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("影子IT")),
+                2 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("属性漂移")),
+                3 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("完全吻合")),
+                4 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("存量失联")),
+                _ => _allReconciledItems
+            };
+
+            foreach (var item in filtered)
+            {
+                _results.Add(item);
+            }
+            lblResultCount.Text = $"（当前展示 {_results.Count} / 共 {_allReconciledItems.Count} 台）";
+        }
+
+        private void BtnBatchShadow_Click(object sender, RoutedEventArgs e)
+        {
+            cboReconciliationFilter.SelectedIndex = 1; // 切换到影子IT视图
+            foreach (var item in _results)
+            {
+                item.IsSelected = item.ReconciliationStatus.Contains("影子IT") &&
+                                  item.DeviceType != "PC共享打印机" &&
+                                  item.DeviceType != "平板电脑";
+            }
+            dgvResults.Items.Refresh();
+            MessageBox.Show($"已为您自动过滤并勾选所有【影子IT】设备，共 {_results.Count(r => r.IsSelected)} 台！\n可直接点击「批量入库」进行纳管。",
+                "影子IT快速纳管", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void BtnExportReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_allReconciledItems.Count == 0)
+            {
+                MessageBox.Show("当前暂无对账数据，请先执行扫描！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "导出网络资产差异对账审计报告",
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"网络资产差异对账报告_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
+            };
+
+            if (dlg.ShowDialog(this) == true)
+            {
+                try
+                {
+                    var sb = new StringBuilder();
+                    sb.AppendLine("对账状态,CMDB资产编号,设备类型,品牌,型号/描述,设备名称,IP地址,MAC地址,响应延迟(ms),开放端口,Web管理地址,附加详情与拓扑上联");
+                    foreach (var item in _allReconciledItems)
+                    {
+                        sb.AppendLine($"\"{EscapeCsv(item.ReconciliationStatus)}\",\"{EscapeCsv(item.ExistingSwNo)}\",\"{EscapeCsv(item.DeviceType)}\",\"{EscapeCsv(item.Brand)}\",\"{EscapeCsv(item.Model)}\",\"{EscapeCsv(item.DeviceName)}\",\"{EscapeCsv(item.Ip)}\",\"{EscapeCsv(item.MacAddress)}\",\"{EscapeCsv(item.RoundTripMs?.ToString() ?? "-")}\",\"{EscapeCsv(item.PortsText)}\",\"{EscapeCsv(item.WebUrl)}\",\"{EscapeCsv(item.ExtraDetails)}\"");
+                    }
+                    File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
+                    MessageBox.Show($"对账审计报告导出成功！\n文件保存在：{dlg.FileName}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
 
+        private static string EscapeCsv(string? val) => (val ?? "").Replace("\"", "\"\"");
+
+        private void BtnViewTopology_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                NetworkTopologyWindow topoWin = new();
+                topoWin.ShowDialogCentered(this);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("打开拓扑图失败：" + ex.Message, "系统提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        #endregion
+
         private void BtnSelectAll_Click(object sender, RoutedEventArgs e)
         {
-            foreach (var item in _results) item.IsSelected = true;
+            foreach (var item in _results)
+            {
+                if (!item.IsOfflineAsset) item.IsSelected = true;
+            }
             dgvResults.Items.Refresh();
         }
 
         private void BtnInvertSelect_Click(object sender, RoutedEventArgs e)
         {
-            foreach (var item in _results) item.IsSelected = !item.IsSelected;
+            foreach (var item in _results)
+            {
+                if (!item.IsOfflineAsset) item.IsSelected = !item.IsSelected;
+            }
             dgvResults.Items.Refresh();
         }
 
@@ -364,10 +798,10 @@ namespace ITAssetManager.Wpf
 
         private async void BtnAddToLedger_Click(object sender, RoutedEventArgs e)
         {
-            List<ScanResultItem> selected = _results.Where(r => r.IsSelected).ToList();
+            List<ScanResultItem> selected = _results.Where(r => r.IsSelected && !r.IsOfflineAsset).ToList();
             if (selected.Count == 0)
             {
-                MessageBox.Show("请先勾选要入库的网络设备！", "提示",
+                MessageBox.Show("请先勾选要入库的网络设备（脱机存量设备已在台账中，无需入库）！", "提示",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -400,7 +834,6 @@ namespace ITAssetManager.Wpf
                     dgvResults.Items.Refresh();
                     if (selected.Count == 0) return;
                 }
-                // ans == MessageBoxResult.Yes: 保留在 selected 中，且写入 Assets_Master 时以“平板电脑”作为 DeviceType 登记
             }
 
             // 全球IT经理级安全防线 2：拦截普通PC宿主挂靠共享打印机误入库为网络设备
@@ -420,7 +853,6 @@ namespace ITAssetManager.Wpf
 
                 if (ans != MessageBoxResult.Yes)
                 {
-                    // 自动取消勾选 PC 共享打印机，避免污染台账
                     foreach (var p in pcPrinters) p.IsSelected = false;
                     dgvResults.Items.Refresh();
                     return;
@@ -442,6 +874,8 @@ namespace ITAssetManager.Wpf
                     {
                         added++;
                         item.Status = $"已入库 {swNo}";
+                        item.ExistingSwNo = swNo;
+                        item.ReconciliationStatus = "✅ 完全吻合";
                     }
                     else
                     {
@@ -512,9 +946,15 @@ namespace ITAssetManager.Wpf
         public string PortsText { get; set; } = "";
         public bool IsSelected { get; set; } = true;
 
+        public string ReconciliationStatus { get; set; } = "🔥 影子IT";
+        public string ExistingSwNo { get; set; } = "";
+        public bool IsOfflineAsset { get; set; } = false;
+
         public bool HasWebUrl => !string.IsNullOrWhiteSpace(WebUrl);
 
-        public string LatencyDisplay => RoundTripMs.HasValue ? $"{RoundTripMs.Value} ms" : "-";
+        public string LatencyDisplay => IsOfflineAsset ? "脱机" : (RoundTripMs.HasValue ? $"{RoundTripMs.Value} ms" : "-");
+
+        public string StatusDisplay => !string.IsNullOrWhiteSpace(ExistingSwNo) ? $"{Status} ({ExistingSwNo})" : Status;
 
         public string DeviceTypeDisplay => DeviceType switch
         {
@@ -543,6 +983,7 @@ namespace ITAssetManager.Wpf
                 {
                     _status = value;
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusDisplay)));
                 }
             }
         }

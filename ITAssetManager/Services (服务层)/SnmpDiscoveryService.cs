@@ -20,6 +20,9 @@ namespace ITAssetManager
         public string SysContact { get; set; } = string.Empty;
         public string SysUpTime { get; set; } = string.Empty;
         public int? PageCounter { get; set; } // 打印机总印量
+        public string PhysMac { get; set; } = string.Empty; // 真实物理网卡 MAC 地址 (穿透三层路由)
+        public string UplinkNeighbor { get; set; } = string.Empty; // LLDP 邻居设备与端口
+        public string UsedCommunity { get; set; } = string.Empty; // 命中的 SNMP 凭据
         public string ErrorMessage { get; set; } = string.Empty;
     }
 
@@ -36,6 +39,55 @@ namespace ITAssetManager
         public const string OidSysLocation = "1.3.6.1.2.1.1.6.0";
         public const string OidPrtPageCounter = "1.3.6.1.2.1.43.10.2.1.4.1.1"; // 打印机生命周期打印总张数
 
+        // MIB-II 网卡物理 MAC OID (解决跨三层路由 ARP 缺失痛点)
+        public const string OidIfPhysAddress1 = "1.3.6.1.2.1.2.2.1.6.1";
+        public const string OidIfPhysAddress2 = "1.3.6.1.2.1.2.2.1.6.2";
+
+        // IEEE 802.1AB LLDP-MIB 邻居发现 OID
+        public const string OidLldpSysName = "1.0.8802.1.1.2.1.4.1.1.9.0.1.1";
+        public const string OidLldpPortId = "1.0.8802.1.1.2.1.4.1.1.7.0.1.1";
+
+        /// <summary>
+        /// 针对凭据字典池自动轮询探测目标（按优先顺序依次尝试凭据，成功即止）
+        /// </summary>
+        public static Task<SnmpDiscoveryResult> QueryDeviceWithFallbackAsync(
+            string ip,
+            string communityPoolString,
+            int timeoutMs = 1000,
+            CancellationToken ct = default)
+        {
+            var list = (communityPoolString ?? "public")
+                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return QueryDeviceWithFallbackAsync(ip, list, timeoutMs, ct);
+        }
+
+        /// <summary>
+        /// 针对凭据字典池自动轮询探测目标（按优先顺序依次尝试凭据，成功即止）
+        /// </summary>
+        public static async Task<SnmpDiscoveryResult> QueryDeviceWithFallbackAsync(
+            string ip,
+            IEnumerable<string> communities,
+            int timeoutMs = 1000,
+            CancellationToken ct = default)
+        {
+            var lastResult = new SnmpDiscoveryResult { ErrorMessage = "未提供有效 SNMP 凭据" };
+            foreach (var rawComm in communities)
+            {
+                if (ct.IsCancellationRequested) break;
+                string comm = rawComm?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(comm)) continue;
+
+                var res = await QueryDeviceAsync(ip, comm, timeoutMs, ct);
+                if (res != null && res.Success)
+                {
+                    res.UsedCommunity = comm;
+                    return res;
+                }
+                if (res != null) lastResult = res;
+            }
+            return lastResult;
+        }
+
         /// <summary>
         /// 针对单个目标 IP 进行 SNMP 深度资产采集（带超时与异常保护）
         /// </summary>
@@ -45,7 +97,6 @@ namespace ITAssetManager
             if (!IPAddress.TryParse(ip, out IPAddress? targetIp) || targetIp == null ||
                 targetIp.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
             {
-                // [未来升级预留] 若后续升级支持 IPv6 SNMP 探测，可在此扩展 AddressFamily.InterNetworkV6
                 result.ErrorMessage = "无效的目标 IPv4 地址";
                 return result;
             }
@@ -64,6 +115,7 @@ namespace ITAssetManager
                 if (descr != null)
                 {
                     result.Success = true;
+                    result.UsedCommunity = community;
                     result.SysDescr = CleanString(descr);
                     result.SysName = CleanString(await GetOidValueAsync(client, community, OidSysName, timeoutMs, ct) ?? string.Empty);
                     result.SysLocation = CleanString(await GetOidValueAsync(client, community, OidSysLocation, timeoutMs, ct) ?? string.Empty);
@@ -75,6 +127,27 @@ namespace ITAssetManager
                     if (int.TryParse(pageCountStr, out int pages) && pages >= 0)
                     {
                         result.PageCounter = pages;
+                    }
+
+                    // 3) 跨三层物理网卡真实 MAC 穿透提取 (MIB-II ifPhysAddress)
+                    byte[]? macBytes = await GetOidRawBytesAsync(client, community, OidIfPhysAddress1, timeoutMs, ct);
+                    if (macBytes == null || macBytes.Length != 6)
+                    {
+                        macBytes = await GetOidRawBytesAsync(client, community, OidIfPhysAddress2, timeoutMs, ct);
+                    }
+                    if (macBytes != null && macBytes.Length == 6)
+                    {
+                        result.PhysMac = BitConverter.ToString(macBytes).Replace('-', ':');
+                    }
+
+                    // 4) LLDP 上联拓扑发现 (IEEE 802.1AB LLDP-MIB)
+                    string? lldpSys = await GetOidValueAsync(client, community, OidLldpSysName, timeoutMs, ct);
+                    string? lldpPort = await GetOidValueAsync(client, community, OidLldpPortId, timeoutMs, ct);
+                    if (!string.IsNullOrWhiteSpace(lldpSys))
+                    {
+                        result.UplinkNeighbor = !string.IsNullOrWhiteSpace(lldpPort)
+                            ? $"{CleanString(lldpSys)} [{CleanString(lldpPort)}]"
+                            : CleanString(lldpSys);
                     }
                 }
                 else
@@ -114,6 +187,85 @@ namespace ITAssetManager
                 // 超时或协议异常返回 null
             }
             return null;
+        }
+
+        private static async Task<byte[]?> GetOidRawBytesAsync(UdpClient client, string community, string oid, int timeoutMs, CancellationToken ct)
+        {
+            try
+            {
+                byte[] request = BuildSnmpGetRequest(community, oid, 2);
+                await client.SendAsync(request, request.Length);
+
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts.CancelAfter(timeoutMs);
+
+                var receiveTask = client.ReceiveAsync(cts.Token);
+                var completed = await Task.WhenAny(receiveTask.AsTask(), Task.Delay(timeoutMs, cts.Token));
+
+                if (completed == receiveTask.AsTask())
+                {
+                    var res = await receiveTask;
+                    return ExtractRawBytesFromPdu(res.Buffer);
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        public static byte[]? ExtractRawBytesFromPdu(byte[] buffer)
+        {
+            if (buffer == null || buffer.Length < 10) return null;
+            try
+            {
+                int pduIndex = -1;
+                for (int i = 0; i < buffer.Length - 1; i++)
+                {
+                    if (buffer[i] == 0xA2) { pduIndex = i; break; }
+                }
+                if (pduIndex < 0) return null;
+
+                int idx = pduIndex + 1;
+                idx = SkipLength(buffer, idx);
+                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
+                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
+                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
+
+                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
+                idx = SkipLength(buffer, idx + 1);
+                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
+                idx = SkipLength(buffer, idx + 1);
+                if (idx >= buffer.Length || buffer[idx] != 0x06) return null;
+                idx = SkipLength(buffer, idx + 1);
+                idx += buffer[idx - 1];
+
+                if (idx >= buffer.Length) return null;
+                byte valueTag = buffer[idx++];
+                int valueLen = 0;
+                if (idx < buffer.Length)
+                {
+                    if ((buffer[idx] & 0x80) == 0) valueLen = buffer[idx++];
+                    else
+                    {
+                        int numOctets = buffer[idx++] & 0x7F;
+                        for (int k = 0; k < numOctets && idx < buffer.Length; k++)
+                        {
+                            valueLen = (valueLen << 8) | buffer[idx++];
+                        }
+                    }
+                }
+                if (idx + valueLen > buffer.Length) valueLen = buffer.Length - idx;
+                if (valueLen <= 0) return null;
+
+                byte[] outBytes = new byte[valueLen];
+                Array.Copy(buffer, idx, outBytes, 0, valueLen);
+                return outBytes;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         /// <summary>

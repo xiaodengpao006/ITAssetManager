@@ -13,6 +13,16 @@ using System.Threading.Tasks;
 namespace ITAssetManager
 {
     /// <summary>
+    /// 网络扫描安全性与速率档位
+    /// </summary>
+    public enum ScanSafetyProfile
+    {
+        Rapid,    // 极速模式：32并发，400ms超时 (办公网/万兆机房)
+        Standard, // 标准模式：16并发，800ms超时 (默认推荐)
+        OtSafe    // 工控安全温和模式：2并发，1200ms超时，50ms延迟，产线防冲击
+    }
+
+    /// <summary>
     /// 网络设备指纹识别结果
     /// </summary>
     public class NetworkDeviceFingerprint
@@ -28,6 +38,7 @@ namespace ITAssetManager
         public bool IsTerminalPc { get; set; } // 是否为普通电脑/终端（自动过滤标识）
         public int? PageCounter { get; set; }  // 打印机印量
         public string SnmpDescr { get; set; } = string.Empty;
+        public string UplinkNeighbor { get; set; } = string.Empty; // LLDP 邻居与端口
         public string ExtraDetails { get; set; } = string.Empty;
     }
 
@@ -57,7 +68,8 @@ namespace ITAssetManager
             string? dnsName,
             string? mac,
             bool enableSnmp = true,
-            string snmpCommunity = "public",
+            string snmpCommunityPool = "public",
+            ScanSafetyProfile profile = ScanSafetyProfile.Standard,
             CancellationToken ct = default)
         {
             var fp = new NetworkDeviceFingerprint
@@ -67,14 +79,31 @@ namespace ITAssetManager
                 DeviceName = !string.IsNullOrWhiteSpace(dnsName) ? dnsName.Trim() : ip
             };
 
-            // 1. 并发端口探测 (打印机 9100/515/631; 管理 22/23/80/443/161; 电脑 135/445/3389; 平板/ADB 5555)
-            int[] probePorts = { 80, 443, 9100, 515, 631, 22, 23, 135, 445, 3389, 5555 };
-            var openPorts = new HashSet<int>();
+            // 1. 根据安全档位确定探测端口与超时 (工控温和模式只测 80/443/161/9100，坚决规避 135/3389/445 等高危易死端口)
+            int[] probePorts;
+            int tcpTimeoutMs;
+            if (profile == ScanSafetyProfile.OtSafe)
+            {
+                probePorts = new[] { 80, 443, 9100, 161 };
+                tcpTimeoutMs = 1200;
+                await Task.Delay(40, ct).ConfigureAwait(false); // 工业温和延迟平滑
+            }
+            else if (profile == ScanSafetyProfile.Rapid)
+            {
+                probePorts = new[] { 80, 443, 9100, 515, 631, 22, 23, 135, 445, 3389, 5555 };
+                tcpTimeoutMs = 400;
+            }
+            else
+            {
+                probePorts = new[] { 80, 443, 9100, 515, 631, 22, 23, 135, 445, 3389, 5555 };
+                tcpTimeoutMs = 800;
+            }
 
+            var openPorts = new HashSet<int>();
             await Task.WhenAll(probePorts.Select(async port =>
             {
                 if (ct.IsCancellationRequested) return;
-                bool open = await AssetDiscoveryService.ProbeTcpPortAsync(ip, port, 800, ct).ConfigureAwait(false);
+                bool open = await AssetDiscoveryService.ProbeTcpPortAsync(ip, port, tcpTimeoutMs, ct).ConfigureAwait(false);
                 if (open)
                 {
                     lock (openPorts) { openPorts.Add(port); }
@@ -83,16 +112,35 @@ namespace ITAssetManager
 
             fp.PortsText = string.Join(",", openPorts.OrderBy(p => p));
 
-            // 2. SNMP 深度采集 (如果启用)
+            // 2. SNMP 深度采集 (支持多凭据池轮询与真实物理 MAC 穿透)
             SnmpDiscoveryResult? snmp = null;
             if (enableSnmp)
             {
-                snmp = await SnmpDiscoveryService.QueryDeviceAsync(ip, snmpCommunity, 1000, ct);
+                var communities = (snmpCommunityPool ?? "public")
+                    .Split(new[] { ',', ';', '|', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(c => c.Trim())
+                    .Where(c => !string.IsNullOrEmpty(c))
+                    .ToList();
+                if (communities.Count == 0) communities.Add("public");
+
+                snmp = await SnmpDiscoveryService.QueryDeviceWithFallbackAsync(ip, communities, tcpTimeoutMs + 200, ct);
                 if (snmp != null && snmp.Success)
                 {
                     fp.SnmpDescr = snmp.SysDescr;
                     if (!string.IsNullOrWhiteSpace(snmp.SysName)) fp.DeviceName = snmp.SysName;
                     if (snmp.PageCounter.HasValue) fp.PageCounter = snmp.PageCounter;
+
+                    // 关键创新：跨三层路由时，本地 ARP 缺失，采用从目标设备 MIB 中提取的真实物理 MAC 穿透覆盖
+                    if ((string.IsNullOrWhiteSpace(fp.Mac) || fp.Mac == "00:00:00:00:00:00") && !string.IsNullOrWhiteSpace(snmp.PhysMac))
+                    {
+                        fp.Mac = snmp.PhysMac;
+                    }
+
+                    // 拓扑发现：记录 LLDP 邻居链路
+                    if (!string.IsNullOrWhiteSpace(snmp.UplinkNeighbor))
+                    {
+                        fp.UplinkNeighbor = snmp.UplinkNeighbor;
+                    }
                 }
             }
 
@@ -110,6 +158,16 @@ namespace ITAssetManager
 
             // 4. 多维指纹综合判决与分类
             ClassifyDevice(fp, openPorts, snmp, webTitle, webServer, dnsName);
+
+            // 追加 LLDP 邻居与 SNMP 凭据信息到特征详情
+            if (!string.IsNullOrWhiteSpace(fp.UplinkNeighbor))
+            {
+                fp.ExtraDetails = $"[上联: {fp.UplinkNeighbor}] " + fp.ExtraDetails;
+            }
+            if (snmp != null && snmp.Success && !string.IsNullOrWhiteSpace(snmp.UsedCommunity) && snmp.UsedCommunity != "public")
+            {
+                fp.ExtraDetails += $" [SNMP凭据: {snmp.UsedCommunity}]";
+            }
 
             return fp;
         }
