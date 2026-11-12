@@ -1065,6 +1065,29 @@ namespace ITAssetManager.Wpf
             }));
 
             _consecutiveAccessDenied = 0;
+
+            // 组装多凭据自动轮询池：当前选定凭据作为首选，若勾选了自动轮询池则追加模板库中的预设凭据
+            var credPool = new List<DiscoveryCredentials> { credentials };
+            var discoverySettings = DiscoverySettingsStore.Load();
+            if (chkEnableCredentialPool?.IsChecked == true && discoverySettings.CredentialTemplates != null)
+            {
+                foreach (var tmpl in discoverySettings.CredentialTemplates)
+                {
+                    if (!string.IsNullOrWhiteSpace(tmpl.Username) &&
+                        !credPool.Any(c => string.Equals(c.Username, tmpl.Username, StringComparison.OrdinalIgnoreCase) &&
+                                           string.Equals(c.Domain, tmpl.Domain, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        credPool.Add(new DiscoveryCredentials
+                        {
+                            UseCurrentUser = false,
+                            Domain = tmpl.Domain,
+                            Username = tmpl.Username,
+                            Password = tmpl.Password
+                        });
+                    }
+                }
+            }
+
             using (SemaphoreSlim semaphore = new SemaphoreSlim(_maxConcurrency))
             {
                 int completed = 0;
@@ -1075,8 +1098,8 @@ namespace ITAssetManager.Wpf
                     {
                         await semaphore.WaitAsync(token);
                         entered = true;
-                        MachineDiscoveryResult result = await AssetDiscoveryService.CollectWithRetryAsync(
-                            host, credentials, AppendLog, cancellationToken: token, options: options);
+                        MachineDiscoveryResult result = await AssetDiscoveryService.CollectWithCredentialPoolAsync(
+                            host, credPool, AppendLog, cancellationToken: token, options: options);
 
                         // 全球IT经理级密码防锁熔断器：连续 3 台报 0x80070005 访问拒绝自动熔断
                         if (!result.Success && (result.ErrorMessage.Contains("0x80070005") || result.ErrorMessage.Contains("拒绝访问") || result.ErrorMessage.Contains("Access is denied") || result.ErrorMessage.Contains("登录失败")))
@@ -1131,6 +1154,7 @@ namespace ITAssetManager.Wpf
 
                         // 流式实时上屏：每完成一台追加到表格（异步等待 UI 执行，形成背压，防止消息队列积压导致尾部并发冲突）
                         int number = Interlocked.Increment(ref completed);
+                        GlobalTaskCenter.Instance.ReportProgress("subnet_scan", "雷达子网清点", number, hosts.Count, host, "discovery");
                         try
                         {
                             await Dispatcher.InvokeAsync(() =>
@@ -1178,6 +1202,16 @@ namespace ITAssetManager.Wpf
 
                 try { await Task.WhenAll(tasks); }
                 catch (OperationCanceledException) { AppendLog("采集已取消。"); }
+
+                if (_consecutiveAccessDenied >= 3)
+                {
+                    GlobalTaskCenter.Instance.CompleteTask("subnet_scan", "雷达子网清点", "🚨 域控防锁熔断器触发，已紧急暂停", isWarning: true, targetWorkbench: "discovery");
+                }
+                else
+                {
+                    int succ = collected.Count(c => c.Success);
+                    GlobalTaskCenter.Instance.CompleteTask("subnet_scan", "雷达子网清点", $"扫描完成：共 {hosts.Count} 台，成功采集 {succ} 台", targetWorkbench: "discovery");
+                }
             }
 
             // 全部结束（含取消）后收起进度条（此时已回到 UI 线程，直接安全更新）

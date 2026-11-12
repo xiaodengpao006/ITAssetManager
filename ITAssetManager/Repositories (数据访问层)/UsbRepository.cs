@@ -378,6 +378,11 @@ WHERE 1=1 ";
             {
                 rows = rows.Where(r => r.IsAuthorized).ToList();
             }
+            else if (string.Equals(filterCategory, "storageOnly", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(filterCategory, "suppressNoise", StringComparison.OrdinalIgnoreCase))
+            {
+                rows = rows.Where(r => !r.IsPeripheralNoise).ToList();
+            }
 
             return rows;
         }

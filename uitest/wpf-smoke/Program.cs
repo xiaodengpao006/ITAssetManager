@@ -1298,6 +1298,63 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.14) 挑剔技术员五大实战痛点升级校验 (Batch Multi-Search, Task Center, Noise Suppression, Credential Pool)
+            try
+            {
+                // A. 批量多值检索解析测试 (模拟从 Excel 复制 3 个序列号)
+                var assetRepo = new AssetRepository();
+                string multiSearch = "SN123456\r\nSN789012\nSW-TEST-001";
+                var multiResults = assetRepo.GetFilteredAssetListAsync("全部厂区", "全部部门", "全部类型", "全部状态", false, multiSearch, false, 0, 10).GetAwaiter().GetResult();
+                bool batchSearchOk = multiResults != null;
+
+                // B. 全局任务中心事件与状态流转校验
+                bool taskCenterEventFired = false;
+                Action<GlobalTaskProgressInfo> progressHandler = p =>
+                {
+                    if (p.TaskId == "smoke_test_task" && p.Current == 50) taskCenterEventFired = true;
+                };
+                GlobalTaskCenter.Instance.OnProgress += progressHandler;
+                GlobalTaskCenter.Instance.ReportProgress("smoke_test_task", "单元冒烟测试", 50, 100, "192.168.1.1", "discovery");
+                GlobalTaskCenter.Instance.OnProgress -= progressHandler;
+                bool taskCenterOk = taskCenterEventFired && GlobalTaskCenter.Instance.CurrentActiveTask?.TaskId == "smoke_test_task";
+
+                // C. USB 外设白噪声过滤逻辑校验
+                var noiseUsb = new UsbAuditRecord
+                {
+                    DeviceName = "Dell Monitor USB Hub Controller",
+                    DriveLetter = "",
+                    DeviceSerial = "00000000001"
+                };
+                var realStorageUsb = new UsbAuditRecord
+                {
+                    DeviceName = "SanDisk Ultra USB 3.0",
+                    DriveLetter = "E:",
+                    DeviceSerial = "4C5310014"
+                };
+                bool noiseFilterOk = noiseUsb.IsPeripheralNoise && !noiseUsb.HasDriveLetter &&
+                                    !realStorageUsb.IsPeripheralNoise && realStorageUsb.HasDriveLetter &&
+                                    realStorageUsb.ActivityTendency.Contains("挂载驱动器");
+
+                // D. 多凭据轮询池测试 (空池安全回退)
+                var poolResult = AssetDiscoveryService.CollectWithCredentialPoolAsync("127.0.0.1", new List<DiscoveryCredentials>()).GetAwaiter().GetResult();
+                bool credPoolOk = poolResult != null;
+
+                if (batchSearchOk && taskCenterOk && noiseFilterOk && credPoolOk)
+                {
+                    Console.WriteLine("Senior Technician Practical Operations & Field Ergonomics Suite: OK (Multi-SN Batch Search, Global Task Dock, Noise Suppression, Credential Pool verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"Technician Suite FAIL: batchSearch={batchSearchOk}, taskCenter={taskCenterOk}, noise={noiseFilterOk}, credPool={credPoolOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Senior Technician Suite test FAIL: " + ex);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

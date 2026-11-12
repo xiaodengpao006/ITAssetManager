@@ -227,6 +227,9 @@
                                       VerticalAlignment="Center" Margin="14,0,0,0"
                                       Checked="ChkUseLaps_CheckedChanged" Unchecked="ChkUseLaps_CheckedChanged"
                                       ToolTip="启用后自动向域控 LDAP 动态解析目标主机专属一次性本地管理员密码，批量免密安全采集" />
+                            <CheckBox x:Name="chkEnableCredentialPool" Content="⚡ 凭据池自动轮询" FontSize="{StaticResource FontSizeSmall}"
+                                      VerticalAlignment="Center" Margin="14,0,0,0" IsChecked="True"
+                                      ToolTip="当首选凭据认证失败（0x80070005/拒绝访问）时，自动轮询尝试模板库中的备选账号，一次扫描搞定混合网段" />
                         </StackPanel>
 
                         <!-- 行3：域账号 + 密码 -->

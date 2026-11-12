@@ -49,6 +49,10 @@ namespace ITAssetManager.Wpf
                 string keyword = TxtSearch.Text.Trim();
 
                 _currentRecords = await _usbRepo.GetAllUsbAuditRecordsAsync(keyword, filterCategory);
+                if (ChkSuppressNoise?.IsChecked == true)
+                {
+                    _currentRecords = _currentRecords.Where(r => !r.IsPeripheralNoise).ToList();
+                }
                 DgvUsbLogs.ItemsSource = _currentRecords;
 
                 TxtSelectedSummary.Text = $"当前共展示 {_currentRecords.Count} 条移动介质取证记录（全网已登记总日志 {stats.TotalRecords} 条）";
@@ -58,6 +62,12 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("载入移动存储审计数据失败：" + ex.Message, "系统错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private async void ChkSuppressNoise_CheckedChanged(object sender, RoutedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            await LoadDataAsync();
         }
 
         private string? GetCurrentFilterCategory()

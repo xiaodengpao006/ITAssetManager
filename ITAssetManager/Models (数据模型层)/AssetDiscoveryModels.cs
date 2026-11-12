@@ -34,6 +34,9 @@ namespace ITAssetManager
         /// <summary>实际采集通信协议：WinRM (5985/5986), WMI/DCOM (135), SSH (22), SNMP (161)</summary>
         public string Protocol { get; set; } = "WMI";
 
+        /// <summary>采集备注说明（如通过多凭据池切换采集成功等）</summary>
+        public string Notes { get; set; } = string.Empty;
+
         /// <summary>硬件配置漂移详情（如内存降级、硬盘被拔除/替换）</summary>
         public string DriftDetails { get; set; } = string.Empty;
 

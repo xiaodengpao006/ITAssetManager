@@ -136,6 +136,10 @@
                                      Foreground="#10B981" Checked="FilterRadio_Checked" />
                         <RadioButton x:Name="RbFilterAuthorized" Content="✅ 仅看企业受信白名单" Margin="0,0,12,0"
                                      Foreground="#38BDF8" Checked="FilterRadio_Checked" />
+                        <CheckBox x:Name="ChkSuppressNoise" Content="🔇 屏蔽外设白噪声" IsChecked="True"
+                                  VerticalAlignment="Center" Margin="8,0,0,0"
+                                  Checked="ChkSuppressNoise_CheckedChanged" Unchecked="ChkSuppressNoise_CheckedChanged"
+                                  ToolTip="自动过滤无物理盘符的 USB Hub 集线器、无线外设接收器等白噪声，直切真正具有文件读写风险的物理块存储介质" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -164,6 +168,7 @@
                         <DataGridTextColumn Header="盘符 / 卷标" Binding="{Binding VolumeLabel}" Width="100" />
                         <DataGridTextColumn Header="硬件序列号 (S/N 取证)" Binding="{Binding DeviceSerial}" Width="160" />
                         <DataGridTextColumn Header="合规判定" Binding="{Binding StatusBadge}" Width="95" />
+                        <DataGridTextColumn Header="读写/挂载倾向" Binding="{Binding ActivityTendency}" Width="160" />
                         <DataGridTextColumn Header="活跃状态" Binding="{Binding MountStateBadge}" Width="115" />
                         <DataGridTextColumn Header="首次接入时间" Binding="{Binding FirstConnectedDisplay}" Width="125" />
                         <DataGridTextColumn Header="最近插拔时间" Binding="{Binding LastConnectedDisplay}" Width="125" />

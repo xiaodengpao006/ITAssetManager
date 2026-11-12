@@ -160,6 +160,27 @@ namespace ITAssetManager
 
         public string MountStateBadge => IsRecentlyConnected ? "🟢 近期活跃/在线" : "⚪ 离线历史痕迹";
         public string MountStateColor => IsRecentlyConnected ? "#10B981" : "#64748B";
+
+        /// <summary>是否具备逻辑驱动器盘符（代表操作系统成功挂载了物理文件系统）</summary>
+        public bool HasDriveLetter => !string.IsNullOrWhiteSpace(DriveLetter) && DriveLetter != "-" && DriveLetter != "N/A";
+
+        /// <summary>是否为键盘鼠标、外接Hub、纯充电线等外设白噪声</summary>
+        public bool IsPeripheralNoise
+        {
+            get
+            {
+                if (HasDriveLetter || IsLargeExternalDrive) return false;
+                string d = (DeviceName ?? "").ToLowerInvariant();
+                return d.Contains("hub") || d.Contains("receiver") || d.Contains("hid") ||
+                       d.Contains("composite") || d.Contains("mouse") || d.Contains("keyboard") ||
+                       d.Contains("audio") || d.Contains("camera") || d.Contains("bluetooth");
+            }
+        }
+
+        /// <summary>存储介质读写/挂载倾向</summary>
+        public string ActivityTendency => HasDriveLetter ? "📂 挂载驱动器 (具备直接文件读写风险)" : "🔌 仅总线枚举/插拔 (无逻辑盘符)";
+
+        public string ActivityTendencyColor => HasDriveLetter ? "#EF4444" : "#64748B";
     }
 
     /// <summary>

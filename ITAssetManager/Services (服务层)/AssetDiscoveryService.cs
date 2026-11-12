@@ -94,6 +94,70 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 混合网段多凭据轮询采集：在首选凭据认证被拒（0x80070005/拒绝访问/密码错误）时，
+        /// 自动依序轮询尝试备选凭据池（如脱域本地管理员、LAPS、Linux SSH凭据等），避免混合网段多次重复手工重扫。
+        /// </summary>
+        public static async Task<MachineDiscoveryResult> CollectWithCredentialPoolAsync(
+            string host,
+            IReadOnlyList<DiscoveryCredentials> credentialPool,
+            Action<string>? onRetry = null,
+            int maxRetries = MaxRetries,
+            CancellationToken cancellationToken = default,
+            CollectOptions? options = null)
+        {
+            if (credentialPool == null || credentialPool.Count == 0)
+            {
+                return await CollectWithRetryAsync(host, new DiscoveryCredentials(), onRetry, maxRetries, cancellationToken, options);
+            }
+
+            MachineDiscoveryResult last = new MachineDiscoveryResult
+            {
+                Host = host,
+                Success = false,
+                ErrorMessage = "未执行"
+            };
+
+            for (int i = 0; i < credentialPool.Count; i++)
+            {
+                if (cancellationToken.IsCancellationRequested) break;
+                var cred = credentialPool[i];
+
+                last = await CollectWithRetryAsync(host, cred, onRetry, maxRetries, cancellationToken, options);
+                if (last.Success || last.ErrorMessage == "已取消")
+                {
+                    if (i > 0 && !string.IsNullOrEmpty(cred.Username))
+                    {
+                        last.Notes += $" [通过凭据池切换 {cred.Username} 成功采集]";
+                    }
+                    return last;
+                }
+
+                // 判断是否为认证/权限类错误，是则继续轮询下一个凭据；如果是网络彻底不可达或离线，直接返回不再徒劳轮询
+                bool isAuthFailure = !last.Success && (
+                    last.ErrorMessage.Contains("0x80070005") ||
+                    last.ErrorMessage.Contains("拒绝访问") ||
+                    last.ErrorMessage.Contains("Access is denied") ||
+                    last.ErrorMessage.Contains("登录失败") ||
+                    last.ErrorMessage.Contains("Authentication failed") ||
+                    last.ErrorMessage.Contains("Permission denied"));
+
+                if (!isAuthFailure)
+                {
+                    break;
+                }
+
+                if (i < credentialPool.Count - 1)
+                {
+                    var next = credentialPool[i + 1];
+                    string nextName = string.IsNullOrEmpty(next.Username) ? "当前登录用户" : next.Username;
+                    onRetry?.Invoke($"{host} 凭据【{cred.Username}】认证被拒，正在尝试轮询池备选凭据【{nextName}】...");
+                }
+            }
+
+            return last;
+        }
+
+        /// <summary>
         /// 判断失败是否为瞬时性（超时/其他）：此类失败重试可能成功；RPC 不可达、权限不足、离线为确定性失败，不值得重试。
         /// </summary>
         private static bool IsTransientFailure(string? errorMessage)

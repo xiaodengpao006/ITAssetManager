@@ -129,15 +129,23 @@
             </Grid>
         </Border>
 
-        <!-- 工单表格大厅 -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="8">
-            <DataGrid x:Name="dgvWorkOrders" AutoGenerateColumns="False" IsReadOnly="True"
-                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                      HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
-                      BorderThickness="0" Background="Transparent"
-                      RowHeight="36" FontSize="12" SelectionMode="Single"
-                      CanUserSortColumns="True" EnableRowVirtualization="True">
+        <!-- 工单表格大厅与资产档案漂移浮窗 -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧：工单数据大厅 -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="8">
+                <DataGrid x:Name="dgvWorkOrders" AutoGenerateColumns="False" IsReadOnly="True"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
+                          BorderThickness="0" Background="Transparent"
+                          RowHeight="36" FontSize="12" SelectionMode="Single"
+                          CanUserSortColumns="True" EnableRowVirtualization="True"
+                          SelectionChanged="DgvWorkOrders_SelectionChanged">
                 <DataGrid.Columns>
                     <!-- 工单号 -->
                     <DataGridTextColumn Header="工单号" Binding="{Binding TicketId}" Width="75">
@@ -280,6 +288,99 @@
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
+
+        <!-- 右侧：资产微型档案与硬件漂移体检浮窗 -->
+        <Border Grid.Column="1" Margin="10,0,0,0" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 标头 -->
+                <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,10">
+                    <DockPanel>
+                        <TextBlock Text="🖥️ 资产档案与基线体检" FontWeight="SemiBold" FontSize="13"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="txtAssetSwNoBadge" Text="未选中工单" FontSize="11"
+                                   Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <!-- 档案主体内容 -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="pnlAssetDetails">
+                        <!-- 空提示 -->
+                        <TextBlock x:Name="txtAssetEmptyNotice" Text="请在左侧工单列表选择工单，即刻加载该主机的硬件规格与基线漂移体检"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" Margin="0,30,0,0" TextAlignment="Center" />
+
+                        <!-- 详情卡片内容（动态控制显示） -->
+                        <StackPanel x:Name="pnlAssetContent" Visibility="Collapsed">
+                            <!-- 基础卡片 -->
+                            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="txtAssetModel" Text="ThinkPad T14 Gen 2" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock x:Name="txtAssetUserDept" Text="张三 · 研发中心 (厂区A)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0" />
+                                    <TextBlock x:Name="txtAssetIpStatus" Text="IP: 10.190.48.25 · 状态: 在用" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 硬件漂移健康诊断条 -->
+                            <Border x:Name="borderDriftAlert" Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="txtDriftTitle" Text="🚨 硬件漂移诊断：正常" FontWeight="Bold" FontSize="12" Foreground="#DC2626" />
+                                    <TextBlock x:Name="txtDriftDetail" Text="当前采集硬件与系统基线一致" TextWrapping="Wrap" FontSize="11" Foreground="#991B1B" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 核心硬件配置清单 -->
+                            <TextBlock Text="硬件配置现状" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,6" />
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="45" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="CPU" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock Grid.Column="1" x:Name="txtCpu" Text="-" FontSize="11" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="45" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="内存" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock Grid.Column="1" x:Name="txtRam" Text="-" FontSize="11" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="45" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="硬盘" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock Grid.Column="1" x:Name="txtDisk" Text="-" FontSize="11" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                            </Grid>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="45" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="S/N" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock Grid.Column="1" x:Name="txtSn" Text="-" FontSize="11" Foreground="{DynamicResource TextBrush}" FontFamily="Consolas" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 底部快捷动作 -->
+                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                    <Button x:Name="btnCopySn" Content="📋 复制 S/N" Style="{StaticResource SecondaryButton}" Height="26" Padding="8,0" Margin="0,0,6,0" Click="BtnCopySn_Click" />
+                    <Button x:Name="btnViewAudit" Content="🔍 历史履历" Style="{StaticResource SecondaryButton}" Height="26" Padding="8,0" Click="BtnViewAudit_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
 
         <!-- 底部状态条 -->
         <Grid Grid.Row="3" Margin="4,8,4,0">

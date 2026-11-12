@@ -19,6 +19,7 @@ namespace ITAssetManager.Wpf
     public partial class WorkOrderWorkbenchWindow : Window
     {
         private readonly WorkOrderRepository _workOrderRepository = new();
+        private readonly AssetRepository _assetRepository = new();
         private bool _isInitialized = false;
 
         public WorkOrderWorkbenchWindow()
@@ -207,6 +208,92 @@ namespace ITAssetManager.Wpf
             if (val == null || val == DBNull.Value) return "\"\"";
             string s = val.ToString() ?? "";
             return $"\"{s.Replace("\"", "\"\"")}\"";
+        }
+
+        private async void DgvWorkOrders_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (dgvWorkOrders.SelectedItem is DataRowView rowView)
+            {
+                string swNo = rowView["SwNo"]?.ToString() ?? "";
+                txtAssetSwNoBadge.Text = string.IsNullOrEmpty(swNo) ? "未关联资产编号" : swNo;
+
+                if (!string.IsNullOrWhiteSpace(swNo))
+                {
+                    try
+                    {
+                        var asset = await _assetRepository.GetAssetBySwNoAsync(swNo);
+                        if (asset != null)
+                        {
+                            txtAssetEmptyNotice.Visibility = Visibility.Collapsed;
+                            pnlAssetContent.Visibility = Visibility.Visible;
+
+                            txtAssetModel.Text = $"{asset.Brand} {asset.Model}".Trim();
+                            if (string.IsNullOrEmpty(txtAssetModel.Text)) txtAssetModel.Text = asset.AssetName;
+                            txtAssetUserDept.Text = $"{asset.OwnerName} · {asset.Department} ({asset.Site})";
+                            txtAssetIpStatus.Text = $"IP: {asset.IPAddress} · 状态: {asset.Status} · 役龄: {asset.AgeBadgeText}";
+                            txtCpu.Text = string.IsNullOrEmpty(asset.Processor) ? "-" : asset.Processor;
+                            txtRam.Text = string.IsNullOrEmpty(asset.RAM) ? "-" : $"{asset.RAM} ({asset.MemoryType} {asset.MemoryDetail})";
+                            txtDisk.Text = string.IsNullOrEmpty(asset.HardDisk) ? "-" : $"{asset.HardDisk} ({asset.DiskType} {asset.DiskModel})";
+                            txtSn.Text = string.IsNullOrEmpty(asset.HostSN) ? "-" : asset.HostSN;
+
+                            // 硬件基线漂移体检判断
+                            string compare = asset.DiscoveryCompare ?? "";
+                            if (compare.Contains("配置变化") || compare.Contains("疑似换机") || compare.Contains("内存") || compare.Contains("硬盘") || compare.Contains("新机"))
+                            {
+                                borderDriftAlert.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(254, 242, 242));
+                                borderDriftAlert.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(252, 165, 165));
+                                txtDriftTitle.Text = "🚨 硬件基线疑似发生漂移！";
+                                txtDriftTitle.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(220, 38, 38));
+                                txtDriftDetail.Text = $"采集比对提示：{compare}。请现场技术员核对内存条或硬盘是否被私自拆调。";
+                                txtDriftDetail.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(153, 27, 27));
+                            }
+                            else
+                            {
+                                borderDriftAlert.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(240, 253, 244));
+                                borderDriftAlert.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(134, 239, 172));
+                                txtDriftTitle.Text = "🟢 硬件配置与出厂基线一致";
+                                txtDriftTitle.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(22, 101, 52));
+                                txtDriftDetail.Text = "CPU、内存与硬盘指纹健康，未检测到未授权拆调。";
+                                txtDriftDetail.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(21, 128, 61));
+                            }
+                            return;
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            txtAssetEmptyNotice.Visibility = Visibility.Visible;
+            pnlAssetContent.Visibility = Visibility.Collapsed;
+            txtAssetSwNoBadge.Text = "未选中或未找到资产";
+        }
+
+        private void BtnCopySn_Click(object sender, RoutedEventArgs e)
+        {
+            string sn = txtSn.Text;
+            if (!string.IsNullOrWhiteSpace(sn) && sn != "-")
+            {
+                Clipboard.SetText(sn);
+                lblStatus.Text = $"已复制硬件 S/N: {sn}";
+            }
+        }
+
+        private void BtnViewAudit_Click(object sender, RoutedEventArgs e)
+        {
+            string sw = txtAssetSwNoBadge.Text;
+            if (!string.IsNullOrWhiteSpace(sw) && sw != "未选中工单" && sw != "未选中或未找到资产" && sw != "未关联资产编号")
+            {
+                try
+                {
+                    var win = new LogHistoryWindow(sw);
+                    win.Owner = this;
+                    win.ShowDialogCentered();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("打开履历窗体失败: " + ex.Message);
+                }
+            }
         }
     }
 }

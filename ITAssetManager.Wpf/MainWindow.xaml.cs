@@ -301,6 +301,29 @@ namespace ITAssetManager.Wpf
             popupColumnConfig.IsOpen = true;
         }
 
+        private void BtnPasteBatchSearch_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (Clipboard.ContainsText())
+                {
+                    string clip = Clipboard.GetText();
+                    if (!string.IsNullOrWhiteSpace(clip))
+                    {
+                        if (DataContext is MainViewModel vm)
+                        {
+                            vm.SearchText = clip.Trim();
+                            vm.SearchCommand.Execute(null);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("剪贴板粘贴多值检索异常", ex);
+            }
+        }
+
         private void SyncColumnCheckboxes()
         {
             if (chkColName != null && colName != null) chkColName.IsChecked = colName.Visibility == Visibility.Visible;

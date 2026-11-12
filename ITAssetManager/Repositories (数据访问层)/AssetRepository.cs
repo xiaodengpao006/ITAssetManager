@@ -2572,21 +2572,43 @@ namespace ITAssetManager
 
             if (!string.IsNullOrWhiteSpace(searchKey) && searchKey != "输入姓名" && searchKey != "搜索")
             {
-                string cleanKey = searchKey.Trim();
-                whereSql += @" AND (
-                    Owner_Chinese_Name LIKE @search 
-                    OR SW_No LIKE @search 
-                    OR Asset_Name LIKE @search
-                    OR Host_Name LIKE @search 
-                    OR Host_SN LIKE @search 
-                    OR IP_Address LIKE @search
-                    OR Brand LIKE @search 
-                    OR Model LIKE @search
-                    OR Disk_Model LIKE @search
-                    OR RAM LIKE @search
-                    OR Hard_disk LIKE @search
-                )";
-                paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
+                // 智能检测多值批量查询：支持以换行、逗号、分号、制表符分隔的多条序列号/资产号直接粘贴检索
+                var tokens = searchKey.Split(new[] { '\r', '\n', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                                      .Distinct(StringComparer.OrdinalIgnoreCase)
+                                      .Where(t => !string.IsNullOrEmpty(t) && t != "输入姓名" && t != "搜索")
+                                      .Take(200)
+                                      .ToList();
+
+                if (tokens.Count > 1)
+                {
+                    // 批量多值精准匹配模式（IN / OR 匹配 SW_No / Host_SN / IP_Address / Host_Name / Owner_Chinese_Name）
+                    var clauses = new List<string>();
+                    for (int i = 0; i < tokens.Count; i++)
+                    {
+                        string pName = $"@multi_{i}";
+                        clauses.Add($"(SW_No = {pName} OR Host_SN = {pName} OR IP_Address = {pName} OR Host_Name = {pName} OR Owner_Chinese_Name = {pName})");
+                        paramList.Add(new SqlParameter(pName, tokens[i]));
+                    }
+                    whereSql += $" AND ({string.Join(" OR ", clauses)})";
+                }
+                else if (tokens.Count == 1)
+                {
+                    string cleanKey = tokens[0];
+                    whereSql += @" AND (
+                        Owner_Chinese_Name LIKE @search 
+                        OR SW_No LIKE @search 
+                        OR Asset_Name LIKE @search
+                        OR Host_Name LIKE @search 
+                        OR Host_SN LIKE @search 
+                        OR IP_Address LIKE @search
+                        OR Brand LIKE @search 
+                        OR Model LIKE @search
+                        OR Disk_Model LIKE @search
+                        OR RAM LIKE @search
+                        OR Hard_disk LIKE @search
+                    )";
+                    paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
+                }
             }
 
             if (onlySuspicious.HasValue && onlySuspicious.Value)

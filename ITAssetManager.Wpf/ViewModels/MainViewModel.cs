@@ -93,6 +93,54 @@ namespace ITAssetManager.Wpf.ViewModels
 
             var s = SidebarSettingsStore.Load();
             isCompactDensity = s.CompactGrid;
+
+            // 全局后台长耗时任务中心事件订阅
+            GlobalTaskCenter.Instance.OnProgress += info =>
+            {
+                System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+                {
+                    HasActiveBackgroundTask = info.IsRunning && info.Current < info.Total;
+                    ActiveBackgroundTaskText = $"{info.TaskName}: {info.Current}/{info.Total} ({info.ProgressPercent}%)";
+                    ActiveBackgroundTaskProgress = info.ProgressPercent;
+                    if (!string.IsNullOrEmpty(info.TargetWorkbench))
+                    {
+                        ActiveTaskWorkbench = info.TargetWorkbench;
+                    }
+                });
+            };
+
+            GlobalTaskCenter.Instance.OnCompleted += info =>
+            {
+                System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+                {
+                    HasActiveBackgroundTask = false;
+                    ActiveBackgroundTaskProgress = 100;
+                    StatusText = $"[任务完成] {info.TaskName}: {info.Summary}";
+                });
+            };
+        }
+
+        // ==================== 全局后台长耗时任务中心 ====================
+
+        [ObservableProperty]
+        private bool hasActiveBackgroundTask;
+
+        [ObservableProperty]
+        private string activeBackgroundTaskText = string.Empty;
+
+        [ObservableProperty]
+        private double activeBackgroundTaskProgress;
+
+        [ObservableProperty]
+        private string activeTaskWorkbench = "discovery";
+
+        [RelayCommand]
+        private void JumpToActiveTask()
+        {
+            if (!string.IsNullOrEmpty(ActiveTaskWorkbench))
+            {
+                SwitchToWorkbench(ActiveTaskWorkbench);
+            }
         }
 
         // ==================== 表格数据密度切换 ====================
@@ -1501,7 +1549,12 @@ namespace ITAssetManager.Wpf.ViewModels
                     "air_gapped" => "（🏭 生产网物理隔离专题）",
                     _ => ""
                 };
-                StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? "（仅可疑资产）" : "") + topicDesc;
+                var multiTokens = SearchText.Split(new[] { '\r', '\n', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                                           .Distinct(StringComparer.OrdinalIgnoreCase)
+                                           .Where(t => !string.IsNullOrEmpty(t) && t != "输入姓名" && t != "搜索")
+                                           .ToList();
+                string multiDesc = multiTokens.Count > 1 ? $"（📋 已应用多值批量匹配: {multiTokens.Count} 项）" : "";
+                StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? "（仅可疑资产）" : "") + topicDesc + multiDesc;
             }
             catch (Exception ex)
             {
