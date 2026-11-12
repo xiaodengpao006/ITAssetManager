@@ -485,6 +485,9 @@
                             <MenuItem Header="硬件变更明细" Click="BtnShowHardwareDiff_Click"
                                       ToolTip="台账历史值 vs 本次采集值 逐字段对比（内存/硬盘序列号/显卡/CPU/OS）" />
                             <Separator />
+                            <MenuItem Header="🎫 一键生成安全整改工单..." Click="BtnCreateAnomalyWorkOrder_Click"
+                                      ToolTip="当设备存在硬件私拆、减配漂移、外来违规介质或未知影子IT时，一键提报至服务台工单大厅闭环" />
+                            <Separator />
                             <MenuItem Header="🛠️ 疑难排查：生成目标机 WMI 修复脚本 (.bat)" Click="BtnWmiScriptForHost_Click"
                                       ToolTip="针对当前机器（或全部 RPC 不可达机器），生成单机一键放行批处理脚本" />
                             <MenuItem Header="📖 企业 AD 域 GPO 快速放行指引" Click="BtnGpoGuide_Click"

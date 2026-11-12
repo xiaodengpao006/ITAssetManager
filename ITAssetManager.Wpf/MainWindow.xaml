@@ -403,6 +403,17 @@
                             </StackPanel>
                         </Button>
                         <StackPanel x:Name="panelAnalytics">
+                            <!-- 移动存储合规与取证审计大盘 -->
+                            <Grid Margin="0,1,8,1">
+                                <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
+                                        CommandParameter="usbAudit" ToolTip="全网移动存储、外来移动硬盘痕迹取证与数据防泄密大盘" Content="移动存储"
+                                        Tag="{StaticResource IconBox}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
+                                <Button x:Name="starUsbAudit" Style="{StaticResource SidebarStarButton}" Tag="usbAudit"
+                                        Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
+                                    <TextBlock x:Name="starGlyphUsbAudit" Text="☆" />
+                                </Button>
+                            </Grid>
+
                             <!-- 异常预警 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"

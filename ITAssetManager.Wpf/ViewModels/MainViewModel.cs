@@ -2109,6 +2109,10 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentModuleTitle = "资产分类规则中心";
                     CurrentModuleIcon = "IconSettings";
                     break;
+                case "usbAudit":
+                    CurrentModuleTitle = "移动存储合规与取证中心";
+                    CurrentModuleIcon = "IconBox";
+                    break;
                 case "statusGovernance":
                     CurrentModuleTitle = "资产状态治理中心";
                     CurrentModuleIcon = "IconSettings";

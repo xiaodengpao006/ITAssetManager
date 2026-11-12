@@ -39,6 +39,7 @@ namespace ITAssetManager.Wpf
         // P2-B2 并发与模式（设置持久化，LoadSettings 时从 UI 同步）
         private int _maxConcurrency = 4;
         private string _collectMode = AssetDiscoveryService.CollectModeStandard;
+        private int _consecutiveAccessDenied = 0; // 全球IT经理级密码防锁熔断计数器
 
         // 顶部配置看板折叠状态
         private bool _configExpanded = true;
@@ -1063,6 +1064,7 @@ namespace ITAssetManager.Wpf
                 lblProgressText.Visibility = Visibility.Visible;
             }));
 
+            _consecutiveAccessDenied = 0;
             using (SemaphoreSlim semaphore = new SemaphoreSlim(_maxConcurrency))
             {
                 int completed = 0;
@@ -1075,6 +1077,39 @@ namespace ITAssetManager.Wpf
                         entered = true;
                         MachineDiscoveryResult result = await AssetDiscoveryService.CollectWithRetryAsync(
                             host, credentials, AppendLog, cancellationToken: token, options: options);
+
+                        // 全球IT经理级密码防锁熔断器：连续 3 台报 0x80070005 访问拒绝自动熔断
+                        if (!result.Success && (result.ErrorMessage.Contains("0x80070005") || result.ErrorMessage.Contains("拒绝访问") || result.ErrorMessage.Contains("Access is denied") || result.ErrorMessage.Contains("登录失败")))
+                        {
+                            int denied = Interlocked.Increment(ref _consecutiveAccessDenied);
+                            if (denied >= 3 && !token.IsCancellationRequested)
+                            {
+                                _cts?.Cancel();
+                                AppendLog("--------------------------------------------------------------------------------");
+                                AppendLog("🚨【全球IT经理·安全合规熔断器紧急触发】：");
+                                AppendLog($"   连续检测到 {denied} 台机器报告 0x80070005 (访问被拒绝 / 密码错误)！");
+                                AppendLog("   系统已紧急熔断中止本次扫描，强制保护企业域控管理员账号防被锁定 (Account Lockout Policy)！");
+                                AppendLog("   排查建议：请在顶部凭据栏检查当前域账号与密码是否过期或失效。");
+                                AppendLog("--------------------------------------------------------------------------------");
+
+                                _ = Dispatcher.BeginInvoke(new Action(() =>
+                                {
+                                    MessageBox.Show(
+                                        $"🚨【安全合规熔断器紧急触发】\n\n" +
+                                        $"系统已连续检测到 {denied} 台机器报告【0x80070005 访问被拒绝】！\n" +
+                                        "为防止企业域控制器（AD DC）触发防爆破策略将管理员账号强制锁定，系统已自动熔断中止本次扫描。\n\n" +
+                                        "请检查顶部凭据设置中的域、账号和密码后重试。",
+                                        "域控账号防锁熔断警报",
+                                        MessageBoxButton.OK,
+                                        MessageBoxImage.Warning);
+                                }));
+                            }
+                        }
+                        else if (result.Success)
+                        {
+                            Interlocked.Exchange(ref _consecutiveAccessDenied, 0);
+                        }
+
                         // AD 域反查：仅对采集成功且有登录账号的主机发起，离线/失败主机跳过，
                         // 避免为每台不通的主机额外发起 LDAP 查询拖慢批量采集
                         if (result.Success && !string.IsNullOrWhiteSpace(result.OwnerName))
@@ -1436,6 +1471,36 @@ namespace ITAssetManager.Wpf
         }
 
         private void BtnShowDetail_Click(object sender, RoutedEventArgs e) => ShowDetail();
+
+        private async void BtnCreateAnomalyWorkOrder_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgvResults.SelectedItem is not MachineDiscoveryResult sel)
+            {
+                MessageBox.Show("请先在表格中选中一台设备！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string swNo = !string.IsNullOrWhiteSpace(sel.SwNo) ? sel.SwNo : sel.Host;
+            string requester = CurrentUser.RealName ?? "系统安全审计";
+            string category = sel.IsUnauthorizedDowngrade ? "硬件私拆/减配" : (sel.HasUncontrolledUsb ? "外来介质违规" : "资产异常排查");
+            string symptom = $"[远程扫描异常闭环] 主机 {sel.HostName} ({sel.Host}) 发现资产异常：\n" +
+                             $"• 台账比对: {sel.CompareResult}\n" +
+                             $"• 硬件变更: {(string.IsNullOrWhiteSpace(sel.HardwareChange) ? "无" : sel.HardwareChange)}\n" +
+                             $"• 移动存储: {(sel.HasUncontrolledUsb ? "检测到未授权私人外来U盘/移动硬盘" : "正常")}";
+            string solution = "待运维现场核实：请联系使用人与部门主管核实异常原因，确认硬件资产完整性与安全合规状态。";
+
+            WorkOrderRepository repo = new();
+            bool ok = await repo.AddWorkOrderAsync(swNo, requester, category, symptom, false, solution, "远程扫描,异常审计,自动工单", "IT运维组");
+            if (ok)
+            {
+                MessageBox.Show($"已成功为设备 {sel.HostName} ({swNo}) 创建【{category}】排查工单！\n工单已进入服务台工单大厅处理并追踪闭环。",
+                    "工单生成成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show("创建排查工单失败，请检查工单数据表。", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
 
         /// <summary>打开当前选中行的单台采集详情（全字段 + 失败原因 + 台账比对 + 软件清单）</summary>
         private void ShowDetail()

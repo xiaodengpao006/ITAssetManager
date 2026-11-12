@@ -256,6 +256,132 @@ END";
             return rows > 0;
         }
 
+        /// <summary>
+        /// 全网移动存储安全态势 KPI 统计指标计算
+        /// </summary>
+        public async Task<UsbAuditStats> GetUsbAuditStatsAsync()
+        {
+            await EnsureSchemaAsync();
+            var stats = new UsbAuditStats();
+            try
+            {
+                string sql = @"
+SELECT 
+    COUNT(1) AS TotalLogs,
+    COUNT(DISTINCT L.Device_Serial) AS TotalDevices,
+    COUNT(DISTINCT L.SW_No) AS TotalHosts,
+    SUM(CASE WHEN A.ID IS NULL THEN 1 ELSE 0 END) AS UnauthorizedCount,
+    SUM(CASE WHEN L.Last_Connected >= DATEADD(hour, -24, GETDATE()) THEN 1 ELSE 0 END) AS RecentActiveCount
+FROM dbo.Asset_Usb_Logs L
+LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) = UPPER(LTRIM(RTRIM(A.Device_Serial)))";
+
+                var dt = await SqlHelper.ExecuteTableAsync(sql);
+                if (dt.Rows.Count > 0)
+                {
+                    var r = dt.Rows[0];
+                    stats.TotalRecords = r["TotalLogs"] != DBNull.Value ? Convert.ToInt32(r["TotalLogs"]) : 0;
+                    stats.TotalDevices = r["TotalDevices"] != DBNull.Value ? Convert.ToInt32(r["TotalDevices"]) : 0;
+                    stats.TotalHosts = r["TotalHosts"] != DBNull.Value ? Convert.ToInt32(r["TotalHosts"]) : 0;
+                    stats.UnauthorizedCount = r["UnauthorizedCount"] != DBNull.Value ? Convert.ToInt32(r["UnauthorizedCount"]) : 0;
+                    stats.RecentActiveCount = r["RecentActiveCount"] != DBNull.Value ? Convert.ToInt32(r["RecentActiveCount"]) : 0;
+                }
+
+                string sqlAuth = "SELECT COUNT(1) FROM dbo.Authorized_Usb_Devices";
+                var authObj = await SqlHelper.ExecuteScalarAsync(sqlAuth);
+                stats.AuthorizedWhitelistCount = authObj != null && authObj != DBNull.Value ? Convert.ToInt32(authObj) : 0;
+
+                string sqlLarge = @"
+SELECT COUNT(1) FROM dbo.Asset_Usb_Logs 
+WHERE LOWER(Device_Name) LIKE '%hard drive%' OR LOWER(Device_Name) LIKE '%hdd%' OR LOWER(Device_Name) LIKE '%ssd%'
+   OR LOWER(Device_Name) LIKE '%seagate%' OR LOWER(Device_Name) LIKE '%western digital%' OR LOWER(Device_Name) LIKE '%wd %'
+   OR LOWER(Device_Name) LIKE '%elements%' OR LOWER(Device_Name) LIKE '%backup plus%' OR LOWER(Device_Name) LIKE '%passport%'
+   OR LOWER(Device_Name) LIKE '%toshiba%' OR LOWER(Device_Name) LIKE '%portable%'";
+                var largeObj = await SqlHelper.ExecuteScalarAsync(sqlLarge);
+                stats.LargeDriveCount = largeObj != null && largeObj != DBNull.Value ? Convert.ToInt32(largeObj) : 0;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("UsbRepository.GetUsbAuditStatsAsync 异常", ex);
+            }
+            return stats;
+        }
+
+        /// <summary>
+        /// 查询全网移动存储合规与取证审计明细列表（支持全文检索与分类筛选）
+        /// </summary>
+        public async Task<List<UsbAuditRecord>> GetAllUsbAuditRecordsAsync(string? keyword = null, string? filterCategory = null)
+        {
+            await EnsureSchemaAsync();
+            string sql = @"
+SELECT L.*,
+       M.Owner_Chinese_Name AS OwnerName, M.Department, M.Site, M.IP_Address AS IPAddress, M.Status AS AssetStatus,
+       CASE WHEN A.ID IS NOT NULL THEN 1 ELSE 0 END AS Is_Authorized
+FROM dbo.Asset_Usb_Logs L
+LEFT JOIN dbo.Assets_Master M ON L.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0)
+LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) = UPPER(LTRIM(RTRIM(A.Device_Serial)))
+WHERE 1=1 ";
+
+            var parameters = new List<SqlParameter>();
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                sql += @" AND (
+                    L.SW_No LIKE @kw OR 
+                    L.Host_Name LIKE @kw OR 
+                    L.Device_Name LIKE @kw OR 
+                    L.Device_Serial LIKE @kw OR 
+                    M.Owner_Chinese_Name LIKE @kw OR 
+                    M.Department LIKE @kw OR
+                    M.IP_Address LIKE @kw
+                )";
+                parameters.Add(new SqlParameter("@kw", $"%{keyword.Trim()}%"));
+            }
+
+            sql += " ORDER BY ISNULL(L.Last_Connected, L.First_Connected) DESC, L.Log_ID DESC";
+
+            var rows = await SqlHelper.ExecuteReaderAsync(sql, reader =>
+            {
+                return new UsbAuditRecord
+                {
+                    LogId = Convert.ToInt32(reader["Log_ID"]),
+                    SwNo = reader["SW_No"]?.ToString() ?? string.Empty,
+                    HostName = reader["Host_Name"]?.ToString() ?? string.Empty,
+                    DeviceName = reader["Device_Name"]?.ToString() ?? string.Empty,
+                    DeviceSerial = reader["Device_Serial"]?.ToString() ?? string.Empty,
+                    VendorId = reader["Vendor_ID"]?.ToString() ?? string.Empty,
+                    DriveLetter = reader["Drive_Letter"]?.ToString() ?? string.Empty,
+                    VolumeLabel = reader["Volume_Label"]?.ToString() ?? string.Empty,
+                    FirstConnected = reader["First_Connected"] != DBNull.Value ? Convert.ToDateTime(reader["First_Connected"]) : null,
+                    LastConnected = reader["Last_Connected"] != DBNull.Value ? Convert.ToDateTime(reader["Last_Connected"]) : null,
+                    LastUser = reader["Last_User"]?.ToString() ?? string.Empty,
+                    IsAuthorized = reader["Is_Authorized"] != DBNull.Value && Convert.ToInt32(reader["Is_Authorized"]) == 1,
+                    OwnerName = reader["OwnerName"]?.ToString() ?? string.Empty,
+                    Department = reader["Department"]?.ToString() ?? string.Empty,
+                    Site = reader["Site"]?.ToString() ?? string.Empty,
+                    IpAddress = reader["IPAddress"]?.ToString() ?? string.Empty,
+                    AssetStatus = reader["AssetStatus"]?.ToString() ?? string.Empty
+                };
+            }, parameters.ToArray());
+
+            if (string.Equals(filterCategory, "unauthorized", StringComparison.OrdinalIgnoreCase))
+            {
+                rows = rows.Where(r => !r.IsAuthorized).ToList();
+            }
+            else if (string.Equals(filterCategory, "largeDrive", StringComparison.OrdinalIgnoreCase))
+            {
+                rows = rows.Where(r => r.IsLargeExternalDrive).ToList();
+            }
+            else if (string.Equals(filterCategory, "recentActive", StringComparison.OrdinalIgnoreCase))
+            {
+                rows = rows.Where(r => r.IsRecentlyConnected).ToList();
+            }
+            else if (string.Equals(filterCategory, "authorized", StringComparison.OrdinalIgnoreCase))
+            {
+                rows = rows.Where(r => r.IsAuthorized).ToList();
+            }
+
+            return rows;
+        }
+
         private static UsbHistoryRecord MapUsbRow(SqlDataReader reader)
         {
             return new UsbHistoryRecord

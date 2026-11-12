@@ -116,4 +116,63 @@ namespace ITAssetManager
             ? $"🚨 离职安全警告：近 {RecentDays} 天内曾接入 {UncontrolledUsbCount} 次未经授权的私人外来移动存储，存在敏感数据拷贝风险！"
             : $"✅ 移动存储审计合规：近 {RecentDays} 天内未检测到非受信移动存储接入。";
     }
+
+    /// <summary>
+    /// 全网移动存储合规与审计明细条目（联查资产台账与白名单）
+    /// </summary>
+    public class UsbAuditRecord : UsbHistoryRecord
+    {
+        public string OwnerName { get; set; } = string.Empty;
+        public string Department { get; set; } = string.Empty;
+        public string Site { get; set; } = string.Empty;
+        public string IpAddress { get; set; } = string.Empty;
+        public string AssetStatus { get; set; } = string.Empty;
+
+        /// <summary>设备存储介质形态分类</summary>
+        public string StorageTypeCategory
+        {
+            get
+            {
+                string name = (DeviceName ?? "").ToLowerInvariant();
+                string vol = (VolumeLabel ?? "").ToLowerInvariant();
+                if (name.Contains("hard drive") || name.Contains("hdd") || name.Contains("ssd") ||
+                    name.Contains("seagate") || name.Contains("western digital") || name.Contains("wd ") ||
+                    name.Contains("elements") || name.Contains("backup plus") || name.Contains("extreme") ||
+                    name.Contains("expansion") || name.Contains("toshiba") || name.Contains("passport") ||
+                    name.Contains("ultra touch") || name.Contains("portable"))
+                {
+                    return "💽 移动硬盘";
+                }
+                if (name.Contains("key") || name.Contains("token") || name.Contains("dongle") ||
+                    name.Contains("ftsafe") || name.Contains("epass") || name.Contains("smart card"))
+                {
+                    return "🔑 加密狗/Token";
+                }
+                return "💾 移动U盘";
+            }
+        }
+
+        /// <summary>是否为大容量移动硬盘（高危防泄密资产）</summary>
+        public bool IsLargeExternalDrive => StorageTypeCategory == "💽 移动硬盘";
+
+        /// <summary>挂载状态（按最近接入时间在24小时内判定是否可能在线）</summary>
+        public bool IsRecentlyConnected => LastConnected.HasValue && (DateTime.Now - LastConnected.Value).TotalHours <= 24;
+
+        public string MountStateBadge => IsRecentlyConnected ? "🟢 近期活跃/在线" : "⚪ 离线历史痕迹";
+        public string MountStateColor => IsRecentlyConnected ? "#10B981" : "#64748B";
+    }
+
+    /// <summary>
+    /// 全网移动存储安全态势 KPI 统计指标
+    /// </summary>
+    public class UsbAuditStats
+    {
+        public int TotalRecords { get; set; }
+        public int TotalDevices { get; set; }
+        public int TotalHosts { get; set; }
+        public int UnauthorizedCount { get; set; }
+        public int LargeDriveCount { get; set; }
+        public int RecentActiveCount { get; set; }
+        public int AuthorizedWhitelistCount { get; set; }
+    }
 }

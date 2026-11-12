@@ -59,6 +59,7 @@ namespace ITAssetManager.Wpf
             ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
 
             // 决策分析与合规
+            ["usbAudit"] = ("移动存储", "全网移动存储、外来硬盘审计与数据防泄密大盘", false, "IconBox"),
             ["anomalies"] = ("异常预警", "资产运行风险与异常预警排查", false, "IconScan"),
             ["osMigration"] = ("Win11评估", "Windows 11 升级与硬件兼容评估", false, "IconSettings"),
             ["assetReutilization"] = ("闲置盘活", "高价值闲置资产盘活与调拨建议", false, "IconTransfer"),

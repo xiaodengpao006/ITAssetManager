@@ -489,25 +489,27 @@ namespace ITAssetManager
                     return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
                 }
 
-                if (mode.Equals("Auto", StringComparison.OrdinalIgnoreCase))
+                // 全球IT经理级前置探活嗅探分流：150ms 并发探活 5985/135/22/445，离线主机 0 秒极速跳过
+                var triage = PreflightTriageAsync(host, 180, cancellationToken).GetAwaiter().GetResult();
+                if (triage == PreflightTriageResult.OfflineOrBlocked)
                 {
-                    var endpoint = HeterogeneousDiscoveryService.SniffProtocolAsync(host, 600, cancellationToken).GetAwaiter().GetResult();
-                    if (endpoint == HeterogeneousDiscoveryService.ProtocolEndpoint.LinuxOrMacSsh)
-                    {
-                        return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
-                    }
+                    result.Success = false;
+                    result.ErrorMessage = "目标机离线或管理端口（5985/135/22/445）均未开放，前置嗅探 0 秒极速跳过";
+                    return result;
                 }
 
-                if (!ProbeTcpPort(host, 135, 1200))
+                if (triage == PreflightTriageResult.LinuxOrMacSsh || mode.Equals("SSH", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (ProbeTcpPort(host, 22, 600))
-                    {
-                        return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
-                    }
+                    return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
+                }
 
-                    result.Success = false;
-                    result.ErrorMessage = "远程连接失败：135(WMI)、5985(WinRM) 与 22(SSH) 端口均不通（防火墙拦截或主机离线）";
-                    return result;
+                if (triage == PreflightTriageResult.WinRmPreferred)
+                {
+                    result.Protocol = "WinRM/WS-Man";
+                }
+                else
+                {
+                    result.Protocol = "WMI";
                 }
             }
 
@@ -2783,6 +2785,47 @@ namespace ITAssetManager
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 全球IT经理级前置探活分流分类结果
+        /// </summary>
+        public enum PreflightTriageResult
+        {
+            OfflineOrBlocked,
+            WinRmPreferred,
+            WmiDcom,
+            LinuxOrMacSsh,
+            SmbOnly
+        }
+
+        /// <summary>
+        /// 全球IT经理级前置高速探活嗅探矩阵 (Pre-flight Triage)
+        /// 并发嗅探 5985(WinRM), 135(WMI), 22(SSH), 445(SMB)，单端口超时仅 150ms。
+        /// 若全不通，0秒耗时直接判定主机离线或全端口封锁，彻底免疫长等待超时！
+        /// </summary>
+        public static async Task<PreflightTriageResult> PreflightTriageAsync(string host, int timeoutMs = 150, CancellationToken cancellationToken = default)
+        {
+            if (IsLocalHost(host)) return PreflightTriageResult.WmiDcom;
+
+            var tWinRm = ProbeTcpPortAsync(host, 5985, timeoutMs, cancellationToken);
+            var tWmi = ProbeTcpPortAsync(host, 135, timeoutMs, cancellationToken);
+            var tSsh = ProbeTcpPortAsync(host, 22, timeoutMs, cancellationToken);
+            var tSmb = ProbeTcpPortAsync(host, 445, timeoutMs, cancellationToken);
+
+            await Task.WhenAll(tWinRm, tWmi, tSsh, tSmb).ConfigureAwait(false);
+
+            bool winRmOpen = await tWinRm;
+            bool wmiOpen = await tWmi;
+            bool sshOpen = await tSsh;
+            bool smbOpen = await tSmb;
+
+            if (winRmOpen) return PreflightTriageResult.WinRmPreferred;
+            if (sshOpen && !wmiOpen) return PreflightTriageResult.LinuxOrMacSsh;
+            if (wmiOpen) return PreflightTriageResult.WmiDcom;
+            if (smbOpen) return PreflightTriageResult.SmbOnly;
+
+            return PreflightTriageResult.OfflineOrBlocked;
         }
 
 

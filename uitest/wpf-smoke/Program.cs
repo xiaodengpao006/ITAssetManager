@@ -186,7 +186,7 @@ namespace WpfSmoke
                 "globalSoftware", "dashboard", "networkDevices", "opsNavigation",
                 "serviceMonitor", "inventory", "knowledgeBase", "recycleBin",
                 "userManagement", "discovery", "agentConsole", "anomalies", "pivot", "trends",
-                "workOrders", "offboarding", "consumables", "osMigration", "assetReutilization", "classification", "statusGovernance"
+                "workOrders", "offboarding", "consumables", "osMigration", "assetReutilization", "classification", "usbAudit", "statusGovernance"
             };
 
             foreach (var tag in workbenchTags)
@@ -1253,6 +1253,48 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine("Global IT Manager Suite test FAIL: " + ex);
+                failures++;
+            }
+
+            // 3.13) 全网移动存储合规审计大盘与探活嗅探分流 (Pre-flight Triage & USB Audit)
+            try
+            {
+                // A. UsbRepository 统计与全量审计查询校验
+                var usbRepo = new UsbRepository();
+                var usbStats = usbRepo.GetUsbAuditStatsAsync().GetAwaiter().GetResult();
+                bool statsOk = usbStats != null && usbStats.TotalRecords >= 0;
+
+                var auditRecords = usbRepo.GetAllUsbAuditRecordsAsync().GetAwaiter().GetResult();
+                bool recordsOk = auditRecords != null;
+
+                // B. UsbAuditRecord 分类与大容量硬盘判定
+                var testUsb = new UsbAuditRecord
+                {
+                    DeviceName = "Seagate Backup Plus Portable Drive",
+                    DeviceSerial = "NA9K1234",
+                    VolumeLabel = "WORK_BACKUP",
+                    LastConnected = DateTime.Now
+                };
+                bool isLarge = testUsb.IsLargeExternalDrive == true && testUsb.StorageTypeCategory == "💽 移动硬盘";
+                bool isRecent = testUsb.IsRecentlyConnected == true;
+
+                // C. PreflightTriageAsync 本地与探测校验
+                var localTriage = AssetDiscoveryService.PreflightTriageAsync("127.0.0.1", 100).GetAwaiter().GetResult();
+                bool triageOk = localTriage == AssetDiscoveryService.PreflightTriageResult.WmiDcom;
+
+                if (statsOk && recordsOk && isLarge && isRecent && triageOk)
+                {
+                    Console.WriteLine("Global IT Manager USB Forensics Audit & Pre-flight Triage Suite: OK (Stats, Records, Large Drive Classifier, Local Triage verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"USB Audit & Triage FAIL: stats={statsOk}, records={recordsOk}, isLarge={isLarge}, isRecent={isRecent}, triage={triageOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("USB Audit & Triage test FAIL: " + ex);
                 failures++;
             }
 
