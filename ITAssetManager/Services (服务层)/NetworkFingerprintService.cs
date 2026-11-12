@@ -67,8 +67,8 @@ namespace ITAssetManager
                 DeviceName = !string.IsNullOrWhiteSpace(dnsName) ? dnsName.Trim() : ip
             };
 
-            // 1. 并发端口探测 (打印机 9100/515/631; 管理 22/23/80/443/161; 电脑 135/445/3389)
-            int[] probePorts = { 80, 443, 9100, 515, 631, 22, 23, 135, 445, 3389 };
+            // 1. 并发端口探测 (打印机 9100/515/631; 管理 22/23/80/443/161; 电脑 135/445/3389; 平板/ADB 5555)
+            int[] probePorts = { 80, 443, 9100, 515, 631, 22, 23, 135, 445, 3389, 5555 };
             var openPorts = new HashSet<int>();
 
             await Task.WhenAll(probePorts.Select(async port =>
@@ -123,10 +123,38 @@ namespace ITAssetManager
             string? dnsName)
         {
             string allText = $"{fp.DeviceName} {fp.SnmpDescr} {webTitle} {webServer} {dnsName ?? ""}".ToLowerInvariant();
+            string hostUpper = (dnsName ?? fp.DeviceName).ToUpperInvariant();
+
+            // 0. 移动平板电脑 / PDA / 移动手持终端特征判决 (Android / iOS / 联想平板 / 扫码枪等)
+            bool hasAdbPort = ports.Contains(5555); // Android ADB 调试端口
+            bool hasTabletName = Regex.IsMatch(hostUpper, @"^(LENOVO-TB|LENOVO-TAB|TAB-|PAD-|PDA-|ANDROID-|IPAD-|MATEPAD-|GALAXY-TAB)") ||
+                                 hostUpper.Contains("TABLET") || hostUpper.Contains("MATEPAD") || hostUpper.Contains("IPAD");
+            bool hasTabletText = Regex.IsMatch(allText, @"(lenovo\s*tb|lenovo\s*tab|matepad|ipad|galaxy\s*tab|xiaomi\s*pad|redmi\s*pad|android|harmonyos|pda\b|手持终端|扫码枪|平板电脑|移动终端)");
+
+            if (hasAdbPort || hasTabletName || hasTabletText)
+            {
+                fp.DeviceType = "平板电脑";
+                fp.IsTerminalPc = true; // 关键：标记为终端设备，开启“自动过滤电脑与终端”时自动剔除！
+
+                if (allText.Contains("lenovo") || hostUpper.Contains("LENOVO")) fp.Brand = "联想 (Lenovo)";
+                else if (allText.Contains("huawei") || hostUpper.Contains("MATEPAD")) fp.Brand = "华为 (Huawei)";
+                else if (allText.Contains("apple") || hostUpper.Contains("IPAD") || allText.Contains("ios")) fp.Brand = "Apple (iPad)";
+                else if (allText.Contains("samsung") || allText.Contains("galaxy")) fp.Brand = "三星 (Samsung)";
+                else if (allText.Contains("xiaomi") || allText.Contains("redmi")) fp.Brand = "小米 (Xiaomi)";
+                else fp.Brand = "移动平板/PDA";
+
+                if (string.IsNullOrWhiteSpace(fp.Model))
+                {
+                    fp.Model = CleanWebTitle(webTitle);
+                    if (string.IsNullOrWhiteSpace(fp.Model)) fp.Model = fp.DeviceName;
+                }
+
+                fp.ExtraDetails = "移动终端设备(平板电脑/PDA扫码枪)，非网络基础设施；请归入终端资产库或MDM管控，避免无线休眠产生脱机误报。";
+                return;
+            }
 
             // 1. PC 终端电脑特征综合判定 (Windows RPC 135、RDP 3389、SMB 445、PC 命名规范等)
             bool hasPcDedicatedPorts = ports.Contains(135) || ports.Contains(3389);
-            string hostUpper = (dnsName ?? fp.DeviceName).ToUpperInvariant();
             bool hasPcName = Regex.IsMatch(hostUpper, @"^(DESKTOP-|LAPTOP-|PC-|WIN-|NB-|CLIENT-|WORKSTATION-|OFFICE-)") ||
                              Regex.IsMatch(hostUpper, @"-(PC|NB|LAPTOP|WS|CLIENT)$") ||
                              hostUpper.Contains("WORKSTATION") || hostUpper.Contains("DESKTOP") || hostUpper.Contains("LAPTOP");
@@ -194,33 +222,49 @@ namespace ITAssetManager
                 return;
             }
 
-            // D. 交换机 / 路由器 / 防火墙 / 无线 AP / NAS 判定
-            bool isSwitchOrRouter = ports.Contains(23) || ports.Contains(22) ||
-                Regex.IsMatch(allText, @"(h3c|huawei|vrp|ruijie|rg-s|cisco|catalyst|tp-link|tenda|mikrotik|routeros|sangfor|fortinet|fortigate|juniper|aruba|ubiquiti|unifi|d-link|zte|锐捷|华为|华三|交换机|路由器|防火墙|网关)");
+            // D. 核心路由 / 交换机 / 防火墙 / 无线控制器 (AC) / 无线 AP / NAS 判定
+            bool isSwitchOrRouterOrWireless = ports.Contains(23) || ports.Contains(22) ||
+                Regex.IsMatch(allText, @"(h3c|huawei|vrp|ruijie|rg-s|cisco|catalyst|tp-link|tenda|mikrotik|routeros|sangfor|fortinet|fortigate|juniper|aruba|ubiquiti|unifi|d-link|zte|锐捷|华为|华三|交换机|路由器|防火墙|网关|无线|控制器|access point|ac\d{3,}|wac|airengine)");
 
-            if (isSwitchOrRouter)
+            if (isSwitchOrRouterOrWireless)
             {
                 fp.IsTerminalPc = false;
 
-                if (Regex.IsMatch(allText, @"(firewall|fortigate|usg|af-|sangfor|防火墙|防毒墙)"))
+                // 1) 无线控制器 (AC)
+                if (Regex.IsMatch(allText, @"(ac\d{3,}|wac\d+|wireless controller|access controller|无线控制器|无线ac|wx\d{3,}|air-ct|mobility controller|aruba-mc|capwap controller)"))
                 {
-                    fp.DeviceType = "防火墙";
+                    fp.DeviceType = "无线控制器(AC)";
+                    fp.ExtraDetails = "企业级无线网络核心控制器(AC)，集中负责全网瘦AP漫游调度、射频优化与认证管理。";
                 }
-                else if (Regex.IsMatch(allText, @"(ap|access point|airengine|wa\d+|wap|无线ap|吸顶ap)"))
+                // 2) 无线 AP (瘦AP/胖AP)
+                else if (Regex.IsMatch(allText, @"(ap\d+|access point|airengine|wa\d+|wap|无线ap|吸顶ap|fit-ap|fat-ap|unifi|eap)"))
                 {
                     fp.DeviceType = "无线AP";
+                    fp.ExtraDetails = "无线接入点(瘦AP)，通常由AC无线控制器集中调优与配置管理；建议与核心AC关联纳管。";
                 }
+                // 3) 防火墙
+                else if (Regex.IsMatch(allText, @"(firewall|fortigate|usg|af-|sangfor|防火墙|防毒墙)"))
+                {
+                    fp.DeviceType = "防火墙";
+                    fp.ExtraDetails = "企业边界网络安全防护与网关设备。";
+                }
+                // 4) 网络存储 NAS
                 else if (Regex.IsMatch(allText, @"(synology|diskstation|qnap|truenas|nas|网络存储)"))
                 {
                     fp.DeviceType = "网络存储";
+                    fp.ExtraDetails = "企业级网络附加存储设备(NAS)。";
                 }
+                // 5) 路由器
                 else if (Regex.IsMatch(allText, @"(router|ar1|ar2|ar3|er\d+|rt-|路由器|网关|gateway)"))
                 {
                     fp.DeviceType = "路由器";
+                    fp.ExtraDetails = "企业级网络核心/汇聚路由网关设备。";
                 }
+                // 6) 交换机
                 else
                 {
                     fp.DeviceType = "交换机";
+                    fp.ExtraDetails = "企业级网络核心/汇聚或二层接入交换机。";
                 }
 
                 ExtractNetworkBrandModel(fp, allText, webTitle, snmp);
@@ -264,9 +308,11 @@ namespace ITAssetManager
         private static void ExtractNetworkBrandModel(NetworkDeviceFingerprint fp, string allText, string webTitle, SnmpDiscoveryResult? snmp)
         {
             if (allText.Contains("h3c")) fp.Brand = "华三 (H3C)";
-            else if (allText.Contains("huawei") || allText.Contains("vrp")) fp.Brand = "华为 (Huawei)";
+            else if (allText.Contains("huawei") || allText.Contains("vrp") || allText.Contains("airengine")) fp.Brand = "华为 (Huawei)";
             else if (allText.Contains("ruijie") || allText.Contains("rg-")) fp.Brand = "锐捷 (Ruijie)";
-            else if (allText.Contains("cisco") || allText.Contains("catalyst")) fp.Brand = "思科 (Cisco)";
+            else if (allText.Contains("cisco") || allText.Contains("catalyst") || allText.Contains("air-ct")) fp.Brand = "思科 (Cisco)";
+            else if (allText.Contains("aruba")) fp.Brand = "Aruba (HPE)";
+            else if (allText.Contains("ubiquiti") || allText.Contains("unifi")) fp.Brand = "Ubiquiti (UniFi)";
             else if (allText.Contains("tp-link")) fp.Brand = "普联 (TP-Link)";
             else if (allText.Contains("mikrotik") || allText.Contains("routeros")) fp.Brand = "MikroTik";
             else if (allText.Contains("sangfor")) fp.Brand = "深信服 (Sangfor)";

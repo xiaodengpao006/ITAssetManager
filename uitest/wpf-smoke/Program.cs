@@ -1141,6 +1141,70 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.11) NetworkFingerprintService: Tablet / PDA, AC (Wireless Controller) & AP Classification Verification
+            try
+            {
+                // A. 联想平板电脑 / PDA 移动终端判定：主机名包含 LENOVO-TB 或开放 5555 端口 -> 必须判定为 平板电脑 且 IsTerminalPc == true
+                var tabletFp = new NetworkDeviceFingerprint { DeviceName = "LENOVO-TB-X606F", Ip = "192.168.1.188" };
+                NetworkFingerprintService.ClassifyDevice(
+                    tabletFp,
+                    new HashSet<int> { 5555 },
+                    null,
+                    "Lenovo Smart Tab M10",
+                    "Android/10",
+                    "lenovo-tb-x606f.corp.local");
+
+                bool tabletOk = tabletFp.IsTerminalPc == true &&
+                                tabletFp.DeviceType == "平板电脑" &&
+                                tabletFp.Brand.Contains("联想") &&
+                                tabletFp.ExtraDetails.Contains("移动终端设备");
+
+                // B. 无线控制器 (AC) 判定：开放 22/80/443，标题/SNMP 包含 AC6805 / Wireless Controller -> 必须判定为 无线控制器(AC) 且 IsTerminalPc == false
+                var acFp = new NetworkDeviceFingerprint { DeviceName = "HUAWEI-AC6805", Ip = "192.168.1.10" };
+                NetworkFingerprintService.ClassifyDevice(
+                    acFp,
+                    new HashSet<int> { 22, 80, 443 },
+                    null,
+                    "Huawei Access Controller AC6805 Web",
+                    "VRP/5.170",
+                    "ac6805.corp.local");
+
+                bool acOk = acFp.IsTerminalPc == false &&
+                            acFp.DeviceType == "无线控制器(AC)" &&
+                            acFp.Brand.Contains("华为") &&
+                            acFp.ExtraDetails.Contains("无线网络核心控制器");
+
+                // C. 无线 AP 瘦AP判定：包含 AirEngine WA5760 / Fit-AP -> 必须判定为 无线AP 且 IsTerminalPc == false
+                var apFp = new NetworkDeviceFingerprint { DeviceName = "AirEngine5760-10", Ip = "192.168.1.55" };
+                NetworkFingerprintService.ClassifyDevice(
+                    apFp,
+                    new HashSet<int> { 80 },
+                    null,
+                    "Huawei AirEngine 5760 Fit-AP",
+                    "",
+                    "ap-5760.corp.local");
+
+                bool apOk = apFp.IsTerminalPc == false &&
+                            apFp.DeviceType == "无线AP" &&
+                            apFp.Brand.Contains("华为") &&
+                            apFp.ExtraDetails.Contains("无线接入点");
+
+                if (tabletOk && acOk && apOk)
+                {
+                    Console.WriteLine("NetworkFingerprintService Tablet/AC/AP Classification: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"NetworkFingerprintService Tablet/AC/AP FAIL: tabletOk={tabletOk}, acOk={acOk}, apOk={apOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("NetworkFingerprintService Tablet/AC/AP test FAIL: " + ex.Message);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

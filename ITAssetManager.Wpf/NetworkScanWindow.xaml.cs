@@ -113,6 +113,10 @@ namespace ITAssetManager.Wpf
                                 {
                                     AppendLog($"[过滤排除] {entry.Ip} ({entry.DnsName ?? ""}) 识别为【PC挂靠共享打印机】(宿主终端电脑)，已自动剔除伪网络设备。");
                                 }
+                                else if (fp.DeviceType == "平板电脑")
+                                {
+                                    AppendLog($"[过滤排除] {entry.Ip} ({entry.DnsName ?? ""}) 识别为【移动平板电脑/PDA终端】({fp.Brand})，已自动剔除伪网络设备。");
+                                }
                                 else
                                 {
                                     AppendLog($"[过滤排除] {entry.Ip} ({entry.DnsName ?? ""}) 识别为【终端电脑】(PC/办公机)，已自动忽略。");
@@ -132,7 +136,7 @@ namespace ITAssetManager.Wpf
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,
                                 PortsText = fp.PortsText,
-                                IsSelected = fp.DeviceType != "PC共享打印机" // PC挂靠共享打印机默认不预选入库，实施防呆保护
+                                IsSelected = fp.DeviceType != "PC共享打印机" && fp.DeviceType != "平板电脑" // PC共享端与移动平板默认不预选入库，实施防呆保护
                             };
 
                             _ = Dispatcher.BeginInvoke(new Action(() =>
@@ -154,19 +158,40 @@ namespace ITAssetManager.Wpf
                     await Task.WhenAll(tasks);
                 }
 
-                AppendLog($"扫描完成！共探测 {found.Count} 个 IP，保留网络设备 {_results.Count} 台，自动排除终端电脑/PC共享端 {filteredPcCount} 台。");
-                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤电脑/共享端: {filteredPcCount}）";
+                AppendLog($"扫描完成！共探测 {found.Count} 个 IP，保留网络设备 {_results.Count} 台，自动排除终端电脑/平板/共享端 {filteredPcCount} 台。");
+                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤终端: {filteredPcCount}）";
 
                 int printerCount = _results.Count(x => x.DeviceType == "打印机" || x.DeviceType == "网络打印机");
                 int pcPrinterCount = _results.Count(x => x.DeviceType == "PC共享打印机");
                 int switchCount = _results.Count(x => x.DeviceType == "交换机");
                 int routerCount = _results.Count(x => x.DeviceType == "路由器");
-                int otherCount = _results.Count - printerCount - pcPrinterCount - switchCount - routerCount;
+                int acCount = _results.Count(x => x.DeviceType == "无线控制器(AC)" || x.DeviceType == "无线控制器");
+                int apCount = _results.Count(x => x.DeviceType == "无线AP" || x.DeviceType == "无线AP(瘦)");
+                int tabletCount = _results.Count(x => x.DeviceType == "平板电脑");
+                int otherCount = _results.Count - printerCount - pcPrinterCount - switchCount - routerCount - acCount - apCount - tabletCount;
 
-                string summary = $"统计：网络打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台";
-                if (pcPrinterCount > 0) summary += $" · ⚠️ PC共享打印机 {pcPrinterCount} 台";
-                if (otherCount > 0) summary += $" · 其他网络设备 {otherCount} 台";
-                lblBottomSummary.Text = summary;
+                var summarySb = new StringBuilder();
+                summarySb.Append($"统计：交换机 {switchCount} 台 · 路由器 {routerCount} 台");
+                if (acCount > 0) summarySb.Append($" · 📡 无线AC {acCount} 台");
+                if (apCount > 0) summarySb.Append($" · 📶 无线AP {apCount} 台");
+                if (printerCount > 0) summarySb.Append($" · 🖨️ 网络打印机 {printerCount} 台");
+                if (pcPrinterCount > 0) summarySb.Append($" · ⚠️ PC共享打印机 {pcPrinterCount} 台");
+                if (tabletCount > 0) summarySb.Append($" · 📱 移动平板 {tabletCount} 台");
+                if (otherCount > 0) summarySb.Append($" · 其他网络设备 {otherCount} 台");
+                lblBottomSummary.Text = summarySb.ToString();
+
+                // 全球IT经理级网络架构安全合规基线审计：检测管理网段与终端混跑 (扁平网络暴露)
+                int coreInfraCount = switchCount + routerCount + acCount;
+                int endpointCount = filteredPcCount + pcPrinterCount + tabletCount;
+                if (coreInfraCount > 0 && endpointCount > 0)
+                {
+                    AppendLog("--------------------------------------------------------------------------------");
+                    AppendLog("⚠️【全球IT经理·网络架构安全合规基线警报】：");
+                    AppendLog($"   本次探测网段内混合存在【核心骨干网络设备 ({coreInfraCount}台)】与【普通办公电脑/移动平板 ({endpointCount}台)】！");
+                    AppendLog("   该拓扑特征属于典型「扁平化网络 (Flat Network)」，违反 CIS Controls 与等保三级管理面物理/逻辑隔离规范。");
+                    AppendLog("   安全治理建议：请尽快规划独立的带外管理网段 (OOBM / Management VLAN)，彻底杜绝来自终端的横向渗透风险。");
+                    AppendLog("--------------------------------------------------------------------------------");
+                }
             }
             catch (OperationCanceledException)
             {
@@ -231,6 +256,10 @@ namespace ITAssetManager.Wpf
                                 {
                                     AppendLog($"[过滤排除] {lease.IpAddress} ({lease.HostName}) 识别为【PC挂靠共享打印机】(宿主终端电脑)，已自动剔除伪网络设备。");
                                 }
+                                else if (fp.DeviceType == "平板电脑")
+                                {
+                                    AppendLog($"[过滤排除] {lease.IpAddress} ({lease.HostName}) 识别为【移动平板电脑/PDA终端】({fp.Brand})，已自动剔除伪网络设备。");
+                                }
                                 else
                                 {
                                     AppendLog($"[过滤排除] {lease.IpAddress} ({lease.HostName}) 识别为【终端电脑】(PC/办公机)，已自动忽略。");
@@ -249,7 +278,7 @@ namespace ITAssetManager.Wpf
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,
                                 PortsText = fp.PortsText,
-                                IsSelected = fp.DeviceType != "PC共享打印机" // PC挂靠共享打印机默认不预选入库
+                                IsSelected = fp.DeviceType != "PC共享打印机" && fp.DeviceType != "平板电脑" // PC挂靠共享端与移动平板默认不预选入库
                             };
 
                             _ = Dispatcher.BeginInvoke(new Action(() =>
@@ -265,19 +294,39 @@ namespace ITAssetManager.Wpf
                     await Task.WhenAll(tasks);
                 }
 
-                AppendLog($"DHCP 识别完成！共导入 {dlg.SelectedLeases.Count} 个租约，生成网络设备 {_results.Count} 台，自动排除电脑/共享端 {filteredPcCount} 台。");
-                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤电脑/共享端: {filteredPcCount}）";
+                AppendLog($"DHCP 识别完成！共导入 {dlg.SelectedLeases.Count} 个租约，生成网络设备 {_results.Count} 台，自动排除电脑/平板/共享端 {filteredPcCount} 台。");
+                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤终端: {filteredPcCount}）";
 
                 int printerCount = _results.Count(x => x.DeviceType == "打印机" || x.DeviceType == "网络打印机");
                 int pcPrinterCount = _results.Count(x => x.DeviceType == "PC共享打印机");
                 int switchCount = _results.Count(x => x.DeviceType == "交换机");
                 int routerCount = _results.Count(x => x.DeviceType == "路由器");
-                int otherCount = _results.Count - printerCount - pcPrinterCount - switchCount - routerCount;
+                int acCount = _results.Count(x => x.DeviceType == "无线控制器(AC)" || x.DeviceType == "无线控制器");
+                int apCount = _results.Count(x => x.DeviceType == "无线AP" || x.DeviceType == "无线AP(瘦)");
+                int tabletCount = _results.Count(x => x.DeviceType == "平板电脑");
+                int otherCount = _results.Count - printerCount - pcPrinterCount - switchCount - routerCount - acCount - apCount - tabletCount;
 
-                string summary = $"统计：网络打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台";
-                if (pcPrinterCount > 0) summary += $" · ⚠️ PC共享打印机 {pcPrinterCount} 台";
-                if (otherCount > 0) summary += $" · 其他网络设备 {otherCount} 台";
-                lblBottomSummary.Text = summary;
+                var summarySb = new StringBuilder();
+                summarySb.Append($"统计：交换机 {switchCount} 台 · 路由器 {routerCount} 台");
+                if (acCount > 0) summarySb.Append($" · 📡 无线AC {acCount} 台");
+                if (apCount > 0) summarySb.Append($" · 📶 无线AP {apCount} 台");
+                if (printerCount > 0) summarySb.Append($" · 🖨️ 网络打印机 {printerCount} 台");
+                if (pcPrinterCount > 0) summarySb.Append($" · ⚠️ PC共享打印机 {pcPrinterCount} 台");
+                if (tabletCount > 0) summarySb.Append($" · 📱 移动平板 {tabletCount} 台");
+                if (otherCount > 0) summarySb.Append($" · 其他网络设备 {otherCount} 台");
+                lblBottomSummary.Text = summarySb.ToString();
+
+                int coreInfraCount = switchCount + routerCount + acCount;
+                int endpointCount = filteredPcCount + pcPrinterCount + tabletCount;
+                if (coreInfraCount > 0 && endpointCount > 0)
+                {
+                    AppendLog("--------------------------------------------------------------------------------");
+                    AppendLog("⚠️【全球IT经理·网络架构安全合规基线警报】：");
+                    AppendLog($"   本次探测网段内混合存在【核心骨干网络设备 ({coreInfraCount}台)】与【普通办公电脑/移动平板 ({endpointCount}台)】！");
+                    AppendLog("   该拓扑特征属于典型「扁平化网络 (Flat Network)」，违反 CIS Controls 与等保三级管理面物理/逻辑隔离规范。");
+                    AppendLog("   安全治理建议：请尽快规划独立的带外管理网段 (OOBM / Management VLAN)，彻底杜绝来自终端的横向渗透风险。");
+                    AppendLog("--------------------------------------------------------------------------------");
+                }
             }
         }
 
@@ -323,7 +372,38 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            // 全球IT经理级安全防线：拦截普通PC宿主挂靠共享打印机误入库为网络设备
+            // 全球IT经理级安全防线 1：拦截移动平板/PDA误入库为网络设备
+            var tablets = selected.Where(r => r.DeviceType == "平板电脑").ToList();
+            if (tablets.Count > 0)
+            {
+                var ans = MessageBox.Show(
+                    $"检测到勾选的设备中包含 {tablets.Count} 台【移动平板电脑/PDA】（如 {string.Join(", ", tablets.Take(3).Select(p => p.Ip))} 等）。\n\n" +
+                    "【企业IT资产治理与运维安全预警】：\n" +
+                    "此类设备本质为移动业务终端（Android/iPad/车间PDA），并非网络基础设施。\n" +
+                    "若直接入库为网络设备，员工下班锁柜或息屏断网将导致系统频繁产生「设备失联脱机」虚假报警，且无法按移动终端口径进行合规与折旧审计。\n\n" +
+                    "请选择处理方案：\n" +
+                    "【是(Y)】：转存为【平板电脑】终端资产登记入库（推荐）；\n" +
+                    "【否(N)】：跳过平板电脑，仅将其他网络设备入库；\n" +
+                    "【取消】：中止本次入库操作。",
+                    "移动平板/PDA终端资产入库引导",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question);
+
+                if (ans == MessageBoxResult.Cancel)
+                {
+                    return;
+                }
+                else if (ans == MessageBoxResult.No)
+                {
+                    foreach (var t in tablets) t.IsSelected = false;
+                    selected.RemoveAll(r => r.DeviceType == "平板电脑");
+                    dgvResults.Items.Refresh();
+                    if (selected.Count == 0) return;
+                }
+                // ans == MessageBoxResult.Yes: 保留在 selected 中，且写入 Assets_Master 时以“平板电脑”作为 DeviceType 登记
+            }
+
+            // 全球IT经理级安全防线 2：拦截普通PC宿主挂靠共享打印机误入库为网络设备
             var pcPrinters = selected.Where(r => r.DeviceType == "PC共享打印机").ToList();
             if (pcPrinters.Count > 0)
             {
@@ -441,10 +521,14 @@ namespace ITAssetManager.Wpf
             "网络打印机" => "🖨️ 网络打印机",
             "打印机" => "🖨️ 网络打印机",
             "PC共享打印机" => "⚠️ PC共享打印机",
+            "无线控制器(AC)" => "📡 无线控制器(AC)",
+            "无线控制器" => "📡 无线控制器(AC)",
+            "无线AP" => "📶 无线AP",
+            "无线AP(瘦)" => "📶 无线AP",
+            "平板电脑" => "📱 移动平板/PDA",
             "交换机" => "🔀 交换机",
             "路由器" => "🌐 路由器",
             "防火墙" => "🛡️ 防火墙",
-            "无线AP" => "📶 无线AP",
             "网络存储" => "💾 网络存储",
             _ => DeviceType
         };
