@@ -1080,6 +1080,67 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.10) NetworkFingerprintService PC Shared Printer Dual-Inspection Verification
+            try
+            {
+                // A. PC电脑挂靠共享打印机：有 PC 端口 (135/445) 且有打印机特征 (Canon) -> 必须判决为 PC共享打印机 且 IsTerminalPc == true
+                var pcSharedPrinterFp = new NetworkDeviceFingerprint { DeviceName = "DESKTOP-ABC1234", Ip = "192.168.1.105" };
+                NetworkFingerprintService.ClassifyDevice(
+                    pcSharedPrinterFp,
+                    new HashSet<int> { 135, 445, 631 },
+                    null,
+                    "Canon LBP2900 Share",
+                    "Microsoft-HTTPAPI/2.0",
+                    "desktop-abc1234.corp.local");
+
+                bool pcSharedOk = pcSharedPrinterFp.IsTerminalPc == true &&
+                                 pcSharedPrinterFp.DeviceType == "PC共享打印机" &&
+                                 pcSharedPrinterFp.Brand.Contains("佳能") &&
+                                 pcSharedPrinterFp.ExtraDetails.Contains("挂靠USB共享打印机");
+
+                // B. 独立硬件网络打印机：开放 9100/SNMP，无 PC 端口 (135/3389) -> 必须判决为 网络打印机 且 IsTerminalPc == false
+                var hwPrinterFp = new NetworkDeviceFingerprint { DeviceName = "HP-LaserJet-M528", Ip = "192.168.1.50" };
+                NetworkFingerprintService.ClassifyDevice(
+                    hwPrinterFp,
+                    new HashSet<int> { 9100, 80, 443 },
+                    null,
+                    "HP LaserJet MFP M528",
+                    "HP Embedded Web Server",
+                    "hp-m528.corp.local");
+
+                bool hwPrinterOk = hwPrinterFp.IsTerminalPc == false &&
+                                   hwPrinterFp.DeviceType == "网络打印机" &&
+                                   hwPrinterFp.Brand.Contains("惠普");
+
+                // C. 普通纯终端 PC：仅开放 135/445，无打印特征 -> 必须判决为 终端电脑 且 IsTerminalPc == true
+                var terminalPcFp = new NetworkDeviceFingerprint { DeviceName = "LAPTOP-ZHANG", Ip = "192.168.1.110" };
+                NetworkFingerprintService.ClassifyDevice(
+                    terminalPcFp,
+                    new HashSet<int> { 135, 445 },
+                    null,
+                    "",
+                    "",
+                    "laptop-zhang.corp.local");
+
+                bool terminalPcOk = terminalPcFp.IsTerminalPc == true &&
+                                    terminalPcFp.DeviceType == "终端电脑";
+
+                if (pcSharedOk && hwPrinterOk && terminalPcOk)
+                {
+                    Console.WriteLine("NetworkFingerprintService PC Shared Printer Dual-Inspection: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"NetworkFingerprintService FAIL: pcSharedOk={pcSharedOk}, hwPrinterOk={hwPrinterOk}, terminalPcOk={terminalPcOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("NetworkFingerprintService test FAIL: " + ex.Message);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

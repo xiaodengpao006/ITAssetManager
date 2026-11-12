@@ -30,9 +30,9 @@
                     <TextBox x:Name="txtEnd" Width="120" Height="30" VerticalAlignment="Center"
                              FontSize="{StaticResource FontSizeBody}" Padding="6,2" Text="10.10.1.254" />
 
-                    <CheckBox x:Name="chkFilterPc" Content="仅扫描网络设备与打印机 (自动过滤电脑)" IsChecked="True"
+                    <CheckBox x:Name="chkFilterPc" Content="仅扫描网络设备与打印机 (自动过滤电脑与PC共享端)" IsChecked="True"
                               VerticalAlignment="Center" Margin="16,0,0,0" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
-                              ToolTip="强烈推荐开启：扫描时若识别出普通电脑、笔记本或终端设备，将自动过滤排除，绝不污染网络设备库！" />
+                              ToolTip="强烈推荐开启：扫描时若识别出普通电脑、笔记本或挂靠USB共享打印机的PC终端，将自动剔除排除，绝不污染网络设备资产库！" />
                 </WrapPanel>
 
                 <WrapPanel VerticalAlignment="Center" Margin="0,10,0,0">
@@ -107,14 +107,14 @@
                           SelectionMode="Extended">
                     <DataGrid.Columns>
                         <DataGridCheckBoxColumn Header="入库" Binding="{Binding IsSelected}" Width="45" />
-                        <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceTypeDisplay}" Width="95" />
-                        <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="100" />
-                        <DataGridTextColumn Header="型号 / 描述" Binding="{Binding Model}" Width="130" />
+                        <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceTypeDisplay}" Width="125" />
+                        <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="105" />
+                        <DataGridTextColumn Header="型号 / 描述" Binding="{Binding Model}" Width="140" />
                         <DataGridTextColumn Header="设备名称" Binding="{Binding DeviceName}" Width="130" />
                         <DataGridTextColumn Header="IP 地址" Binding="{Binding Ip}" Width="115" />
                         <DataGridTextColumn Header="MAC 地址" Binding="{Binding MacAddress}" Width="125" />
                         <DataGridTextColumn Header="响应" Binding="{Binding LatencyDisplay}" Width="65" />
-                        <DataGridTextColumn Header="特征详情" Binding="{Binding ExtraDetails}" Width="110" />
+                        <DataGridTextColumn Header="特征详情 / 治理建议" Binding="{Binding ExtraDetails}" Width="220" />
                         <DataGridTemplateColumn Header="Web 后台" Width="75">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>

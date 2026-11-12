@@ -109,7 +109,14 @@ namespace ITAssetManager.Wpf
                             if (filterPc && fp.IsTerminalPc)
                             {
                                 Interlocked.Increment(ref filteredPcCount);
-                                AppendLog($"[过滤排除] {entry.Ip} ({entry.DnsName ?? ""}) 识别为终端电脑，已自动忽略。");
+                                if (fp.DeviceType == "PC共享打印机")
+                                {
+                                    AppendLog($"[过滤排除] {entry.Ip} ({entry.DnsName ?? ""}) 识别为【PC挂靠共享打印机】(宿主终端电脑)，已自动剔除伪网络设备。");
+                                }
+                                else
+                                {
+                                    AppendLog($"[过滤排除] {entry.Ip} ({entry.DnsName ?? ""}) 识别为【终端电脑】(PC/办公机)，已自动忽略。");
+                                }
                                 return;
                             }
 
@@ -125,7 +132,7 @@ namespace ITAssetManager.Wpf
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,
                                 PortsText = fp.PortsText,
-                                IsSelected = true
+                                IsSelected = fp.DeviceType != "PC共享打印机" // PC挂靠共享打印机默认不预选入库，实施防呆保护
                             };
 
                             _ = Dispatcher.BeginInvoke(new Action(() =>
@@ -147,15 +154,19 @@ namespace ITAssetManager.Wpf
                     await Task.WhenAll(tasks);
                 }
 
-                AppendLog($"扫描完成！共探测 {found.Count} 个 IP，保留网络设备 {_results.Count} 台，自动排除终端电脑 {filteredPcCount} 台。");
-                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤电脑: {filteredPcCount}）";
+                AppendLog($"扫描完成！共探测 {found.Count} 个 IP，保留网络设备 {_results.Count} 台，自动排除终端电脑/PC共享端 {filteredPcCount} 台。");
+                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤电脑/共享端: {filteredPcCount}）";
 
-                int printerCount = _results.Count(x => x.DeviceType == "打印机");
+                int printerCount = _results.Count(x => x.DeviceType == "打印机" || x.DeviceType == "网络打印机");
+                int pcPrinterCount = _results.Count(x => x.DeviceType == "PC共享打印机");
                 int switchCount = _results.Count(x => x.DeviceType == "交换机");
                 int routerCount = _results.Count(x => x.DeviceType == "路由器");
-                int otherCount = _results.Count - printerCount - switchCount - routerCount;
+                int otherCount = _results.Count - printerCount - pcPrinterCount - switchCount - routerCount;
 
-                lblBottomSummary.Text = $"统计：打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台 · 其他网络设备 {otherCount} 台";
+                string summary = $"统计：网络打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台";
+                if (pcPrinterCount > 0) summary += $" · ⚠️ PC共享打印机 {pcPrinterCount} 台";
+                if (otherCount > 0) summary += $" · 其他网络设备 {otherCount} 台";
+                lblBottomSummary.Text = summary;
             }
             catch (OperationCanceledException)
             {
@@ -216,7 +227,14 @@ namespace ITAssetManager.Wpf
                             if (filterPc && fp.IsTerminalPc)
                             {
                                 Interlocked.Increment(ref filteredPcCount);
-                                AppendLog($"[过滤排除] {lease.IpAddress} ({lease.HostName}) 识别为终端电脑，已自动忽略。");
+                                if (fp.DeviceType == "PC共享打印机")
+                                {
+                                    AppendLog($"[过滤排除] {lease.IpAddress} ({lease.HostName}) 识别为【PC挂靠共享打印机】(宿主终端电脑)，已自动剔除伪网络设备。");
+                                }
+                                else
+                                {
+                                    AppendLog($"[过滤排除] {lease.IpAddress} ({lease.HostName}) 识别为【终端电脑】(PC/办公机)，已自动忽略。");
+                                }
                                 return;
                             }
 
@@ -231,7 +249,7 @@ namespace ITAssetManager.Wpf
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,
                                 PortsText = fp.PortsText,
-                                IsSelected = true
+                                IsSelected = fp.DeviceType != "PC共享打印机" // PC挂靠共享打印机默认不预选入库
                             };
 
                             _ = Dispatcher.BeginInvoke(new Action(() =>
@@ -247,15 +265,19 @@ namespace ITAssetManager.Wpf
                     await Task.WhenAll(tasks);
                 }
 
-                AppendLog($"DHCP 识别完成！共导入 {dlg.SelectedLeases.Count} 个租约，生成网络设备 {_results.Count} 台，自动排除电脑 {filteredPcCount} 台。");
-                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤电脑: {filteredPcCount}）";
+                AppendLog($"DHCP 识别完成！共导入 {dlg.SelectedLeases.Count} 个租约，生成网络设备 {_results.Count} 台，自动排除电脑/共享端 {filteredPcCount} 台。");
+                lblScanProgress.Text = $"完成（网络设备: {_results.Count}，已过滤电脑/共享端: {filteredPcCount}）";
 
-                int printerCount = _results.Count(x => x.DeviceType == "打印机");
+                int printerCount = _results.Count(x => x.DeviceType == "打印机" || x.DeviceType == "网络打印机");
+                int pcPrinterCount = _results.Count(x => x.DeviceType == "PC共享打印机");
                 int switchCount = _results.Count(x => x.DeviceType == "交换机");
                 int routerCount = _results.Count(x => x.DeviceType == "路由器");
-                int otherCount = _results.Count - printerCount - switchCount - routerCount;
+                int otherCount = _results.Count - printerCount - pcPrinterCount - switchCount - routerCount;
 
-                lblBottomSummary.Text = $"统计：打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台 · 其他网络设备 {otherCount} 台";
+                string summary = $"统计：网络打印机 {printerCount} 台 · 交换机 {switchCount} 台 · 路由器 {routerCount} 台";
+                if (pcPrinterCount > 0) summary += $" · ⚠️ PC共享打印机 {pcPrinterCount} 台";
+                if (otherCount > 0) summary += $" · 其他网络设备 {otherCount} 台";
+                lblBottomSummary.Text = summary;
             }
         }
 
@@ -299,6 +321,30 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("请先勾选要入库的网络设备！", "提示",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
+            }
+
+            // 全球IT经理级安全防线：拦截普通PC宿主挂靠共享打印机误入库为网络设备
+            var pcPrinters = selected.Where(r => r.DeviceType == "PC共享打印机").ToList();
+            if (pcPrinters.Count > 0)
+            {
+                var ans = MessageBox.Show(
+                    $"检测到勾选的设备中包含 {pcPrinters.Count} 台【PC共享打印机】（如 {string.Join(", ", pcPrinters.Take(3).Select(p => p.Ip))} 等）。\n\n" +
+                    "【企业IT资产治理与运维安全预警】：\n" +
+                    "此类设备本质为员工个人办公电脑（PC/笔记本）挂靠 USB 共享打印机，并非企业独立硬件网络资产。\n" +
+                    "若直接入库为网络设备，员工下班关机或休眠将导致系统频繁产生「设备失联脱机」虚假报警，且存在通过终端横向渗透风险。\n\n" +
+                    "建议治理方案：为打印机加装独立硬件网络打印服务器盒子，或将宿主PC纳入员工电脑终端纳管。\n\n" +
+                    "是否仍要强制将其作为独立网络设备入库？",
+                    "PC挂靠共享打印机入库确认",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (ans != MessageBoxResult.Yes)
+                {
+                    // 自动取消勾选 PC 共享打印机，避免污染台账
+                    foreach (var p in pcPrinters) p.IsSelected = false;
+                    dgvResults.Items.Refresh();
+                    return;
+                }
             }
 
             btnAddToLedger.IsEnabled = false;
@@ -392,12 +438,14 @@ namespace ITAssetManager.Wpf
 
         public string DeviceTypeDisplay => DeviceType switch
         {
-            "打印机" => "打印机",
-            "交换机" => "交换机",
-            "路由器" => "路由器",
-            "防火墙" => "防火墙",
-            "无线AP" => "无线AP",
-            "网络存储" => "网络存储",
+            "网络打印机" => "🖨️ 网络打印机",
+            "打印机" => "🖨️ 网络打印机",
+            "PC共享打印机" => "⚠️ PC共享打印机",
+            "交换机" => "🔀 交换机",
+            "路由器" => "🌐 路由器",
+            "防火墙" => "🛡️ 防火墙",
+            "无线AP" => "📶 无线AP",
+            "网络存储" => "💾 网络存储",
             _ => DeviceType
         };
 

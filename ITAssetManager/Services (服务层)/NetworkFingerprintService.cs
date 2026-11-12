@@ -114,7 +114,7 @@ namespace ITAssetManager
             return fp;
         }
 
-        private static void ClassifyDevice(
+        public static void ClassifyDevice(
             NetworkDeviceFingerprint fp,
             HashSet<int> ports,
             SnmpDiscoveryResult? snmp,
@@ -124,20 +124,77 @@ namespace ITAssetManager
         {
             string allText = $"{fp.DeviceName} {fp.SnmpDescr} {webTitle} {webServer} {dnsName ?? ""}".ToLowerInvariant();
 
-            // A. 打印机判定（RAW 9100 / LPD 515 / IPP 631 开放，或标题/SNMP 含打印机品牌）
-            bool hasPrintPort = ports.Contains(9100) || ports.Contains(515) || ports.Contains(631);
-            bool isPrinter = hasPrintPort ||
-                Regex.IsMatch(allText, @"(printer|laserjet|pagewide|officejet|deskjet|designjet|epson|canon|ir-adv|imagerunner|docuprint|apeosport|xerox|brother|dcp-|mfc-|hl-|ricoh|aficio|kyocera|ecosys|taskalfa|pantum|bizhub|konica minolta|fuji xerox|打印机|复合机)");
+            // 1. PC 终端电脑特征综合判定 (Windows RPC 135、RDP 3389、SMB 445、PC 命名规范等)
+            bool hasPcDedicatedPorts = ports.Contains(135) || ports.Contains(3389);
+            string hostUpper = (dnsName ?? fp.DeviceName).ToUpperInvariant();
+            bool hasPcName = Regex.IsMatch(hostUpper, @"^(DESKTOP-|LAPTOP-|PC-|WIN-|NB-|CLIENT-|WORKSTATION-|OFFICE-)") ||
+                             Regex.IsMatch(hostUpper, @"-(PC|NB|LAPTOP|WS|CLIENT)$") ||
+                             hostUpper.Contains("WORKSTATION") || hostUpper.Contains("DESKTOP") || hostUpper.Contains("LAPTOP");
+            bool hasWindowsText = Regex.IsMatch(allText, @"(windows\s*(10|11|7|8|xp|server)?|microsoft-httpapi|microsoft\s*windows|workstation)");
 
-            if (isPrinter)
+            // 只要有 135(RPC) 或 3389(RDP)，或者 445(SMB)+PC主机名/Windows标识，或者无独立打印端口+PC主机名，即可确认为终端电脑
+            bool isTerminalEndpoint = hasPcDedicatedPorts ||
+                                      (ports.Contains(445) && (hasPcName || hasWindowsText)) ||
+                                      (hasPcName && !ports.Contains(9100) && !ports.Contains(22) && !ports.Contains(23));
+
+            // 2. 独立硬件网络打印机/复合机特征 (RAW 9100、SNMP 印量抄表、专用打印管理Web后台)
+            bool hasRawPrintPort = ports.Contains(9100); // 9100 为纯硬件打印机网络端口（JetDirect/RAW），普通PC共享绝不开放
+            bool hasSnmpPageCount = fp.PageCounter.HasValue && fp.PageCounter.Value > 0;
+            bool hasDedicatedPrinterWeb = Regex.IsMatch(allText, @"(remote ui|centreware|web image monitor|command center rx|syncthru|embedded web server|jetdirect|laserjet\s*web|pagecount)");
+            bool hasPrinterMibSnmp = snmp != null && snmp.Success &&
+                                     Regex.IsMatch(fp.SnmpDescr.ToLowerInvariant(), @"(laserjet|canon|ricoh|xerox|kyocera|bizhub|pantum|epson|brother)") &&
+                                     !fp.SnmpDescr.ToLowerInvariant().Contains("windows");
+
+            bool isDedicatedHardwarePrinter = (hasRawPrintPort || hasSnmpPageCount || hasDedicatedPrinterWeb || hasPrinterMibSnmp) && !hasPcDedicatedPorts;
+
+            // 3. 通用打印特征 (IPP 631, LPD 515, 或包含打印机型号/品牌关键字)
+            bool hasSharedPrintPort = ports.Contains(631) || ports.Contains(515);
+            bool hasPrinterKeywords = Regex.IsMatch(allText, @"(printer|laserjet|pagewide|officejet|deskjet|designjet|epson|canon|ir-adv|imagerunner|docuprint|apeosport|xerox|brother|dcp-|mfc-|hl-|ricoh|aficio|kyocera|ecosys|taskalfa|pantum|bizhub|konica minolta|fuji xerox|打印机|复合机)");
+            bool hasAnyPrintSignal = isDedicatedHardwarePrinter || hasRawPrintPort || hasSharedPrintPort || hasPrinterKeywords;
+
+            // A. PC 宿主挂靠共享打印机判定 (拥有 PC 终端特征，但同时开启了打印共享或包含打印关键词)
+            if (isTerminalEndpoint && hasAnyPrintSignal && !isDedicatedHardwarePrinter)
             {
-                fp.DeviceType = "打印机";
+                fp.DeviceType = "PC共享打印机";
+                fp.IsTerminalPc = true; // 关键：标记为终端PC，自动被“仅扫描网络设备与打印机 (自动过滤电脑)”排除！
+                ExtractPrinterBrandModel(fp, allText, webTitle, snmp);
+                if (string.IsNullOrWhiteSpace(fp.Brand) || fp.Brand == "网络打印机")
+                {
+                    fp.Brand = "PC挂靠共享";
+                }
+                else if (!fp.Brand.Contains("PC宿主"))
+                {
+                    fp.Brand = $"{fp.Brand}(PC宿主)";
+                }
+
+                if (string.IsNullOrWhiteSpace(fp.Model))
+                {
+                    fp.Model = $"USB共享端 ({fp.DeviceName})";
+                }
+                fp.ExtraDetails = "宿主为个人办公PC(挂靠USB共享打印机)，非独立网络设备；员工关机将导致打印中断，存在内网横向暴露风险，建议加装硬件打印服务器盒子。";
+                return;
+            }
+
+            // B. 纯 PC 终端电脑判定 (自动过滤)
+            if (isTerminalEndpoint && !isDedicatedHardwarePrinter)
+            {
+                fp.DeviceType = "终端电脑";
+                fp.IsTerminalPc = true;
+                fp.Brand = "PC终端";
+                fp.ExtraDetails = "个人办公电脑/工作站，非网络设备";
+                return;
+            }
+
+            // C. 独立硬件网络打印机/数码复合机判定
+            if (isDedicatedHardwarePrinter || hasAnyPrintSignal)
+            {
+                fp.DeviceType = "网络打印机";
                 fp.IsTerminalPc = false;
                 ExtractPrinterBrandModel(fp, allText, webTitle, snmp);
                 return;
             }
 
-            // B. 交换机 / 路由器 / 防火墙 / 无线 AP / NAS 判定
+            // D. 交换机 / 路由器 / 防火墙 / 无线 AP / NAS 判定
             bool isSwitchOrRouter = ports.Contains(23) || ports.Contains(22) ||
                 Regex.IsMatch(allText, @"(h3c|huawei|vrp|ruijie|rg-s|cisco|catalyst|tp-link|tenda|mikrotik|routeros|sangfor|fortinet|fortigate|juniper|aruba|ubiquiti|unifi|d-link|zte|锐捷|华为|华三|交换机|路由器|防火墙|网关)");
 
@@ -170,22 +227,7 @@ namespace ITAssetManager
                 return;
             }
 
-            // C. 终端电脑 / PC / 移动设备过滤判定
-            bool hasPcPorts = ports.Contains(135) || ports.Contains(445) || ports.Contains(3389);
-            string hostCheck = (dnsName ?? fp.DeviceName).ToUpperInvariant();
-            bool hasPcName = hostCheck.StartsWith("DESKTOP-") || hostCheck.StartsWith("LAPTOP-") ||
-                             hostCheck.StartsWith("PC-") || hostCheck.StartsWith("WIN-") ||
-                             hostCheck.EndsWith("-PC") || hostCheck.Contains("WORKSTATION");
-
-            if (hasPcPorts || hasPcName)
-            {
-                fp.DeviceType = "终端电脑(过滤)";
-                fp.IsTerminalPc = true;
-                fp.Brand = "PC终端";
-                return;
-            }
-
-            // D. 默认兜底
+            // E. 默认兜底
             fp.DeviceType = ports.Contains(80) || ports.Contains(443) ? "网络设备" : "其他设备";
             fp.IsTerminalPc = false;
         }
