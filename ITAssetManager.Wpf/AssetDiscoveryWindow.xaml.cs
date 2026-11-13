@@ -1624,14 +1624,24 @@ namespace ITAssetManager.Wpf
 
             try { dgvResults.Items.Refresh(); } catch { }
 
-            string summaryMsg = $"企业级 CMDB 智能对账完成（共对账 {targets.Count} 台）：\n" +
-                                $"• 与台账一致：{consistent} 台\n" +
-                                $"• 归并网络漫游：{merged} 台\n" +
-                                $"• 硬件配置漂移/告警：{drift} 台\n" +
-                                $"• 影子资产/未纳管：{shadow} 台";
+            string summaryMsg = $"企业级 CMDB AI 智能对账完成（共对账 {targets.Count} 台）：" +
+                                $"一致 {consistent} 台；归并 {merged} 台；漂移/私拆 {drift} 台；影子资产 {shadow} 台。";
+            AppendLog(summaryMsg);
 
-            AppendLog(summaryMsg.Replace("\n", "；"));
-            MessageBox.Show(summaryMsg, "企业对账引擎审计结果", MessageBoxButton.OK, MessageBoxImage.Information);
+            // 弹出企业级 AI 智能对账与治理报告
+            var reportDialog = new AiReconciliationReportDialog(targets, consistent, merged, drift, shadow);
+            reportDialog.Owner = this;
+            if (reportDialog.ShowDialog() == true)
+            {
+                if (reportDialog.ActionRequested == "audit")
+                {
+                    BtnAuthorizedAudit_Click(sender, e);
+                }
+                else if (reportDialog.ActionRequested == "import")
+                {
+                    BtnImport_Click(sender, e);
+                }
+            }
         }
 
         private async Task<string> CompareWithLedgerAsync(MachineDiscoveryResult result)

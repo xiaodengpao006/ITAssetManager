@@ -200,6 +200,28 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
+                            <!-- AI 置信度 -->
+                            <DataGridTemplateColumn Header="AI 置信度" Width="88">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource CapsuleBadge}" Background="#EEF2FF">
+                                            <TextBlock Text="{Binding Confidence, StringFormat='{}✨ {0}%'}" Foreground="#4F46E5" FontWeight="Bold" FontSize="11" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- 风险研判 -->
+                            <DataGridTemplateColumn Header="风险等级" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource CapsuleBadge}" Background="#FEF2F2">
+                                            <TextBlock Text="{Binding RiskLevel}" Foreground="#DC2626" FontWeight="SemiBold" FontSize="11" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
                             <DataGridTextColumn Header="触发原因与判定依据" Binding="{Binding Reason}" Width="*" IsReadOnly="True" />
                             <DataGridTextColumn Header="失联天数" Binding="{Binding DaysInactive, StringFormat='{}{0} 天'}" Width="80" IsReadOnly="True" />
                             <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" IsReadOnly="True" />

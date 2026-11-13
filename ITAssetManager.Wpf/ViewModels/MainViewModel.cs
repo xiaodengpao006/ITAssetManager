@@ -513,6 +513,33 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private string hardwareUpgradeAdvice = string.Empty;
 
+        /// <summary>AI 整机健康综合评分 (0~100)</summary>
+        [ObservableProperty]
+        private int aiHealthScore = 100;
+
+        /// <summary>AI 健康评级称号 (如 极佳运行 / 亚健康需调优 / 高危预警)</summary>
+        [ObservableProperty]
+        private string aiHealthGrade = "健康运行";
+
+        /// <summary>AI 评级主题色</summary>
+        [ObservableProperty]
+        private string aiHealthColor = "#10B981";
+
+        /// <summary>AI 评级背景色</summary>
+        [ObservableProperty]
+        private string aiHealthBg = "#ECFDF5";
+
+        /// <summary>AI 诊断与决策摘要</summary>
+        [ObservableProperty]
+        private string aiSummaryBrief = string.Empty;
+
+        /// <summary>AI 智能诊断条目清单</summary>
+        public ObservableCollection<AiAssetInsightItem> AiInsights { get; } = new();
+
+        /// <summary>是否存在 AI 诊断洞察</summary>
+        [ObservableProperty]
+        private bool hasAiInsights;
+
         /// <summary>履历分页大小</summary>
         private const int LogPageSize = 8;
 
@@ -702,6 +729,11 @@ namespace ITAssetManager.Wpf.ViewModels
                 UsbRiskSummary = string.Empty;
                 HasHardwareUpgradeAdvice = false;
                 HardwareUpgradeAdvice = string.Empty;
+                AiInsights.Clear();
+                HasAiInsights = false;
+                AiHealthScore = 100;
+                AiHealthGrade = "健康运行";
+                AiSummaryBrief = string.Empty;
                 return;
             }
 
@@ -777,7 +809,9 @@ namespace ITAssetManager.Wpf.ViewModels
 
         private void UpdateHardwareAdvice(Asset a)
         {
+            AiInsights.Clear();
             var tips = new List<string>();
+            int score = 100;
 
             // 1. 硬盘瓶颈分析
             var dt = a.DiskType ?? string.Empty;
@@ -791,7 +825,17 @@ namespace ITAssetManager.Wpf.ViewModels
 
             if (hasHdd && !hasSsd)
             {
+                score -= 25;
                 tips.Add("⚠️ 硬盘瓶颈：当前仅搭载机械硬盘(HDD)，读写I/O为整机性能主要瓶颈。建议加装/升级 NVMe 或 SATA SSD 固态硬盘，系统响应与开机速度可大幅提升。");
+                AiInsights.Add(new AiAssetInsightItem
+                {
+                    Category = "性能瓶颈",
+                    Icon = "💾",
+                    Title = "机械硬盘 I/O 严重受限",
+                    Detail = "当前仅搭载机械硬盘(HDD)，随机读写仅 80~120 MB/s，为系统运行核心瓶颈。建议升级为 NVMe/SATA SSD，预计开机与多任务响应提速 300% 以上。",
+                    TagColor = "#D97706",
+                    TagBg = "#FEF3C7"
+                });
             }
 
             // 2. 内存通道与插槽扩容分析
@@ -811,28 +855,144 @@ namespace ITAssetManager.Wpf.ViewModels
 
             if (isSingleChannel && hasFreeSlot)
             {
+                score -= 10;
                 tips.Add("💡 通道扩容：当前检测为单通道内存且主板尚有空余插槽，建议加装同频内存条组建双通道，核显性能与数据吞吐可提升 20%~40%。");
+                AiInsights.Add(new AiAssetInsightItem
+                {
+                    Category = "通道扩容",
+                    Icon = "⚡",
+                    Title = "单通道内存带宽受限",
+                    Detail = "检测为主板已插 1 根单通道内存且具备空闲插槽。建议加装同频内存条组建双通道，核显性能与数据吞吐可提升 20%~40%。",
+                    TagColor = "#2563EB",
+                    TagBg = "#EFF6FF"
+                });
             }
 
             // 容量建议
             if (ram.StartsWith("4 GB", StringComparison.OrdinalIgnoreCase) || ram.StartsWith("4GB", StringComparison.OrdinalIgnoreCase))
             {
+                score -= 20;
                 tips.Add("⚠️ 内存偏小：当前整机内存仅 4GB，易出现多任务卡顿，建议扩容至 16GB 以上。");
+                AiInsights.Add(new AiAssetInsightItem
+                {
+                    Category = "性能瓶颈",
+                    Icon = "⚠️",
+                    Title = "物理内存过小 (仅 4GB)",
+                    Detail = "当前整机内存仅 4GB，易发生高频内存交换导致系统假死，建议直接升级至 16GB 双通道标准办公规格。",
+                    TagColor = "#DC2626",
+                    TagBg = "#FEE2E2"
+                });
             }
             else if (ram.StartsWith("8 GB", StringComparison.OrdinalIgnoreCase) || ram.StartsWith("8GB", StringComparison.OrdinalIgnoreCase))
             {
                 if (!tips.Any(t => t.Contains("通道扩容")))
                 {
                     tips.Add("💡 内存容量：当前为 8GB 内存，如有重度多任务办公需求，建议升级至 16GB。");
+                    AiInsights.Add(new AiAssetInsightItem
+                    {
+                        Category = "性能优化",
+                        Icon = "💡",
+                        Title = "标准 8GB 办公内存",
+                        Detail = "满足基础轻办公需求。若涉及复杂多表格、CAD 或大型 IDE 研发，建议升级至 16GB 以消除资源吃紧。",
+                        TagColor = "#059669",
+                        TagBg = "#ECFDF5"
+                    });
                 }
             }
 
             // 3. 硬件安全与防盗/私拆审计提示
             if (!string.IsNullOrEmpty(a.DiscoveryCompare) && (a.DiscoveryCompare.Contains("疑似硬件私拆") || a.DiscoveryCompare.Contains("调包")))
             {
+                score -= 35;
                 tips.Add($"🚨 安全审计：{a.DiscoveryCompare}");
+                AiInsights.Add(new AiAssetInsightItem
+                {
+                    Category = "安全审计",
+                    Icon = "🚨",
+                    Title = "硬件防盗异常告警",
+                    Detail = $"硬件防盗基线审计异常：{a.DiscoveryCompare}。原装核心配件疑似被私拆或调包，建议立即启动现场实物核验与责任倒查！",
+                    TagColor = "#DC2626",
+                    TagBg = "#FEE2E2"
+                });
             }
 
+            // 4. 超期服役与生命周期研判
+            if (a.AgeYears.HasValue && a.AgeYears.Value >= 5.0)
+            {
+                score -= 15;
+                AiInsights.Add(new AiAssetInsightItem
+                {
+                    Category = "生命周期",
+                    Icon = "⏳",
+                    Title = "设备已达 5 年超期服役期",
+                    Detail = $"当前设备役龄达 {a.AgeBadgeText}，硬件失效率进入浴盆曲线高危区，账面残值已归零，建议列入下一财年换新或转为备用机。",
+                    TagColor = "#6B7280",
+                    TagBg = "#F3F4F6"
+                });
+            }
+
+            // 5. 维保脱保研判
+            if (!string.IsNullOrEmpty(a.Warranty) && (a.Warranty.Contains("脱保") || a.Warranty.Contains("过期") || a.Warranty.Contains("已过")))
+            {
+                score -= 10;
+                AiInsights.Add(new AiAssetInsightItem
+                {
+                    Category = "维保风险",
+                    Icon = "🛡️",
+                    Title = "原厂维保服务已到期",
+                    Detail = "该设备已脱保，故障时需依赖企业内部备件库或第三方有偿维修，请做好业务连续性准备。",
+                    TagColor = "#D97706",
+                    TagBg = "#FEF3C7"
+                });
+            }
+
+            // 6. 云端纳管 (InTune / Automox)
+            if (string.IsNullOrEmpty(a.InTune) && string.IsNullOrEmpty(a.Automox))
+            {
+                score -= 5;
+                AiInsights.Add(new AiAssetInsightItem
+                {
+                    Category = "终端纳管",
+                    Icon = "🌐",
+                    Title = "未纳管至云端端点基线",
+                    Detail = "未检索到 Microsoft Intune 或 Automox 纳管 Agent，建议下发组策略统一纳入资产合规防线。",
+                    TagColor = "#4F46E5",
+                    TagBg = "#EEF2FF"
+                });
+            }
+
+            // 归一化健康评分 (0~100)
+            AiHealthScore = Math.Clamp(score, 0, 100);
+            if (AiHealthScore >= 90)
+            {
+                AiHealthGrade = "极佳运行";
+                AiHealthColor = "#059669";
+                AiHealthBg = "#ECFDF5";
+                AiSummaryBrief = "AI 诊断评级为【极佳运行】。核心配件状态优良，无明显 I/O 或内存瓶颈，合规纳管健康。";
+            }
+            else if (AiHealthScore >= 75)
+            {
+                AiHealthGrade = "健康运行";
+                AiHealthColor = "#2563EB";
+                AiHealthBg = "#EFF6FF";
+                AiSummaryBrief = "AI 诊断评级为【健康运行】。整机性能满足标准日常办公，存在轻微优化空间。";
+            }
+            else if (AiHealthScore >= 50)
+            {
+                AiHealthGrade = "亚健康需调优";
+                AiHealthColor = "#D97706";
+                AiHealthBg = "#FEF3C7";
+                AiSummaryBrief = "AI 诊断评级为【亚健康需调优】。检测到关键硬件性能瓶颈或役龄过高，建议升级固态/内存。";
+            }
+            else
+            {
+                AiHealthGrade = "高危预警";
+                AiHealthColor = "#DC2626";
+                AiHealthBg = "#FEE2E2";
+                AiSummaryBrief = "AI 诊断评级为【高危预警】！存在严重的硬件私拆调包、核心降级或濒临报废，需立即介入处置。";
+            }
+
+            HasAiInsights = AiInsights.Count > 0;
             if (tips.Count > 0)
             {
                 HardwareUpgradeAdvice = string.Join("\n", tips);
@@ -842,6 +1002,48 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 HardwareUpgradeAdvice = string.Empty;
                 HasHardwareUpgradeAdvice = false;
+            }
+        }
+
+        /// <summary>AI Copilot 一键派发升级/维保工单</summary>
+        [RelayCommand]
+        private void DispatchAiUpgradeOrder()
+        {
+            if (SelectedAsset == null || string.IsNullOrEmpty(SelectedAsset.SwNo)) return;
+            var win = new WorkOrderWindow(SelectedAsset.SwNo);
+            win.Owner = Application.Current?.MainWindow;
+            win.ShowDialog();
+        }
+
+        /// <summary>AI Copilot 复制诊断报告</summary>
+        [RelayCommand]
+        private void CopyAiDiagnosticReport()
+        {
+            if (SelectedAsset == null) return;
+            var sb = new StringBuilder();
+            sb.AppendLine("✨【AI 资产健康与智能决策报告】");
+            sb.AppendLine($"资产编号: {SelectedAsset.SwNo} ({SelectedAsset.HostName})");
+            sb.AppendLine($"设备型号: {SelectedAsset.Brand} {SelectedAsset.Model}");
+            sb.AppendLine($"使用人员: {SelectedAsset.OwnerName} / 部门: {SelectedAsset.Department}");
+            sb.AppendLine($"整机健康评分: {AiHealthScore} 分 ({AiHealthGrade})");
+            sb.AppendLine($"AI 研判综述: {AiSummaryBrief}");
+            sb.AppendLine("----------------------------------------");
+            sb.AppendLine("📋 详细诊断洞察：");
+            foreach (var item in AiInsights)
+            {
+                sb.AppendLine($"• [{item.Category}] {item.Title}：{item.Detail}");
+            }
+            sb.AppendLine("----------------------------------------");
+            sb.AppendLine($"评估时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss} | ITAssetManager AI Copilot");
+
+            try
+            {
+                Clipboard.SetText(sb.ToString());
+                MessageBox.Show("AI 智能诊断报告已成功复制至剪贴板！", "报告复制成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("复制失败: " + ex.Message, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -2212,6 +2414,17 @@ namespace ITAssetManager.Wpf.ViewModels
         public string DeviceType { get; set; } = "";
         public string OwnerName { get; set; } = "";
         public string RelationType { get; set; } = "";
+    }
+
+    /// <summary>AI Copilot 智能资产诊断与决策条目</summary>
+    public class AiAssetInsightItem
+    {
+        public string Category { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Detail { get; set; } = string.Empty;
+        public string TagColor { get; set; } = "#3B82F6";
+        public string TagBg { get; set; } = "#EFF6FF";
+        public string Icon { get; set; } = "⚡";
     }
 
     /// <summary>台账情境化视图模式（由 KPI 卡片或状态选择驱动，自适应表格列展示）</summary>

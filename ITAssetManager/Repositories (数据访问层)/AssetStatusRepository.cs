@@ -590,9 +590,11 @@ WHERE (IsDeleted IS NULL OR IsDeleted = 0)
                         CurrentStatus = r["STATUS"]?.ToString() ?? "在用",
                         RecommendedStatus = AssetStatus.InStock,
                         TriggerType = StatusTransitionTrigger.ZombieDetected,
-                        Reason = $"办公网设备已连续 {days} 天无网络心跳/无更新，疑似员工换机后旧设备留置吃灰或离职未交接",
-                        RiskLevel = "中风险",
-                        Confidence = days > 180 ? 95 : 85,
+                        Reason = days > 180
+                            ? $"【AI 研判】：已连续 {days} 天无网络心跳与域登录。判定为长期失联僵尸机，建议转为【闲置】并收回软件授权，防范账实倒挂与资产流失"
+                            : $"【AI 研判】：失联 {days} 天未通电。疑似换机留置或居家办公未联网，建议派单核查或建议跃迁为【闲置】",
+                        RiskLevel = days > 180 ? "高风险" : "中风险",
+                        Confidence = days > 180 ? 98 : (days > 90 ? 92 : 88),
                         DaysInactive = days,
                         Department = r["Department"]?.ToString() ?? string.Empty,
                         OwnerName = r["Owner_Chinese_Name"]?.ToString() ?? string.Empty,

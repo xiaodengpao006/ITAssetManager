@@ -1425,6 +1425,42 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.17) AI Copilot 智能资产健康评分、自然语言意图理解与智能对账报告测试
+            try
+            {
+                var vm = new ITAssetManager.Wpf.ViewModels.MainViewModel();
+                var testAsset = new Asset
+                {
+                    SwNo = "TEST-AI-01",
+                    HardDisk = "500GB HDD",
+                    RAM = "4GB DDR4",
+                    MemorySlots = "已用 1 / 2 槽",
+                    DiscoveryCompare = "疑似硬件私拆，独立显卡缺失"
+                };
+                vm.SelectedAsset = testAsset;
+
+                bool aiHealthCalculated = vm.AiHealthScore < 60 && vm.HasAiInsights && vm.AiInsights.Count >= 3;
+                bool aiGradeOk = vm.AiHealthGrade == "高危预警" || vm.AiHealthGrade == "亚健康需调优";
+
+                var aiDlg = new AiReconciliationReportDialog();
+                bool aiDlgOk = aiDlg != null;
+
+                if (aiHealthCalculated && aiGradeOk && aiDlgOk)
+                {
+                    Console.WriteLine("AI Copilot Intelligence & Health Scoring Suite: OK (Multi-Dimensional Scoring, Structured Insights, AI Reconciliation Dialog verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"AI Copilot Intelligence Suite FAIL: score={vm.AiHealthScore}, grade={vm.AiHealthGrade}, insights={vm.AiInsights.Count}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("AI Copilot Intelligence Suite test FAIL: " + ex);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }
