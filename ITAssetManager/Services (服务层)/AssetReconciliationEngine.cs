@@ -157,12 +157,23 @@ namespace ITAssetManager
                 score = Math.Max(score, 80);
             }
 
-            // 4. 计算机名比对 (70分)
-            if (!string.IsNullOrWhiteSpace(disc.HostName) &&
-                !string.IsNullOrWhiteSpace(asset.AssetName) &&
-                string.Equals(disc.HostName.Trim(), asset.AssetName.Trim(), StringComparison.OrdinalIgnoreCase))
+            // 4. 计算机名/资产名称比对 (70分，支持 FQDN 域名前缀与手工登记 AssetName / HostName 双向匹配)
+            if (!string.IsNullOrWhiteSpace(disc.HostName))
             {
-                score = Math.Max(score, 70);
+                string dh = disc.HostName.Trim();
+                string dhShort = dh.Contains('.') ? dh.Split('.')[0].Trim() : dh;
+
+                bool nameMatched = (!string.IsNullOrWhiteSpace(asset.AssetName) &&
+                                    (string.Equals(dh, asset.AssetName.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(dhShort, asset.AssetName.Trim(), StringComparison.OrdinalIgnoreCase)))
+                                || (!string.IsNullOrWhiteSpace(asset.HostName) &&
+                                    (string.Equals(dh, asset.HostName.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(dhShort, asset.HostName.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+                if (nameMatched)
+                {
+                    score = Math.Max(score, 70);
+                }
             }
 
             // 5. 辅助 IP 比对 (30分，不能单独作为唯一依据)

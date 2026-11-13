@@ -486,6 +486,7 @@ namespace ITAssetManager.Wpf
 
                 Dictionary<string, List<Asset>> macDict = new(StringComparer.OrdinalIgnoreCase);
                 Dictionary<string, List<Asset>> ipDict = new(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, List<Asset>> nameDict = new(StringComparer.OrdinalIgnoreCase);
 
                 foreach (var a in allAssets)
                 {
@@ -510,6 +511,28 @@ namespace ITAssetManager.Wpf
                         }
                         list.Add(a);
                     }
+
+                    // 索引资产名称与主机名（用于同名资产自动归并，消除重名死账）
+                    if (!string.IsNullOrWhiteSpace(a.AssetName))
+                    {
+                        string an = a.AssetName.Trim();
+                        if (!nameDict.TryGetValue(an, out var list))
+                        {
+                            list = new List<Asset>();
+                            nameDict[an] = list;
+                        }
+                        list.Add(a);
+                    }
+                    if (!string.IsNullOrWhiteSpace(a.HostName) && !string.Equals(a.HostName.Trim(), a.AssetName?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        string hn = a.HostName.Trim();
+                        if (!nameDict.TryGetValue(hn, out var list))
+                        {
+                            list = new List<Asset>();
+                            nameDict[hn] = list;
+                        }
+                        list.Add(a);
+                    }
                 }
 
                 HashSet<string> matchedSwNos = new(StringComparer.OrdinalIgnoreCase);
@@ -528,6 +551,24 @@ namespace ITAssetManager.Wpf
                     if (!string.IsNullOrWhiteSpace(item.Ip) && ipDict.TryGetValue(item.Ip.Trim(), out var ipAssets))
                     {
                         matchedByIp = ipAssets.FirstOrDefault();
+                    }
+
+                    Asset? matchedByName = null;
+                    if (!string.IsNullOrWhiteSpace(item.DeviceName))
+                    {
+                        string devName = item.DeviceName.Trim();
+                        if (nameDict.TryGetValue(devName, out var nameAssets))
+                        {
+                            matchedByName = nameAssets.FirstOrDefault();
+                        }
+                        else if (devName.Contains('.'))
+                        {
+                            string shortName = devName.Split('.')[0].Trim();
+                            if (nameDict.TryGetValue(shortName, out var shortAssets))
+                            {
+                                matchedByName = shortAssets.FirstOrDefault();
+                            }
+                        }
                     }
 
                     if (matchedByMac != null)
@@ -562,9 +603,20 @@ namespace ITAssetManager.Wpf
                                             $"台账原MAC: {matchedByIp.MacAddress} (SwNo:{matchedByIp.SwNo})";
                         item.IsSelected = true;
                     }
+                    else if (matchedByName != null)
+                    {
+                        // 发现与手工建档资产同名（尚未绑定或已上线未填MAC）：标记为待归并，避免新建重复实体
+                        matchedSwNos.Add(matchedByName.SwNo);
+                        item.ExistingSwNo = matchedByName.SwNo;
+                        item.ReconciliationStatus = "🔄 同名待归并";
+                        item.Status = $"同名待归并 ({matchedByName.SwNo})";
+                        item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") +
+                                            $"与手工台账【{matchedByName.AssetName} ({matchedByName.SwNo})】同名，确认入库将自动归并补全网络信息";
+                        item.IsSelected = true;
+                    }
                     else
                     {
-                        // 既无 MAC 又无 IP 匹配 → 影子IT
+                        // 既无 MAC 又无 IP 且无同名匹配 → 真正的影子IT
                         item.ReconciliationStatus = "🔥 影子IT";
                         item.Status = "未纳管(影子IT)";
                         item.IsSelected = item.DeviceType != "PC共享打印机" && item.DeviceType != "平板电脑";
@@ -622,6 +674,7 @@ namespace ITAssetManager.Wpf
 
                 // 日志输出对账结论
                 int shadowCount = _results.Count(r => r.ReconciliationStatus.Contains("影子IT"));
+                int mergeCount = _results.Count(r => r.ReconciliationStatus.Contains("同名待归并"));
                 int driftCount = _results.Count(r => r.ReconciliationStatus.Contains("属性漂移"));
                 int matchCount = _results.Count(r => r.ReconciliationStatus.Contains("完全吻合"));
                 int offlineCount = _results.Count(r => r.ReconciliationStatus.Contains("存量失联"));
@@ -629,12 +682,17 @@ namespace ITAssetManager.Wpf
                 AppendLog("--------------------------------------------------------------------------------");
                 AppendLog("📊【企业级 CMDB 差异对账与资产审计报告】：");
                 AppendLog($"   ✅ 完全吻合：{matchCount} 台 (台账与网络一致，正常在线)");
+                AppendLog($"   🔄 同名待归并：{mergeCount} 台 (扫描发现与手工台账同名，可自动实体归并补全)");
                 AppendLog($"   ⚠️ 属性漂移：{driftCount} 台 (MAC已登记但IP变动/或IP重分配)");
                 AppendLog($"   🔥 影子IT：{shadowCount} 台 (网络在线但从未在台账建档的高危资产)");
                 AppendLog($"   💤 存量失联：{offlineCount} 台 (台账记录在用但未响应Ping/ARP脱机设备)");
+                if (mergeCount > 0)
+                {
+                    AppendLog($"   🔄【实体归并提示】：检测到 {mergeCount} 台设备与手工台账同名，点击上方「🔄 仅选待归并」并执行「入库 / 归并至台账」可自动合并，杜绝重名双份资产！");
+                }
                 if (shadowCount > 0)
                 {
-                    AppendLog("   🚨【合规行动指引】：检测到全网存在未建档的【影子IT】，请点击上方「🔥 仅选影子IT」并执行「批量入库」纳管！");
+                    AppendLog("   🚨【合规行动指引】：检测到全网存在未建档的【影子IT】，请点击上方「🔥 仅选影子IT」并执行「入库 / 归并至台账」纳管！");
                 }
                 AppendLog("--------------------------------------------------------------------------------");
 
@@ -656,17 +714,19 @@ namespace ITAssetManager.Wpf
         {
             int total = _allReconciledItems.Count;
             int shadow = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("影子IT"));
+            int merge = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("同名待归并"));
             int drift = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("属性漂移"));
             int match = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("完全吻合"));
             int offline = _allReconciledItems.Count(r => r.ReconciliationStatus.Contains("存量失联"));
 
-            if (cboReconciliationFilter.Items.Count >= 5)
+            if (cboReconciliationFilter.Items.Count >= 6)
             {
                 ((ComboBoxItem)cboReconciliationFilter.Items[0]).Content = $"全部设备 ({total})";
                 ((ComboBoxItem)cboReconciliationFilter.Items[1]).Content = $"🔥 影子IT ({shadow})";
-                ((ComboBoxItem)cboReconciliationFilter.Items[2]).Content = $"⚠️ 属性漂移 ({drift})";
-                ((ComboBoxItem)cboReconciliationFilter.Items[3]).Content = $"✅ 完全吻合 ({match})";
-                ((ComboBoxItem)cboReconciliationFilter.Items[4]).Content = $"💤 存量失联 ({offline})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[2]).Content = $"🔄 同名待归并 ({merge})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[3]).Content = $"⚠️ 属性漂移 ({drift})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[4]).Content = $"✅ 完全吻合 ({match})";
+                ((ComboBoxItem)cboReconciliationFilter.Items[5]).Content = $"💤 存量失联 ({offline})";
             }
         }
 
@@ -679,9 +739,10 @@ namespace ITAssetManager.Wpf
             IEnumerable<ScanResultItem> filtered = index switch
             {
                 1 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("影子IT")),
-                2 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("属性漂移")),
-                3 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("完全吻合")),
-                4 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("存量失联")),
+                2 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("同名待归并")),
+                3 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("属性漂移")),
+                4 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("完全吻合")),
+                5 => _allReconciledItems.Where(r => r.ReconciliationStatus.Contains("存量失联")),
                 _ => _allReconciledItems
             };
 
@@ -690,6 +751,18 @@ namespace ITAssetManager.Wpf
                 _results.Add(item);
             }
             lblResultCount.Text = $"（当前展示 {_results.Count} / 共 {_allReconciledItems.Count} 台）";
+        }
+
+        private void BtnBatchMerge_Click(object sender, RoutedEventArgs e)
+        {
+            cboReconciliationFilter.SelectedIndex = 2; // 切换到同名待归并视图
+            foreach (var item in _results)
+            {
+                item.IsSelected = item.ReconciliationStatus.Contains("同名待归并");
+            }
+            dgvResults.Items.Refresh();
+            MessageBox.Show($"已为您自动过滤并勾选所有【同名待归并】设备，共 {_results.Count(r => r.IsSelected)} 台！\n可直接点击「入库 / 归并至台账」补全物理信息并合并记录。",
+                "同名实体归并", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void BtnBatchShadow_Click(object sender, RoutedEventArgs e)
@@ -702,7 +775,7 @@ namespace ITAssetManager.Wpf
                                   item.DeviceType != "平板电脑";
             }
             dgvResults.Items.Refresh();
-            MessageBox.Show($"已为您自动过滤并勾选所有【影子IT】设备，共 {_results.Count(r => r.IsSelected)} 台！\n可直接点击「批量入库」进行纳管。",
+            MessageBox.Show($"已为您自动过滤并勾选所有【影子IT】设备，共 {_results.Count(r => r.IsSelected)} 台！\n可直接点击「入库 / 归并至台账」进行纳管。",
                 "影子IT快速纳管", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -862,20 +935,32 @@ namespace ITAssetManager.Wpf
             btnAddToLedger.IsEnabled = false;
             try
             {
-                int added = 0, skipped = 0;
+                int added = 0, merged = 0, skipped = 0;
                 StringBuilder skippedNote = new StringBuilder();
                 foreach (ScanResultItem item in selected)
                 {
                     var (ok, swNo, reason) = await _assetRepository.AddDiscoveredNetworkDeviceAsync(
                         item.Ip, item.DeviceName ?? "", item.MacAddress ?? "", CurrentUser.RealName ?? "Admin",
-                        item.DeviceType, item.Brand, item.Model);
+                        item.DeviceType, item.Brand, item.Model,
+                        targetSwNo: item.ExistingSwNo);
 
                     if (ok)
                     {
-                        added++;
-                        item.Status = $"已入库 {swNo}";
-                        item.ExistingSwNo = swNo;
-                        item.ReconciliationStatus = "✅ 完全吻合";
+                        if (reason.Contains("归并"))
+                        {
+                            merged++;
+                            item.Status = $"已归并补全 {swNo}";
+                            item.ExistingSwNo = swNo;
+                            item.ReconciliationStatus = "✅ 完全吻合";
+                            item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") + "已完成同名实体对账归并";
+                        }
+                        else
+                        {
+                            added++;
+                            item.Status = $"已入库 {swNo}";
+                            item.ExistingSwNo = swNo;
+                            item.ReconciliationStatus = "✅ 完全吻合";
+                        }
                     }
                     else
                     {
@@ -885,13 +970,13 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                string msg = $"入库完成：成功入库 {added} 台网络设备，跳过 {skipped} 台。";
+                string msg = $"处理完成：新入库 {added} 台网络设备，同名归并补全 {merged} 台，跳过 {skipped} 台。";
                 if (skipped > 0) msg += Environment.NewLine + "跳过明细：" + Environment.NewLine + skippedNote;
-                MessageBox.Show(msg, "入库结果", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(msg, "入库与归并结果", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("入库失败：" + ex.Message, "系统错误",
+                MessageBox.Show("入库与归并失败：" + ex.Message, "系统错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

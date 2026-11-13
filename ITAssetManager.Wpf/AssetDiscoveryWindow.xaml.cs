@@ -2315,11 +2315,13 @@ namespace ITAssetManager.Wpf
             if (ask != MessageBoxResult.Yes) return;
 
             var (ok, swNo, reason) = await _assetRepository.AddDiscoveredNetworkDeviceAsync(
-                ip, name, mac, CurrentUser.RealName ?? "Admin", "网络设备", r.Brand, r.Model);
+                ip, name, mac, CurrentUser.RealName ?? "Admin", "网络设备", r.Brand, r.Model,
+                targetSwNo: !string.IsNullOrWhiteSpace(r.SwNo) ? r.SwNo : null);
 
             if (ok)
             {
-                MessageBox.Show($"✓ 已成功转入网络设备台账！生成编号：【{swNo}】", "入库成功",
+                string actionText = reason.Contains("归并") ? "已同名归并更新至现有资产" : "已成功转入网络设备台账";
+                MessageBox.Show($"✓ {actionText}！资产编号：【{swNo}】（{reason}）", "操作成功",
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else

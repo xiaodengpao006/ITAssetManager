@@ -1218,7 +1218,7 @@ namespace WpfSmoke
                 bool profileStandardOk = ScanSafetyProfile.Standard.ToString() == "Standard";
                 bool profileOtSafeOk = ScanSafetyProfile.OtSafe.ToString() == "OtSafe";
 
-                // C. ScanResultItem 四态差异对账字段与状态模型校验
+                // C. ScanResultItem 五态差异对账字段与状态模型校验（含同名待归并实体对齐）
                 var testItem = new ScanResultItem
                 {
                     Ip = "192.168.10.50",
@@ -1235,18 +1235,39 @@ namespace WpfSmoke
                 testItem.Status = "IP漂移";
                 bool driftOk = testItem.ReconciliationStatus == "⚠️ 属性漂移" && testItem.StatusDisplay.Contains("SW-CORE-01");
 
+                testItem.ReconciliationStatus = "🔄 同名待归并";
+                testItem.Status = "同名待归并";
+                bool mergeOk = testItem.ReconciliationStatus == "🔄 同名待归并" && testItem.StatusDisplay.Contains("SW-CORE-01");
+
+                // 测试同名设备匹配打分 (FQDN 与纯主机名对齐，即使无 SN / MAC 也能通过 70 分门槛)
+                var nameDisc = new MachineDiscoveryResult
+                {
+                    Host = "192.168.1.100",
+                    HostName = "SW-CORE-01.corp.internal",
+                    HostSN = "",
+                    MacAddress = ""
+                };
+                var nameAsset = new Asset
+                {
+                    SwNo = "NET-MANUAL-001",
+                    AssetName = "SW-CORE-01",
+                    HostName = "SW-CORE-01"
+                };
+                int nameScore = AssetReconciliationEngine.CalculateMatchScore(nameDisc, nameAsset);
+                bool nameScoreOk = nameScore >= 70;
+
                 // D. SNMP 多凭据池回退机制校验 (测试 fallback 逻辑不会抛异常)
                 var fallbackResult = SnmpDiscoveryService.QueryDeviceWithFallbackAsync(
                     "127.0.0.1", "public, readonly, private, test2026", 100).GetAwaiter().GetResult();
                 bool fallbackSafe = fallbackResult != null;
 
-                if (winLoaded && profileRapidOk && profileStandardOk && profileOtSafeOk && shadowOk && driftOk && fallbackSafe)
+                if (winLoaded && profileRapidOk && profileStandardOk && profileOtSafeOk && shadowOk && driftOk && mergeOk && nameScoreOk && fallbackSafe)
                 {
-                    Console.WriteLine("Global IT Manager Advanced Auto-Discovery & Reconciliation Suite: OK (BAML, IPAM, Safety Profiles, Shadow IT, Drift, SNMP Fallback verified)");
+                    Console.WriteLine("Global IT Manager Advanced Auto-Discovery & Reconciliation Suite: OK (BAML, IPAM, Safety Profiles, Shadow IT, Drift, Name Merge, SNMP Fallback verified)");
                 }
                 else
                 {
-                    Console.WriteLine($"Global IT Manager Suite FAIL: winLoaded={winLoaded}, rapid={profileRapidOk}, otSafe={profileOtSafeOk}, shadow={shadowOk}, drift={driftOk}, fallbackSafe={fallbackSafe}");
+                    Console.WriteLine($"Global IT Manager Suite FAIL: winLoaded={winLoaded}, rapid={profileRapidOk}, otSafe={profileOtSafeOk}, shadow={shadowOk}, drift={driftOk}, merge={mergeOk}, nameScore={nameScoreOk}, fallbackSafe={fallbackSafe}");
                     failures++;
                 }
             }

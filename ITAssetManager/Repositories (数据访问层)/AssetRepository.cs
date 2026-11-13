@@ -2428,17 +2428,137 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 网络扫描发现设备入库（事务）：按 IP 查重 → 生成 NET 编号 → 主表 INSERT + 回填网络状态 + 扫描日志，
-        /// 任一步失败整体回滚；编号冲突自动重试一次。
-        /// 返回 (是否入库, 资产编号, 结果说明)：Added=false 时 Reason 为 "IP 已存在" 或 "编号生成冲突"。
+        /// 按资产名称、主机名或编号精确查找存量有效资产（用于网络扫描实体对齐归并，杜绝重名两份资产）
+        /// </summary>
+        public async Task<Asset?> FindAssetByNameOrHostAsync(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            string clean = name.Trim();
+            if (clean.Length < 2) return null;
+
+            string shortName = clean.Contains('.') ? clean.Split('.')[0].Trim() : clean;
+
+            string sql = @"
+                SELECT TOP 1 * FROM Assets_Master
+                WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                  AND (
+                        LTRIM(RTRIM(Asset_Name)) = @name
+                        OR LTRIM(RTRIM(Host_Name)) = @name
+                        OR LTRIM(RTRIM(SW_No)) = @name
+                        OR (@shortName <> '' AND (LTRIM(RTRIM(Asset_Name)) = @shortName OR LTRIM(RTRIM(Host_Name)) = @shortName))
+                  )
+                ORDER BY
+                    CASE
+                        WHEN LTRIM(RTRIM(Asset_Name)) = @name THEN 1
+                        WHEN LTRIM(RTRIM(Host_Name)) = @name THEN 2
+                        WHEN LTRIM(RTRIM(SW_No)) = @name THEN 3
+                        WHEN @shortName <> '' AND LTRIM(RTRIM(Asset_Name)) = @shortName THEN 4
+                        ELSE 5
+                    END";
+
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql,
+                new SqlParameter("@name", clean),
+                new SqlParameter("@shortName", shortName));
+
+            if (dt != null && dt.Rows.Count > 0)
+            {
+                return MapAssetRow(dt.Rows[0]);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 网络扫描发现设备入库/同名归并（事务）：
+        /// 1. 若指定 targetSwNo，或通过名称/主机名在台账中命中手工建档的存量资产：
+        ///    执行「实体对账归并」UPDATE，补全 IP、物理 MAC、在线状态与型号品牌，保留财务/采购/部门/责任人，避免重名两份资产；
+        /// 2. 若无存量记录，按 IP 查重；
+        /// 3. 若无重复，生成 NET 编号，执行 INSERT 建档；
+        /// 4. 记录对应审计日志，任一步失败整体回滚。
+        /// 返回 (是否入库或归并, 资产编号, 结果说明)。
         /// </summary>
         public async Task<(bool Added, string SwNo, string Reason)> AddDiscoveredNetworkDeviceAsync(
             string ip, string name, string mac, string operatorName,
-            string deviceType = "交换机", string brand = "", string model = "")
+            string deviceType = "交换机", string brand = "", string model = "",
+            string? targetSwNo = null)
         {
+            // 1. 尝试查找存量同名/指定资产进行对齐归并
+            Asset? targetAsset = null;
+            if (!string.IsNullOrWhiteSpace(targetSwNo))
+            {
+                targetAsset = await GetAssetBySwNoAsync(targetSwNo.Trim());
+            }
+            else if (!string.IsNullOrWhiteSpace(name))
+            {
+                targetAsset = await FindAssetByNameOrHostAsync(name.Trim());
+            }
+
+            if (targetAsset != null)
+            {
+                // 校验 IP 是否被其他资产占用
+                string? ipOccupiedSwNo = await FindNetworkDeviceByIpAsync(ip);
+                if (ipOccupiedSwNo != null && !string.Equals(ipOccupiedSwNo, targetAsset.SwNo, StringComparison.OrdinalIgnoreCase))
+                {
+                    return (false, ipOccupiedSwNo, $"IP {ip} 已被资产【{ipOccupiedSwNo}】占用，无法自动归并至【{targetAsset.SwNo}】");
+                }
+
+                string swNo = targetAsset.SwNo;
+                string updateSql = @"
+                    UPDATE Assets_Master
+                    SET IP_Address = @ip,
+                        MAC_Address = CASE 
+                            WHEN (@mac <> '' AND (MAC_Address IS NULL OR MAC_Address = '')) THEN @mac 
+                            WHEN (@mac <> '') THEN @mac
+                            ELSE MAC_Address 
+                        END,
+                        Net_Status = N'在线',
+                        Last_Check_Time = GETDATE(),
+                        Model = CASE WHEN (Model IS NULL OR Model = '') THEN @model ELSE Model END,
+                        Brand = CASE WHEN (Brand IS NULL OR Brand = '') THEN @brand ELSE Brand END,
+                        Host_Name = CASE WHEN (Host_Name IS NULL OR Host_Name = '') THEN @hostName ELSE Host_Name END,
+                        Device_Type = CASE WHEN (Device_Type IS NULL OR Device_Type = '' OR Device_Type = N'其他') THEN @deviceType ELSE Device_Type END,
+                        UpdatedAt = GETDATE()
+                    WHERE SW_No = @swNo";
+
+                SqlParameter[] updateParams = {
+                    new SqlParameter("@swNo", swNo),
+                    new SqlParameter("@ip", SafeTruncate(ip, 255)),
+                    new SqlParameter("@mac", SafeTruncate(mac, 100)),
+                    new SqlParameter("@model", SafeTruncate(model, 100)),
+                    new SqlParameter("@brand", SafeTruncate(brand, 100)),
+                    new SqlParameter("@hostName", SafeTruncate(name, 100)),
+                    new SqlParameter("@deviceType", SafeTruncate(deviceType, 50))
+                };
+
+                string macNote = string.IsNullOrEmpty(mac) ? "" : $"，MAC: {mac}";
+                var (logSql, logParams) = SqlHelper.BuildLogCommand(
+                    swNo,
+                    "网络对账归并",
+                    $"扫描发现设备与手工登记资产【{targetAsset.AssetName}】同名，已自动归并补全实时网络信息（IP: {ip}{macNote}，状态: 在线），消除重名死账，保留财务/所属元数据",
+                    operatorName);
+
+                await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+                {
+                    using (SqlCommand cmd = new SqlCommand(updateSql, conn, tx))
+                    {
+                        cmd.Parameters.AddRange(updateParams);
+                        await cmd.ExecuteNonQueryAsync();
+                    }
+                    using (SqlCommand cmd = new SqlCommand(logSql, conn, tx))
+                    {
+                        if (logParams != null && logParams.Length > 0) cmd.Parameters.AddRange(logParams);
+                        await cmd.ExecuteNonQueryAsync();
+                    }
+                    return 0;
+                }, System.Data.IsolationLevel.ReadCommitted);
+
+                return (true, swNo, "已同名归并补全");
+            }
+
+            // 2. 无存量同名资产，检查 IP 是否存在
             string? existing = await FindNetworkDeviceByIpAsync(ip);
             if (existing != null) return (false, existing, "IP 已存在");
 
+            // 3. 全新设备建档入库
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 string swNo = await GenerateNetworkSwNoAsync();

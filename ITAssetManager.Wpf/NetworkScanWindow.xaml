@@ -114,10 +114,11 @@
 
                         <TextBlock Text="差异对账筛选：" VerticalAlignment="Center" Margin="14,0,4,0"
                                    Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                        <ComboBox x:Name="cboReconciliationFilter" Width="175" Height="28" VerticalAlignment="Center"
+                        <ComboBox x:Name="cboReconciliationFilter" Width="185" Height="28" VerticalAlignment="Center"
                                   FontSize="{StaticResource FontSizeSmall}" SelectionChanged="CboReconciliationFilter_SelectionChanged">
                             <ComboBoxItem Content="全部设备 (0)" IsSelected="True" />
                             <ComboBoxItem Content="🔥 影子IT (0)" ToolTip="网络在线但在系统资产台账中未建档的高危未知设备" />
+                            <ComboBoxItem Content="🔄 同名待归并 (0)" ToolTip="扫描发现与手工登记资产同名，可自动归并补全IP/MAC" />
                             <ComboBoxItem Content="⚠️ 属性漂移 (0)" ToolTip="MAC已登记但IP变更、或存在IP冲突冒用的设备" />
                             <ComboBoxItem Content="✅ 完全吻合 (0)" ToolTip="台账与物理网络完全一致且在线的设备" />
                             <ComboBoxItem Content="💤 存量失联 (0)" ToolTip="台账已登记在用但本次扫描未能探测到的离线设备" />
@@ -127,6 +128,8 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="btnExportReport" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
                                 Content="📊 导出对账报告" Click="BtnExportReport_Click" ToolTip="导出当前网段物理设备与系统资产台账的差异比对审计报告" />
+                        <Button x:Name="btnBatchMerge" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
+                                Content="🔄 仅选待归并" Click="BtnBatchMerge_Click" ToolTip="快速仅勾选所有与手工台账同名的待归并设备，执行自动实体对账合并" />
                         <Button x:Name="btnBatchShadow" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
                                 Content="🔥 仅选影子IT" Click="BtnBatchShadow_Click" ToolTip="快速仅勾选所有未建档的影子IT设备，便于一键纳管入库" />
                         <Button Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0" Content="全选" Click="BtnSelectAll_Click" />
@@ -171,8 +174,9 @@
         <DockPanel Grid.Row="3" Margin="0,10,0,0">
             <TextBlock x:Name="lblBottomSummary" Text="" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="btnAddToLedger" Content="入库为网络设备" Padding="16,7" Margin="0,0,10,0"
-                        Style="{StaticResource PrimaryButton}" Click="BtnAddToLedger_Click" />
+                <Button x:Name="btnAddToLedger" Content="入库 / 归并至台账" Padding="16,7" Margin="0,0,10,0"
+                        Style="{StaticResource PrimaryButton}" Click="BtnAddToLedger_Click"
+                        ToolTip="将勾选的未知设备新建入库，并将同名设备自动归并补全至存量资产" />
                 <Button Content="关闭" Width="85" Height="34" Style="{StaticResource SecondaryButton}"
                         Click="BtnClose_Click" />
             </StackPanel>
