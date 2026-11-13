@@ -154,9 +154,10 @@
                         <!-- 选中层：平滑淡入 -->
                         <Border x:Name="SelectionOverlay" Background="{DynamicResource BrushSelectionBg}" Opacity="0" />
 
-                        <!-- 左侧 3px 翡翠绿指示条 -->
+                        <!-- 左侧 3.5px 翡翠绿指示条（带圆润收边） -->
                         <Border x:Name="AccentBar"
-                                Width="3" HorizontalAlignment="Left"
+                                Width="3.5" HorizontalAlignment="Left"
+                                CornerRadius="0,2,2,0"
                                 Background="{DynamicResource BrushPrimary}" Opacity="0" />
 
                         <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"
@@ -240,18 +241,18 @@
         <Setter Property="ElementStyle" Value="{StaticResource CellText}" />
     </Style>
 
-    <!-- ============ 状态胶囊模板（淡底深字 + 状态圆点） ============ -->
+    <!-- ============ 状态胶囊模板（淡底深字 + 状态圆点 + 999px 极致胶囊） ============ -->
     <DataTemplate x:Key="StatusBadgeTemplate">
         <Border x:Name="Badge"
-                CornerRadius="6"
-                Padding="8,3"
+                CornerRadius="999"
+                Padding="9,3.5"
                 Background="{DynamicResource BrushStatusDefaultBg}"
                 VerticalAlignment="Center" HorizontalAlignment="Left"
-                Margin="12,0">
+                Margin="10,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3"
                         Background="{DynamicResource BrushStatusDefaultDot}"
-                        VerticalAlignment="Center" Margin="0,0,5,0" />
+                        VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBlock x:Name="Txt" Text="{Binding Status}"
                            FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
                            Foreground="{DynamicResource BrushStatusDefaultFg}"
@@ -440,7 +441,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border x:Name="Bd" CornerRadius="6" Padding="{TemplateBinding Padding}"
+                    <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}"
                             Background="Transparent">
                         <ContentPresenter ContentSource="Header"
                                           VerticalAlignment="Center" />
@@ -467,11 +468,11 @@
         </Setter>
     </Style>
 
-    <!-- ============ 设备役龄胶囊模板（依服役年限分级：绿<3年 / 黄3-5年 / 红>=5年） ============ -->
+    <!-- ============ 设备役龄胶囊模板（依服役年限分级：绿<3年 / 黄3-5年 / 红>=5年，999px 药丸胶囊） ============ -->
     <DataTemplate x:Key="AgeBadgeTemplate">
         <Border x:Name="Badge"
-                CornerRadius="6"
-                Padding="8,3"
+                CornerRadius="999"
+                Padding="9,3.5"
                 Background="{DynamicResource BrushStatusDefaultBg}"
                 VerticalAlignment="Center" HorizontalAlignment="Left"
                 ToolTip="{Binding AgeCategoryText}"
@@ -479,7 +480,7 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3"
                         Background="{DynamicResource BrushStatusDefaultDot}"
-                        VerticalAlignment="Center" Margin="0,0,5,0" />
+                        VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBlock x:Name="Txt" Text="{Binding AgeBadgeText}"
                            FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
                            FontFamily="{DynamicResource FontFamilyMonospace}"

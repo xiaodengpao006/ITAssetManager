@@ -13,7 +13,11 @@
         </Grid.RowDefinitions>
 
         <!-- 顶部操作栏与统计指标 -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,12">
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                CornerRadius="12" Padding="16,12" Margin="0,0,0,12" SnapsToDevicePixels="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.05" Color="#0F172A" />
+            </Border.Effect>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -37,7 +41,11 @@
         </Border>
 
         <!-- 统计指标与筛选栏 -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                CornerRadius="12" Padding="14,10" Margin="0,0,0,12" SnapsToDevicePixels="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.05" Color="#0F172A" />
+            </Border.Effect>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -84,26 +92,31 @@
             </Grid>
         </Border>
 
-        <!-- 耗材库存表格 -->
-        <DataGrid Grid.Row="2" x:Name="dgvConsumables" AutoGenerateColumns="False" CanUserAddRows="False"
-                  HeadersVisibility="Column" SelectionMode="Single"
-                  Background="{DynamicResource CardBrush}"
-                  BorderBrush="{DynamicResource BorderBrush}"
-                  BorderThickness="1" RowHeaderWidth="0">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="耗材名称" Binding="{Binding Name}" Width="150" IsReadOnly="True" />
-                <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="110" IsReadOnly="True" />
-                <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="140" IsReadOnly="True" />
-                <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="55" IsReadOnly="True" />
-                <DataGridTextColumn Header="当前库存" Binding="{Binding Quantity}" Width="85" IsReadOnly="True" />
-                <DataGridTextColumn Header="安全库存" Binding="{Binding SafeQuantity}" Width="85" IsReadOnly="True" />
-                <DataGridTextColumn Header="库存状态" Binding="{Binding StockStatus}" Width="100" IsReadOnly="True" />
-                <DataGridTextColumn Header="单价(¥)" Binding="{Binding UnitPrice, StringFormat=N2}" Width="85" IsReadOnly="True" />
-                <DataGridTextColumn Header="总金额(¥)" Binding="{Binding TotalValue, StringFormat=N2}" Width="95" IsReadOnly="True" />
-                <DataGridTextColumn Header="存放位置" Binding="{Binding Location}" Width="110" IsReadOnly="True" />
-                <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" IsReadOnly="True" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <!-- 耗材库存表格（12px 空间标高浮岛卡片） -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" ClipToBounds="True" SnapsToDevicePixels="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2.5" Opacity="0.06" Color="#0F172A" />
+            </Border.Effect>
+            <DataGrid x:Name="dgvConsumables" AutoGenerateColumns="False" CanUserAddRows="False"
+                      HeadersVisibility="Column" SelectionMode="Single"
+                      Background="Transparent"
+                      BorderThickness="0" RowHeaderWidth="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="耗材名称" Binding="{Binding Name}" Width="150" IsReadOnly="True" />
+                    <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="110" IsReadOnly="True" />
+                    <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="140" IsReadOnly="True" />
+                    <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="55" IsReadOnly="True" />
+                    <DataGridTextColumn Header="当前库存" Binding="{Binding Quantity}" Width="85" IsReadOnly="True" />
+                    <DataGridTextColumn Header="安全库存" Binding="{Binding SafeQuantity}" Width="85" IsReadOnly="True" />
+                    <DataGridTextColumn Header="库存状态" Binding="{Binding StockStatus}" Width="100" IsReadOnly="True" />
+                    <DataGridTextColumn Header="单价(¥)" Binding="{Binding UnitPrice, StringFormat=N2}" Width="85" IsReadOnly="True" />
+                    <DataGridTextColumn Header="总金额(¥)" Binding="{Binding TotalValue, StringFormat=N2}" Width="95" IsReadOnly="True" />
+                    <DataGridTextColumn Header="存放位置" Binding="{Binding Location}" Width="110" IsReadOnly="True" />
+                    <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" IsReadOnly="True" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
 
         <!-- 底部说明与关闭 -->
         <Grid Grid.Row="3" Margin="0,12,0,0">

@@ -12,7 +12,11 @@
         </Grid.RowDefinitions>
 
         <!-- 顶部操作栏与说明 -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,12">
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                CornerRadius="12" Padding="16,12" Margin="0,0,0,12" SnapsToDevicePixels="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.05" Color="#0F172A" />
+            </Border.Effect>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -33,12 +37,16 @@
             </Grid>
         </Border>
 
-        <!-- 白名单数据表格 -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <!-- 白名单数据表格（12px 空间标高浮岛卡片） -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" ClipToBounds="True" SnapsToDevicePixels="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2.5" Opacity="0.06" Color="#0F172A" />
+            </Border.Effect>
             <DataGrid x:Name="dgvAuthorized" AutoGenerateColumns="False" IsReadOnly="True"
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                       HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                      BorderThickness="0" Background="{DynamicResource CardBrush}"
+                      BorderThickness="0" Background="Transparent"
                       CanUserSortColumns="True" SelectionMode="Single">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="硬件唯一序列号 (S/N)" Binding="{Binding DeviceSerial}" Width="160" FontFamily="{DynamicResource FontFamilyMonospace}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
