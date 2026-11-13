@@ -10,13 +10,19 @@
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="14,10" />
             <Setter Property="Margin" Value="4,0" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="8" Direction="270" ShadowDepth="1.5" Opacity="0.04" Color="#0F172A" />
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="CapsuleBadge" TargetType="Border">
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="10,3" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -52,24 +58,21 @@
 
                 <!-- 顶部快捷操作栏 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Width="76" Height="32" Margin="0,0,8,0"
-                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnRefresh_Click" />
+                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
 
-                    <Button x:Name="BtnAddRule" Content="➕ 新增规则" Height="32" Padding="12,0" Margin="0,0,8,0"
-                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnAddRule_Click" />
+                    <Button x:Name="BtnAddRule" Content="➕ 新增规则" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAddRule_Click" />
 
-                    <Button x:Name="BtnAddSubnet" Content="🌐 新增网段" Height="32" Padding="12,0" Margin="0,0,8,0"
-                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnAddSubnet_Click" />
+                    <Button x:Name="BtnAddSubnet" Content="🌐 新增网段" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAddSubnet_Click" />
 
                     <Button x:Name="BtnDryRun" Content="⚡ 仿真运行" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF" FontWeight="Bold"
+                            Style="{StaticResource PrimaryButton}"
                             Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
 
                     <Button x:Name="BtnApplyBatch" Content="🚀 批量生效" Height="32" Padding="14,0"
-                            Background="#10B981" Foreground="#FFFFFF" FontWeight="Bold"
+                            Style="{StaticResource SuccessButton}"
                             Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
                 </StackPanel>
             </Grid>
@@ -160,7 +163,7 @@
 
                     <DataGrid Grid.Row="1" x:Name="DgvRules" AutoGenerateColumns="False" CanUserAddRows="False"
                               IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single"
-                              Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                              Background="Transparent" BorderThickness="0"
                               RowHeight="36" MouseDoubleClick="DgvRules_MouseDoubleClick">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="优先级" Binding="{Binding Priority}" Width="70" />
@@ -179,12 +182,14 @@
                             <DataGridTextColumn Header="赋予动作摘要" Binding="{Binding ActionSummary}" Width="220" />
                             <DataGridTextColumn Header="置信度" Binding="{Binding Confidence, StringFormat={}{0}%}" Width="80" />
                             <DataGridTextColumn Header="规则描述" Binding="{Binding Description}" Width="*" />
-                            <DataGridTemplateColumn Header="操作" Width="130">
+                            <DataGridTemplateColumn Header="操作" Width="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Button Content="编辑" Padding="8,2" Margin="0,0,6,0" Click="BtnEditRule_Click" />
-                                            <Button Content="删除" Padding="8,2" Background="#EF4444" Foreground="#FFFFFF" Click="BtnDeleteRule_Click" />
+                                            <Button Content="编辑" Height="24" Padding="10,0" Margin="0,0,6,0"
+                                                    Style="{StaticResource SecondaryButton}" Click="BtnEditRule_Click" />
+                                            <Button Content="删除" Height="24" Padding="10,0"
+                                                    Style="{StaticResource DangerButton}" Click="BtnDeleteRule_Click" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -209,7 +214,7 @@
 
                     <DataGrid Grid.Row="1" x:Name="DgvSubnets" AutoGenerateColumns="False" CanUserAddRows="False"
                               IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single"
-                              Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                              Background="Transparent" BorderThickness="0"
                               RowHeight="36" MouseDoubleClick="DgvSubnets_MouseDoubleClick">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="网段 CIDR" Binding="{Binding SubnetCidr}" Width="140" FontWeight="Bold" />
@@ -220,12 +225,14 @@
                             <DataGridTextColumn Header="默认设备类型" Binding="{Binding DefaultDeviceType}" Width="120" />
                             <DataGridTextColumn Header="安全等级" Binding="{Binding SecurityLevel}" Width="110" />
                             <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" />
-                            <DataGridTemplateColumn Header="操作" Width="130">
+                            <DataGridTemplateColumn Header="操作" Width="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Button Content="编辑" Padding="8,2" Margin="0,0,6,0" Click="BtnEditSubnet_Click" />
-                                            <Button Content="删除" Padding="8,2" Background="#EF4444" Foreground="#FFFFFF" Click="BtnDeleteSubnet_Click" />
+                                            <Button Content="编辑" Height="24" Padding="10,0" Margin="0,0,6,0"
+                                                    Style="{StaticResource SecondaryButton}" Click="BtnEditSubnet_Click" />
+                                            <Button Content="删除" Height="24" Padding="10,0"
+                                                    Style="{StaticResource DangerButton}" Click="BtnDeleteSubnet_Click" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -260,7 +267,7 @@
 
                     <DataGrid Grid.Row="1" x:Name="DgvSimulation" AutoGenerateColumns="False" CanUserAddRows="False"
                               IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Single"
-                              Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                              Background="Transparent" BorderThickness="0"
                               RowHeight="36">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="100" FontWeight="Bold" />

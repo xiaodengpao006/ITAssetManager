@@ -10,13 +10,19 @@
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="14,10" />
             <Setter Property="Margin" Value="4,0" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="8" Direction="270" ShadowDepth="1.5" Opacity="0.04" Color="#0F172A" />
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="CapsuleBadge" TargetType="Border">
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="10,3" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -52,21 +58,19 @@
 
                 <!-- 顶部快捷操作栏 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Width="76" Height="32" Margin="0,0,8,0"
-                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnRefresh_Click" />
+                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
 
                     <Button x:Name="BtnRunAudit" Content="⚡ 全网体检" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF" FontWeight="Bold"
+                            Style="{StaticResource PrimaryButton}"
                             Click="BtnRunAudit_Click" ToolTip="全网扫描评估疑似僵尸机与失联设备，生成智能建议审核池" />
 
                     <Button x:Name="BtnApproveBatch" Content="✅ 批量批准" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Background="#10B981" Foreground="#FFFFFF" FontWeight="Bold"
+                            Style="{StaticResource SuccessButton}"
                             Click="BtnApproveBatch_Click" ToolTip="将选中的建议项批量落库（如将长期失联设备变更为闲置，释放责任人）" />
 
-                    <Button x:Name="BtnExportAuditLogs" Content="📊 导出流水" Height="32" Padding="12,0"
-                            Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnExportAuditLogs_Click" />
+                    <Button x:Name="BtnExportAuditLogs" Content="📊 导出流水" Height="32" Padding="14,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExportAuditLogs_Click" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -132,7 +136,7 @@
         </Grid>
 
         <!-- Tab 主控面板 -->
-        <TabControl x:Name="TabControlMain" Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}">
+        <TabControl x:Name="TabControlMain" Grid.Row="2">
             <!-- Tab 1: 待审核状态建议池 (Level 2 智能建议) -->
             <TabItem Header="🚨 待审核建议 (Pending)">
                 <Grid Margin="12">
@@ -150,12 +154,10 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnSelectAllRecs" Content="全选" Width="60" Height="28" Margin="0,0,6,0"
-                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnSelectAllRecs_Click" />
-                                <Button x:Name="BtnUnselectAllRecs" Content="全不选" Width="66" Height="28" Margin="0,0,12,0"
-                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnUnselectAllRecs_Click" />
+                                <Button x:Name="BtnSelectAllRecs" Content="全选" Height="28" Padding="12,0" Margin="0,0,6,0"
+                                        Style="{StaticResource SecondaryButton}" Click="BtnSelectAllRecs_Click" />
+                                <Button x:Name="BtnUnselectAllRecs" Content="全不选" Height="28" Padding="12,0" Margin="0,0,12,0"
+                                        Style="{StaticResource SecondaryButton}" Click="BtnUnselectAllRecs_Click" />
 
                                 <TextBlock Text="过滤触发源:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextBrush}" />
                                 <ComboBox x:Name="CmbTriggerFilter" Width="140" Height="28" SelectionChanged="CmbTriggerFilter_SelectionChanged">
@@ -167,12 +169,10 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnBatchDismiss" Content="❌ 批量驳回" Height="28" Padding="10,0" Margin="0,0,8,0"
-                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnBatchDismiss_Click" />
+                                <Button x:Name="BtnBatchDismiss" Content="❌ 批量驳回" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                        Style="{StaticResource DangerButton}" Click="BtnBatchDismiss_Click" />
                                 <Button x:Name="BtnCreateDispatchTicket" Content="📋 派发工单" Height="28" Padding="12,0"
-                                        Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Click="BtnCreateDispatchTicket_Click"
+                                        Style="{StaticResource SecondaryButton}" Click="BtnCreateDispatchTicket_Click"
                                         ToolTip="为选中的失联/异常设备生成服务台现场盘点核查任务" />
                             </StackPanel>
                         </Grid>
@@ -181,7 +181,7 @@
                     <!-- 建议池表格 -->
                     <DataGrid x:Name="DgvRecommendations" Grid.Row="1" AutoGenerateColumns="False"
                               CanUserAddRows="False" SelectionMode="Single"
-                              Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                              Background="Transparent" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="48" />
                             <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" IsReadOnly="True" />
@@ -207,16 +207,15 @@
                             <DataGridTextColumn Header="最后更新/IP" Binding="{Binding IpAddress}" Width="110" IsReadOnly="True" />
 
                             <!-- 操作列 -->
-                            <DataGridTemplateColumn Header="操作" Width="130">
+                            <DataGridTemplateColumn Header="操作" Width="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Button Content="批准" Height="24" Padding="8,0" Margin="0,0,4,0"
-                                                    Background="#10B981" Foreground="#FFFFFF" FontWeight="SemiBold"
+                                            <Button Content="批准" Height="24" Padding="10,0" Margin="0,0,6,0"
+                                                    Style="{StaticResource SuccessButton}"
                                                     Click="BtnSingleApprove_Click" Tag="{Binding RecommendationId}" />
-                                            <Button Content="驳回" Height="24" Padding="8,0"
-                                                    Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
-                                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                            <Button Content="驳回" Height="24" Padding="10,0"
+                                                    Style="{StaticResource DangerButton}"
                                                     Click="BtnSingleDismiss_Click" Tag="{Binding RecommendationId}" />
                                         </StackPanel>
                                     </DataTemplate>
@@ -256,14 +255,15 @@
                                     <ComboBoxItem Content="离职交接退库" />
                                     <ComboBoxItem Content="报废非法连网拦截" />
                                 </ComboBox>
-                                <Button x:Name="BtnQueryLogs" Content="🔍 查询" Width="76" Height="28" Click="BtnQueryLogs_Click" />
+                                <Button x:Name="BtnQueryLogs" Content="🔍 查询" Height="28" Padding="14,0"
+                                        Style="{StaticResource SecondaryButton}" Click="BtnQueryLogs_Click" />
                             </StackPanel>
                         </Grid>
                     </Border>
 
                     <DataGrid x:Name="DgvAuditLogs" Grid.Row="1" AutoGenerateColumns="False"
                               IsReadOnly="True" SelectionMode="Single"
-                              Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                              Background="Transparent" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="流水ID" Binding="{Binding LogId}" Width="65" />
                             <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" />
@@ -354,7 +354,7 @@
 
                         <!-- 保存策略按钮 -->
                         <Button x:Name="BtnSavePolicies" Content="💾 保存策略" Height="36" Padding="20,0"
-                                Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF" FontWeight="Bold"
+                                Style="{StaticResource PrimaryButton}"
                                 HorizontalAlignment="Left" Click="BtnSavePolicies_Click" />
                     </StackPanel>
                 </ScrollViewer>
