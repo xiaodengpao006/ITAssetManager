@@ -33,41 +33,41 @@ namespace ITAssetManager.Wpf
         /// <summary>导航目录：tag → (显示名, 提示, 是否仅管理员, 图标资源键)，侧边栏收藏面板重建时使用</summary>
         private static readonly Dictionary<string, (string Text, string ToolTip, bool AdminOnly, string IconKey)> NavCatalog = new()
         {
-            // 硬件资产
-            ["ledger"] = ("终端设备", "电脑终端与服务器计算资产 (Endpoints)", false, "IconLedger"),
-            ["networkDevices"] = ("网络设施", "交换机、路由器与周边网络设施", false, "IconNetwork"),
-            ["recycleBin"] = ("资产回收站", "已删除资产的查看与安全恢复", true, "IconTrash"),
+            // 硬件
+            ["ledger"] = ("终端", "电脑终端与服务器计算资产台账", false, "IconLedger"),
+            ["networkDevices"] = ("网络", "交换机、路由器与周边网络设施", false, "IconNetwork"),
+            ["recycleBin"] = ("回收站", "已删除资产安全恢复与清理", true, "IconTrash"),
 
-            // 软件与授权
-            ["globalSoftware"] = ("软件授权", "全网软件资产分布与合规审计", false, "IconSoftware"),
+            // 软件
+            ["globalSoftware"] = ("授权", "全网软件资产分布与授权合规清单", false, "IconSoftware"),
 
-            // 自动发现与清点
-            ["discovery"] = ("智能扫描", "全网在线资产探测与对账归并", true, "IconScan"),
-            ["agentConsole"] = ("客户端采集", "Agent 客户端自动采集与上报管理", true, "IconUpload"),
-            ["inventory"] = ("周期盘点", "现场资产账实核对与周期盘点", false, "IconInventory"),
+            // 发现
+            ["discovery"] = ("扫描", "局域网资产发现、主动扫描与对账归并", true, "IconScan"),
+            ["agentConsole"] = ("探针", "Agent 客户端数据自动回传与清点", true, "IconUpload"),
+            ["inventory"] = ("盘点", "现场资产实物核对与周期盘点", false, "IconInventory"),
 
-            // 资产流转与生命周期
-            ["offboarding"] = ("交接退库", "员工离职资产交接清册与退库中心", false, "IconUsers"),
-            ["consumables"] = ("耗材配件", "IT 耗材与配件库存中心", false, "IconBox"),
-            ["statusGovernance"] = ("生命周期", "有限状态机状态自动化与智能建议审核中心", false, "IconSettings"),
+            // 流转
+            ["offboarding"] = ("退库", "员工离职名下资产归集、交接清册与退库中心", false, "IconUsers"),
+            ["consumables"] = ("耗材", "转接头、线缆、键鼠外设与硬件配件库存中心", false, "IconBox"),
+            ["statusGovernance"] = ("状态", "资产状态自动化跃迁、智能建议审核池与FSM策略中心", false, "IconSettings"),
 
-            // 运维与服务台
-            ["dashboard"] = ("度量大盘", "多维度资产统计分析与度量看板", false, "IconChart"),
-            ["workOrders"] = ("服务工单", "故障维修工单登记、排障与闭环跟踪", false, "IconWorkOrder"),
-            ["opsNavigation"] = ("服务监控", "IT 运维门户直达 · 常用工具与服务监控", false, "IconPortal"),
-            ["serviceMonitor"] = ("服务监控", "核心服务可用性与脉冲心跳监控", false, "IconPulse"),
-            ["knowledgeBase"] = ("运维知识库", "IT 运维常见问题与知识库", false, "IconBook"),
+            // 运维
+            ["dashboard"] = ("大盘", "多维度资产统计分析与度量看板", false, "IconChart"),
+            ["workOrders"] = ("工单", "故障维修工单登记、排障对策与闭环大厅", false, "IconWorkOrder"),
+            ["opsNavigation"] = ("监控", "IT 运维门户与服务可用性心跳监控", false, "IconPortal"),
+            ["serviceMonitor"] = ("监控", "核心服务可用性与脉冲心跳监控", false, "IconPulse"),
+            ["knowledgeBase"] = ("知识", "常见故障排查手册与技术文档", false, "IconBook"),
 
-            // 决策分析与合规
-            ["usbAudit"] = ("U盘取证", "全网移动存储、外来硬盘审计与数据防泄密大盘", false, "IconBox"),
-            ["anomalies"] = ("风险预警", "资产运行风险与异常预警排查", false, "IconScan"),
-            ["osMigration"] = ("系统迁移", "Windows 11 升级与硬件兼容评估", false, "IconSettings"),
-            ["assetReutilization"] = ("闲置盘活", "高价值闲置资产盘活与调拨建议", false, "IconTransfer"),
-            ["pivot"] = ("交叉透视", "资产二维交叉透视分析", false, "IconChart"),
-            ["trends"] = ("趋势快照", "资产月度趋势与历史快照", false, "IconChart"),
+            // 审计
+            ["usbAudit"] = ("取证", "全网移动存储、外来移动硬盘痕迹取证与数据防泄密大盘", false, "IconBox"),
+            ["anomalies"] = ("预警", "资产运行风险与异常预警排查", false, "IconScan"),
+            ["osMigration"] = ("迁移", "Windows 10/11 硬件兼容评估与就绪度", false, "IconSettings"),
+            ["assetReutilization"] = ("盘活", "高价值闲置资产盘活与调拨建议", false, "IconTransfer"),
+            ["pivot"] = ("透视", "资产二维交叉透视分析", false, "IconChart"),
+            ["trends"] = ("趋势", "资产月度趋势与历史快照", false, "IconChart"),
 
-            // 基础配置
-            ["userManagement"] = ("权限用户", "系统登录账号与角色权限管理", true, "IconUsers")
+            // 系统
+            ["userManagement"] = ("用户", "系统用户与权限分配配置", true, "IconUsers")
         };
 
         /// <summary>侧边栏展开 / 折叠宽度</summary>
@@ -1174,24 +1174,27 @@ namespace ITAssetManager.Wpf
             _allPaletteCommands.Clear();
 
             // 1. 工作空间导航直达
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🖥️", Title = "跳转至：终端设备 (Endpoints)", Description = "电脑终端与服务器计算资产台账", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("ledger"), Synonyms = new[] { "pc", "电脑", "主机", "笔记本", "台式机", "工作站", "服务器", "资产", "台账" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🌐", Title = "跳转至：网络设施 (Infrastructure)", Description = "交换机、路由器与周边网络设施", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("networkDevices"), Synonyms = new[] { "交换机", "路由器", "防火墙", "打印机", "网络设备", "ip", "mac", "ap", "无线" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📜", Title = "跳转至：软件授权 (Software)", Description = "全网软件资产分布与授权合规审计", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("globalSoftware"), Synonyms = new[] { "合规", "正版", "盗版", "破解", "许可证", "license", "office", "cad", "黑名单", "违规软件", "补丁" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🎫", Title = "跳转至：服务工单 (Service Desk)", Description = "IT 运维服务台与维修工单大厅", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("workOrders"), Synonyms = new[] { "报修", "故障", "修电脑", "工单", "蓝屏", "死机", "开不了机", "维修", "服务台", "坏了" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔍", Title = "跳转至：智能扫描 (Network Discovery)", Description = "局域网资产发现、扫描与对账归并", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("discovery"), Synonyms = new[] { "扫描", "发现", "对账", "局域网", "wmi", "snmp", "影子资产", "未入库", "查网", "自动发现" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🛡️", Title = "跳转至：U盘审计 (USB Forensics)", Description = "全网移动存储、外来硬盘审计与数据防泄密大盘", Category = "合规", Action = () => _viewModel.NavigateCommand.Execute("usbAudit"), Synonyms = new[] { "u盘", "移动硬盘", "优盘", "usb", "拷数据", "泄密", "插拔", "白名单", "只读", "封堵", "禁用" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📦", Title = "跳转至：耗材配件 (Consumables)", Description = "IT 耗材与配件库存中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("consumables"), Synonyms = new[] { "耗材", "墨盒", "碳粉", "内存条", "固态", "转接线", "配件", "领用", "出库", "入库", "库存" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "👥", Title = "跳转至：交接退库 (Offboarding)", Description = "员工离职资产交接清册与退库中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("offboarding"), Synonyms = new[] { "离职", "退还", "退库", "交接", "辞职", "走人", "退租", "清册", "离职交接" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💓", Title = "跳转至：服务监控 (Service Pulse)", Description = "IT 运维门户与服务可用性心跳监控", Category = "运维", Action = () => _viewModel.NavigateCommand.Execute("opsNavigation"), Synonyms = new[] { "监控", "心跳", "服务", "门户", "可用性", "端口", "ping", "挂了" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📈", Title = "跳转至：度量大盘 (Dashboard)", Description = "多维度资产统计分析与度量看板", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("dashboard"), Synonyms = new[] { "报表", "大盘", "统计", "图表", "指标", "总览", "看板", "度量" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔀", Title = "跳转至：交叉透视 (Pivot Report)", Description = "资产二维交叉透视分析", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("pivot"), Synonyms = new[] { "交叉表", "透视表", "多维分析", "透视" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📅", Title = "跳转至：趋势快照 (Trends)", Description = "资产月度趋势与历史快照", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("trends"), Synonyms = new[] { "趋势", "快照", "历史对比", "月度变化" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "⚙️", Title = "跳转至：CMDB分类规则 (Classification)", Description = "自动化分类引擎与网段安全区域映射", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("classification"), Synonyms = new[] { "分类", "规则库", "子网划分", "ipam", "自动识别" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔄", Title = "跳转至：生命周期策略 (Lifecycle FSM)", Description = "有限状态机状态自愈与流转治理中心", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("statusGovernance"), Synonyms = new[] { "僵尸机", "失联", "沉睡", "自愈", "报废", "闲置", "状态机", "流转", "生命周期", "建议池" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💻", Title = "跳转至：系统迁移 (OS Migration)", Description = "Windows 11 升级与硬件兼容评估", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("osMigration"), Synonyms = new[] { "win11", "升级", "操作系统", "兼容", "tpm", "换系统", "重装" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💡", Title = "跳转至：闲置盘活 (Reutilization)", Description = "高价值闲置资产盘活与调拨建议", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("assetReutilization"), Synonyms = new[] { "盘活", "利旧", "调拨", "闲置", "二次利用", "转交", "借用", "二手" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📚", Title = "跳转至：运维知识库 (Knowledge Base)", Description = "常见排障手册与技术文档", Category = "运维", Action = () => _viewModel.NavigateCommand.Execute("knowledgeBase"), Synonyms = new[] { "知识库", "手册", "文档", "sop", "排障", "教程", "怎么修" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🗑️", Title = "跳转至：资产回收站 (Recycle Bin)", Description = "已删除资产安全恢复与清理", Category = "管理", Action = () => _viewModel.NavigateCommand.Execute("recycleBin"), Synonyms = new[] { "回收站", "删了", "误删", "恢复", "彻底删除" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🖥️", Title = "跳转至：终端 (Endpoints)", Description = "电脑终端与服务器计算资产台账", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("ledger"), Synonyms = new[] { "pc", "电脑", "主机", "笔记本", "台式机", "工作站", "服务器", "资产", "台账", "终端" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🌐", Title = "跳转至：网络 (Infrastructure)", Description = "交换机、路由器与网络设备", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("networkDevices"), Synonyms = new[] { "交换机", "路由器", "防火墙", "打印机", "网络设备", "ip", "mac", "ap", "无线", "网络" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📜", Title = "跳转至：授权 (Software)", Description = "全网软件资产分布与授权合规清单", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("globalSoftware"), Synonyms = new[] { "合规", "正版", "盗版", "破解", "许可证", "license", "office", "cad", "黑名单", "违规软件", "补丁", "软件", "授权" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🎫", Title = "跳转至：工单 (Service Desk)", Description = "IT 运维服务台与维修工单", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("workOrders"), Synonyms = new[] { "报修", "故障", "修电脑", "工单", "蓝屏", "死机", "开不了机", "维修", "服务台", "坏了" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔍", Title = "跳转至：扫描 (Network Discovery)", Description = "局域网资产发现、扫描与对账归并", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("discovery"), Synonyms = new[] { "扫描", "发现", "对账", "局域网", "wmi", "snmp", "影子资产", "未入库", "查网", "自动发现" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🤖", Title = "跳转至：探针 (Agent Telemetry)", Description = "Agent 客户端自动采集与上报管理", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("agentConsole"), Synonyms = new[] { "探针", "agent", "客户端", "采集", "上报" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📋", Title = "跳转至：盘点 (Stock Audit)", Description = "现场资产账实核对与周期盘点", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("inventory"), Synonyms = new[] { "盘点", "账实相符", "扫码盘点", "周期盘点" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🛡️", Title = "跳转至：取证 (USB Forensics)", Description = "全网移动存储、外来硬盘审计与防泄密", Category = "合规", Action = () => _viewModel.NavigateCommand.Execute("usbAudit"), Synonyms = new[] { "u盘", "移动硬盘", "优盘", "usb", "拷数据", "泄密", "插拔", "白名单", "只读", "封堵", "禁用", "取证" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📦", Title = "跳转至：耗材 (Consumables)", Description = "IT 耗材与配件库存中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("consumables"), Synonyms = new[] { "耗材", "墨盒", "碳粉", "内存条", "固态", "转接线", "配件", "领用", "出库", "入库", "库存" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "👥", Title = "跳转至：退库 (Offboarding)", Description = "员工离职资产交接清册与退库中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("offboarding"), Synonyms = new[] { "离职", "退还", "退库", "交接", "辞职", "走人", "退租", "清册", "离职交接" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💓", Title = "跳转至：监控 (Service Pulse)", Description = "IT 运维门户与服务可用性心跳监控", Category = "运维", Action = () => _viewModel.NavigateCommand.Execute("opsNavigation"), Synonyms = new[] { "监控", "心跳", "服务", "门户", "可用性", "端口", "ping", "挂了" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📈", Title = "跳转至：大盘 (Dashboard)", Description = "多维度资产统计分析与度量看板", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("dashboard"), Synonyms = new[] { "报表", "大盘", "统计", "图表", "指标", "总览", "看板", "度量" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔀", Title = "跳转至：透视 (Pivot Report)", Description = "资产二维交叉透视分析", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("pivot"), Synonyms = new[] { "交叉表", "透视表", "多维分析", "透视" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📅", Title = "跳转至：趋势 (Trends)", Description = "资产月度趋势与历史快照", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("trends"), Synonyms = new[] { "趋势", "快照", "历史对比", "月度变化" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "⚙️", Title = "跳转至：分类 (Classification)", Description = "自动化分类引擎与网段安全区域映射", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("classification"), Synonyms = new[] { "分类", "规则库", "子网划分", "ipam", "自动识别" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔄", Title = "跳转至：状态 (Lifecycle FSM)", Description = "有限状态机状态自愈与流转治理中心", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("statusGovernance"), Synonyms = new[] { "僵尸机", "失联", "沉睡", "自愈", "报废", "闲置", "状态机", "流转", "生命周期", "建议池", "状态" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💻", Title = "跳转至：迁移 (OS Migration)", Description = "Windows 11 升级与硬件兼容评估", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("osMigration"), Synonyms = new[] { "win11", "升级", "操作系统", "兼容", "tpm", "换系统", "重装", "迁移" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💡", Title = "跳转至：盘活 (Reutilization)", Description = "高价值闲置资产盘活与调拨建议", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("assetReutilization"), Synonyms = new[] { "盘活", "利旧", "调拨", "闲置", "二次利用", "转交", "借用", "二手" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📚", Title = "跳转至：知识 (Knowledge Base)", Description = "常见排障手册与技术文档", Category = "运维", Action = () => _viewModel.NavigateCommand.Execute("knowledgeBase"), Synonyms = new[] { "知识库", "手册", "文档", "sop", "排障", "教程", "怎么修", "知识" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🗑️", Title = "跳转至：回收站 (Recycle Bin)", Description = "已删除资产安全恢复与清理", Category = "管理", Action = () => _viewModel.NavigateCommand.Execute("recycleBin"), Synonyms = new[] { "回收站", "删了", "误删", "恢复", "彻底删除", "回收" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "👥", Title = "跳转至：用户 (User Management)", Description = "系统登录账号与角色权限管理", Category = "管理", Action = () => _viewModel.NavigateCommand.Execute("userManagement"), Synonyms = new[] { "用户", "权限", "账号", "角色", "密码", "管理员" } });
 
             // 2. 常用操作与批处理
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "➕", Title = "新增设备 (Ctrl+N)", Description = "手动登记一台新计算终端或网络设备", Category = "常用操作", Action = () => _viewModel.AddAssetCommand.Execute(null), Synonyms = new[] { "新建", "登记", "录入", "买电脑", "加资产" } });

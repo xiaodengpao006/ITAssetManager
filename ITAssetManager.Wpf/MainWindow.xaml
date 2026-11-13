@@ -207,14 +207,14 @@
                         <Button Style="{StaticResource SidebarGroupHeader}" Click="ToggleGroup_Click" Tag="Hardware">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="arrowHardware" Text="▾" />
-                                <TextBlock Text="硬件资产" Margin="8,0,0,0" />
+                                <TextBlock Text="硬件" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <StackPanel x:Name="panelHardware">
                             <!-- 终端设备 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="ledger" ToolTip="电脑终端与服务器计算资产 (Endpoints)" Content="终端设备"
+                                        CommandParameter="ledger" ToolTip="电脑终端与服务器计算资产台账" Content="终端"
                                         Tag="{StaticResource IconLedger}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starLedger" Style="{StaticResource SidebarStarButton}" Tag="ledger"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -224,7 +224,7 @@
                             <!-- 网络设施 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="networkDevices" ToolTip="交换机、路由器与周边网络设施" Content="网络设施"
+                                        CommandParameter="networkDevices" ToolTip="交换机、路由器与周边网络设施" Content="网络"
                                         Tag="{StaticResource IconNetwork}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starNetworkDevices" Style="{StaticResource SidebarStarButton}" Tag="networkDevices"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -234,7 +234,7 @@
                             <!-- 资产回收站 -->
                             <Grid Margin="0,1,8,1" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="recycleBin" ToolTip="已删除资产安全恢复与清理" Content="资产回收站"
+                                        CommandParameter="recycleBin" ToolTip="已删除资产安全恢复与清理" Content="回收站"
                                         Tag="{StaticResource IconTrash}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starRecycleBin" Style="{StaticResource SidebarStarButton}" Tag="recycleBin"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -247,14 +247,14 @@
                         <Button Style="{StaticResource SidebarGroupHeader}" Click="ToggleGroup_Click" Tag="Software">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="arrowSoftware" Text="▾" />
-                                <TextBlock Text="软件授权" Margin="8,0,0,0" />
+                                <TextBlock Text="软件" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <StackPanel x:Name="panelSoftware">
                             <!-- 软件台账与合规审计工作台 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="globalSoftware" ToolTip="全网软件资产分布与授权合规清单" Content="软件授权"
+                                        CommandParameter="globalSoftware" ToolTip="全网软件资产分布与授权合规清单" Content="授权"
                                         Tag="{StaticResource IconSoftware}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starGlobalSoftware" Style="{StaticResource SidebarStarButton}" Tag="globalSoftware"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -267,14 +267,14 @@
                         <Button Style="{StaticResource SidebarGroupHeader}" Click="ToggleGroup_Click" Tag="Lifecycle">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="arrowLifecycle" Text="▾" />
-                                <TextBlock Text="资产流转" Margin="8,0,0,0" />
+                                <TextBlock Text="流转" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <StackPanel x:Name="panelLifecycle">
                             <!-- 离职资产交接与退库 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="offboarding" ToolTip="员工离职名下资产归集、交接清册与退库中心" Content="交接退库"
+                                        CommandParameter="offboarding" ToolTip="员工离职名下资产归集、交接清册与退库中心" Content="退库"
                                         Tag="{StaticResource IconUsers}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starOffboarding" Style="{StaticResource SidebarStarButton}" Tag="offboarding"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -284,7 +284,7 @@
                             <!-- 耗材与配件库存中心 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="consumables" ToolTip="转接头、线缆、键鼠外设与硬件配件库存中心" Content="耗材配件"
+                                        CommandParameter="consumables" ToolTip="转接头、线缆、键鼠外设与硬件配件库存中心" Content="耗材"
                                         Tag="{StaticResource IconBox}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starConsumables" Style="{StaticResource SidebarStarButton}" Tag="consumables"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -294,7 +294,7 @@
                             <!-- 资产状态全生命周期自动化与有限状态机治理中心 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="statusGovernance" ToolTip="资产状态自动化跃迁、智能建议审核池与FSM策略中心" Content="生命周期"
+                                        CommandParameter="statusGovernance" ToolTip="资产状态自动化跃迁、智能建议审核池与FSM策略中心" Content="状态"
                                         Tag="{StaticResource IconSettings}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starStatusGovernance" Style="{StaticResource SidebarStarButton}" Tag="statusGovernance"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -307,14 +307,14 @@
                         <Button Style="{StaticResource SidebarGroupHeader}" Click="ToggleGroup_Click" Tag="Discovery">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="arrowDiscovery" Text="▾" />
-                                <TextBlock Text="探测清点" Margin="8,0,0,0" />
+                                <TextBlock Text="发现" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <StackPanel x:Name="panelDiscovery">
                             <!-- 远程扫描清点 -->
                             <Grid Margin="0,1,8,1" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="discovery" ToolTip="局域网资产发现、主动扫描与对账归并" Content="智能扫描"
+                                        CommandParameter="discovery" ToolTip="局域网资产发现、主动扫描与对账归并" Content="扫描"
                                         Tag="{StaticResource IconScan}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starDiscovery" Style="{StaticResource SidebarStarButton}" Tag="discovery"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -324,7 +324,7 @@
                             <!-- Agent 采集控制台 -->
                             <Grid Margin="0,1,8,1" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="agentConsole" ToolTip="Agent 客户端数据自动回传与清点" Content="客户端采集"
+                                        CommandParameter="agentConsole" ToolTip="Agent 客户端数据自动回传与清点" Content="探针"
                                         Tag="{StaticResource IconUpload}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starAgentConsole" Style="{StaticResource SidebarStarButton}" Tag="agentConsole"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -334,7 +334,7 @@
                             <!-- 周期资产盘点 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="inventory" ToolTip="现场资产实物核对与周期盘点" Content="周期盘点"
+                                        CommandParameter="inventory" ToolTip="现场资产实物核对与周期盘点" Content="盘点"
                                         Tag="{StaticResource IconInventory}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starInventory" Style="{StaticResource SidebarStarButton}" Tag="inventory"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -347,14 +347,14 @@
                         <Button Style="{StaticResource SidebarGroupHeader}" Click="ToggleGroup_Click" Tag="Ops">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="arrowOps" Text="▾" />
-                                <TextBlock Text="运维服务" Margin="8,0,0,0" />
+                                <TextBlock Text="运维" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <StackPanel x:Name="panelOps">
                             <!-- 图表大盘 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="dashboard" ToolTip="多维度资产统计分析与度量看板" Content="度量大盘"
+                                        CommandParameter="dashboard" ToolTip="多维度资产统计分析与度量看板" Content="大盘"
                                         Tag="{StaticResource IconChart}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starDashboard" Style="{StaticResource SidebarStarButton}" Tag="dashboard"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -365,7 +365,7 @@
                             <!-- 服务台工单大厅 (ITSM) -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="workOrders" ToolTip="故障维修工单登记、排障对策与闭环大厅" Content="服务工单"
+                                        CommandParameter="workOrders" ToolTip="故障维修工单登记、排障对策与闭环大厅" Content="工单"
                                         Tag="{StaticResource IconWorkOrder}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starWorkOrders" Style="{StaticResource SidebarStarButton}" Tag="workOrders"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -376,7 +376,7 @@
                             <!-- 运维门户与服务监控 (已融合) -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="opsNavigation" ToolTip="IT 运维门户与服务可用性心跳监控" Content="服务监控"
+                                        CommandParameter="opsNavigation" ToolTip="IT 运维门户与服务可用性心跳监控" Content="监控"
                                         Tag="{StaticResource IconPortal}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starOpsNavigation" Style="{StaticResource SidebarStarButton}" Tag="opsNavigation"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -386,7 +386,7 @@
                             <!-- 知识库 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="knowledgeBase" ToolTip="常见故障排查手册与技术文档" Content="运维知识库"
+                                        CommandParameter="knowledgeBase" ToolTip="常见故障排查手册与技术文档" Content="知识"
                                         Tag="{StaticResource IconBook}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starKnowledgeBase" Style="{StaticResource SidebarStarButton}" Tag="knowledgeBase"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -399,14 +399,14 @@
                         <Button Style="{StaticResource SidebarGroupHeader}" Click="ToggleGroup_Click" Tag="Analytics">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="arrowAnalytics" Text="▾" />
-                                <TextBlock Text="审计合规" Margin="8,0,0,0" />
+                                <TextBlock Text="审计" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
                         <StackPanel x:Name="panelAnalytics">
                             <!-- 移动存储合规与取证审计大盘 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="usbAudit" ToolTip="全网移动存储、外来移动硬盘痕迹取证与数据防泄密大盘" Content="U盘取证"
+                                        CommandParameter="usbAudit" ToolTip="全网移动存储、外来移动硬盘痕迹取证与数据防泄密大盘" Content="取证"
                                         Tag="{StaticResource IconBox}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starUsbAudit" Style="{StaticResource SidebarStarButton}" Tag="usbAudit"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -417,7 +417,7 @@
                             <!-- 异常预警 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="anomalies" ToolTip="资产运行风险与异常预警排查" Content="风险预警"
+                                        CommandParameter="anomalies" ToolTip="资产运行风险与异常预警排查" Content="预警"
                                         Tag="{StaticResource IconScan}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starAnomalies" Style="{StaticResource SidebarStarButton}" Tag="anomalies"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -427,7 +427,7 @@
                             <!-- Win11 兼容升级评估 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="osMigration" ToolTip="Windows 10/11 硬件兼容评估与就绪度" Content="系统迁移"
+                                        CommandParameter="osMigration" ToolTip="Windows 10/11 硬件兼容评估与就绪度" Content="迁移"
                                         Tag="{StaticResource IconSettings}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starOsMigration" Style="{StaticResource SidebarStarButton}" Tag="osMigration"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -437,7 +437,7 @@
                             <!-- 闲置盘活建议 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="assetReutilization" ToolTip="高价值闲置资产盘活与调拨建议" Content="闲置盘活"
+                                        CommandParameter="assetReutilization" ToolTip="高价值闲置资产盘活与调拨建议" Content="盘活"
                                         Tag="{StaticResource IconTransfer}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starAssetReutilization" Style="{StaticResource SidebarStarButton}" Tag="assetReutilization"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -447,7 +447,7 @@
                             <!-- 二维交叉透视分析 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="pivot" ToolTip="资产二维交叉透视分析" Content="交叉透视"
+                                        CommandParameter="pivot" ToolTip="资产二维交叉透视分析" Content="透视"
                                         Tag="{StaticResource IconChart}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starPivot" Style="{StaticResource SidebarStarButton}" Tag="pivot"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -457,7 +457,7 @@
                             <!-- 月度趋势快照 -->
                             <Grid Margin="0,1,8,1">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="trends" ToolTip="资产月度趋势与历史快照" Content="趋势快照"
+                                        CommandParameter="trends" ToolTip="资产月度趋势与历史快照" Content="趋势"
                                         Tag="{StaticResource IconChart}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starTrends" Style="{StaticResource SidebarStarButton}" Tag="trends"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -470,7 +470,7 @@
                         <Button Style="{StaticResource SidebarGroupHeader}" Click="ToggleGroup_Click" Tag="Sys">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="arrowSys" Text="▾" />
-                                <TextBlock Text="系统管理" Margin="8,0,0,0" />
+                                <TextBlock Text="系统" Margin="8,0,0,0" />
                             </StackPanel>
                         </Button>
 
@@ -478,7 +478,7 @@
                             <!-- 用户管理 -->
                             <Grid Margin="0,1,8,1" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="userManagement" ToolTip="系统用户与权限分配配置" Content="权限用户"
+                                        CommandParameter="userManagement" ToolTip="系统用户与权限分配配置" Content="用户"
                                         Tag="{StaticResource IconUsers}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starUserManagement" Style="{StaticResource SidebarStarButton}" Tag="userManagement"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -550,7 +550,7 @@
                         </StackPanel>
                     </Button>
 
-                    <Button Content="← 返回终端设备" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0"
+                    <Button Content="← 返回终端" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0"
                             Margin="0,0,10,0"
                             Visibility="{Binding IsLedgerActive, Converter={StaticResource InverseBoolToVis}}"
                             Command="{Binding NavigateCommand}" CommandParameter="ledger" />

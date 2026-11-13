@@ -38,7 +38,7 @@ namespace ITAssetManager.Wpf.ViewModels
         private string _currentModuleTag = "ledger";
 
         [ObservableProperty]
-        private string _currentModuleTitle = "电脑终端台账";
+        private string _currentModuleTitle = "终端";
 
         [ObservableProperty]
         private string _currentModuleSubtitle = string.Empty;
@@ -57,7 +57,7 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 // 切回主台账视图
                 CurrentModuleTag = "ledger";
-                CurrentModuleTitle = "电脑终端台账";
+                CurrentModuleTitle = "终端";
                 RequestNavigateView?.Invoke("ledger");
 
                 SelectedTopicFilter = "all";
@@ -2289,95 +2289,95 @@ namespace ITAssetManager.Wpf.ViewModels
             switch (tag)
             {
                 case "ledger":
-                    CurrentModuleTitle = "电脑终端台账";
+                    CurrentModuleTitle = "终端";
                     CurrentModuleIcon = "IconLedger";
                     break;
                 case "globalSoftware":
-                    CurrentModuleTitle = "软件全景与合规审计";
+                    CurrentModuleTitle = "授权";
                     CurrentModuleIcon = "IconSoftware";
                     break;
                 case "dashboard":
-                    CurrentModuleTitle = "综合分析大盘";
+                    CurrentModuleTitle = "大盘";
                     CurrentModuleIcon = "IconChart";
                     break;
                 case "networkDevices":
-                    CurrentModuleTitle = "网络设备与周边外设";
+                    CurrentModuleTitle = "网络";
                     CurrentModuleIcon = "IconNetwork";
                     break;
                 case "opsNavigation":
-                    CurrentModuleTitle = "运维导航与服务监控";
+                    CurrentModuleTitle = "监控";
                     CurrentModuleIcon = "IconPortal";
                     break;
                 case "serviceMonitor":
-                    CurrentModuleTitle = "运维导航与服务监控";
+                    CurrentModuleTitle = "监控";
                     CurrentModuleIcon = "IconPulse";
                     break;
                 case "inventory":
-                    CurrentModuleTitle = "周期资产盘点";
+                    CurrentModuleTitle = "盘点";
                     CurrentModuleIcon = "IconInventory";
                     break;
                 case "knowledgeBase":
-                    CurrentModuleTitle = "IT 运维知识库";
+                    CurrentModuleTitle = "知识";
                     CurrentModuleIcon = "IconBook";
                     break;
                 case "recycleBin":
-                    CurrentModuleTitle = "资产回收站";
+                    CurrentModuleTitle = "回收站";
                     CurrentModuleIcon = "IconTrash";
                     break;
                 case "userManagement":
-                    CurrentModuleTitle = "系统用户与权限管理";
+                    CurrentModuleTitle = "用户";
                     CurrentModuleIcon = "IconUsers";
                     break;
                 case "discovery":
-                    CurrentModuleTitle = "网络扫描与清点";
+                    CurrentModuleTitle = "扫描";
                     CurrentModuleIcon = "IconScan";
                     break;
                 case "agentConsole":
-                    CurrentModuleTitle = "Agent 采集控制台";
+                    CurrentModuleTitle = "探针";
                     CurrentModuleIcon = "IconUpload";
                     break;
                 case "anomalies":
-                    CurrentModuleTitle = "资产异常预警排查";
+                    CurrentModuleTitle = "预警";
                     CurrentModuleIcon = "IconScan";
                     break;
                 case "pivot":
-                    CurrentModuleTitle = "二维交叉透视分析";
+                    CurrentModuleTitle = "透视";
                     CurrentModuleIcon = "IconChart";
                     break;
                 case "trends":
-                    CurrentModuleTitle = "月度趋势与快照";
+                    CurrentModuleTitle = "趋势";
                     CurrentModuleIcon = "IconChart";
                     break;
                 case "consumables":
-                    CurrentModuleTitle = "IT 耗材与配件中心";
+                    CurrentModuleTitle = "耗材";
                     CurrentModuleIcon = "IconBox";
                     break;
                 case "osMigration":
-                    CurrentModuleTitle = "Win11 升级与兼容评估";
+                    CurrentModuleTitle = "迁移";
                     CurrentModuleIcon = "IconSettings";
                     break;
                 case "assetReutilization":
-                    CurrentModuleTitle = "闲置盘活与调拨建议";
+                    CurrentModuleTitle = "盘活";
                     CurrentModuleIcon = "IconTransfer";
                     break;
                 case "classification":
-                    CurrentModuleTitle = "资产分类规则中心";
+                    CurrentModuleTitle = "分类";
                     CurrentModuleIcon = "IconSettings";
                     break;
                 case "usbAudit":
-                    CurrentModuleTitle = "移动存储合规与取证中心";
+                    CurrentModuleTitle = "取证";
                     CurrentModuleIcon = "IconBox";
                     break;
                 case "statusGovernance":
-                    CurrentModuleTitle = "资产状态治理中心";
+                    CurrentModuleTitle = "状态";
                     CurrentModuleIcon = "IconSettings";
                     break;
                 case "workOrders":
-                    CurrentModuleTitle = "服务工单大厅";
+                    CurrentModuleTitle = "工单";
                     CurrentModuleIcon = "IconWorkOrder";
                     break;
                 case "offboarding":
-                    CurrentModuleTitle = "离职交接与退库";
+                    CurrentModuleTitle = "退库";
                     CurrentModuleIcon = "IconUsers";
                     break;
             }
