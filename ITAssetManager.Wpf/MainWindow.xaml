@@ -892,30 +892,30 @@
                                      Command="{Binding AddAssetCommand}" Content="新增设备"
                                      Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                             <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="8,0,0,0"
-                                     Command="{Binding RefreshCommand}" ToolTip="刷新 (F5)" Content="刷新" />
+                                     Command="{Binding RefreshCommand}" ToolTip="刷新数据 (F5)" Content="刷新数据" />
                             <Button x:Name="btnDataTools" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="6,0,0,0"
                                      Click="BtnDataTools_Click" ToolTip="数据导入导出、查重、扩展工具与表格列配置">
-                                <TextBlock Text="⚡ 工具与扩展 ▾" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
+                                <TextBlock Text="⚡ 数据工具 ▾" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="menuDataTools">
                                         <MenuItem Header="【数据流转与报表】" IsEnabled="False" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
-                                        <MenuItem Header="📥 批量导入 (Excel/CSV)..." Command="{Binding ImportCommand}" ToolTip="从 Excel 模板批量导入资产台账"
+                                        <MenuItem Header="📥 批量导入..." Command="{Binding ImportCommand}" ToolTip="从 Excel 模板批量导入资产台账"
                                                   Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
-                                        <MenuItem Header="📤 导出当前台账..." Command="{Binding ExportReportCommand}" ToolTip="导出当前筛选台账为 Excel / CSV 文件" />
-                                        <MenuItem Header="📊 资产综合分析月报..." Click="MenuItemAssetReport_Click" ToolTip="生成 IT 资产综合分析月报 (HTML / A4打印)" />
+                                        <MenuItem Header="📤 导出台账..." Command="{Binding ExportReportCommand}" ToolTip="导出当前筛选台账为 Excel / CSV 文件" />
+                                        <MenuItem Header="📊 生成月报..." Click="MenuItemAssetReport_Click" ToolTip="生成 IT 资产综合分析月报 (HTML / A4打印)" />
                                         <Separator Background="{DynamicResource BrushBorder}" />
                                         <MenuItem Header="【单据与物理标识】" IsEnabled="False" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
-                                        <MenuItem Header="🖨️ 领用交接协议单 (A4)..." Click="MenuItemPrintHandover_Click" ToolTip="生成符合法务规范的 A4 资产领用/交接单，支持打印与签字" />
-                                        <MenuItem Header="🏷️ 资产标签打印 (条码/二维码)..." Click="MenuItemLabelPrint_Click" ToolTip="工业级 Code128 条码与高密二维码资产标签批量连续打印" />
-                                        <MenuItem Header="🛠️ 硬件扩容加装登记..." Click="MenuItemHardwareUpgrade_Click" ToolTip="电脑内存/硬盘等配件加装升级与硬件基线联动" />
+                                        <MenuItem Header="🖨️ 打印交接..." Click="MenuItemPrintHandover_Click" ToolTip="生成符合法务规范的 A4 资产领用/交接单，支持打印与签字" />
+                                        <MenuItem Header="🏷️ 批量打标..." Click="MenuItemLabelPrint_Click" ToolTip="工业级 Code128 条码与高密二维码资产标签批量连续打印" />
+                                        <MenuItem Header="🛠️ 硬件扩容..." Click="MenuItemHardwareUpgrade_Click" ToolTip="电脑内存/硬盘等配件加装升级与硬件基线联动" />
                                         <Separator Background="{DynamicResource BrushBorder}" />
                                         <MenuItem Header="【规则治理与检测】" IsEnabled="False" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
-                                        <MenuItem Header="⚙️ CMDB 智能分类引擎..." Click="MenuItemClassificationWorkbench_Click" ToolTip="CMDB 自动化分类引擎与 IPAM 网段安全区域映射" />
-                                        <MenuItem Header="🔄 状态自愈与流转策略..." Click="MenuItemStatusGovernance_Click" ToolTip="有限状态机 FSM：自愈激活、僵尸机审核、工单闭环与报废拦截" />
-                                        <MenuItem Header="🔍 全网序列号查重排查..." Command="{Binding ShowDuplicateSerialsCommand}" ToolTip="全网主机序列号与唯一性重复冲突检测" />
-                                        <MenuItem Header="💾 生产车间离线采集包..." Click="MenuItemOfflineCollector_Click" ToolTip="制作 U盘绿色离线采集包 / 导入生产隔离车间清点包" />
+                                        <MenuItem Header="⚙️ 分类规则..." Click="MenuItemClassificationWorkbench_Click" ToolTip="CMDB 自动化分类引擎与 IPAM 网段安全区域映射" />
+                                        <MenuItem Header="🔄 状态治理..." Click="MenuItemStatusGovernance_Click" ToolTip="有限状态机 FSM：自愈激活、僵尸机审核、工单闭环与报废拦截" />
+                                        <MenuItem Header="🔍 序列查重..." Command="{Binding ShowDuplicateSerialsCommand}" ToolTip="全网主机序列号与唯一性重复冲突检测" />
+                                        <MenuItem Header="💾 离线采集..." Click="MenuItemOfflineCollector_Click" ToolTip="制作 U盘绿色离线采集包 / 导入生产隔离车间清点包" />
                                         <Separator Background="{DynamicResource BrushBorder}" />
-                                        <MenuItem Header="📋 自定义表格显示列..." Click="MenuItemColumnConfig_Click" ToolTip="自定义与保存数据表格显示列及排序布局" />
+                                        <MenuItem Header="📋 定制列序..." Click="MenuItemColumnConfig_Click" ToolTip="自定义与保存数据表格显示列及排序布局" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
@@ -988,30 +988,30 @@
 
                                     <!-- 设备高频动作（无选择时自然置灰，选中时点亮） -->
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding OpenDrawerCommand}"
-                                            IsEnabled="{Binding HasSelection}" ToolTip="查看设备详情（双击行也可打开）" Content="详情" />
+                                            IsEnabled="{Binding HasSelection}" ToolTip="查看设备详情（双击行也可打开）" Content="查看详情" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding EditAssetCommand}"
                                             CommandParameter="{Binding SelectedAsset}"
                                             IsEnabled="{Binding HasSelection}"
                                             Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                            ToolTip="编辑设备" Content="编辑" Margin="4,0,0,0" />
+                                            ToolTip="编辑设备" Content="编辑设备" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding TransferAssetCommand}"
                                             CommandParameter="{Binding SelectedAsset}"
                                             IsEnabled="{Binding HasSelection}"
-                                            ToolTip="办理设备转移" Content="转移" Margin="4,0,0,0" />
+                                            ToolTip="办理设备转移" Content="办理转移" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding ReportWorkOrderCommand}"
                                             CommandParameter="{Binding SelectedAsset}"
                                             IsEnabled="{Binding HasSelection}"
-                                            ToolTip="登记设备报修" Content="报修" Margin="4,0,0,0" />
+                                            ToolTip="登记设备报修" Content="登记报修" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding ShowQrCodeCommand}"
                                             CommandParameter="{Binding SelectedAsset}"
                                             IsEnabled="{Binding HasSelection}"
-                                            ToolTip="打印导出二维码标签" Content="标签" Margin="4,0,0,0" />
+                                            ToolTip="打印导出二维码标签" Content="打印标签" Margin="4,0,0,0" />
 
                                     <!-- 更多操作下拉菜单 -->
                                     <Button x:Name="btnSelectionMore" Style="{StaticResource ContextBarButton}"
                                             IsEnabled="{Binding HasSelection}"
                                             Click="BtnSelectionMore_Click" ToolTip="更多设备操作（复制/履历/关联/报废/删除）"
-                                            Content="更多 ▾" Margin="4,0,0,0" />
+                                            Content="更多操作 ▾" Margin="4,0,0,0" />
                                     <Popup x:Name="popSelectionMore" AllowsTransparency="True" Focusable="False"
                                            Placement="Bottom" VerticalOffset="4" StaysOpen="False"
                                            PlacementTarget="{Binding ElementName=btnSelectionMore}">
@@ -1020,23 +1020,23 @@
                                             <StackPanel>
                                                 <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
                                                         Command="{Binding CopyAssetCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                        Click="CloseSelectionMore_Click" Content="复制设备信息" />
+                                                        Click="CloseSelectionMore_Click" Content="复制信息" />
                                                 <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
                                                         Command="{Binding ShowLogHistoryCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                        Click="CloseSelectionMore_Click" Content="查看变更履历" />
+                                                        Click="CloseSelectionMore_Click" Content="查看履历" />
                                                 <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
                                                         Command="{Binding OpenRelationCommand}" CommandParameter="{Binding SelectedAsset}"
-                                                        Click="CloseSelectionMore_Click" Content="管理关联 (CMDB)" />
+                                                        Click="CloseSelectionMore_Click" Content="资产关联" />
                                                 <Separator Background="{DynamicResource BrushBorder}" Margin="4,4" />
                                                 <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
                                                         Command="{Binding BatchMarkAuditedCommand}"
-                                                        Click="CloseSelectionMore_Click" Content="📋 现场核验打卡" />
+                                                        Click="CloseSelectionMore_Click" Content="📋 现场核验" />
                                                 <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
                                                         Command="{Binding BatchSetAirGappedCommand}"
-                                                        Click="CloseSelectionMore_Click" Content="🏭 设为生产网隔离" />
+                                                        Click="CloseSelectionMore_Click" Content="🏭 设为隔离" />
                                                 <Button Style="{StaticResource ContextBarButton}" HorizontalContentAlignment="Left" Padding="10,6" Margin="2,1"
                                                         Command="{Binding BatchSetOfficeOnlineCommand}"
-                                                        Click="CloseSelectionMore_Click" Content="🌐 设为办公网在线" />
+                                                        Click="CloseSelectionMore_Click" Content="🌐 设为在线" />
                                                 <Separator Background="{DynamicResource BrushBorder}" Margin="4,4" />
                                                 <Border Background="#12ef4444" CornerRadius="4" Padding="4,4" Margin="2,2">
                                                     <StackPanel>
@@ -1045,11 +1045,11 @@
                                                         <Button Style="{StaticResource ContextBarDangerButton}" HorizontalContentAlignment="Left" Padding="10,5" Margin="0,1"
                                                                 Command="{Binding RetireAssetCommand}" CommandParameter="{Binding SelectedAsset}"
                                                                 Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                                                Click="CloseSelectionMore_Click" Content="🚨 报废注销设备..." />
+                                                                Click="CloseSelectionMore_Click" Content="🚨 报废注销..." />
                                                         <Button Style="{StaticResource ContextBarDangerButton}" HorizontalContentAlignment="Left" Padding="10,5" Margin="0,1"
                                                                 Command="{Binding DeleteAssetCommand}" CommandParameter="{Binding SelectedAsset}"
                                                                 Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                                                Click="CloseSelectionMore_Click" Content="🗑️ 移入资产回收站..." />
+                                                                Click="CloseSelectionMore_Click" Content="🗑️ 移入回收..." />
                                                     </StackPanel>
                                                 </Border>
                                             </StackPanel>
@@ -1076,27 +1076,27 @@
                                         </StackPanel>
                                     </Border>
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchStatusCommand}"
-                                            ToolTip="批量修改所选设备状态" Content="批量改状态" />
+                                            ToolTip="批量修改所选设备状态" Content="批量状态" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchTransferCommand}"
                                             ToolTip="批量转移所选设备责任人/部门" Content="批量转移" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchPrintLabelsCommand}"
-                                            ToolTip="批量生成并打印所选设备的资产标签" Content="批量标签" Margin="4,0,0,0" />
+                                            ToolTip="批量生成并打印所选设备的资产标签" Content="批量打标" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchExportSelectedCommand}"
                                             ToolTip="将所选设备导出为 CSV" Content="导出选中" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchCopyIpsCommand}"
-                                            ToolTip="批量复制所选设备的唯一 IP 地址（换行分隔，方便批量Ping/巡检）" Content="复制IP" Margin="4,0,0,0" />
+                                            ToolTip="批量复制所选设备的唯一 IP 地址（换行分隔，方便批量Ping/巡检）" Content="复制地址" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchMarkAuditedCommand}"
-                                            ToolTip="对所选设备现场实物核验打卡" Content="现场打卡" Margin="4,0,0,0" />
+                                            ToolTip="对所选设备现场实物核验打卡" Content="现场核验" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchSetAirGappedCommand}"
-                                            ToolTip="批量将所选设备设置为【生产网隔离】模式" Content="设为生产网" Margin="4,0,0,0" />
+                                            ToolTip="批量将所选设备设置为【生产网隔离】模式" Content="设为隔离" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding BatchSetOfficeOnlineCommand}"
-                                            ToolTip="批量将所选设备恢复为【办公网在线】模式" Content="设为办公网" Margin="4,0,0,0" />
+                                            ToolTip="批量将所选设备恢复为【办公网在线】模式" Content="设为在线" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarDangerButton}" Command="{Binding BatchRetireCommand}"
                                             Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
                                             ToolTip="批量报废所选设备" Content="批量报废" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarDangerButton}" Command="{Binding BatchDeleteCommand}"
                                             Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
-                                            ToolTip="将所选设备移入回收站（软删除）" Content="移入回收站" Margin="4,0,0,0" />
+                                            ToolTip="将所选设备移入回收站（软删除）" Content="移入回收" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding DeselectAssetCommand}"
                                             ToolTip="取消选择 (Esc)" Content="取消 (Esc)" Margin="6,0,0,0" />
                                 </StackPanel>
@@ -1135,38 +1135,38 @@
                               CanUserSortColumns="True" CanUserResizeColumns="True">
                         <DataGrid.ContextMenu>
                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                <MenuItem Header="编辑此设备" Command="{Binding EditAssetCommand}"
+                                <MenuItem Header="编辑设备" Command="{Binding EditAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                           Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
-                                <MenuItem Header="复制设备信息" Command="{Binding CopyAssetCommand}"
+                                <MenuItem Header="复制信息" Command="{Binding CopyAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                <MenuItem Header="复制 IP 地址" Command="{Binding CopyIpCommand}"
+                                <MenuItem Header="复制地址" Command="{Binding CopyIpCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                <MenuItem Header="Ping 连通性探测" Command="{Binding PingAssetCommand}"
-                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                <Separator />
-                                <MenuItem Header="登记设备报修" Command="{Binding ReportWorkOrderCommand}"
-                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                <MenuItem Header="查看变更履历" Command="{Binding ShowLogHistoryCommand}"
-                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                <MenuItem Header="办理设备转移" Command="{Binding TransferAssetCommand}"
-                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                <MenuItem Header="打印导出资产标签" Command="{Binding ShowQrCodeCommand}"
-                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                <MenuItem Header="管理资产关联 (CMDB)" Command="{Binding OpenRelationCommand}"
+                                <MenuItem Header="网络探测" Command="{Binding PingAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <Separator />
-                                <MenuItem Header="📋 现场核验打卡" Command="{Binding BatchMarkAuditedCommand}" />
-                                <MenuItem Header="🏭 设为生产网隔离 (免失联告警)" Command="{Binding BatchSetAirGappedCommand}" />
-                                <MenuItem Header="🌐 设为办公网在线 (恢复扫描监测)" Command="{Binding BatchSetOfficeOnlineCommand}" />
+                                <MenuItem Header="登记报修" Command="{Binding ReportWorkOrderCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="查看履历" Command="{Binding ShowLogHistoryCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="办理转移" Command="{Binding TransferAssetCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="打印标签" Command="{Binding ShowQrCodeCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="资产关联" Command="{Binding OpenRelationCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <Separator />
-                                <MenuItem Header="🖨️ 生成资产领用/交接单 (打印签字)..." Click="MenuItemPrintHandover_Click" />
-                                <MenuItem Header="🛠️ 硬件扩容 / 配件加装 (直连耗材出库)..." Click="MenuItemHardwareUpgrade_Click" />
+                                <MenuItem Header="📋 现场核验" Command="{Binding BatchMarkAuditedCommand}" />
+                                <MenuItem Header="🏭 设为隔离" ToolTip="设为生产网隔离 (免失联告警)" Command="{Binding BatchSetAirGappedCommand}" />
+                                <MenuItem Header="🌐 设为在线" ToolTip="设为办公网在线 (恢复扫描监测)" Command="{Binding BatchSetOfficeOnlineCommand}" />
                                 <Separator />
-                                <MenuItem Header="一键报废" Command="{Binding RetireAssetCommand}"
+                                <MenuItem Header="🖨️ 打印交接..." ToolTip="生成资产领用/交接单 (打印签字)" Click="MenuItemPrintHandover_Click" />
+                                <MenuItem Header="🛠️ 硬件扩容..." ToolTip="硬件扩容 / 配件加装 (直连耗材出库)" Click="MenuItemHardwareUpgrade_Click" />
+                                <Separator />
+                                <MenuItem Header="报废注销" Command="{Binding RetireAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                           Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
-                                <MenuItem Header="移入回收站" Command="{Binding DeleteAssetCommand}"
+                                <MenuItem Header="移入回收" Command="{Binding DeleteAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                           Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                             </ContextMenu>
