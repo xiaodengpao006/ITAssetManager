@@ -32,6 +32,35 @@ BEGIN
         Remark        NVARCHAR(500) NULL
     );
     CREATE INDEX IX_NetDev_Configs_SWNo ON dbo.Network_Device_Configs(SW_No);
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'IP_Address') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Device_IP') IS NOT NULL
+            EXEC sp_rename 'dbo.Network_Device_Configs.Device_IP', 'IP_Address', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Network_Device_Configs ADD IP_Address NVARCHAR(50) NULL;
+    END;
+
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Config_Type') IS NULL
+        ALTER TABLE dbo.Network_Device_Configs ADD Config_Type NVARCHAR(50) NOT NULL CONSTRAINT DF_NetDev_Configs_Type DEFAULT(N'running-config');
+
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Version_Tag') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Version_Label') IS NOT NULL
+            EXEC sp_rename 'dbo.Network_Device_Configs.Version_Label', 'Version_Tag', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Network_Device_Configs ADD Version_Tag NVARCHAR(50) NULL;
+    END;
+
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'File_Hash') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Config_Hash') IS NOT NULL
+            EXEC sp_rename 'dbo.Network_Device_Configs.Config_Hash', 'File_Hash', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Network_Device_Configs ADD File_Hash NVARCHAR(64) NULL;
+    END;
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(sql);
                 return true;

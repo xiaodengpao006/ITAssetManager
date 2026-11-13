@@ -438,7 +438,7 @@ BEGIN
         Category      NVARCHAR(50)  NOT NULL,   -- 打印耗材 / 线缆转接 / 键鼠外设 / 办公备件 / 存储介质
         Name          NVARCHAR(100) NOT NULL,   -- 耗材名称（如：HP CE285A 黑色墨盒）
         Model         NVARCHAR(100) NULL,       -- 规格型号
-        Unit          NVARCHAR(20)  NOT NULL,   -- 计量单位（支/盒/个/条/包）
+        Unit          NVARCHAR(20)  NOT NULL CONSTRAINT DF_Consumables_Unit DEFAULT(N'个'),   -- 计量单位（支/盒/个/条/包）
         Current_Stock INT           NOT NULL CONSTRAINT DF_Consumables_Current_Stock DEFAULT(0),
         Safe_Stock    INT           NOT NULL CONSTRAINT DF_Consumables_Safe_Stock DEFAULT(5), -- 低库存预警线
         Location      NVARCHAR(100) NULL,       -- 存放位置（如：IT机房 A03 货架第2层）
@@ -450,6 +450,30 @@ BEGIN
     );
     CREATE INDEX IX_Consumables_Category ON dbo.Consumables(Category);
     CREATE INDEX IX_Consumables_Name ON dbo.Consumables(Name);
+END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.Consumables', N'Current_Stock') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables', N'Quantity') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables.Quantity', 'Current_Stock', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables ADD Current_Stock INT NOT NULL CONSTRAINT DF_Consumables_Current_Stock DEFAULT(0);
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables', N'Safe_Stock') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables', N'Safe_Quantity') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables.Safe_Quantity', 'Safe_Stock', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables ADD Safe_Stock INT NOT NULL CONSTRAINT DF_Consumables_Safe_Stock DEFAULT(5);
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables', N'Supplier') IS NULL
+        ALTER TABLE dbo.Consumables ADD Supplier NVARCHAR(100) NULL;
+
+    IF COL_LENGTH(N'dbo.Consumables', N'Unit') IS NULL
+        ALTER TABLE dbo.Consumables ADD Unit NVARCHAR(20) NOT NULL CONSTRAINT DF_Consumables_Unit DEFAULT(N'个');
 END
 GO
 
@@ -472,6 +496,43 @@ BEGIN
     CREATE INDEX IX_Consumables_Logs_CID ON dbo.Consumables_Logs(Consumable_ID);
     CREATE INDEX IX_Consumables_Logs_Time ON dbo.Consumables_Logs(Log_Time);
 END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Action_Type') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Operation_Type') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Operation_Type', 'Action_Type', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Action_Type NVARCHAR(20) NOT NULL CONSTRAINT DF_Consumables_Logs_ActionType DEFAULT(N'领用出库');
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Balance_After') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Balance') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Balance', 'Balance_After', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Balance_After INT NOT NULL CONSTRAINT DF_Consumables_Logs_BalanceAfter DEFAULT(0);
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Recipient_Name') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Recipient') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Recipient', 'Recipient_Name', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Recipient_Name NVARCHAR(50) NULL;
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Log_Time') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Operated_At') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Operated_At', 'Log_Time', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Log_Time DATETIME2 NOT NULL CONSTRAINT DF_Consumables_Logs_Log_Time DEFAULT(GETDATE());
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Related_SW_No') IS NULL
+        ALTER TABLE dbo.Consumables_Logs ADD Related_SW_No NVARCHAR(50) NULL;
+END
 GO
 
 /* ==================== 15. 网络设备配置文件版本库 ==================== */
@@ -491,18 +552,47 @@ BEGIN
     );
     CREATE INDEX IX_NetDev_Configs_SWNo ON dbo.Network_Device_Configs(SW_No);
 END
+ELSE
+BEGIN
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'IP_Address') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Device_IP') IS NOT NULL
+            EXEC sp_rename 'dbo.Network_Device_Configs.Device_IP', 'IP_Address', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Network_Device_Configs ADD IP_Address NVARCHAR(50) NULL;
+    END;
+
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Config_Type') IS NULL
+        ALTER TABLE dbo.Network_Device_Configs ADD Config_Type NVARCHAR(50) NOT NULL CONSTRAINT DF_NetDev_Configs_Type DEFAULT(N'running-config');
+
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Version_Tag') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Version_Label') IS NOT NULL
+            EXEC sp_rename 'dbo.Network_Device_Configs.Version_Label', 'Version_Tag', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Network_Device_Configs ADD Version_Tag NVARCHAR(50) NULL;
+    END;
+
+    IF COL_LENGTH(N'dbo.Network_Device_Configs', N'File_Hash') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Network_Device_Configs', N'Config_Hash') IS NOT NULL
+            EXEC sp_rename 'dbo.Network_Device_Configs.Config_Hash', 'File_Hash', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Network_Device_Configs ADD File_Hash NVARCHAR(64) NULL;
+    END;
+END
 GO
 
 -- 种子数据：耗材示例
 IF NOT EXISTS (SELECT 1 FROM dbo.Consumables)
 BEGIN
-    INSERT INTO dbo.Consumables (Category, Name, Model, Unit, Current_Stock, Safe_Stock, Location, Unit_Price, Supplier, Remark)
+    EXEC(N'INSERT INTO dbo.Consumables (Category, Name, Model, Unit, Current_Stock, Safe_Stock, Location, Unit_Price, Supplier, Remark)
     VALUES
-        (N'打印耗材', N'HP 黑色激光硒鼓', N'HP CE285A / 85A', N'盒', 8, 3, N'IT机房 A01货架', 165.00, N'晨光文仪', N'适配各厂区财务与前台激光打印机'),
-        (N'线缆转接', N'Type-C 转 HDMI/VGA 拓展坞', N'绿联 6合1 4K@60Hz', N'个', 15, 5, N'IT服务台抽屉 B02', 129.00, N'京东企业购', N'适配轻薄本与会议室投屏'),
-        (N'键鼠外设', N'罗技无线键鼠套装', N'MK270 2.4G无线', N'套', 20, 6, N'IT机房 B01货架', 109.00, N'京东企业购', N'新入职员工标准配发外设'),
-        (N'线缆转接', N'超六类千兆网线 (3米)', N'Cat6 双屏蔽纯铜', N'条', 45, 10, N'IT服务台 C01货架', 12.00, N'山泽数码', N'工位工卡网络跳线'),
-        (N'办公备件', N'联想 65W PD 氮化镓电源', N'Type-C 笔记本便携适配器', N'个', 6, 2, N'IT机房 A03货架', 99.00, N'联想商用直销', N'研发与移动办公应急备用');
+        (N''打印耗材'', N''HP 黑色激光硒鼓'', N''HP CE285A / 85A'', N''盒'', 8, 3, N''IT机房 A01货架'', 165.00, N''晨光文仪'', N''适配各厂区财务与前台激光打印机''),
+        (N''线缆转接'', N''Type-C 转 HDMI/VGA 拓展坞'', N''绿联 6合1 4K@60Hz'', N''个'', 15, 5, N''IT服务台抽屉 B02'', 129.00, N''京东企业购'', N''适配轻薄本与会议室投屏''),
+        (N''键鼠外设'', N''罗技无线键鼠套装'', N''MK270 2.4G无线'', N''套'', 20, 6, N''IT机房 B01货架'', 109.00, N''京东企业购'', N''新入职员工标准配发外设''),
+        (N''线缆转接'', N''超六类千兆网线 (3米)'', N''Cat6 双屏蔽纯铜'', N''条'', 45, 10, N''IT服务台 C01货架'', 12.00, N''山泽数码'', N''工位工卡网络跳线''),
+        (N''办公备件'', N''联想 65W PD 氮化镓电源'', N''Type-C 笔记本便携适配器'', N''个'', 6, 2, N''IT机房 A03货架'', 99.00, N''联想商用直销'', N''研发与移动办公应急备用'');');
 END
 GO
 

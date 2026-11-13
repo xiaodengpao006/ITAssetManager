@@ -395,10 +395,10 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string label = Microsoft.VisualBasic.Interaction.InputBox("请输入配置版本标签（例如：v2026.11-vlan调整）：", "配置版本备份", $"v_{DateTime.Now:yyyyMMdd_HHmm}");
+            string? label = InputDialog.Show(this, "请输入配置版本标签（例如：v2026.11-vlan调整）：", $"v_{DateTime.Now:yyyyMMdd_HHmm}", "配置版本备份");
             if (string.IsNullOrWhiteSpace(label)) return;
 
-            string content = Microsoft.VisualBasic.Interaction.InputBox("请输入或粘贴设备 running-config 文本（或点击确定后选择 .txt / .cfg 文件）：", "配置内容录入", "");
+            string? content = InputDialog.Show(this, "请输入或粘贴设备 running-config 文本（或点击确定后选择 .txt / .cfg 文件）：", "", "配置内容录入", allowEmpty: true);
             if (string.IsNullOrWhiteSpace(content))
             {
                 Microsoft.Win32.OpenFileDialog ofd = new()
@@ -418,7 +418,7 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string remark = Microsoft.VisualBasic.Interaction.InputBox("请输入变更说明/工单号（可选）：", "备份备注", "常规配置归档");
+            string remark = InputDialog.Show(this, "请输入变更说明/工单号（可选）：", "常规配置归档", "备份备注", allowEmpty: true) ?? "常规配置归档";
 
             var cfg = new NetworkDeviceConfig
             {

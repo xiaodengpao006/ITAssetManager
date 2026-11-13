@@ -7,6 +7,38 @@ namespace ITAssetManager
 {
     public class WorkOrderRepository
     {
+        public async Task<bool> EnsureSchemaAsync()
+        {
+            try
+            {
+                string sql = @"
+IF OBJECT_ID(N'dbo.IT_Troubleshooting_Logs') IS NULL
+BEGIN
+    CREATE TABLE dbo.IT_Troubleshooting_Logs (
+        Ticket_ID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_IT_Troubleshooting_Logs PRIMARY KEY,
+        SW_No          NVARCHAR(50)  NULL,
+        Repair_Date    DATETIME2     NOT NULL CONSTRAINT DF_IT_Trouble_RepairDate DEFAULT(GETDATE()),
+        Requester      NVARCHAR(50)  NOT NULL,
+        Issue_Category NVARCHAR(50)  NOT NULL,
+        Symptom        NVARCHAR(500) NOT NULL,
+        Is_Resolved    BIT           NOT NULL CONSTRAINT DF_IT_Trouble_IsResolved DEFAULT(0),
+        Solution       NVARCHAR(MAX) NULL,
+        Keywords       NVARCHAR(200) NULL,
+        Handler        NVARCHAR(50)  NOT NULL
+    );
+    CREATE INDEX IX_Trouble_SWNo ON dbo.IT_Troubleshooting_Logs(SW_No);
+    CREATE INDEX IX_Trouble_Keywords ON dbo.IT_Troubleshooting_Logs(Keywords);
+END;";
+                await SqlHelper.ExecuteNonQueryAsync(sql);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("WorkOrderRepository.EnsureSchemaAsync", ex);
+                return false;
+            }
+        }
+
         /// <summary>
         /// 登记维修工单（事务）：工单入库 + 资产日志写入在同一个事务内完成。
         /// 工单联动：登记【未解决】工单且资产处于 在用/闲置/备用/借出 时，自动置为「维修中」并写入日志；
@@ -17,6 +49,7 @@ namespace ITAssetManager
             string symptom, bool isResolved, string solution,
             string keywords, string handler)
         {
+            await EnsureSchemaAsync();
             string insertSql = @"
                 INSERT INTO IT_Troubleshooting_Logs 
                 (SW_No, Repair_Date, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
@@ -109,6 +142,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<DataTable> GetWorkOrdersAsync(string swNo, int limit = 50)
         {
+            await EnsureSchemaAsync();
             string sql = @"
                 SELECT TOP (@limit)
                     Repair_Date AS '报修时间',
@@ -132,6 +166,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<DataTable> GetAllWorkOrdersAsync(string? category = null, bool? isResolved = null, string? keyword = null, int limit = 300)
         {
+            await EnsureSchemaAsync();
             string sql = @"
                 SELECT TOP (@limit)
                     Ticket_ID AS 'TicketId',
@@ -180,6 +215,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<bool> ResolveWorkOrderAsync(int ticketId, string solution, string handler)
         {
+            await EnsureSchemaAsync();
             string querySwSql = "SELECT ISNULL(SW_No, '') FROM IT_Troubleshooting_Logs WHERE Ticket_ID = @id";
             object? swObj = await SqlHelper.ExecuteScalarAsync(querySwSql, new SqlParameter("@id", ticketId));
             string swNo = swObj?.ToString() ?? string.Empty;

@@ -106,6 +106,71 @@ BEGIN
     IF COL_LENGTH(N'dbo.Assets_Master', N'Disk_Serials') < 1000
         ALTER TABLE dbo.Assets_Master ALTER COLUMN Disk_Serials NVARCHAR(500) NULL;
 END;
+
+-- 存量 Consumables 结构对齐
+IF OBJECT_ID(N'dbo.Consumables') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.Consumables', N'Current_Stock') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables', N'Quantity') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables.Quantity', 'Current_Stock', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables ADD Current_Stock INT NOT NULL CONSTRAINT DF_Consumables_Current_Stock DEFAULT(0);
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables', N'Safe_Stock') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables', N'Safe_Quantity') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables.Safe_Quantity', 'Safe_Stock', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables ADD Safe_Stock INT NOT NULL CONSTRAINT DF_Consumables_Safe_Stock DEFAULT(5);
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables', N'Supplier') IS NULL
+        ALTER TABLE dbo.Consumables ADD Supplier NVARCHAR(100) NULL;
+
+    IF COL_LENGTH(N'dbo.Consumables', N'Unit') IS NULL
+        ALTER TABLE dbo.Consumables ADD Unit NVARCHAR(20) NOT NULL CONSTRAINT DF_Consumables_Unit DEFAULT(N'个');
+END;
+
+-- 存量 Consumables_Logs 结构对齐
+IF OBJECT_ID(N'dbo.Consumables_Logs') IS NOT NULL
+BEGIN
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Action_Type') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Operation_Type') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Operation_Type', 'Action_Type', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Action_Type NVARCHAR(20) NOT NULL CONSTRAINT DF_Consumables_Logs_ActionType DEFAULT(N'领用出库');
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Balance_After') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Balance') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Balance', 'Balance_After', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Balance_After INT NOT NULL CONSTRAINT DF_Consumables_Logs_BalanceAfter DEFAULT(0);
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Recipient_Name') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Recipient') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Recipient', 'Recipient_Name', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Recipient_Name NVARCHAR(50) NULL;
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Log_Time') IS NULL
+    BEGIN
+        IF COL_LENGTH(N'dbo.Consumables_Logs', N'Operated_At') IS NOT NULL
+            EXEC sp_rename 'dbo.Consumables_Logs.Operated_At', 'Log_Time', 'COLUMN';
+        ELSE
+            ALTER TABLE dbo.Consumables_Logs ADD Log_Time DATETIME2 NOT NULL CONSTRAINT DF_Consumables_Logs_Log_Time DEFAULT(GETDATE());
+    END;
+
+    IF COL_LENGTH(N'dbo.Consumables_Logs', N'Related_SW_No') IS NULL
+        ALTER TABLE dbo.Consumables_Logs ADD Related_SW_No NVARCHAR(50) NULL;
+END;
 ";
 
                 // 连 master 执行脚本：脚本内含 CREATE DATABASE 与 USE [库名]，按 GO 分批次依次执行。

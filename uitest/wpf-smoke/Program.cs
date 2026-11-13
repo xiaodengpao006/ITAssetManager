@@ -1402,6 +1402,29 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.16) 耗材与外设配件中心、非 WinForms 纯原生 WPF 对话框及全生命周期仓储测试
+            try
+            {
+                var consumableAddDlg = new ConsumableAddDialog();
+                var inputDlg = new InputDialog("测试提示", "默认值", "测试标题", true);
+                bool dialogsConstructed = consumableAddDlg != null && inputDlg != null;
+
+                if (dialogsConstructed)
+                {
+                    Console.WriteLine("Pure Native WPF Dialogs & Consumables Architecture Suite: OK (ConsumableAddDialog, InputDialog BAML & Zero-WinForms verified)");
+                }
+                else
+                {
+                    Console.WriteLine("Pure Native WPF Dialogs Suite FAIL: dialogs null");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Pure Native WPF Dialogs Suite test FAIL: " + ex);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

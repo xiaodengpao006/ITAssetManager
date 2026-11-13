@@ -92,36 +92,16 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string name = Microsoft.VisualBasic.Interaction.InputBox("请输入耗材名称（例如：Type-C 转 HDMI 转换器）：", "新增耗材品类", "");
-            if (string.IsNullOrWhiteSpace(name)) return;
-
-            string cat = Microsoft.VisualBasic.Interaction.InputBox("请输入分类（线缆/转接头 / 键盘/鼠标 / 存储/内存 / 办公网络配件 / 打印耗材 / 其它）：", "耗材分类", "线缆/转接头");
-            string model = Microsoft.VisualBasic.Interaction.InputBox("请输入规格型号（例如：4K 60Hz 编织线）：", "规格型号", "");
-            string safeQtyStr = Microsoft.VisualBasic.Interaction.InputBox("请输入安全库存警戒线（低于该值将报警）：", "安全库存", "5");
-            int.TryParse(safeQtyStr, out int safeQty);
-
-            string priceStr = Microsoft.VisualBasic.Interaction.InputBox("请输入参考采购单价 (元)：", "单价", "0.00");
-            decimal.TryParse(priceStr, out decimal price);
-
-            string location = Microsoft.VisualBasic.Interaction.InputBox("请输入存放位置 / 货架号：", "存放位置", "IT库房A架-01");
-
-            var c = new Consumable
+            var dlg = new ConsumableAddDialog();
+            dlg.SetSafeOwner(this);
+            if (dlg.ShowDialog() == true && dlg.ResultConsumable != null)
             {
-                Name = name.Trim(),
-                Category = string.IsNullOrWhiteSpace(cat) ? "其它耗材" : cat.Trim(),
-                Model = model.Trim(),
-                Unit = "个",
-                Quantity = 0,
-                SafeQuantity = safeQty > 0 ? safeQty : 5,
-                UnitPrice = price,
-                Location = location.Trim()
-            };
-
-            int id = await _repo.AddAsync(c);
-            if (id > 0)
-            {
-                MessageBox.Show("耗材品类添加成功！请执行【采购入库】登记初始库存。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                await LoadDataAsync();
+                int id = await _repo.AddAsync(dlg.ResultConsumable);
+                if (id > 0)
+                {
+                    MessageBox.Show("耗材品类添加成功！请执行【采购入库】登记初始库存。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await LoadDataAsync();
+                }
             }
         }
 
@@ -134,10 +114,10 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string qtyStr = Microsoft.VisualBasic.Interaction.InputBox($"请输入 [{item.Name}] 本次入库数量：", "采购入库登记", "10");
-            if (!int.TryParse(qtyStr, out int qty) || qty <= 0) return;
+            string? qtyStr = InputDialog.Show(this, $"请输入 [{item.Name}] 本次入库数量：", "10", "采购入库登记");
+            if (string.IsNullOrWhiteSpace(qtyStr) || !int.TryParse(qtyStr, out int qty) || qty <= 0) return;
 
-            string remark = Microsoft.VisualBasic.Interaction.InputBox("请输入入库备注（如采购PO单号、供应商或批次）：", "入库备注", "常规采购补库");
+            string remark = InputDialog.Show(this, "请输入入库备注（如采购PO单号、供应商或批次）：", "常规采购补库", "入库备注", allowEmpty: true) ?? "常规采购补库";
 
             bool ok = await _repo.InboundAsync(item.ConsumableId, qty, CurrentUser.RealName ?? "IT管理员", remark);
             if (ok)
@@ -166,8 +146,8 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string qtyStr = Microsoft.VisualBasic.Interaction.InputBox($"请输入领用数量（当前库存: {item.Quantity}）：", "领用出库登记", "1");
-            if (!int.TryParse(qtyStr, out int qty) || qty <= 0) return;
+            string? qtyStr = InputDialog.Show(this, $"请输入领用数量（当前库存: {item.Quantity}）：", "1", "领用出库登记");
+            if (string.IsNullOrWhiteSpace(qtyStr) || !int.TryParse(qtyStr, out int qty) || qty <= 0) return;
 
             if (qty > item.Quantity)
             {
@@ -175,11 +155,11 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string recipient = Microsoft.VisualBasic.Interaction.InputBox("请输入领用员工姓名：", "领用人", "");
+            string? recipient = InputDialog.Show(this, "请输入领用员工姓名：", "", "领用人");
             if (string.IsNullOrWhiteSpace(recipient)) return;
 
-            string dept = Microsoft.VisualBasic.Interaction.InputBox("请输入领用人部门：", "领用部门", "");
-            string remark = Microsoft.VisualBasic.Interaction.InputBox("请输入用途说明（例如：新员工入职配备、损坏更换）：", "领用用途", "员工办公领用");
+            string dept = InputDialog.Show(this, "请输入领用人部门：", "", "领用部门", allowEmpty: true) ?? "";
+            string remark = InputDialog.Show(this, "请输入用途说明（例如：新员工入职配备、损坏更换）：", "员工办公领用", "领用用途", allowEmpty: true) ?? "员工办公领用";
 
             bool ok = await _repo.OutboundAsync(item.ConsumableId, qty, recipient.Trim(), dept.Trim(), CurrentUser.RealName ?? "IT管理员", remark);
             if (ok)

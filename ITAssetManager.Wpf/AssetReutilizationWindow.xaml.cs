@@ -138,13 +138,13 @@ namespace ITAssetManager.Wpf
 
             if (string.IsNullOrWhiteSpace(targetOwner))
             {
-                targetOwner = Microsoft.VisualBasic.Interaction.InputBox("请输入领用员工姓名：", "办理调拨领用", "");
+                targetOwner = InputDialog.Show(this, "请输入领用员工姓名：", "", "办理调拨领用");
                 if (string.IsNullOrWhiteSpace(targetOwner)) return;
             }
 
             if (string.IsNullOrWhiteSpace(targetDept))
             {
-                targetDept = Microsoft.VisualBasic.Interaction.InputBox("请输入领用部门：", "领用部门", _matchedAsset.Department ?? "");
+                targetDept = InputDialog.Show(this, "请输入领用部门：", _matchedAsset.Department ?? "", "领用部门", allowEmpty: true) ?? "";
             }
 
             var confirm = MessageBox.Show(

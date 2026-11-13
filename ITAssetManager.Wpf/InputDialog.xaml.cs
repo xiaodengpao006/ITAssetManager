@@ -11,13 +11,15 @@ namespace ITAssetManager.Wpf
     public partial class InputDialog : Window
     {
         public string? ResultValue { get; private set; }
+        private readonly bool _allowEmpty;
 
-        public InputDialog(string prompt, string defaultValue = "")
+        public InputDialog(string prompt, string defaultValue = "", string title = "输入", bool allowEmpty = false)
         {
             InitializeComponent();
-            Title = "输入";
+            Title = string.IsNullOrWhiteSpace(title) ? "输入" : title;
             lblPrompt.Text = prompt;
             txtInput.Text = defaultValue;
+            _allowEmpty = allowEmpty;
             Loaded += (_, _) =>
             {
                 txtInput.Focus();
@@ -25,24 +27,24 @@ namespace ITAssetManager.Wpf
             };
         }
 
-        /// <summary>显示输入框；用户点确定且输入非空时返回内容，取消/为空返回 null</summary>
-        public static string? Show(Window? owner, string prompt, string defaultValue = "")
+        /// <summary>显示输入框；用户点确定且输入有效时返回内容，取消返回 null</summary>
+        public static string? Show(Window? owner, string prompt, string defaultValue = "", string title = "输入", bool allowEmpty = false)
         {
-            InputDialog dlg = new InputDialog(prompt, defaultValue);
+            InputDialog dlg = new InputDialog(prompt, defaultValue, title, allowEmpty);
             dlg.SetSafeOwner(owner);
             return dlg.ShowDialog() == true ? dlg.ResultValue : null;
         }
 
         /// <summary>快捷显示输入框（自动居中主窗口或屏幕）</summary>
-        public static string? Show(string prompt, string defaultValue = "")
+        public static string? Show(string prompt, string defaultValue = "", string title = "输入", bool allowEmpty = false)
         {
-            return Show(null, prompt, defaultValue);
+            return Show(null, prompt, defaultValue, title, allowEmpty);
         }
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
             string value = txtInput.Text.Trim();
-            if (string.IsNullOrEmpty(value))
+            if (!_allowEmpty && string.IsNullOrEmpty(value))
             {
                 MessageBox.Show("输入内容不能为空！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;

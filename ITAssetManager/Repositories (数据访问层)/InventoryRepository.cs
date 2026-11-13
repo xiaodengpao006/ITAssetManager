@@ -7,14 +7,60 @@ namespace ITAssetManager
 {
     public class InventoryRepository
     {
+        public async Task<bool> EnsureSchemaAsync()
+        {
+            try
+            {
+                string sql = @"
+IF OBJECT_ID(N'dbo.Inventory_Tasks') IS NULL
+BEGIN
+    CREATE TABLE dbo.Inventory_Tasks (
+        Task_ID    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Inventory_Tasks PRIMARY KEY,
+        Task_Name  NVARCHAR(100) NOT NULL,
+        STATUS     NVARCHAR(20)  NOT NULL CONSTRAINT DF_InvTasks_Status DEFAULT(N'进行中'),
+        Created_By NVARCHAR(50)  NOT NULL,
+        Created_At DATETIME2     NOT NULL CONSTRAINT DF_InvTasks_CreatedAt DEFAULT(GETDATE())
+    );
+END;
+
+IF OBJECT_ID(N'dbo.Inventory_Details') IS NULL
+BEGIN
+    CREATE TABLE dbo.Inventory_Details (
+        Detail_ID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Inventory_Details PRIMARY KEY,
+        Task_ID        INT           NOT NULL,
+        SW_No          NVARCHAR(50)  NOT NULL,
+        Asset_Name     NVARCHAR(100) NULL,
+        Dept           NVARCHAR(50)  NULL,
+        User_Name      NVARCHAR(50)  NULL,
+        STATUS         NVARCHAR(20)  NOT NULL CONSTRAINT DF_InvDetails_Status DEFAULT(N'待盘点'),
+        Check_Time     DATETIME2     NULL,
+        Check_User     NVARCHAR(50)  NULL,
+        Check_Location NVARCHAR(100) NULL,
+        Diff_Remark    NVARCHAR(200) NULL
+    );
+    CREATE INDEX IX_InvDetails_TaskID ON dbo.Inventory_Details(Task_ID);
+    CREATE INDEX IX_InvDetails_SWNo ON dbo.Inventory_Details(SW_No);
+END;";
+                await SqlHelper.ExecuteNonQueryAsync(sql);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("InventoryRepository.EnsureSchemaAsync", ex);
+                return false;
+            }
+        }
+
         public async Task<DataTable> GetTasksAsync()
         {
+            await EnsureSchemaAsync();
             string sql = "SELECT Task_ID, Task_Name, STATUS FROM Inventory_Tasks ORDER BY Task_ID DESC";
             return await SqlHelper.ExecuteTableAsync(sql);
         }
 
         public async Task<int> CreateTaskAsync(string taskName, string operatorName)
         {
+            await EnsureSchemaAsync();
             // 建任务 + 明细快照在同一个事务内完成：第二步失败时整体回滚，不会留下“无明细的空任务”
             return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {

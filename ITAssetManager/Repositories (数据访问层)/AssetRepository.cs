@@ -399,61 +399,13 @@ namespace ITAssetManager
                     IF COL_LENGTH('dbo.Users', 'Assigned_Site') IS NULL
                         ALTER TABLE dbo.Users ADD Assigned_Site NVARCHAR(50) NULL;");
 
-                // 耗材库存表与出入库流水表
-                await SqlHelper.ExecuteNonQueryAsync(@"
-                    IF OBJECT_ID(N'dbo.Consumables') IS NULL
-                    BEGIN
-                        CREATE TABLE dbo.Consumables (
-                            Consumable_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables PRIMARY KEY,
-                            Name NVARCHAR(100) NOT NULL,
-                            Category NVARCHAR(50) NOT NULL,
-                            Model NVARCHAR(100) NULL,
-                            Unit NVARCHAR(20) NOT NULL CONSTRAINT DF_Consumables_Unit DEFAULT(N'个'),
-                            Quantity INT NOT NULL CONSTRAINT DF_Consumables_Qty DEFAULT(0),
-                            Safe_Quantity INT NOT NULL CONSTRAINT DF_Consumables_SafeQty DEFAULT(5),
-                            Unit_Price DECIMAL(18,2) NOT NULL CONSTRAINT DF_Consumables_UnitPrice DEFAULT(0),
-                            Location NVARCHAR(100) NULL,
-                            Remark NVARCHAR(255) NULL,
-                            Created_At DATETIME2 NOT NULL CONSTRAINT DF_Consumables_CreatedAt DEFAULT(GETDATE()),
-                            Updated_At DATETIME2 NOT NULL CONSTRAINT DF_Consumables_UpdatedAt DEFAULT(GETDATE())
-                        );
-                        CREATE INDEX IX_Consumables_Category ON dbo.Consumables(Category);
-                    END;
+                // 耗材库存表与出入库流水表（委托给专有仓储执行统一架构迁移）
+                ConsumableRepository consRepo = new();
+                await consRepo.EnsureSchemaAsync();
 
-                    IF OBJECT_ID(N'dbo.Consumables_Logs') IS NULL
-                    BEGIN
-                        CREATE TABLE dbo.Consumables_Logs (
-                            Log_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables_Logs PRIMARY KEY,
-                            Consumable_ID INT NOT NULL,
-                            Operation_Type NVARCHAR(20) NOT NULL,
-                            Quantity INT NOT NULL,
-                            Balance INT NOT NULL,
-                            Recipient NVARCHAR(100) NULL,
-                            Department NVARCHAR(100) NULL,
-                            Operator NVARCHAR(50) NOT NULL,
-                            Remark NVARCHAR(255) NULL,
-                            Operated_At DATETIME2 NOT NULL CONSTRAINT DF_Consumables_Logs_OperatedAt DEFAULT(GETDATE())
-                        );
-                        CREATE INDEX IX_Consumables_Logs_ConsumableID ON dbo.Consumables_Logs(Consumable_ID);
-                        CREATE INDEX IX_Consumables_Logs_OperatedAt ON dbo.Consumables_Logs(Operated_At DESC);
-                    END;
-
-                    IF OBJECT_ID(N'dbo.Network_Device_Configs') IS NULL
-                    BEGIN
-                        CREATE TABLE dbo.Network_Device_Configs (
-                            Config_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Network_Device_Configs PRIMARY KEY,
-                            SW_No NVARCHAR(50) NOT NULL,
-                            Device_IP NVARCHAR(50) NULL,
-                            Version_Label NVARCHAR(50) NOT NULL,
-                            Config_Text NVARCHAR(MAX) NOT NULL,
-                            Config_Hash NVARCHAR(64) NOT NULL,
-                            Operator NVARCHAR(50) NOT NULL,
-                            Remark NVARCHAR(255) NULL,
-                            Backup_Time DATETIME2 NOT NULL CONSTRAINT DF_Network_Device_Configs_BackupTime DEFAULT(GETDATE())
-                        );
-                        CREATE INDEX IX_Network_Device_Configs_SWNo ON dbo.Network_Device_Configs(SW_No);
-                        CREATE INDEX IX_Network_Device_Configs_BackupTime ON dbo.Network_Device_Configs(Backup_Time DESC);
-                    END;");
+                // 网络设备配置文件版本库（委托给专有仓储执行统一架构迁移）
+                NetworkDeviceConfigRepository netCfgRepo = new();
+                await netCfgRepo.EnsureSchemaAsync();
 
                 // 网络检测历史表（幂等）：追加型日志，为 Phase 6 监控预置数据源
                 await SqlHelper.ExecuteNonQueryAsync(@"

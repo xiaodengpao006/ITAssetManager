@@ -9,6 +9,7 @@ namespace ITAssetManager
     {
         public async Task<DataTable> GetKnowledgeAsync(string keyword)
         {
+            await new WorkOrderRepository().EnsureSchemaAsync();
             string sql = @"
                 SELECT 
                     Ticket_ID AS '工单号', 
