@@ -34,40 +34,40 @@ namespace ITAssetManager.Wpf
         private static readonly Dictionary<string, (string Text, string ToolTip, bool AdminOnly, string IconKey)> NavCatalog = new()
         {
             // 硬件资产
-            ["ledger"] = ("电脑台账", "电脑与服务器终端资产台账", false, "IconLedger"),
-            ["networkDevices"] = ("网络设备", "网络设备与周边外设管理", false, "IconNetwork"),
-            ["recycleBin"] = ("回收站", "已删除资产的查看与恢复", true, "IconTrash"),
+            ["ledger"] = ("终端设备", "电脑终端与服务器计算资产 (Endpoints)", false, "IconLedger"),
+            ["networkDevices"] = ("网络设施", "交换机、路由器与周边网络设施", false, "IconNetwork"),
+            ["recycleBin"] = ("资产回收站", "已删除资产的查看与安全恢复", true, "IconTrash"),
 
             // 软件与授权
-            ["globalSoftware"] = ("软件台账", "全网软件分布与合规审计", false, "IconSoftware"),
+            ["globalSoftware"] = ("软件授权", "全网软件资产分布与合规审计", false, "IconSoftware"),
 
             // 自动发现与清点
-            ["discovery"] = ("远程扫描", "网络资产主动扫描与发现", true, "IconScan"),
-            ["agentConsole"] = ("Agent 采集", "客户端自动采集与上报管理", true, "IconUpload"),
-            ["inventory"] = ("资产盘点", "资产盘点与账实核对", false, "IconInventory"),
+            ["discovery"] = ("智能扫描", "全网在线资产探测与对账归并", true, "IconScan"),
+            ["agentConsole"] = ("客户端采集", "Agent 客户端自动采集与上报管理", true, "IconUpload"),
+            ["inventory"] = ("周期盘点", "现场资产账实核对与周期盘点", false, "IconInventory"),
 
             // 资产流转与生命周期
-            ["offboarding"] = ("离职退库", "员工离职资产交接清册与退库中心", false, "IconUsers"),
-            ["consumables"] = ("耗材中心", "IT 耗材与配件库存中心", false, "IconBox"),
-            ["statusGovernance"] = ("状态治理", "有限状态机状态自动化与智能建议审核中心", false, "IconSettings"),
+            ["offboarding"] = ("交接退库", "员工离职资产交接清册与退库中心", false, "IconUsers"),
+            ["consumables"] = ("耗材配件", "IT 耗材与配件库存中心", false, "IconBox"),
+            ["statusGovernance"] = ("生命周期", "有限状态机状态自动化与智能建议审核中心", false, "IconSettings"),
 
             // 运维与服务台
-            ["dashboard"] = ("图表分析", "多维度资产统计分析看板", false, "IconChart"),
-            ["workOrders"] = ("工单大厅", "故障维修工单登记、排障与闭环跟踪", false, "IconWorkOrder"),
-            ["opsNavigation"] = ("运维导航", "IT 运维门户直达 · 常用工具与服务监控", false, "IconPortal"),
+            ["dashboard"] = ("度量大盘", "多维度资产统计分析与度量看板", false, "IconChart"),
+            ["workOrders"] = ("服务工单", "故障维修工单登记、排障与闭环跟踪", false, "IconWorkOrder"),
+            ["opsNavigation"] = ("服务监控", "IT 运维门户直达 · 常用工具与服务监控", false, "IconPortal"),
             ["serviceMonitor"] = ("服务监控", "核心服务可用性与脉冲心跳监控", false, "IconPulse"),
-            ["knowledgeBase"] = ("知识库", "IT 运维常见问题与知识库", false, "IconBook"),
+            ["knowledgeBase"] = ("运维知识库", "IT 运维常见问题与知识库", false, "IconBook"),
 
             // 决策分析与合规
-            ["usbAudit"] = ("移动存储", "全网移动存储、外来硬盘审计与数据防泄密大盘", false, "IconBox"),
-            ["anomalies"] = ("异常预警", "资产运行风险与异常预警排查", false, "IconScan"),
-            ["osMigration"] = ("Win11评估", "Windows 11 升级与硬件兼容评估", false, "IconSettings"),
+            ["usbAudit"] = ("U盘取证", "全网移动存储、外来硬盘审计与数据防泄密大盘", false, "IconBox"),
+            ["anomalies"] = ("风险预警", "资产运行风险与异常预警排查", false, "IconScan"),
+            ["osMigration"] = ("系统迁移", "Windows 11 升级与硬件兼容评估", false, "IconSettings"),
             ["assetReutilization"] = ("闲置盘活", "高价值闲置资产盘活与调拨建议", false, "IconTransfer"),
-            ["pivot"] = ("透视分析", "资产二维交叉透视分析", false, "IconChart"),
+            ["pivot"] = ("交叉透视", "资产二维交叉透视分析", false, "IconChart"),
             ["trends"] = ("趋势快照", "资产月度趋势与历史快照", false, "IconChart"),
 
             // 基础配置
-            ["userManagement"] = ("用户管理", "系统登录账号与角色权限管理", true, "IconUsers")
+            ["userManagement"] = ("权限用户", "系统登录账号与角色权限管理", true, "IconUsers")
         };
 
         /// <summary>侧边栏展开 / 折叠宽度</summary>
@@ -77,11 +77,13 @@ namespace ITAssetManager.Wpf
         public MainWindow()
         {
             InitializeComponent();
+            DgvAssets.FrozenColumnCount = 2;
             DataContext = _viewModel;
             _drawerWidth = _sidebarSettings.DrawerWidth >= 320 && _sidebarSettings.DrawerWidth <= 900
                 ? _sidebarSettings.DrawerWidth
                 : 420;
             InitializeSidebar();
+            InitializePaletteCommands();
 
             // 首次加载：恢复上次保存的表格列布局（列宽/列序/冻结列），再应用当前情境列显隐，最后自动补列、筛选项、KPI、台账
             Loaded += async (_, _) =>
@@ -1162,5 +1164,208 @@ namespace ITAssetManager.Wpf
                 }
             }
         }
+
+        #region 全局极速命令面板 (Command Palette) 与键盘流交互
+
+        private readonly List<PaletteCommandItem> _allPaletteCommands = new();
+
+        private void InitializePaletteCommands()
+        {
+            _allPaletteCommands.Clear();
+
+            // 1. 工作空间导航直达
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🖥️", Title = "跳转至：终端设备 (Endpoints)", Description = "电脑终端与服务器计算资产台账", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("ledger") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🌐", Title = "跳转至：网络设施 (Infrastructure)", Description = "交换机、路由器与周边网络设施", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("networkDevices") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📜", Title = "跳转至：软件授权 (Software)", Description = "全网软件资产分布与授权合规审计", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("globalSoftware") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🎫", Title = "跳转至：服务工单 (Service Desk)", Description = "IT 运维服务台与维修工单大厅", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("workOrders") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔍", Title = "跳转至：智能扫描 (Network Discovery)", Description = "局域网资产发现、扫描与对账归并", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("discovery") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🛡️", Title = "跳转至：U盘审计 (USB Forensics)", Description = "全网移动存储、外来硬盘审计与数据防泄密大盘", Category = "合规", Action = () => _viewModel.NavigateCommand.Execute("usbAudit") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📦", Title = "跳转至：耗材配件 (Consumables)", Description = "IT 耗材与配件库存中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("consumables") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "👥", Title = "跳转至：交接退库 (Offboarding)", Description = "员工离职资产交接清册与退库中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("offboarding") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💓", Title = "跳转至：服务监控 (Service Pulse)", Description = "IT 运维门户与服务可用性心跳监控", Category = "运维", Action = () => _viewModel.NavigateCommand.Execute("opsNavigation") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📈", Title = "跳转至：度量大盘 (Dashboard)", Description = "多维度资产统计分析与度量看板", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("dashboard") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔀", Title = "跳转至：交叉透视 (Pivot Report)", Description = "资产二维交叉透视分析", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("pivot") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📅", Title = "跳转至：趋势快照 (Trends)", Description = "资产月度趋势与历史快照", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("trends") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "⚙️", Title = "跳转至：CMDB分类规则 (Classification)", Description = "自动化分类引擎与网段安全区域映射", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("classification") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔄", Title = "跳转至：生命周期策略 (Lifecycle FSM)", Description = "有限状态机状态自愈与流转治理中心", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("statusGovernance") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💻", Title = "跳转至：系统迁移 (OS Migration)", Description = "Windows 11 升级与硬件兼容评估", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("osMigration") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💡", Title = "跳转至：闲置盘活 (Reutilization)", Description = "高价值闲置资产盘活与调拨建议", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("assetReutilization") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📚", Title = "跳转至：运维知识库 (Knowledge Base)", Description = "常见排障手册与技术文档", Category = "运维", Action = () => _viewModel.NavigateCommand.Execute("knowledgeBase") });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🗑️", Title = "跳转至：资产回收站 (Recycle Bin)", Description = "已删除资产安全恢复与清理", Category = "管理", Action = () => _viewModel.NavigateCommand.Execute("recycleBin") });
+
+            // 2. 常用操作与批处理
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "➕", Title = "新增设备 (Ctrl+N)", Description = "手动登记一台新计算终端或网络设备", Category = "常用操作", Action = () => _viewModel.AddAssetCommand.Execute(null) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔄", Title = "刷新数据 (F5)", Description = "从数据库重新拉取最新台账与统计指标", Category = "常用操作", Action = () => _viewModel.RefreshCommand.Execute(null) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📥", Title = "批量导入台账 (Excel/CSV)...", Description = "从外部 Excel 或 CSV 模板导入设备清单", Category = "数据交换", Action = () => _viewModel.ImportCommand.Execute(null) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📤", Title = "导出当前台账 (Excel/CSV)...", Description = "将当前视图筛选出的资产导出为本地文件", Category = "数据交换", Action = () => _viewModel.ExportReportCommand.Execute(null) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📊", Title = "生成综合分析月报 (A4/PDF)...", Description = "生成企业级 IT 资产健康度与综合分析月报", Category = "报表", Action = () => MenuItemAssetReport_Click(this, new RoutedEventArgs()) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🖨️", Title = "打印领用交接协议单 (A4)...", Description = "生成具有法律效力的 A4 资产领用与归还协议单", Category = "单据", Action = () => MenuItemPrintHandover_Click(this, new RoutedEventArgs()) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🏷️", Title = "批量打印资产标签 (条码/二维码)...", Description = "调用 Code128 / 二维码连续批量打印引擎", Category = "单据", Action = () => MenuItemLabelPrint_Click(this, new RoutedEventArgs()) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🛠️", Title = "登记硬件扩容/配件加装...", Description = "电脑内存、硬盘等配件扩容与基线联动更新", Category = "维护", Action = () => MenuItemHardwareUpgrade_Click(this, new RoutedEventArgs()) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔍", Title = "全网主机序列号查重排查...", Description = "检测全网是否存在重复登记或序列号冲突资产", Category = "检测", Action = () => _viewModel.ShowDuplicateSerialsCommand.Execute(null) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📋", Title = "自定义表格显示列...", Description = "按业务需求定制显示列、列序与冻结列", Category = "个性化", Action = () => MenuItemColumnConfig_Click(this, new RoutedEventArgs()) });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🌗", Title = "切换应用外观 (深色 / 浅色模式)", Description = "在浅色和深色高对比度主题之间快速切换", Category = "个性化", Action = () => ToggleThemeMode() });
+        }
+
+        private void ToggleThemeMode()
+        {
+            if (cbAppTheme == null) return;
+            cbAppTheme.SelectedIndex = cbAppTheme.SelectedIndex == 0 ? 1 : 0;
+        }
+
+        public bool IsCommandPaletteVisible => gridCommandPalette != null && gridCommandPalette.Visibility == Visibility.Visible;
+        public int AssetGridFrozenColumnCount => DgvAssets?.FrozenColumnCount ?? 0;
+
+        public void ShowCommandPalette()
+        {
+            if (gridCommandPalette == null) return;
+            gridCommandPalette.Visibility = Visibility.Visible;
+            txtPaletteSearch.Text = string.Empty;
+            FilterPaletteCommands(string.Empty);
+            txtPaletteSearch.Focus();
+        }
+
+        public void HideCommandPalette()
+        {
+            if (gridCommandPalette == null) return;
+            gridCommandPalette.Visibility = Visibility.Collapsed;
+        }
+
+        private void FilterPaletteCommands(string query)
+        {
+            if (lstPaletteCommands == null) return;
+            string q = (query ?? string.Empty).Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(q))
+            {
+                lstPaletteCommands.ItemsSource = _allPaletteCommands;
+            }
+            else
+            {
+                lstPaletteCommands.ItemsSource = _allPaletteCommands.FindAll(c =>
+                    c.Title.ToLowerInvariant().Contains(q) ||
+                    c.Description.ToLowerInvariant().Contains(q) ||
+                    c.Category.ToLowerInvariant().Contains(q));
+            }
+            if (lstPaletteCommands.Items.Count > 0)
+            {
+                lstPaletteCommands.SelectedIndex = 0;
+            }
+        }
+
+        private void ExecuteSelectedPaletteCommand()
+        {
+            if (lstPaletteCommands.SelectedItem is PaletteCommandItem item)
+            {
+                HideCommandPalette();
+                item.Action?.Invoke();
+            }
+        }
+
+        private void BtnOpenCommandPalette_Click(object sender, RoutedEventArgs e)
+        {
+            ShowCommandPalette();
+        }
+
+        private void GridCommandPalette_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource == gridCommandPalette)
+            {
+                HideCommandPalette();
+            }
+        }
+
+        private void PaletteCard_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        private void TxtPaletteSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            FilterPaletteCommands(txtPaletteSearch.Text);
+        }
+
+        private void TxtPaletteSearch_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                HideCommandPalette();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Down)
+            {
+                if (lstPaletteCommands.SelectedIndex < lstPaletteCommands.Items.Count - 1)
+                {
+                    lstPaletteCommands.SelectedIndex++;
+                    lstPaletteCommands.ScrollIntoView(lstPaletteCommands.SelectedItem);
+                }
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Up)
+            {
+                if (lstPaletteCommands.SelectedIndex > 0)
+                {
+                    lstPaletteCommands.SelectedIndex--;
+                    lstPaletteCommands.ScrollIntoView(lstPaletteCommands.SelectedItem);
+                }
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter)
+            {
+                ExecuteSelectedPaletteCommand();
+                e.Handled = true;
+            }
+        }
+
+        private void LstPaletteCommands_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            ExecuteSelectedPaletteCommand();
+        }
+
+        private void DgvAssets_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Space)
+            {
+                if (DgvAssets.SelectedItem is Asset)
+                {
+                    _viewModel.ToggleDrawerCommand.Execute(null);
+                    e.Handled = true;
+                }
+            }
+            else if (e.Key == Key.Enter)
+            {
+                if (DgvAssets.SelectedItem is Asset)
+                {
+                    _viewModel.OpenDrawerCommand.Execute(null);
+                    e.Handled = true;
+                }
+            }
+        }
+
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            base.OnPreviewKeyDown(e);
+            if (e.Key == Key.P && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                ShowCommandPalette();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && _viewModel.SelectedAsset == null)
+            {
+                // 当没有选中具体资产执行标签打印时，Ctrl+P 直接呼出命令面板（符合现代编辑器直觉）
+                ShowCommandPalette();
+                e.Handled = true;
+            }
+        }
+
+        #endregion
+    }
+
+    public class PaletteCommandItem
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
+        public string Icon { get; set; } = string.Empty;
+        public Action? Action { get; set; }
     }
 }

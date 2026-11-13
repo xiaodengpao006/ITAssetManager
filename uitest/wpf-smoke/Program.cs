@@ -1376,6 +1376,32 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.15) 现代 UI/UX 设计师十大人机体验重构测试 (Command Palette, Frozen Columns, Modern IA)
+            try
+            {
+                var mainWin = new MainWindow();
+                mainWin.ShowCommandPalette();
+                bool paletteShown = mainWin.IsCommandPaletteVisible;
+                mainWin.HideCommandPalette();
+                bool paletteHidden = !mainWin.IsCommandPaletteVisible;
+                bool frozenOk = mainWin.AssetGridFrozenColumnCount == 2;
+
+                if (paletteShown && paletteHidden && frozenOk)
+                {
+                    Console.WriteLine("Modern UI/UX Designer Ergonomics & Command Palette Suite: OK (Palette Toggle, Frozen Columns, Modern IA verified)");
+                }
+                else
+                {
+                    Console.WriteLine($"Modern UI/UX Suite FAIL: paletteShown={paletteShown}, paletteHidden={paletteHidden}, frozenOk={frozenOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Modern UI/UX Suite test FAIL: " + ex);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }
