@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using ITAssetManager.Wpf.Utils;
 
 namespace ITAssetManager.Wpf
@@ -18,7 +19,7 @@ namespace ITAssetManager.Wpf
     }
 
     /// <summary>
-    /// 图表分析与数据探索大盘：支持双向联动下钻过滤主台账、异常排查、交叉透视与趋势分析
+    /// 图表分析与运营中枢驾驶舱：深度集成四象限资本与役龄度量、ITSM服务效能、探针合规、多维联动下钻与智能决策建议
     /// </summary>
     public partial class DashboardWindow : Window
     {
@@ -26,8 +27,10 @@ namespace ITAssetManager.Wpf
 
         private int _chartVersion;
         private bool _isViewLoaded = false;
+        private bool _isPieChart = false;
+        private DashboardExecutiveKpi? _latestKpi;
 
-        private static readonly string[] Dimensions = { "状态", "部门", "类型", "厂区" };
+        private static readonly string[] Dimensions = { "状态", "役龄", "部门", "类型", "厂区", "保修" };
 
         public DashboardWindow()
         {
@@ -53,19 +56,56 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                DataTable kpi = await _assetRepository.GetKpiStatisticsAsync();
+                var kpi = await _assetRepository.GetExecutiveDashboardKpiAsync();
+                _latestKpi = kpi;
+
                 void ApplyKpi()
                 {
-                    if (kpi != null && kpi.Rows.Count > 0)
+                    if (kpi == null) return;
+
+                    // AI 健康评分与综述
+                    txtHealthScoreNum.Text = kpi.HealthScore.ToString();
+                    try
                     {
-                        DataRow row = kpi.Rows[0];
-                        lblTotal.Text = $"{row["Total"]} 台";
-                        lblInUse.Text = $"{row["InUseCount"]} 台";
-                        lblInStock.Text = $"{row["InStockCount"]} 台";
-                        lblSpare.Text = $"{row["SpareCount"]} 台";
-                        lblInRepair.Text = $"{row["InRepairCount"]} 台";
-                        lblBorrowed.Text = $"{row["BorrowedCount"]} 台";
-                        lblRetired.Text = $"{row["RetiredCount"]} 台";
+                        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(kpi.HealthColor));
+                        brush.Freeze();
+                        borderHealthScore.Background = brush;
+                        txtHealthRating.Foreground = brush;
+                    }
+                    catch { }
+                    txtHealthRating.Text = kpi.HealthRating;
+                    txtAiSummary.Text = kpi.AiSummary;
+
+                    // 象限 1：资本与闲置占用
+                    lblNetBookValue.Text = kpi.TotalNetBookValueDisplay;
+                    lblTotalCost.Text = $"(原值 {kpi.TotalBuyPriceDisplay})";
+                    lblIdleCapital.Text = kpi.IdleCapitalTrapDisplay;
+                    lblIdleRate.Text = $" ({kpi.IdleRate:F1}%)";
+
+                    // 象限 2：设备役龄与汰换梯队
+                    lblAvgAge.Text = $"{kpi.AvgFleetAgeYears:F1} 年";
+                    lblWin11Status.Text = $"(Win11就绪 {kpi.Win11ReadyCount} 台)";
+                    lblOverdueCount.Text = $"{kpi.OverdueFleetCount} 台 ({kpi.OverdueFleetRate:F1}%)";
+                    lblWarrantyExpiring.Text = $" | 临期保修 {kpi.WarrantyExpiringCount} 台";
+
+                    // 象限 3：ITSM 服务工单效能
+                    lblTicketRate.Text = $"{kpi.TicketResolutionRate:F1}%";
+                    lblTotalTickets.Text = $"(累计 {kpi.TotalTickets} 单)";
+                    lblPendingTickets.Text = $"{kpi.PendingTickets} 单";
+                    lblInRepairAssets.Text = $" | 维修中 {kpi.InRepairCount} 台";
+
+                    // 象限 4：探针存活与合规态势
+                    lblActiveProbe.Text = $"{kpi.ActiveProbeCount}";
+                    lblTotalAssets.Text = $" / {kpi.TotalCount} 台纳管";
+                    lblDriftCount.Text = $"{kpi.DriftSuspiciousCount} 处";
+                    lblZombieCount.Text = $" | 僵尸机 {kpi.ZombieCount} 台";
+
+                    // 运维调优建议
+                    if (kpi.TacticalRecommendations != null && kpi.TacticalRecommendations.Count >= 3)
+                    {
+                        txtRec1.Text = kpi.TacticalRecommendations[0];
+                        txtRec2.Text = kpi.TacticalRecommendations[1];
+                        txtRec3.Text = kpi.TacticalRecommendations[2];
                     }
                 }
 
@@ -80,7 +120,7 @@ namespace ITAssetManager.Wpf
             {
                 if (_isViewLoaded)
                 {
-                    try { MessageBox.Show("图表数据加载失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error); } catch { }
+                    try { MessageBox.Show("大盘数据加载失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error); } catch { }
                 }
             }
         }
@@ -145,8 +185,15 @@ namespace ITAssetManager.Wpf
                     }
                     dgvBreakdown.ItemsSource = breakdownList;
 
-                    // 统一渲染直观柱状图
-                    ChartRenderer.RenderBar(plot, labels, values);
+                    // 统一渲染图表（支持柱状图 / 饼环图动态切换）
+                    if (_isPieChart)
+                    {
+                        ChartRenderer.RenderPie(plot, labels, values);
+                    }
+                    else
+                    {
+                        ChartRenderer.RenderBar(plot, labels, values);
+                    }
                     chartStatus.Refresh();
                 }
 
@@ -164,9 +211,38 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private async void ChartType_Changed(object sender, RoutedEventArgs e)
+        {
+            _isPieChart = (rbPieChart?.IsChecked == true);
+            await RenderChartAsync();
+        }
+
         private void KpiCard_Click(object sender, MouseButtonEventArgs e)
         {
             if (sender is Border border && border.Tag is string statusTag)
+            {
+                ExecuteDrillDown("状态", statusTag);
+            }
+        }
+
+        private void KpiAging_Click(object sender, MouseButtonEventArgs e)
+        {
+            ExecuteDrillDown("topic", "overdue_age");
+        }
+
+        private void KpiTicket_Click(object sender, MouseButtonEventArgs e)
+        {
+            ExecuteDrillDown("workbench", "workOrders");
+        }
+
+        private void KpiProbe_Click(object sender, MouseButtonEventArgs e)
+        {
+            ExecuteDrillDown("workbench", "anomalies");
+        }
+
+        private void BtnQuickFilter_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string statusTag)
             {
                 ExecuteDrillDown("状态", statusTag);
             }

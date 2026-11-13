@@ -55,6 +55,13 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             AppNavigation.RequestDrillDown += (dimension, value) =>
             {
+                // 若请求直接切换至其他工作台
+                if (dimension == "workbench")
+                {
+                    SwitchToWorkbench(value);
+                    return;
+                }
+
                 // 切回主台账视图
                 CurrentModuleTag = "ledger";
                 CurrentModuleTitle = "终端";
@@ -68,11 +75,15 @@ namespace ITAssetManager.Wpf.ViewModels
                     SelectedDept = "全部部门";
                     SelectedType = "全部类型";
                     SelectedSite = "全部厂区";
+                    SearchText = string.Empty;
                 }
                 else
                 {
                     switch (dimension)
                     {
+                        case "topic":
+                            SelectedTopicFilter = value;
+                            break;
                         case "状态":
                             SelectedStatus = value;
                             break;
@@ -84,6 +95,23 @@ namespace ITAssetManager.Wpf.ViewModels
                             break;
                         case "厂区":
                             SelectedSite = value;
+                            break;
+                        case "役龄":
+                            if (value.Contains(">5年") || value.Contains("超期"))
+                            {
+                                SelectedTopicFilter = "overdue_age";
+                            }
+                            else
+                            {
+                                SearchText = value;
+                            }
+                            break;
+                        case "保修":
+                            SearchText = value.Contains("临期") ? "临期" : (value.Contains("脱保") || value.Contains("过保") ? "过保" : value);
+                            break;
+                        case "search":
+                        case "搜索":
+                            SearchText = value;
                             break;
                     }
                 }

@@ -5,128 +5,283 @@
         Title="图表分析与数据探索大盘" Width="1240" Height="740"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBgBrush}"
         Loaded="Window_Loaded">
-    <Grid Margin="16">
+    <Grid Margin="16,12,16,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- KPI 卡片：总资产 + 六状态（可点击直接下钻过滤主表格） -->
-        <UniformGrid Grid.Row="0" Columns="7" Margin="0,0,0,12">
-            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" ToolTip="点击查看全部资产清单" MouseLeftButtonUp="KpiCard_Click" Tag="全部">
-                <StackPanel>
-                    <TextBlock Text="总资产 (点击下钻)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblTotal" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+        <!-- 1. AI 运营诊断与决策综述胶囊 (支持一键多维探索) -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12">
+            <DockPanel LastChildFill="True">
+                <!-- 右侧：5 大操作按钮（严格四字化：二字寻路，四字动作） -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
+                            Click="BtnRefresh_Click" ToolTip="重新加载最新全网资产度量与图表分析" />
+                    <Button Content="风险预警" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
+                            Click="BtnOpenAnomalies_Click" ToolTip="排查长久离线僵尸机、维保临期及无责任人悬空设备" />
+                    <Button Content="交叉透视" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
+                            Click="BtnOpenPivot_Click" ToolTip="自由组合行维度与列维度生成二维交叉矩阵透视表" />
+                    <Button Content="月度趋势" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
+                            Click="BtnOpenTrend_Click" ToolTip="追踪资产规模、资金摊销与Win11升级月度走势" />
+                    <Button Content="生成月报" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
+                            Click="BtnGenerateReport_Click" ToolTip="导出排版规范的资产运行分析月报并自动在浏览器中打开" />
                 </StackPanel>
+
+                <!-- 左侧：AI 健康评分徽章 + 诊断摘要 -->
+                <Grid VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 健康度分值徽章 -->
+                    <Border Grid.Column="0" x:Name="borderHealthScore" Background="#10B981" CornerRadius="8" Padding="10,6" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="AI 健康评分" FontSize="11" Foreground="#FFFFFF" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock x:Name="txtHealthScoreNum" Text="96" FontSize="16" FontWeight="ExtraBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            <TextBlock Text="分" FontSize="11" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="1,2,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 诊断文本 -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                            <TextBlock Text="⚡ 运营健康评估：" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock x:Name="txtHealthRating" Text="🟢 卓越健康 (EXCELLENT)" FontWeight="SemiBold" FontSize="12" Foreground="#10B981" />
+                        </StackPanel>
+                        <TextBlock x:Name="txtAiSummary" Text="正在综合诊断全网资产规模、闲置资金占用、役龄梯队及运维效能..."
+                                   FontSize="12" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" LineHeight="18" />
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- 2. 四大核心象限 KPI 矩阵 (资本占用 / 役龄梯队 / 服务工单 / 探针合规) -->
+        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,12">
+            <!-- 象限 1：资本与闲置占用 -->
+            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" Margin="0,0,8,0"
+                    ToolTip="点击查看【闲置与备用】资产清单（下钻）" MouseLeftButtonUp="KpiCard_Click" Tag="闲置">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <TextBlock Text="💰 资本与闲置占用" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock Text="下钻 ↗" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
+                        <DockPanel>
+                            <TextBlock x:Name="lblNetBookValue" Text="-" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock x:Name="lblTotalCost" Text="(原值 -)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="8,0,0,2" />
+                        </DockPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Row="2">
+                        <TextBlock Text="闲置沉淀：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="lblIdleCapital" Text="-" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticIdle}" />
+                        <TextBlock x:Name="lblIdleRate" Text=" (0.0%)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                    </DockPanel>
+                </Grid>
             </Border>
-            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" ToolTip="点击查看【在用】设备清单" MouseLeftButtonUp="KpiCard_Click" Tag="在用">
-                <StackPanel>
-                    <TextBlock Text="在用 (点击下钻)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblInUse" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" />
-                </StackPanel>
+
+            <!-- 象限 2：设备役龄与汰换梯队 -->
+            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" Margin="4,0,4,0"
+                    ToolTip="点击下钻查看服役 >=5 年【超期设备】清单" MouseLeftButtonUp="KpiAging_Click">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <TextBlock Text="⏳ 设备役龄与汰换" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock Text="下钻 ↗" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
+                        <DockPanel>
+                            <TextBlock Text="平均役龄 " FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="0,0,2,2" />
+                            <TextBlock x:Name="lblAvgAge" Text="-" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                            <TextBlock x:Name="lblWin11Status" Text="(Win11就绪 - 台)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="8,0,0,2" />
+                        </DockPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Row="2">
+                        <TextBlock Text="超期服役(>=5年)：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="lblOverdueCount" Text="-" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticWarning}" />
+                        <TextBlock x:Name="lblWarrantyExpiring" Text=" | 临期保修 - 台" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                </Grid>
             </Border>
-            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" ToolTip="点击查看【闲置】设备清单" MouseLeftButtonUp="KpiCard_Click" Tag="闲置">
-                <StackPanel>
-                    <TextBlock Text="闲置 (点击下钻)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblInStock" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" Margin="0,4,0,0" />
-                </StackPanel>
+
+            <!-- 象限 3：ITSM 服务工单效能 -->
+            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" Margin="4,0,4,0"
+                    ToolTip="点击跳转至【工单】工作台进行排障办理" MouseLeftButtonUp="KpiTicket_Click">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <TextBlock Text="🛠️ 服务工单效能" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock Text="进入工单 ↗" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
+                        <DockPanel>
+                            <TextBlock Text="办结率 " FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="0,0,2,2" />
+                            <TextBlock x:Name="lblTicketRate" Text="-" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
+                            <TextBlock x:Name="lblTotalTickets" Text="(累计 - 单)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="8,0,0,2" />
+                        </DockPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Row="2">
+                        <TextBlock Text="当前待跟进：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="lblPendingTickets" Text="-" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticWarning}" />
+                        <TextBlock x:Name="lblInRepairAssets" Text=" | 维修中 - 台" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                </Grid>
             </Border>
-            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" ToolTip="点击查看【备用】设备清单" MouseLeftButtonUp="KpiCard_Click" Tag="备用">
-                <StackPanel>
-                    <TextBlock Text="备用 (点击下钻)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblSpare" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSpare}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" ToolTip="点击查看【维修中】设备清单" MouseLeftButtonUp="KpiCard_Click" Tag="维修中">
-                <StackPanel>
-                    <TextBlock Text="维修中 (点击下钻)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblInRepair" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" ToolTip="点击查看【借出】设备清单" MouseLeftButtonUp="KpiCard_Click" Tag="借出">
-                <StackPanel>
-                    <TextBlock Text="借出 (点击下钻)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblBorrowed" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticBorrowed}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" ToolTip="点击查看【报废】设备清单" MouseLeftButtonUp="KpiCard_Click" Tag="报废">
-                <StackPanel>
-                    <TextBlock Text="报废 (点击下钻)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblRetired" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticRetired}" Margin="0,4,0,0" />
-                </StackPanel>
+
+            <!-- 象限 4：探针存活与合规态势 -->
+            <Border Style="{StaticResource KpiCardStatic}" Cursor="Hand" Margin="8,0,0,0"
+                    ToolTip="点击跳转至【预警】排查合规隐患与离线僵尸机" MouseLeftButtonUp="KpiProbe_Click">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <TextBlock Text="🛡️ 探针存活与合规" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock Text="排查隐患 ↗" HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
+                        <DockPanel>
+                            <TextBlock Text="活跃在线 " FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="0,0,2,2" />
+                            <TextBlock x:Name="lblActiveProbe" Text="-" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" />
+                            <TextBlock x:Name="lblTotalAssets" Text=" / - 台纳管" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="4,0,0,2" />
+                        </DockPanel>
+                    </StackPanel>
+                    <DockPanel Grid.Row="2">
+                        <TextBlock Text="配置漂移/可疑：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="lblDriftCount" Text="-" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticWarning}" />
+                        <TextBlock x:Name="lblZombieCount" Text=" | 僵尸机 - 台" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                </Grid>
             </Border>
         </UniformGrid>
 
-        <!-- 分析选项与专项深度报表快捷入口 -->
-        <DockPanel Grid.Row="1" Margin="0,0,0,12" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="分析维度：" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                <ComboBox x:Name="cmbAnalyze" Width="130" Height="28" Margin="6,0,14,0" VerticalAlignment="Center" />
-                <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0" Click="BtnRefresh_Click" Content="刷新图表" />
-            </StackPanel>
-
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="🔍 风险隐患排查..." Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
-                        Click="BtnOpenAnomalies_Click" ToolTip="排查长久离线僵尸机、维保临期及无责任人悬空设备" />
-                <Button Content="🔀 二维交叉透视..." Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
-                        Click="BtnOpenPivot_Click" ToolTip="自由组合行维度与列维度生成二维交叉矩阵透视表" />
-                <Button Content="📈 月度趋势分析..." Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
-                        Click="BtnOpenTrend_Click" ToolTip="追踪资产规模、资金摊销与Win11升级月度走势" />
-                <Button Content="📄 综合月报 (HTML)" Style="{StaticResource PrimaryButton}" Height="28" Padding="12,0"
-                        Click="BtnGenerateReport_Click" ToolTip="导出排版规范的资产运行分析月报并自动在浏览器中打开" />
-            </StackPanel>
-        </DockPanel>
-
-        <!-- 图表与分布明细下钻工作台 -->
+        <!-- 3. 图表分析与决策透视双向联动工作台 -->
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="340" />
+                <ColumnDefinition Width="380" />
             </Grid.ColumnDefinitions>
 
-            <!-- 左侧：ScottPlot 柱状图 -->
+            <!-- 左侧：多维图表分析主视图 -->
             <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="8">
-                <ScottPlot:WpfPlot x:Name="chartStatus" />
-            </Border>
-
-            <!-- 右侧：分布明细表格（支持点击直接下钻过滤主表格） -->
-            <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="12,0,0,0">
+                    BorderThickness="1" CornerRadius="10" Padding="12,10">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                        <TextBlock Text="📊 分布明细 (双击或点击下钻)" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" />
+                    <!-- 图表工具栏：维度选择、柱状/饼图切换、快捷状态徽章 -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="False">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="分析维度：" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <ComboBox x:Name="cmbAnalyze" Width="120" Height="28" Margin="6,0,12,0" VerticalAlignment="Center" />
+
+                            <!-- 图表类型切换按钮 -->
+                            <Border Background="{DynamicResource WindowBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="2" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="rbBarChart" Content="柱状图" IsChecked="True" Style="{DynamicResource {x:Type ToggleButton}}"
+                                                 Padding="8,3" FontSize="11" BorderThickness="0" Background="Transparent" Checked="ChartType_Changed" />
+                                    <RadioButton x:Name="rbPieChart" Content="饼环图" Style="{DynamicResource {x:Type ToggleButton}}"
+                                                 Padding="8,3" FontSize="11" BorderThickness="0" Background="Transparent" Checked="ChartType_Changed" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- 右侧快捷状态标签（点击下钻） -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="快捷状态：" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,0,4,0" />
+                            <Button Content="全部" Style="{StaticResource ContextBarButton}" Padding="6,2" Margin="2,0" Click="BtnQuickFilter_Click" Tag="全部" ToolTip="下钻主台账：全部资产" />
+                            <Button Content="在用" Style="{StaticResource ContextBarButton}" Padding="6,2" Margin="2,0" Click="BtnQuickFilter_Click" Tag="在用" ToolTip="下钻主台账：在用设备" />
+                            <Button Content="闲置" Style="{StaticResource ContextBarButton}" Padding="6,2" Margin="2,0" Click="BtnQuickFilter_Click" Tag="闲置" ToolTip="下钻主台账：闲置设备" />
+                            <Button Content="备用" Style="{StaticResource ContextBarButton}" Padding="6,2" Margin="2,0" Click="BtnQuickFilter_Click" Tag="备用" ToolTip="下钻主台账：备用设备" />
+                            <Button Content="维修" Style="{StaticResource ContextBarButton}" Padding="6,2" Margin="2,0" Click="BtnQuickFilter_Click" Tag="维修中" ToolTip="下钻主台账：维修中设备" />
+                            <Button Content="报废" Style="{StaticResource ContextBarButton}" Padding="6,2" Margin="2,0" Click="BtnQuickFilter_Click" Tag="报废" ToolTip="下钻主台账：报废设备" />
+                        </StackPanel>
                     </DockPanel>
 
-                    <DataGrid x:Name="dgvBreakdown" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
-                              CanUserSortColumns="True" Background="Transparent" RowHeaderWidth="0"
-                              SelectionMode="Single" MouseDoubleClick="DgvBreakdown_MouseDoubleClick">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="分类标签" Binding="{Binding Label}" Width="*" />
-                            <DataGridTextColumn Header="设备数" Binding="{Binding Count}" Width="65" />
-                            <DataGridTextColumn Header="占比" Binding="{Binding Percentage}" Width="60" />
-                            <DataGridTemplateColumn Header="操作" Width="65">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <Button Content="下钻 ↗" Style="{StaticResource ContextBarButton}" Padding="4,2"
-                                                Click="BtnDrillDownRow_Click" ToolTip="下钻并在主台账表格中精准过滤对应资产清单" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-
-                    <TextBlock Grid.Row="2" Text="💡 点击【下钻 ↗】将自动跳转至主台账并应用此过滤条件"
-                               FontSize="10" Foreground="{DynamicResource MutedTextBrush}" Margin="0,8,0,0" />
+                    <!-- ScottPlot 图表控件 -->
+                    <ScottPlot:WpfPlot Grid.Row="1" x:Name="chartStatus" />
                 </Grid>
             </Border>
+
+            <!-- 右侧：分布明细表格 + 💡 运维调优决策建议 -->
+            <Grid Grid.Column="1" Margin="12,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="3*" MinHeight="200" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 上部：分布明细表格 -->
+                <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                            <TextBlock Text="📊 维度分布明细" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="(双击或点击下钻)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" />
+                        </DockPanel>
+
+                        <DataGrid x:Name="dgvBreakdown" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserSortColumns="True" Background="Transparent" RowHeaderWidth="0"
+                                  SelectionMode="Single" MouseDoubleClick="DgvBreakdown_MouseDoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="分类标签" Binding="{Binding Label}" Width="*" />
+                                <DataGridTextColumn Header="设备数" Binding="{Binding Count}" Width="60" />
+                                <DataGridTextColumn Header="占比" Binding="{Binding Percentage}" Width="55" />
+                                <DataGridTemplateColumn Header="操作" Width="55">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="下钻 ↗" Style="{StaticResource ContextBarButton}" Padding="4,2"
+                                                    Click="BtnDrillDownRow_Click" ToolTip="下钻并在主台账表格中精准过滤对应资产清单" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Grid.Row="2" Text="💡 点击【下钻 ↗】自动跳转主台账并应用过滤"
+                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}" Margin="0,6,0,0" />
+                    </Grid>
+                </Border>
+
+                <!-- 下部：💡 运维调优决策建议胶囊卡片 -->
+                <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="12,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="💡 运维调优建议" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="智能决策" FontSize="11" Foreground="{DynamicResource PrimaryBrush}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <TextBlock x:Name="txtRec1" Text="• 正在分析闲置调拨潜力..." FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,4" TextWrapping="Wrap" LineHeight="16" />
+                        <TextBlock x:Name="txtRec2" Text="• 正在评估设备役龄与换新梯队..." FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,4" TextWrapping="Wrap" LineHeight="16" />
+                        <TextBlock x:Name="txtRec3" Text="• 正在核对探针心跳与合规基线..." FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" LineHeight="16" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </Window>

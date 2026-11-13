@@ -828,6 +828,136 @@ namespace ITAssetManager
             return await SqlHelper.ExecuteTableAsync(sql, parameters);
         }
 
+        /// <summary>
+        /// 获取大盘驾驶舱多维核心象限度量与运营健康度决策模型
+        /// </summary>
+        public async Task<DashboardExecutiveKpi> GetExecutiveDashboardKpiAsync()
+        {
+            var kpi = new DashboardExecutiveKpi();
+            try
+            {
+                var assets = await GetAllAssetsForReportAsync();
+                kpi.TotalCount = assets.Count;
+                kpi.InUseCount = assets.Count(a => a.Status != null && (a.Status.Contains("在用") || a.Status.Contains("在使用") || a.Status.Equals("In Use", StringComparison.OrdinalIgnoreCase)));
+                kpi.InStockCount = assets.Count(a => a.Status != null && (a.Status.Contains("闲置") || a.Status.Contains("库存") || a.Status.Equals("In Stock", StringComparison.OrdinalIgnoreCase)));
+                kpi.SpareCount = assets.Count(a => a.Status != null && (a.Status.Contains("备用") || a.Status.Equals("Spare", StringComparison.OrdinalIgnoreCase)));
+                kpi.InRepairCount = assets.Count(a => a.Status != null && (a.Status.Contains("维修") || a.Status.Equals("In Repair", StringComparison.OrdinalIgnoreCase)));
+                kpi.BorrowedCount = assets.Count(a => a.Status != null && (a.Status.Contains("借出") || a.Status.Equals("Borrowed", StringComparison.OrdinalIgnoreCase)));
+                kpi.RetiredCount = assets.Count(a => a.Status != null && (a.Status.Contains("报废") || a.Status.Equals("Retired", StringComparison.OrdinalIgnoreCase)));
+
+                kpi.TotalBuyPrice = assets.Sum(a => a.BuyPrice ?? 0m);
+                kpi.TotalNetBookValue = assets.Sum(a => a.NetBookValue);
+                kpi.IdleCapitalTrap = assets.Where(a => a.Status != null && (a.Status.Contains("闲置") || a.Status.Contains("备用"))).Sum(a => a.NetBookValue > 0 ? a.NetBookValue : (a.BuyPrice ?? 0m));
+
+                var validAges = assets.Where(a => a.AgeYears.HasValue).Select(a => a.AgeYears!.Value).ToList();
+                kpi.AvgFleetAgeYears = validAges.Count > 0 ? Math.Round(validAges.Average(), 1) : 0;
+                kpi.OverdueFleetCount = assets.Count(a => a.IsOverdueService);
+
+                var now = DateTime.Today;
+                kpi.WarrantyExpiringCount = assets.Count(a => !string.IsNullOrWhiteSpace(a.Warranty) &&
+                    DateTime.TryParse(a.Warranty.Trim(), out DateTime wDate) &&
+                    wDate >= now && (wDate - now).TotalDays <= 90);
+
+                kpi.Win11ReadyCount = assets.Count(a => a.IsWin11);
+                kpi.Win11NeedUpgradeCount = assets.Count(a => a.IsWin10 || a.IsLegacyOs);
+
+                // ITSM 工单度量（尝试统计故障日志，若表不存在则跳过）
+                try
+                {
+                    string ticketSql = "SELECT COUNT(*) AS Total, ISNULL(SUM(CASE WHEN Is_Resolved = 1 THEN 1 ELSE 0 END), 0) AS Resolved FROM IT_Troubleshooting_Logs";
+                    DataTable dtTickets = await SqlHelper.ExecuteTableAsync(ticketSql);
+                    if (dtTickets != null && dtTickets.Rows.Count > 0)
+                    {
+                        kpi.TotalTickets = Convert.ToInt32(dtTickets.Rows[0]["Total"]);
+                        kpi.ResolvedTickets = Convert.ToInt32(dtTickets.Rows[0]["Resolved"]);
+                        kpi.PendingTickets = Math.Max(0, kpi.TotalTickets - kpi.ResolvedTickets);
+                    }
+                }
+                catch { }
+
+                // 探针与合规态势
+                kpi.ActiveProbeCount = assets.Count(a =>
+                    (a.UpdatedAt.HasValue && (now - a.UpdatedAt.Value.Date).TotalDays <= 7) ||
+                    (!string.IsNullOrWhiteSpace(a.LastBoot) && DateTime.TryParse(a.LastBoot, out DateTime lbDate) && (now - lbDate.Date).TotalDays <= 7));
+                kpi.DriftSuspiciousCount = assets.Count(a =>
+                    !string.IsNullOrWhiteSpace(a.DiscoveryCompare) &&
+                    (a.DiscoveryCompare.Contains("疑似换机") || a.DiscoveryCompare.Contains("新机") || a.DiscoveryCompare.Contains("新资产") || a.DiscoveryCompare.Contains("配置变化") || a.DiscoveryCompare.Contains("比对失败")));
+                kpi.ZombieCount = assets.Count(a => a.Status != null && a.Status.Contains("在用") &&
+                    ((a.UpdatedAt.HasValue && (now - a.UpdatedAt.Value.Date).TotalDays >= 60) ||
+                     (a.DiscoveryCompare != null && a.DiscoveryCompare.Contains("比对失败") && !string.IsNullOrEmpty(a.IPAddress))));
+                kpi.NoOwnerCount = assets.Count(a => a.Status != null && a.Status.Contains("在用") && string.IsNullOrWhiteSpace(a.OwnerName));
+
+                // 运营健康度评分 (45 ~ 100)
+                int score = 100;
+                if (kpi.TotalCount > 0 && kpi.IdleRate > 15.0) score -= (int)Math.Min(12, (kpi.IdleRate - 15.0) * 0.8);
+                if (kpi.TotalCount > 0 && kpi.OverdueFleetRate > 10.0) score -= (int)Math.Min(12, (kpi.OverdueFleetRate - 10.0) * 0.8);
+                if (kpi.PendingTickets > 0) score -= Math.Min(10, kpi.PendingTickets * 2);
+                if (kpi.ZombieCount > 0) score -= Math.Min(10, kpi.ZombieCount * 2);
+                if (kpi.DriftSuspiciousCount > 0) score -= Math.Min(8, kpi.DriftSuspiciousCount * 2);
+                if (kpi.NoOwnerCount > 0) score -= Math.Min(8, kpi.NoOwnerCount * 2);
+                kpi.HealthScore = Math.Clamp(score, 45, 100);
+
+                if (kpi.HealthScore >= 90)
+                {
+                    kpi.HealthRating = "🟢 卓越健康 (EXCELLENT)";
+                    kpi.HealthColor = "#10B981";
+                }
+                else if (kpi.HealthScore >= 75)
+                {
+                    kpi.HealthRating = "🟡 良好平稳 (STABLE)";
+                    kpi.HealthColor = "#F59E0B";
+                }
+                else
+                {
+                    kpi.HealthRating = "🔴 关注调优 (ATTENTION)";
+                    kpi.HealthColor = "#EF4444";
+                }
+
+                // AI 执行摘要综述
+                string idlePart = kpi.InStockSpareCount > 0 ? $"闲置/备用 {kpi.InStockSpareCount} 台（沉淀净值 ¥{kpi.IdleCapitalTrap:N0}）" : "全网资产在用率极高";
+                string fleetPart = kpi.OverdueFleetCount > 0 ? $"服役超 5 年设备 {kpi.OverdueFleetCount} 台需置换" : "梯队健康年轻";
+                kpi.AiSummary = $"全网管控终端 {kpi.TotalCount} 台（在用率 {kpi.InUseRate:F1}%，账面净值 ¥{kpi.TotalNetBookValue:N0}）。全网平均役龄 {kpi.AvgFleetAgeYears} 年，服务工单闭环率 {kpi.TicketResolutionRate:F1}%。{idlePart}，{fleetPart}。";
+
+                // 决策建议列表
+                var recs = new List<string>();
+                if (kpi.InStockSpareCount > 0)
+                {
+                    recs.Add($"💡 【闲置利旧调拨】检测到 {kpi.InStockSpareCount} 台闲置/备用设备沉淀资金 ¥{kpi.IdleCapitalTrap:N0}，新员工入职与部门扩容建议优先调用盘活。");
+                }
+                else
+                {
+                    recs.Add("💡 【闲置利旧调拨】当前在库闲置设备利用充分，建议建立动态安全备件池（维持在 5%~8%）。");
+                }
+
+                if (kpi.OverdueFleetCount > 0 || kpi.Win11NeedUpgradeCount > 0)
+                {
+                    recs.Add($"💡 【梯队超期置换】全网存在 {kpi.OverdueFleetCount} 台超期服役(>=5年)及 {kpi.Win11NeedUpgradeCount} 台待升级/不满足Win11设备，建议纳入年度换新预算。");
+                }
+                else
+                {
+                    recs.Add("💡 【梯队超期置换】当前全网终端平均役龄健康，全线硬件配置均在主流维保与系统生命周期内。");
+                }
+
+                if (kpi.ZombieCount > 0 || kpi.DriftSuspiciousCount > 0 || kpi.NoOwnerCount > 0)
+                {
+                    recs.Add($"💡 【安全与合规治理】检出 {kpi.ZombieCount} 台长久离线僵尸机、{kpi.DriftSuspiciousCount} 处配置异动及 {kpi.NoOwnerCount} 台无责任人设备，建议发起现场核验与合规闭环。");
+                }
+                else
+                {
+                    recs.Add("💡 【安全与合规治理】探针心跳与合规基线运行优良，无长久失联或未经授权的硬件配置漂移。");
+                }
+                kpi.TacticalRecommendations = recs;
+            }
+            catch (Exception ex)
+            {
+                kpi.AiSummary = $"大盘诊断数据计算遇到异常：{ex.Message}";
+                kpi.HealthScore = 80;
+                kpi.HealthRating = "🟡 良好平稳 (STABLE)";
+                kpi.HealthColor = "#F59E0B";
+            }
+            return kpi;
+        }
+
         private static (string Sql, SqlParameter[] Parameters) BuildDashboardQuery(string dimension)
         {
             string groupExpr;
@@ -842,19 +972,45 @@ namespace ITAssetManager
                 case "厂区":
                     groupExpr = "ISNULL(NULLIF(Site, ''), '未分配')";
                     break;
+                case "役龄":
+                    groupExpr = @"CASE
+                        WHEN Buy_Date IS NULL THEN N'未登记日期'
+                        WHEN DATEDIFF(day, Buy_Date, GETDATE()) < 365 THEN N'<1年 (新入网)'
+                        WHEN DATEDIFF(day, Buy_Date, GETDATE()) < 1095 THEN N'1-3年 (主力期)'
+                        WHEN DATEDIFF(day, Buy_Date, GETDATE()) < 1825 THEN N'3-5年 (成熟期)'
+                        ELSE N'>5年 (超期汰换)'
+                    END";
+                    break;
+                case "保修":
+                    groupExpr = @"CASE
+                        WHEN Warranty IS NULL OR LTRIM(RTRIM(Warranty)) = '' THEN N'未登记维保'
+                        WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL AND TRY_CAST(Warranty AS DATE) < GETDATE() THEN N'已脱保/过保'
+                        WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL AND DATEDIFF(day, GETDATE(), TRY_CAST(Warranty AS DATE)) <= 90 THEN N'90天内临期'
+                        WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL THEN N'正常维保期内'
+                        ELSE ISNULL(NULLIF(Warranty, ''), N'其他维保状态')
+                    END";
+                    break;
                 default:
                     groupExpr = "STATUS";
                     break;
             }
 
+            var parameters = new List<SqlParameter>();
+            string siteFilter = "";
+            if (!string.IsNullOrEmpty(CurrentUser.ScopedSite))
+            {
+                siteFilter = " AND Site = @scopedSite";
+                parameters.Add(new SqlParameter("@scopedSite", CurrentUser.ScopedSite));
+            }
+
             string sql = $@"
                 SELECT {groupExpr} AS Label, COUNT(*) AS Cnt 
                 FROM Assets_Master 
-                WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                WHERE (IsDeleted IS NULL OR IsDeleted = 0){siteFilter}
                 GROUP BY {groupExpr}
                 ORDER BY Cnt DESC";
 
-            return (sql, Array.Empty<SqlParameter>());
+            return (sql, parameters.ToArray());
         }
 
         /// <summary>
