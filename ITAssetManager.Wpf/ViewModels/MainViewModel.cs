@@ -106,12 +106,29 @@ namespace ITAssetManager.Wpf.ViewModels
                                 SearchText = value;
                             }
                             break;
+                        case "系统":
+                            if (value.Contains("11")) SelectedTopicFilter = "win11";
+                            else if (value.Contains("10")) SelectedTopicFilter = "win10";
+                            else if (value.Contains("7") || value.Contains("停更")) SelectedTopicFilter = "legacy_os";
+                            else SearchText = value;
+                            break;
                         case "保修":
                             SearchText = value.Contains("临期") ? "临期" : (value.Contains("脱保") || value.Contains("过保") ? "过保" : value);
                             break;
+                        case "价值":
+                            if (value.Contains("高净值") || value.Contains("10,000")) SelectedTopicFilter = "high_value_idle";
+                            else SearchText = value;
+                            break;
+                        case "品牌":
+                        case "内存":
+                        case "硬盘":
+                        case "纳管":
                         case "search":
                         case "搜索":
-                            SearchText = value;
+                            string kw = value;
+                            int parenIdx = kw.IndexOf('(');
+                            if (parenIdx > 0) kw = kw.Substring(0, parenIdx).Trim();
+                            SearchText = kw;
                             break;
                     }
                 }

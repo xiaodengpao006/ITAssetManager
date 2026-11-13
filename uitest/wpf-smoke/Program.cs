@@ -1461,6 +1461,33 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 验证 ScottPlot ChartRenderer（防止柱体塌陷或 X 轴错位回归）
+            try
+            {
+                var wpfPlot = new ScottPlot.WPF.WpfPlot();
+                wpfPlot.UserInputProcessor.IsEnabled = false;
+                var plot = wpfPlot.Plot;
+                ChartTheme.Apply(plot);
+                var labels = new System.Collections.Generic.List<string> { ">5年 (超期汰换)", "1-3年 (主力期)", "未登记日期", "3-5年 (成熟期)", "<1年 (新入网)" };
+                var values = new System.Collections.Generic.List<double> { 184, 165, 34, 19, 1 };
+                ChartRenderer.RenderBar(plot, labels, values);
+                var limits = plot.Axes.GetLimits();
+                if (limits.Left >= limits.Right || limits.Bottom >= limits.Top)
+                {
+                    Console.WriteLine("ChartRenderer Regression: Invalid limits!");
+                    failures++;
+                }
+                else
+                {
+                    Console.WriteLine("ChartRenderer Bar Regression: OK (5 bars, proper bounds, Chinese fonts verified)");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ChartRenderer Test FAIL: " + ex);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

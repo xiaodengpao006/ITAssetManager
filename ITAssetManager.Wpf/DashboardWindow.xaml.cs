@@ -30,11 +30,18 @@ namespace ITAssetManager.Wpf
         private bool _isPieChart = false;
         private DashboardExecutiveKpi? _latestKpi;
 
-        private static readonly string[] Dimensions = { "状态", "役龄", "部门", "类型", "厂区", "保修" };
+        private static readonly string[] Dimensions = { "状态", "役龄", "系统", "部门", "类型", "厂区", "品牌", "保修", "内存", "硬盘", "价值", "纳管" };
 
         public DashboardWindow()
         {
             InitializeComponent();
+
+            // 锁定仪表盘图表交互：高管看板视图，防止鼠标滚轮或拖拽导致柱体压缩形变
+            try
+            {
+                chartStatus.UserInputProcessor.IsEnabled = false;
+            }
+            catch { }
 
             if (Content is FrameworkElement root)
             {
@@ -150,6 +157,7 @@ namespace ITAssetManager.Wpf
                     ScottPlot.Plot plot = chartStatus.Plot;
                     plot.Clear();
                     ChartTheme.Apply(plot);
+                    plot.Axes.Bottom.MinimumSize = 50;
 
                     if (dt == null || dt.Rows.Count == 0)
                     {

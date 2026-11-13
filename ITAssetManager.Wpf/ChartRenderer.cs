@@ -49,30 +49,63 @@ namespace ITAssetManager.Wpf
 
         public static void RenderBar(Plot plot, List<string> labels, List<double> values)
         {
-            var barPlot = plot.Add.Bars(values.ToArray());
-            // ScottPlot 5.1.59 的 Add.Bars 未给 plottable 分配轴，RegenerateTicks 遇 null 轴会崩溃
+            if (labels == null || values == null || labels.Count == 0) return;
+
+            // 1. 显式创建每个柱体 Bar 对象（位置严格对应 0..n-1，杜绝坐标错位或聚集）
+            List<Bar> bars = new();
+            double maxValue = 0;
+            for (int i = 0; i < values.Count; i++)
+            {
+                double val = values[i];
+                if (val > maxValue) maxValue = val;
+                bars.Add(new Bar
+                {
+                    Position = i,
+                    Value = val,
+                    FillColor = Palette(i),
+                    Label = val > 0 ? val.ToString("0") : ""
+                });
+            }
+
+            var barPlot = plot.Add.Bars(bars);
             barPlot.Axes.XAxis = plot.Axes.Bottom;
             barPlot.Axes.YAxis = plot.Axes.Left;
-            for (int i = 0; i < barPlot.Bars.Count; i++)
-            {
-                barPlot.Bars[i].FillColor = Palette(i);
-                barPlot.Bars[i].Label = values[i].ToString("0");
-            }
 
-            // 柱顶数值标签同样持有独立字体对象，需显式指定中文字体（虽然数值是数字，但保持口径一致）
+            // 柱顶数值标签字体与颜色
             barPlot.ValueLabelStyle.FontName = ChartTheme.ChineseFontName;
+            barPlot.ValueLabelStyle.ForeColor = ChartTheme.TextColor;
+            barPlot.ValueLabelStyle.FontSize = 12;
+            barPlot.ValueLabelStyle.Bold = true;
 
-            // X 轴刻度标签
-            List<Tick> ticks = new List<Tick>();
+            // 2. X 轴刻度标签（严格对齐 Position = i）
+            List<Tick> ticks = new();
             for (int i = 0; i < labels.Count; i++)
             {
-                ticks.Add(new Tick(i + 1, labels[i]));
+                ticks.Add(new Tick(i, labels[i]));
             }
             plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericManual(ticks.ToArray());
+            plot.Axes.Bottom.TickLabelStyle.FontName = ChartTheme.ChineseFontName;
+            plot.Axes.Bottom.TickLabelStyle.ForeColor = ChartTheme.TextColor;
+            plot.Axes.Bottom.TickLabelStyle.FontSize = 11;
             plot.Axes.Bottom.MajorTickStyle.Length = 0;
-            barPlot.ValueLabelStyle.ForeColor = ChartTheme.ValueLabelColor;
+            plot.Axes.Bottom.MinorTickStyle.Length = 0;
+
+            // 若标签数量较多或文本较长，轻微倾斜避免字体重叠
+            if (labels.Count > 5 || labels.Any(l => l.Length > 6))
+            {
+                plot.Axes.Bottom.TickLabelStyle.Rotation = -18;
+                plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.MiddleRight;
+            }
+            else
+            {
+                plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
+                plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
+            }
+
+            // 3. 显式锁定可视边界：X 轴从 -0.6 到 labels.Count - 0.4，Y 轴从 0 到 maxValue * 1.20
+            plot.Axes.SetLimitsX(-0.6, labels.Count - 0.4);
+            plot.Axes.SetLimitsY(0, maxValue > 0 ? maxValue * 1.20 : 10);
             plot.HideGrid();
-            plot.Axes.Margins(bottom: 0, top: 0.15);
         }
 
         /// <summary>图表配色（统一走 ChartTheme.Palette：语义色联动主题令牌）</summary>

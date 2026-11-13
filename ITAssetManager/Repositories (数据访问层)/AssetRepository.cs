@@ -981,6 +981,32 @@ namespace ITAssetManager
                         ELSE N'>5年 (超期汰换)'
                     END";
                     break;
+                case "系统":
+                    groupExpr = @"CASE
+                        WHEN OS LIKE '%Windows 11%' OR OS LIKE '%Win 11%' OR OS LIKE '%Win11%' THEN N'Windows 11'
+                        WHEN OS LIKE '%Windows 10%' OR OS LIKE '%Win 10%' OR OS LIKE '%Win10%' THEN N'Windows 10'
+                        WHEN OS LIKE '%Windows 7%' OR OS LIKE '%Win 7%' OR OS LIKE '%Win7%' THEN N'Windows 7 (停更)'
+                        WHEN OS LIKE '%Server%' THEN N'Windows Server'
+                        WHEN OS LIKE '%Mac%' OR OS LIKE '%OS X%' THEN N'macOS'
+                        WHEN OS LIKE '%Linux%' OR OS LIKE '%Ubuntu%' OR OS LIKE '%CentOS%' THEN N'Linux'
+                        WHEN OS IS NULL OR LTRIM(RTRIM(OS)) = '' THEN N'未登记系统'
+                        ELSE ISNULL(NULLIF(OS, ''), N'其他系统')
+                    END";
+                    break;
+                case "品牌":
+                    groupExpr = @"CASE
+                        WHEN Brand IS NOT NULL AND LTRIM(RTRIM(Brand)) <> '' THEN Brand
+                        WHEN Vendor IS NOT NULL AND LTRIM(RTRIM(Vendor)) <> '' THEN Vendor
+                        WHEN Model LIKE '%ThinkPad%' OR Model LIKE '%Lenovo%' OR Model LIKE '%联想%' THEN N'联想 (Lenovo)'
+                        WHEN Model LIKE '%Dell%' OR Model LIKE '%戴尔%' OR Model LIKE '%Latitude%' OR Model LIKE '%OptiPlex%' THEN N'戴尔 (Dell)'
+                        WHEN Model LIKE '%HP%' OR Model LIKE '%惠普%' OR Model LIKE '%EliteBook%' OR Model LIKE '%ProBook%' THEN N'惠普 (HP)'
+                        WHEN Model LIKE '%Apple%' OR Model LIKE '%MacBook%' OR Model LIKE '%苹果%' THEN N'苹果 (Apple)'
+                        WHEN Model LIKE '%Huawei%' OR Model LIKE '%华为%' OR Model LIKE '%MateBook%' THEN N'华为 (Huawei)'
+                        WHEN Model LIKE '%Cisco%' OR Model LIKE '%思科%' THEN N'思科 (Cisco)'
+                        WHEN Model LIKE '%H3C%' OR Model LIKE '%华三%' THEN N'华三 (H3C)'
+                        ELSE N'其他/未登记品牌'
+                    END";
+                    break;
                 case "保修":
                     groupExpr = @"CASE
                         WHEN Warranty IS NULL OR LTRIM(RTRIM(Warranty)) = '' THEN N'未登记维保'
@@ -988,6 +1014,43 @@ namespace ITAssetManager
                         WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL AND DATEDIFF(day, GETDATE(), TRY_CAST(Warranty AS DATE)) <= 90 THEN N'90天内临期'
                         WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL THEN N'正常维保期内'
                         ELSE ISNULL(NULLIF(Warranty, ''), N'其他维保状态')
+                    END";
+                    break;
+                case "内存":
+                    groupExpr = @"CASE
+                        WHEN RAM LIKE '%128%' OR RAM LIKE '%64%' OR RAM LIKE '%32%' THEN N'32GB及以上 (高性能)'
+                        WHEN RAM LIKE '%16%' THEN N'16GB (主流办公)'
+                        WHEN RAM LIKE '%8%' THEN N'8GB (基础配置)'
+                        WHEN RAM LIKE '%4%' OR RAM LIKE '%2%' THEN N'4GB及以下 (低配淘汰)'
+                        WHEN RAM IS NULL OR LTRIM(RTRIM(RAM)) = '' THEN N'未登记规格'
+                        ELSE N'其他规格'
+                    END";
+                    break;
+                case "硬盘":
+                    groupExpr = @"CASE
+                        WHEN Disk_Type LIKE '%NVMe%' OR Hard_disk LIKE '%NVMe%' THEN N'NVMe 高速固态'
+                        WHEN Disk_Type LIKE '%SSD%' OR Hard_disk LIKE '%SSD%' OR Disk_Type LIKE '%固态%' OR Hard_disk LIKE '%固态%' THEN N'SATA 固态硬盘'
+                        WHEN Disk_Type LIKE '%HDD%' OR Hard_disk LIKE '%HDD%' OR Disk_Type LIKE '%机械%' OR Hard_disk LIKE '%机械%' THEN N'传统机械硬盘 (建议淘汰)'
+                        WHEN Hard_disk IS NULL OR LTRIM(RTRIM(Hard_disk)) = '' THEN N'未登记介质'
+                        ELSE N'其他磁盘介质'
+                    END";
+                    break;
+                case "价值":
+                    groupExpr = @"CASE
+                        WHEN Buy_Price IS NULL OR Buy_Price <= 0 THEN N'未登记金额'
+                        WHEN Buy_Price >= 10000 THEN N'¥10,000以上 (高净值)'
+                        WHEN Buy_Price >= 5000 THEN N'¥5,000-10,000 (主力级)'
+                        WHEN Buy_Price >= 3000 THEN N'¥3,000-5,000 (标准级)'
+                        ELSE N'¥3,000以下 (低值易耗)'
+                    END";
+                    break;
+                case "纳管":
+                    groupExpr = @"CASE
+                        WHEN InTune = '1' OR InTune = 'True' OR InTune = '已纳管' OR InTune = '是' THEN N'InTune 纳管合规'
+                        WHEN Automox = '1' OR Automox = 'True' OR Automox = '已纳管' OR Automox = '是' THEN N'Automox 纳管合规'
+                        WHEN Net_Status = '在线' OR (UpdatedAt IS NOT NULL AND DATEDIFF(day, UpdatedAt, GETDATE()) <= 7) THEN N'本地探针在线'
+                        WHEN UpdatedAt IS NOT NULL AND DATEDIFF(day, UpdatedAt, GETDATE()) > 60 THEN N'长久离线/失联'
+                        ELSE N'独立离线管控'
                     END";
                     break;
                 default:
