@@ -89,22 +89,22 @@
                     </Grid.RowDefinitions>
 
                     <!-- KPI 指标条 (3 张精简卡片) -->
-                    <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,12">
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,10,0">
+                    <UniformGrid Grid.Row="0" Columns="3" Margin="-5,0,-5,12">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="5,0">
                             <StackPanel>
                                 <TextBlock Text="软件品种" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblUniqueSoftwareCount" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushPrimary}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,10,0">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="5,0">
                             <StackPanel>
                                 <TextBlock Text="安装总数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblTotalInstallCount" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushSemanticSuccess}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="5,0">
                             <StackPanel>
                                 <TextBlock Text="覆盖设备" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblCoveredMachinesCount" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
@@ -305,55 +305,108 @@
                         <RowDefinition Height="1.4*" MinHeight="240" /> <!-- 席位分配与双向合规对比 -->
                     </Grid.RowDefinitions>
 
-                    <!-- KPI 指标条 -->
-                    <UniformGrid Grid.Row="0" Columns="6" Margin="0,0,0,10">
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="已购许可证种类" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblTotalLicensesCount" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
-                                           Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
-                            </StackPanel>
+                    <!-- KPI 指标条 (6 张平衡卡片) -->
+                    <UniformGrid Grid.Row="0" Columns="6" Margin="-4,0,-4,12">
+                        <!-- 1. 已购许可证种类 -->
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="已购许可证种类" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" x:Name="lblTotalLicensesCount" Text="0" FontSize="22" FontWeight="Bold"
+                                           Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Bottom" Margin="0,6,0,0" />
+                            </Grid>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="许可总投资 (元)" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblTotalLicenseCost" Text="¥ 0.00" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
-                                           Foreground="{DynamicResource BrushAccentDark}" Margin="0,4,0,0" />
-                            </StackPanel>
+
+                        <!-- 2. 许可总投资 -->
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushAccentDark}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="许可采购总投资" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" x:Name="lblTotalLicenseCost" Text="¥ 0.00" FontSize="20" FontWeight="Bold"
+                                           Foreground="{DynamicResource BrushAccentDark}" VerticalAlignment="Bottom" Margin="0,6,0,0" />
+                            </Grid>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="总采购席位数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblTotalPurchasedSeats" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
-                                           Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
-                            </StackPanel>
+
+                        <!-- 3. 总采购席位数 -->
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource TextBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="总采购席位数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" x:Name="lblTotalPurchasedSeats" Text="0" FontSize="22" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Bottom" Margin="0,6,0,0" />
+                            </Grid>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="已分配席位" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblTotalAssignedSeats" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
-                                           Foreground="{DynamicResource BrushSemanticSuccess}" Margin="0,2,0,0" />
-                            </StackPanel>
+
+                        <!-- 4. 已分配席位 -->
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="已分配授权席位" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" x:Name="lblTotalAssignedSeats" Text="0" FontSize="22" FontWeight="Bold"
+                                           Foreground="{DynamicResource BrushSemanticSuccess}" VerticalAlignment="Bottom" Margin="0,6,0,0" />
+                            </Grid>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="闲置可用席位" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblTotalIdleSeats" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
-                                           Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
-                            </StackPanel>
+
+                        <!-- 5. 闲置可用席位 -->
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="6" Height="6" CornerRadius="3" Background="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="闲置可用席位" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" x:Name="lblTotalIdleSeats" Text="0" FontSize="22" FontWeight="Bold"
+                                           Foreground="#0284C7" VerticalAlignment="Bottom" Margin="0,6,0,0" />
+                            </Grid>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}">
-                            <StackPanel>
-                                <TextBlock Text="30天内临期许可" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblExpiringLicensesCount" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
-                                           Foreground="{DynamicResource BrushSemanticDanger}" Margin="0,2,0,0" />
-                            </StackPanel>
+
+                        <!-- 6. 30天内临期许可 -->
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="30天内临期许可" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" x:Name="lblExpiringLicensesCount" Text="0" FontSize="22" FontWeight="Bold"
+                                           Foreground="{DynamicResource BrushSemanticDanger}" VerticalAlignment="Bottom" Margin="0,6,0,0" />
+                            </Grid>
                         </Border>
                     </UniformGrid>
 
                     <!-- 上半部：商业许可证主档大表 -->
                     <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -362,65 +415,92 @@
                             </Grid.RowDefinitions>
 
                             <!-- 工具栏 -->
-                            <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid Grid.Row="0" Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="商业许可证资产清单 (点击某项可查看下方的分配席位与合规差量)" FontWeight="Bold"
-                                               FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
-                                    <Button x:Name="btnToggleNewLicensePanel" Content="登记许可" Style="{StaticResource PrimaryButton}"
-                                            Height="28" Padding="12,0" Margin="14,0,0,0" Click="BtnToggleNewLicensePanel_Click" />
+                                    <Border Width="28" Height="28" CornerRadius="6" Background="{DynamicResource BrushPrimarySurface}" Margin="0,0,10,0">
+                                        <Path Data="{StaticResource IconSoftware}" Width="14" Height="14" Fill="{DynamicResource BrushPrimary}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="商业许可证资产清单" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}"
+                                               Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                    <Border Background="{DynamicResource BrushPrimarySurface}" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="lblLicenseFilteredCount" Text="3 项资产" FontSize="{StaticResource FontSizeSmall}"
+                                                   Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" />
+                                    </Border>
+                                    <TextBlock Text="· 点击任意行可下钻联动下方席位分配明细与双向合规稽核" Foreground="{DynamicResource MutedTextBrush}"
+                                               FontSize="{StaticResource FontSizeSmall}" Margin="10,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <TextBox x:Name="txtLicenseFilterSearch" Width="200" Height="28" Padding="6,2"
-                                             VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
-                                             TextChanged="TxtLicenseFilterSearch_TextChanged" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <!-- 搜索框 -->
+                                    <Grid Width="220" Margin="0,0,10,0">
+                                        <TextBox x:Name="txtLicenseFilterSearch" Height="30" Padding="26,2,8,2"
+                                                 VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
+                                                 TextChanged="TxtLicenseFilterSearch_TextChanged" />
+                                        <Path Data="{StaticResource IconSearch}" Width="12" Height="12" Fill="{DynamicResource MutedTextBrush}"
+                                              HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" IsHitTestVisible="False" />
+                                        <TextBlock Text="搜索软件 / 厂商 / 合同..." IsHitTestVisible="False" VerticalAlignment="Center"
+                                                   Margin="26,0,0,0" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
+                                                   Visibility="{Binding Text, ElementName=txtLicenseFilterSearch, Converter={StaticResource StringEmptyToVis}}" />
+                                    </Grid>
+                                    <Button x:Name="btnToggleNewLicensePanel" Content="登记许可" Style="{StaticResource PrimaryButton}"
+                                            Height="30" Padding="14,0" Click="BtnToggleNewLicensePanel_Click" />
                                 </StackPanel>
                             </Grid>
 
                             <!-- 可折叠新增/编辑许可证表单 -->
                             <Border x:Name="borderLicenseEditPanel" Grid.Row="1" Visibility="Collapsed"
-                                    Background="{DynamicResource BrushSurfaceCard}" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
-                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                        <TextBlock Text="软件名称：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                        <TextBox x:Name="txtEditLicName" Width="140" Height="26" Padding="4,2" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                        <TextBlock Text="发布厂商：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                        <TextBox x:Name="txtEditLicPublisher" Width="120" Height="26" Padding="4,2" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                        <TextBlock Text="授权模式：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                        <ComboBox x:Name="cmbEditLicType" Width="140" Height="26" FontSize="{StaticResource FontSizeSmall}" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                        <TextBlock Text="总席位数：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                        <TextBox x:Name="txtEditLicSeats" Width="60" Height="26" Padding="4,2" Text="1" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                        <TextBlock Text="采购金额(元)：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                        <TextBox x:Name="txtEditLicCost" Width="80" Height="26" Padding="4,2" Text="0.00" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                        <TextBlock Text="到期日期：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                        <DatePicker x:Name="dpEditLicExpire" Width="115" Height="26" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-                                        <TextBlock Text="供应商/合同号：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                        <TextBox x:Name="txtEditLicSupplier" Width="130" Height="26" Padding="4,2" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                        <Button x:Name="btnSaveLicense" Content="保存许可" Style="{StaticResource PrimaryButton}"
-                                                Height="26" Padding="10,0" Margin="0,0,6,0" Click="BtnSaveLicense_Click" />
-                                        <Button Content="取消" Style="{StaticResource SecondaryButton}"
-                                                Height="26" Padding="8,0" Click="BtnCancelLicenseEdit_Click" />
-                                    </StackPanel>
-                                </WrapPanel>
+                                    Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="📝 登记 / 编辑商业软件许可证主档" FontWeight="SemiBold"
+                                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushPrimary}" Margin="0,0,0,10" />
+                                    <WrapPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                            <TextBlock Text="软件名称：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBox x:Name="txtEditLicName" Width="150" Height="28" Padding="6,2" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                            <TextBlock Text="发布厂商：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBox x:Name="txtEditLicPublisher" Width="130" Height="28" Padding="6,2" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                            <TextBlock Text="授权模式：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                            <ComboBox x:Name="cmbEditLicType" Width="150" Height="28" FontSize="{StaticResource FontSizeSmall}" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                            <TextBlock Text="采购席位：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBox x:Name="txtEditLicSeats" Width="65" Height="28" Padding="6,2" VerticalContentAlignment="Center" Text="1" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                            <TextBlock Text="金额(元)：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBox x:Name="txtEditLicCost" Width="85" Height="28" Padding="6,2" VerticalContentAlignment="Center" Text="0.00" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                            <TextBlock Text="到期日期：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                            <DatePicker x:Name="dpEditLicExpire" Width="125" Height="28" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,14,8">
+                                            <TextBlock Text="合同/供应商：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBox x:Name="txtEditLicSupplier" Width="140" Height="28" Padding="6,2" VerticalContentAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                            <Button x:Name="btnSaveLicense" Content="保存许可" Style="{StaticResource PrimaryButton}"
+                                                    Height="28" Padding="12,0" Margin="0,0,6,0" Click="BtnSaveLicense_Click" />
+                                            <Button Content="取消编辑" Style="{StaticResource SecondaryButton}"
+                                                    Height="28" Padding="10,0" Click="BtnCancelLicenseEdit_Click" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </Grid>
                             </Border>
 
                             <!-- 许可证主表 -->
@@ -428,25 +508,59 @@
                                       HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                       HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                                       BorderThickness="0" Background="{DynamicResource CardBrush}"
+                                      MinRowHeight="36"
                                       SelectionMode="Single" SelectionUnit="FullRow"
                                       SelectionChanged="DgvLicenses_SelectionChanged"
                                       CanUserSortColumns="True" EnableRowVirtualization="True">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="许可证编号" Binding="{Binding LicenseId}" Width="85" />
-                                    <DataGridTextColumn Header="软件名称" Binding="{Binding SoftwareName}" Width="160" FontWeight="Bold" />
-                                    <DataGridTextColumn Header="发布厂商" Binding="{Binding Publisher}" Width="110" />
+                                    <DataGridTextColumn Header="编号" Binding="{Binding LicenseId}" Width="65" />
+                                    <DataGridTextColumn Header="软件名称" Binding="{Binding SoftwareName}" Width="180" FontWeight="Bold" />
+                                    <DataGridTextColumn Header="发布厂商" Binding="{Binding Publisher}" Width="120" />
                                     <DataGridTextColumn Header="授权模式" Binding="{Binding LicenseType}" Width="140" />
-                                    <DataGridTextColumn Header="总席位" Binding="{Binding TotalSeats}" Width="65" />
-                                    <DataGridTextColumn Header="已分配" Binding="{Binding AssignedSeats}" Width="65" />
-                                    <DataGridTextColumn Header="可用" Binding="{Binding AvailableSeats}" Width="65" />
-                                    <DataGridTextColumn Header="使用率" Binding="{Binding UsageRateText}" Width="75" />
-                                    
+
+                                    <DataGridTemplateColumn Header="总席位" Width="70">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding TotalSeats}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="已分配" Width="70">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding AssignedSeats}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="可用" Width="70">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding AvailableSeats}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="使用率" Width="85">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource BrushSurfaceCard}" CornerRadius="10" Padding="6,2" HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding UsageRateText}" FontSize="{StaticResource FontSizeTiny}" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextBrush}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
                                     <!-- 到期状态高亮 -->
-                                    <DataGridTemplateColumn Header="到期状态" Width="100">
+                                    <DataGridTemplateColumn Header="到期状态" Width="105">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding ExpiryStatus, Converter={StaticResource ExpiryStatusBg}}"
-                                                        CornerRadius="6" Padding="6,2" HorizontalAlignment="Left">
+                                                        CornerRadius="8" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding ExpiryStatus}"
                                                                Foreground="{Binding ExpiryStatus, Converter={StaticResource ExpiryStatusFg}}"
                                                                FontSize="{StaticResource FontSizeSmall}" FontWeight="Bold" />
@@ -456,18 +570,18 @@
                                     </DataGridTemplateColumn>
 
                                     <DataGridTextColumn Header="到期日期" Binding="{Binding ExpireDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="95" />
-                                    <DataGridTextColumn Header="采购总成本" Binding="{Binding PurchaseCost, StringFormat='{}{0:C2}'}" Width="100" />
+                                    <DataGridTextColumn Header="采购总成本" Binding="{Binding PurchaseCost, StringFormat='{}{0:C2}'}" Width="105" />
                                     <DataGridTextColumn Header="合同/供应商" Binding="{Binding Supplier}" Width="*" MinWidth="110" />
 
-                                    <!-- 操作列 -->
-                                    <DataGridTemplateColumn Header="操作" Width="110">
+                                    <!-- 操作列 (四字动作规范) -->
+                                    <DataGridTemplateColumn Header="操作" Width="140">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Button Content="编辑" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
-                                                            Margin="0,0,4,0" Click="BtnEditLicenseRow_Click" />
-                                                    <Button Content="删除" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
-                                                            Click="BtnDeleteLicenseRow_Click" />
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="编辑许可" Style="{StaticResource SecondaryButton}" Height="24" Padding="8,0"
+                                                            Margin="0,0,6,0" FontSize="{StaticResource FontSizeTiny}" Click="BtnEditLicenseRow_Click" />
+                                                    <Button Content="删除许可" Style="{StaticResource SecondaryButton}" Height="24" Padding="8,0"
+                                                            FontSize="{StaticResource FontSizeTiny}" Click="BtnDeleteLicenseRow_Click" />
                                                 </StackPanel>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -490,7 +604,7 @@
 
                         <!-- 左栏：当前许可证已分配席位明细 -->
                         <Border Grid.Column="0" Background="{DynamicResource CardBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
@@ -498,65 +612,107 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Grid.Row="0" x:Name="lblSeatsDetailTitle" Text="当前许可证已分配席位明细" FontWeight="Bold"
-                                           FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
-
-                                <!-- 席位快速分配条 -->
-                                <Grid Grid.Row="1" Margin="0,0,0,8">
+                                <!-- 卡片标题栏 -->
+                                <Grid Grid.Row="0" Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="110" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-
-                                    <TextBlock Text="资产编号：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                    <TextBox x:Name="txtAssignSwNo" Grid.Column="1" Height="26" Padding="4,2" Margin="0,0,6,0" />
-
-                                    <TextBlock Grid.Column="2" Text="员工工号：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                    <TextBox x:Name="txtAssignEmpNo" Grid.Column="3" Height="26" Padding="4,2" Margin="0,0,6,0" />
-
-                                    <Button Grid.Column="4" Content="分配席位" Style="{StaticResource PrimaryButton}"
-                                            Height="26" Padding="10,0" Click="BtnAssignSeat_Click" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="26" Height="26" CornerRadius="6" Background="{DynamicResource BrushPrimarySurface}" Margin="0,0,8,0">
+                                            <Path Data="{StaticResource IconCheckCircle}" Width="13" Height="13" Fill="{DynamicResource BrushPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock x:Name="lblSeatsDetailTitle" Text="当前许可证已分配席位明细" FontWeight="Bold"
+                                                   FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
                                 </Grid>
 
-                                <!-- 席位列表 -->
-                                <DataGrid x:Name="dgvLicenseSeats" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
-                                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                                          HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                                          BorderThickness="0" Background="{DynamicResource CardBrush}">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="95" FontWeight="SemiBold" />
-                                        <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="100" />
-                                        <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="90" />
-                                        <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="80" />
-                                        <DataGridTextColumn Header="工号" Binding="{Binding UserEmpNo}" Width="80" />
-                                        
-                                        <!-- 是否实际检测到安装 -->
-                                        <DataGridTemplateColumn Header="实机检测状态" Width="100">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{Binding IsDetectedInstalled, Converter={StaticResource BoolStatusBg}}"
-                                                            CornerRadius="6" Padding="6,2" HorizontalAlignment="Left">
-                                                        <TextBlock Text="{Binding IsDetectedInstalled, Converter={StaticResource BoolStatusFg}}"
-                                                                   FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" />
-                                                    </Border>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
+                                <!-- 席位快速分配条 -->
+                                <Border Grid.Row="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
 
-                                        <DataGridTextColumn Header="分配时间" Binding="{Binding AssignedAt, StringFormat='{}{0:yyyy-MM-dd}'}" Width="85" />
-                                        <DataGridTemplateColumn Header="操作" Width="80">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <Button Content="收回席位" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
-                                                            Click="BtnRemoveSeatRow_Click" />
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                    </DataGrid.Columns>
-                                </DataGrid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <Path Data="{StaticResource IconPlusCircle}" Width="13" Height="13" Fill="{DynamicResource BrushPrimary}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="快速分配：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                                        </StackPanel>
+
+                                        <Grid Grid.Column="1" Margin="0,0,8,0">
+                                            <TextBox x:Name="txtAssignSwNo" Height="28" Padding="6,2" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                            <TextBlock Text="资产编号 (如 SW-001)" IsHitTestVisible="False" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeTiny}"
+                                                       Visibility="{Binding Text, ElementName=txtAssignSwNo, Converter={StaticResource StringEmptyToVis}}" />
+                                        </Grid>
+
+                                        <TextBlock Grid.Column="2" Text="员工工号：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="2,0,6,0" />
+
+                                        <Grid Grid.Column="3" Margin="0,0,8,0">
+                                            <TextBox x:Name="txtAssignEmpNo" Height="28" Padding="6,2" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                            <TextBlock Text="工号 (可选)" IsHitTestVisible="False" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeTiny}"
+                                                       Visibility="{Binding Text, ElementName=txtAssignEmpNo, Converter={StaticResource StringEmptyToVis}}" />
+                                        </Grid>
+
+                                        <Button Grid.Column="4" Content="分配席位" Style="{StaticResource PrimaryButton}"
+                                                Height="28" Padding="12,0" Click="BtnAssignSeat_Click" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- 席位列表与空状态 -->
+                                <Grid Grid.Row="2">
+                                    <DataGrid x:Name="dgvLicenseSeats" AutoGenerateColumns="False" IsReadOnly="True"
+                                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                              BorderThickness="0" Background="{DynamicResource CardBrush}"
+                                              MinRowHeight="34">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="95" FontWeight="SemiBold" />
+                                            <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="100" />
+                                            <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="90" />
+                                            <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="80" />
+                                            <DataGridTextColumn Header="工号" Binding="{Binding UserEmpNo}" Width="75" />
+
+                                            <!-- 是否实际检测到安装 -->
+                                            <DataGridTemplateColumn Header="实机检测状态" Width="105">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{Binding IsDetectedInstalled, Converter={StaticResource BoolStatusBg}}"
+                                                                CornerRadius="6" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding IsDetectedInstalled, Converter={StaticResource BoolStatusFg}}"
+                                                                       FontSize="{StaticResource FontSizeTiny}" FontWeight="SemiBold" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+
+                                            <DataGridTextColumn Header="分配时间" Binding="{Binding AssignedAt, StringFormat='{}{0:yyyy-MM-dd}'}" Width="85" />
+                                            <DataGridTemplateColumn Header="操作" Width="85">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="收回席位" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
+                                                                FontSize="{StaticResource FontSizeTiny}" Click="BtnRemoveSeatRow_Click" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+
+                                    <!-- 空状态提示 -->
+                                    <Border x:Name="pnlEmptySeatsHint" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <Path Data="{StaticResource IconCheckCircle}" Width="26" Height="26" Fill="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                                            <TextBlock Text="暂无已分配席位" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="可在上方输入资产编号为终端绑定该软件席位" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
                             </Grid>
                         </Border>
 
@@ -565,69 +721,115 @@
 
                         <!-- 右栏：双向合规对比 (违规未授权安装 vs 闲置未装) -->
                         <Border Grid.Column="2" Background="{DynamicResource CardBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12">
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14">
                             <TabControl Background="Transparent" BorderThickness="0">
                                 <!-- 子页 1: 违规已装但未购席位 -->
-                                <TabItem Header="违规未授权安装名单">
+                                <TabItem Header="违规未授权安装" Style="{StaticResource WorkbenchTabItem}">
                                     <Grid Margin="0,8,0,0">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="*" />
                                         </Grid.RowDefinitions>
-                                        <TextBlock Text="检测到已安装此软件、但未在系统中登记席位的终端（存在正版合规风险）"
-                                                   FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource BrushSemanticDanger}" Margin="0,0,0,6" />
-                                        <DataGrid x:Name="dgvUnlicensedAudit" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
-                                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                                                  BorderThickness="0" Background="{DynamicResource CardBrush}">
-                                            <DataGrid.Columns>
-                                                <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="95" FontWeight="SemiBold" />
-                                                <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="105" />
-                                                <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="90" />
-                                                <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
-                                                <DataGridTextColumn Header="安装版本" Binding="{Binding DisplayVersion}" Width="*" />
-                                                <DataGridTemplateColumn Header="快速补配" Width="80">
-                                                    <DataGridTemplateColumn.CellTemplate>
-                                                        <DataTemplate>
-                                                            <Button Content="分配席位" Style="{StaticResource PrimaryButton}" Height="22" Padding="6,0"
-                                                                    Click="BtnQuickAssignUnlicensed_Click" />
-                                                        </DataTemplate>
-                                                    </DataGridTemplateColumn.CellTemplate>
-                                                </DataGridTemplateColumn>
-                                            </DataGrid.Columns>
-                                        </DataGrid>
+
+                                        <!-- 2026 现代警示横幅 -->
+                                        <Border Grid.Row="0" Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path Data="{StaticResource IconAlert}" Width="14" Height="14" Fill="#DC2626" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="1" Text="合规风险警示：检测到终端已安装此软件但未登记正版席位，建议尽快补配或卸载。"
+                                                           FontSize="{StaticResource FontSizeSmall}" Foreground="#B91C1C" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+
+                                        <Grid Grid.Row="1">
+                                            <DataGrid x:Name="dgvUnlicensedAudit" AutoGenerateColumns="False" IsReadOnly="True"
+                                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                                      HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                                      BorderThickness="0" Background="{DynamicResource CardBrush}"
+                                                      MinRowHeight="34">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="95" FontWeight="SemiBold" />
+                                                    <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="105" />
+                                                    <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="90" />
+                                                    <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
+                                                    <DataGridTextColumn Header="安装版本" Binding="{Binding DisplayVersion}" Width="*" />
+                                                    <DataGridTemplateColumn Header="快速补配" Width="85">
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <Button Content="分配席位" Style="{StaticResource PrimaryButton}" Height="22" Padding="6,0"
+                                                                        FontSize="{StaticResource FontSizeTiny}" Click="BtnQuickAssignUnlicensed_Click" />
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+
+                                            <Border x:Name="pnlEmptyUnlicensedHint" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <Path Data="{StaticResource IconCheckCircle}" Width="26" Height="26" Fill="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                                                    <TextBlock Text="全网完全合规" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="未检测到未经授权安装此商业软件的终端电脑" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                     </Grid>
                                 </TabItem>
 
                                 <!-- 子页 2: 闲置已分配未装 -->
-                                <TabItem Header="闲置已分配未装名单">
+                                <TabItem Header="闲置已分配未装" Style="{StaticResource WorkbenchTabItem}">
                                     <Grid Margin="0,8,0,0">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="*" />
                                         </Grid.RowDefinitions>
-                                        <TextBlock Text="已分配商业授权席位、但在终端上未检测到实际安装（建议收回席位以节约开支）"
-                                                   FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,6" />
-                                        <DataGrid x:Name="dgvIdleSeatsAudit" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
-                                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                                                  BorderThickness="0" Background="{DynamicResource CardBrush}">
-                                            <DataGrid.Columns>
-                                                <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="95" FontWeight="SemiBold" />
-                                                <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="105" />
-                                                <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="90" />
-                                                <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
-                                                <DataGridTextColumn Header="分配时间" Binding="{Binding AssignedAt, StringFormat='{}{0:yyyy-MM-dd}'}" Width="*" />
-                                                <DataGridTemplateColumn Header="回收" Width="80">
-                                                    <DataGridTemplateColumn.CellTemplate>
-                                                        <DataTemplate>
-                                                            <Button Content="收回席位" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
-                                                                    Click="BtnRemoveSeatRow_Click" />
-                                                        </DataTemplate>
-                                                    </DataGridTemplateColumn.CellTemplate>
-                                                </DataGridTemplateColumn>
-                                            </DataGrid.Columns>
-                                        </DataGrid>
+
+                                        <!-- 2026 现代优化建议横幅 -->
+                                        <Border Grid.Row="0" Background="#F0FDF4" BorderBrush="#86EFAC" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Path Data="{StaticResource IconCheckCircle}" Width="14" Height="14" Fill="#16A34A" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="1" Text="降本优化建议：已分配商业授权席位但在终端未检测到运行，建议收回席位以节约开支并盘活闲置。"
+                                                           FontSize="{StaticResource FontSizeSmall}" Foreground="#15803D" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+
+                                        <Grid Grid.Row="1">
+                                            <DataGrid x:Name="dgvIdleSeatsAudit" AutoGenerateColumns="False" IsReadOnly="True"
+                                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                                      HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                                      BorderThickness="0" Background="{DynamicResource CardBrush}"
+                                                      MinRowHeight="34">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="95" FontWeight="SemiBold" />
+                                                    <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="105" />
+                                                    <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="90" />
+                                                    <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
+                                                    <DataGridTextColumn Header="分配时间" Binding="{Binding AssignedAt, StringFormat='{}{0:yyyy-MM-dd}'}" Width="*" />
+                                                    <DataGridTemplateColumn Header="收回席位" Width="85">
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <Button Content="收回席位" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
+                                                                        FontSize="{StaticResource FontSizeTiny}" Click="BtnRemoveSeatRow_Click" />
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+
+                                            <Border x:Name="pnlEmptyIdleSeatsHint" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <Path Data="{StaticResource IconCheckCircle}" Width="26" Height="26" Fill="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                                                    <TextBlock Text="无闲置浪费" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="所有已分配席位均在终端实机正常安装运行" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" HorizontalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
                                     </Grid>
                                 </TabItem>
                             </TabControl>
@@ -646,29 +848,29 @@
                     </Grid.RowDefinitions>
 
                     <!-- KPI 指标条 -->
-                    <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,12">
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,10,0">
+                    <UniformGrid Grid.Row="0" Columns="4" Margin="-5,0,-5,12">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="5,0">
                             <StackPanel>
                                 <TextBlock Text="黑名单规则项数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblBlacklistRuleCount" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushPrimary}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,10,0">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="5,0">
                             <StackPanel>
                                 <TextBlock Text="高危违规安装总台次" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblRiskTotalHits" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushSemanticDanger}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,10,0">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="5,0">
                             <StackPanel>
                                 <TextBlock Text="波及终端电脑数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblRiskDistinctMachines" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushSemanticWarning}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="5,0">
                             <StackPanel>
                                 <TextBlock Text="高危级别占比" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblHighRiskPercent" Text="0.0%" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
@@ -828,36 +1030,36 @@
                     </Grid.RowDefinitions>
 
                     <!-- KPI 指标条 -->
-                    <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,12">
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
+                    <UniformGrid Grid.Row="0" Columns="5" Margin="-4,0,-4,12">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
                             <StackPanel>
                                 <TextBlock Text="已清点补丁条目" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblTotalHotfixCount" Text="0" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
                             <StackPanel>
                                 <TextBlock Text="补丁覆盖终端" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblHotfixCoveredAssets" Text="0 台" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
                             <StackPanel>
                                 <TextBlock Text="杀软实时保护开启率" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblAvRealTimeRate" Text="100%" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushSemanticSuccess}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="0,0,8,0">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
                             <StackPanel>
                                 <TextBlock Text="病毒库最新率" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblAvDefsRate" Text="100%" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
                                            Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource KpiCardStaticClean}">
+                        <Border Style="{StaticResource KpiCardStaticClean}" Margin="4,0">
                             <StackPanel>
                                 <TextBlock Text="防火墙开启合规率" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock x:Name="lblFirewallRate" Text="100%" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold"
@@ -1006,9 +1208,9 @@
                                                 <TextBox x:Name="txtPolicyRemark" Width="240" Height="26" Padding="4,2" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                                <Button x:Name="btnSavePolicy" Content="保存黑名" Style="{StaticResource PrimaryButton}"
+                                                <Button x:Name="btnSavePolicy" Content="保存策略" Style="{StaticResource PrimaryButton}"
                                                         Height="26" Padding="12,0" Margin="0,0,6,0" Click="BtnSavePolicy_Click" />
-                                                <Button Content="清空" Style="{StaticResource SecondaryButton}"
+                                                <Button Content="清空输入" Style="{StaticResource SecondaryButton}"
                                                         Height="26" Padding="8,0" Click="BtnClearPolicyForm_Click" />
                                             </StackPanel>
                                         </WrapPanel>
@@ -1039,13 +1241,13 @@
                                             </DataGridTemplateColumn>
                                             <DataGridTextColumn Header="策略说明 / 处置要求" Binding="{Binding Remark}" Width="*" MinWidth="180" />
                                             <DataGridTextColumn Header="更新时间" Binding="{Binding UpdatedAt, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}" Width="130" />
-                                            <DataGridTemplateColumn Header="操作" Width="110">
+                                            <DataGridTemplateColumn Header="操作" Width="140">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Button Content="编辑" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Button Content="编辑策略" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
                                                                     Margin="0,0,4,0" Click="BtnEditPolicyRow_Click" />
-                                                            <Button Content="删除" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
+                                                            <Button Content="删除策略" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
                                                                     Click="BtnDeletePolicyRow_Click" />
                                                         </StackPanel>
                                                     </DataTemplate>
@@ -1104,7 +1306,7 @@
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                                 <Button x:Name="btnSaveRule" Content="保存规则" Style="{StaticResource PrimaryButton}"
                                                         Height="26" Padding="12,0" Margin="0,0,6,0" Click="BtnSaveRule_Click" />
-                                                <Button Content="清空" Style="{StaticResource SecondaryButton}"
+                                                <Button Content="清空输入" Style="{StaticResource SecondaryButton}"
                                                         Height="26" Padding="8,0" Click="BtnClearRuleForm_Click" />
                                             </StackPanel>
                                         </WrapPanel>
@@ -1124,13 +1326,13 @@
                                             <DataGridTextColumn Header="所属分类" Binding="{Binding Category}" Width="110" />
                                             <DataGridTextColumn Header="默认发布商" Binding="{Binding DefaultPublisher}" Width="140" />
                                             <DataGridTextColumn Header="状态" Binding="{Binding IsActive}" Width="65" />
-                                            <DataGridTemplateColumn Header="操作" Width="110">
+                                            <DataGridTemplateColumn Header="操作" Width="140">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Button Content="编辑" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Button Content="编辑规则" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
                                                                     Margin="0,0,4,0" Click="BtnEditRuleRow_Click" />
-                                                            <Button Content="删除" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
+                                                            <Button Content="删除规则" Style="{StaticResource SecondaryButton}" Height="22" Padding="6,0"
                                                                     Click="BtnDeleteRuleRow_Click" />
                                                         </StackPanel>
                                                     </DataTemplate>

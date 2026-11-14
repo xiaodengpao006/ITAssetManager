@@ -424,15 +424,20 @@ namespace ITAssetManager.Wpf
             if (string.IsNullOrEmpty(kw))
             {
                 dgvLicenses.ItemsSource = _licensesList;
+                if (lblLicenseFilteredCount != null)
+                    lblLicenseFilteredCount.Text = $"{_licensesList.Count} 项资产";
             }
             else
             {
-                dgvLicenses.ItemsSource = _licensesList.Where(l =>
+                var filtered = _licensesList.Where(l =>
                     (l.SoftwareName?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (l.Publisher?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (l.LicenseType?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (l.Supplier?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (l.ExpiryStatus?.Contains(kw, StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
+                dgvLicenses.ItemsSource = filtered;
+                if (lblLicenseFilteredCount != null)
+                    lblLicenseFilteredCount.Text = $"{filtered.Count} 项资产";
             }
         }
 
@@ -451,6 +456,9 @@ namespace ITAssetManager.Wpf
                 dgvLicenseSeats.ItemsSource = null;
                 dgvUnlicensedAudit.ItemsSource = null;
                 dgvIdleSeatsAudit.ItemsSource = null;
+                if (pnlEmptySeatsHint != null) pnlEmptySeatsHint.Visibility = Visibility.Collapsed;
+                if (pnlEmptyUnlicensedHint != null) pnlEmptyUnlicensedHint.Visibility = Visibility.Collapsed;
+                if (pnlEmptyIdleSeatsHint != null) pnlEmptyIdleSeatsHint.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -471,6 +479,13 @@ namespace ITAssetManager.Wpf
                 dgvLicenseSeats.ItemsSource = _currentSeats;
                 dgvUnlicensedAudit.ItemsSource = _currentUnlicensed;
                 dgvIdleSeatsAudit.ItemsSource = _currentIdleSeats;
+
+                if (pnlEmptySeatsHint != null)
+                    pnlEmptySeatsHint.Visibility = (_currentSeats == null || _currentSeats.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
+                if (pnlEmptyUnlicensedHint != null)
+                    pnlEmptyUnlicensedHint.Visibility = (_currentUnlicensed == null || _currentUnlicensed.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
+                if (pnlEmptyIdleSeatsHint != null)
+                    pnlEmptyIdleSeatsHint.Visibility = (_currentIdleSeats == null || _currentIdleSeats.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
             }
             catch (Exception ex)
             {
@@ -509,7 +524,7 @@ namespace ITAssetManager.Wpf
             txtEditLicCost.Text = "0.00";
             dpEditLicExpire.SelectedDate = null;
             txtEditLicSupplier.Text = string.Empty;
-            btnSaveLicense.Content = "保存许可证";
+            btnSaveLicense.Content = "保存许可";
         }
 
         private async void BtnSaveLicense_Click(object sender, RoutedEventArgs e)
@@ -569,7 +584,7 @@ namespace ITAssetManager.Wpf
                 dpEditLicExpire.SelectedDate = lic.ExpireDate;
                 txtEditLicSupplier.Text = lic.Supplier;
 
-                btnSaveLicense.Content = "更新许可证";
+                btnSaveLicense.Content = "更新许可";
                 borderLicenseEditPanel.Visibility = Visibility.Visible;
                 txtEditLicName.Focus();
             }
@@ -1003,7 +1018,7 @@ namespace ITAssetManager.Wpf
             txtPolicyPattern.Text = string.Empty;
             cmbPolicyRisk.SelectedIndex = 0;
             txtPolicyRemark.Text = string.Empty;
-            btnSavePolicy.Content = "保存黑名单规则";
+            btnSavePolicy.Content = "保存策略";
         }
 
         private void BtnEditPolicyRow_Click(object sender, RoutedEventArgs e)
@@ -1023,7 +1038,7 @@ namespace ITAssetManager.Wpf
                 }
 
                 txtPolicyRemark.Text = policy.Remark;
-                btnSavePolicy.Content = "更新黑名单规则";
+                btnSavePolicy.Content = "更新策略";
                 txtPolicyPattern.Focus();
             }
         }
