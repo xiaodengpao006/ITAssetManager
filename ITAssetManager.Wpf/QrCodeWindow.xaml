@@ -260,7 +260,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="版式模板" Style="{StaticResource FormRowLabel}" />
                                 <ComboBox x:Name="cbTemplate" Grid.Column="1" Style="{StaticResource FieldCombo}" SelectionChanged="CbTemplate_Changed">
-                                    <ComboBoxItem Content="✨ 硅谷极简科技版（推荐：Apple / Stripe 风格 · 极致克制 · 现代留白美学）" />
+                                    <ComboBoxItem Content="✨ 2026 工业新美学 · 极简旗舰版（推荐：全新重构 · 绝对网格对齐 · 呼吸感留白 · 旗舰质感）" />
                                     <ComboBoxItem Content="🏢 大厂数字化流转版（字节跳动 / 腾讯 飞书企微风格 · 左右黄金双分栏 · 扫码极速响应）" />
                                     <ComboBoxItem Content="🛡️ 高端哑银工业耐候版（华为 / 3M / Brady 风格 · 哑银金属质感 · 机房服务器/交换机）" />
                                     <ComboBoxItem Content="🖨️ 斑马工业热敏纯黑白版（Zebra / TSC 官方标准 · 零灰度无网点 · 条码机高保真）" />

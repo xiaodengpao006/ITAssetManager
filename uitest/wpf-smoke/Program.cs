@@ -431,6 +431,46 @@ namespace WpfSmoke
                 else
                 {
                     Console.WriteLine("QrCodeWindow: Split Template & DIP Sizing verified OK");
+
+                    // 导出新模板高清预览图以供视觉校验
+                    try
+                    {
+                        var assetType = typeof(QrCodeWindow).GetNestedType("AssetCardData", System.Reflection.BindingFlags.NonPublic);
+                        if (assetType != null)
+                        {
+                            var testAsset = Activator.CreateInstance(assetType);
+                            assetType.GetProperty("SwNo")?.SetValue(testAsset, "BGX003");
+                            assetType.GetProperty("Owner")?.SetValue(testAsset, "Danny kwan");
+                            assetType.GetProperty("Dept")?.SetValue(testAsset, "ME");
+                            assetType.GetProperty("Model")?.SetValue(testAsset, "ThinkPad E14");
+                            assetType.GetProperty("Brand")?.SetValue(testAsset, "Lenovo");
+                            assetType.GetProperty("Sn")?.SetValue(testAsset, "PF42MHQP");
+                            assetType.GetProperty("Processor")?.SetValue(testAsset, "12th Gen Intel i5-1240P");
+                            assetType.GetProperty("RAM")?.SetValue(testAsset, "16GB");
+                            assetType.GetProperty("HardDisk")?.SetValue(testAsset, "512GB SSD");
+                            assetType.GetProperty("BuyDate")?.SetValue(testAsset, "2023-08-15");
+                            assetType.GetProperty("DeviceType")?.SetValue(testAsset, "笔记本电脑");
+
+                            var miRender = typeof(QrCodeWindow).GetMethod("RenderCardToBitmap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                            if (miRender != null)
+                            {
+                                var rtb = miRender.Invoke(qrWin, new object[] { testAsset, 300.0 }) as System.Windows.Media.Imaging.RenderTargetBitmap;
+                                if (rtb != null)
+                                {
+                                    var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                                    encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                                    string outPath = @"C:\Users\xiaoxiaodengpao\.gemini\antigravity\brain\7a38d6d2-4d24-4f22-9f8f-5ba3c65bbf35\preview_label_redesign.png";
+                                    using var fs = new FileStream(outPath, FileMode.Create, FileAccess.Write);
+                                    encoder.Save(fs);
+                                    Console.WriteLine("QrCodeWindow: Saved label preview PNG successfully");
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception exRender)
+                    {
+                        Console.WriteLine("QrCodeWindow Preview Export Warning: " + exRender.Message);
+                    }
                 }
                 qrWin.Close();
             }
