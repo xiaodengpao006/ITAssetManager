@@ -70,6 +70,16 @@ namespace ITAssetManager
                         (N'便携式笔记本电脑', 90, 1, N'Win32_SystemEnclosure ChassisTypes = 8/9/10/14', NULL, NULL, NULL, NULL, NULL, N'8|9|10|14', NULL, N'笔记本电脑', NULL, 0, N'物理机', 95),
                         (N'标准商用台式机', 100, 1, N'标准商用机箱与立式塔式电脑', NULL, NULL, NULL, NULL, NULL, N'3|4|5|6|7', NULL, N'台式电脑', NULL, 0, N'物理机', 90),
                         (N'移动智能平板与手持终端', 25, 1, N'苹果 iPad、联想小新Pad/TB系列、华为 MatePad、安卓平板与移动手持扫码终端', N'Apple|Lenovo|Huawei|Xiaomi|Samsung|Honor|OPPO|vivo|联想|华为|苹果|小米', N'iPad|TB[0-9]|Pad|Tab|MatePad|MediaPad|Galaxy Tab|MIIX|Yoga Duet|手持|PDA', N'Pad|iPad|Tablet|PDA|手持', NULL, NULL, N'11|30|31|32', N'android|harmonyos|ios|ipad|tablet|pad', N'平板电脑', N'办公网在线', 0, N'物理机', 98);
+                    END
+
+                    -- 确保 Classification_Rules 正则与描述字段支持大容量多型号匹配
+                    IF OBJECT_ID('Classification_Rules') IS NOT NULL
+                    BEGIN
+                        ALTER TABLE Classification_Rules ALTER COLUMN Model_Pattern NVARCHAR(1000) NULL;
+                        ALTER TABLE Classification_Rules ALTER COLUMN Manufacturer_Pattern NVARCHAR(500) NULL;
+                        ALTER TABLE Classification_Rules ALTER COLUMN Hostname_Pattern NVARCHAR(500) NULL;
+                        ALTER TABLE Classification_Rules ALTER COLUMN Snmp_Descr_Pattern NVARCHAR(500) NULL;
+                        ALTER TABLE Classification_Rules ALTER COLUMN Description NVARCHAR(1000) NULL;
                     END");
 
                 // 2. IPAM 网段与安全区域规划表 Subnet_Zone_Rules
@@ -273,6 +283,101 @@ namespace ITAssetManager
                 false,
                 "物理机",
                 96
+            ),
+
+            // 8. 企业级网络存储与 SAN/DAS 阵列 (Dell PowerVault / EMC / NetApp / OceanStor / Synology)
+            (
+                "企业级网络存储与SAN阵列",
+                55,
+                "Dell PowerVault ME系列 (ME5012/ME5024/ME4012)、EMC Unity/PowerStore、NetApp、华为OceanStor及企业级NAS/SAN存储阵列",
+                "Dell|EMC|NetApp|Inspur|Huawei|华为|浪潮|联想|Lenovo|HP|HPE|Synology|QNAP|TrueNAS|群晖|威联通",
+                "ME[0-9]{4}|ME[45][0-9]{3}|PowerVault|Unity|StoreOnce|OceanStor|NetApp|FAS[0-9]|AFF|DiskStation|RackStation|QNAP|TrueNAS|MD[0-9]{4}|PowerStore|PowerScale|Isilon|XtremIO|SC[0-9]{4}|MSA[0-9]|3PAR|Nimble|Primera|Alletra|AS[0-9]{4}",
+                null,
+                null,
+                null,
+                null,
+                null,
+                "网络存储NAS",
+                null,
+                false,
+                "物理机",
+                99
+            ),
+
+            // 9. IBM 与联想 System x / ThinkSystem 机架服务器
+            (
+                "IBM与联想System-x机架服务器",
+                75,
+                "IBM与联想 System x 系列 (x3250/x3550/x3650/x3850/x3950/Flex) 企业级机架式服务器",
+                "IBM|Lenovo|联想",
+                "System\\s*[Xx]|x3[0-9]{3}|x3250|x3550|x3650|x3850|x3950|ThinkSystem|ThinkServer|BladeCenter|Flex\\s*System|xSeries",
+                null,
+                null,
+                null,
+                null,
+                null,
+                "机架服务器",
+                null,
+                false,
+                "物理机",
+                99
+            ),
+
+            // 10. 数据中心与 ICT 自建/组装服务器 (ICT Assembled Servers)
+            (
+                "数据中心与ICT自建服务器",
+                78,
+                "ICT部门与数据中心自建/组装服务器 (如 smtapms/FileServer/ESXi/PVE/私有服务节点)",
+                null,
+                "Assemble|组装|自定义|Custom|OEM",
+                "(?i)(.*(server|svr|apms|fileserver|file|nas|backup|smt|esxi|pve|dc|vcenter|db|app).*|^[A-Z0-9]+-(ESXi|SVR|SRV|DB|APP|WSD).*|smtapms)",
+                null,
+                null,
+                null,
+                null,
+                "机架服务器",
+                null,
+                false,
+                "物理机",
+                92
+            ),
+
+            // 11. 物理机架式服务器 (通用规则强化升级)
+            (
+                "物理机架式服务器",
+                80,
+                "Dell PowerEdge、HPE ProLiant、IBM/联想、浪潮、华为、新华三等机架式与刀片物理服务器",
+                "Dell|HP|Hewlett|Lenovo|IBM|Inspur|浪潮|Huawei|华为|H3C|新华三|Supermicro|超微|Cisco|思科|曙光|Sugon",
+                "PowerEdge|ProLiant|ThinkSystem|ThinkServer|System\\s*[Xx]|x3[0-9]{3}|NF[0-9]{4}|RH[0-9]{4}|FusionServer|TaiShan|UniServer|SuperServer|SYS-|R[0-9]{4}|DL[0-9]{2,3}|BL[0-9]{2,3}|ML[0-9]{2,3}",
+                null,
+                null,
+                null,
+                null,
+                null,
+                "机架服务器",
+                null,
+                false,
+                "物理机",
+                98
+            ),
+
+            // 12. 企业网络存储 NAS (规则库强化)
+            (
+                "企业网络存储 NAS",
+                60,
+                "群晖、威联通、TrueNAS或企业级网络存储NAS设备",
+                null,
+                "DiskStation|RackStation|QNAP|TrueNAS|FreeNAS|ReadyNAS|ME[0-9]{4}|PowerVault",
+                null,
+                null,
+                null,
+                null,
+                "synology|qnap|truenas|diskstation|网络存储|storage|nas",
+                "网络存储NAS",
+                null,
+                false,
+                "物理机",
+                96
             )
         };
 
@@ -326,6 +431,7 @@ namespace ITAssetManager
                         new SqlParameter("@platform", (object?)r.Platform ?? DBNull.Value),
                         new SqlParameter("@conf", r.Confidence));
                 }
+                _cachedRules = null;
             }
             catch (Exception ex)
             {

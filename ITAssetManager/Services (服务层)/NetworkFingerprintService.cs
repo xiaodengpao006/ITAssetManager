@@ -307,7 +307,7 @@ namespace ITAssetManager
                     fp.ExtraDetails = "企业边界网络安全防护与网关设备。";
                 }
                 // 4) 网络存储 NAS
-                else if (Regex.IsMatch(allText, @"(synology|diskstation|qnap|truenas|nas|网络存储)"))
+                else if (Regex.IsMatch(allText, @"(synology|diskstation|qnap|truenas|nas|powervault|me[45]\d{3}|unity|oceanstor|netapp|网络存储|存储阵列)"))
                 {
                     fp.DeviceType = "网络存储";
                     fp.ExtraDetails = "企业级网络附加存储设备(NAS)。";

@@ -1066,16 +1066,89 @@ namespace WpfSmoke
                 var padDecision = ITAssetManager.AssetClassificationEngine.Evaluate(padCtx, allRules, dbSubnets);
                 bool padOk = padDecision.DeviceType == "平板电脑";
 
+                // 测试企业级存储与服务器高精度识别 (针对 DELL_EMC_ME5012 / System x / 组装服务器)：
+                // 1) DELL_EMC_ME5012 -> 网络存储NAS (99%)
+                var me5012Ctx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "CNBYGVC.belf.com",
+                    Model = "DELL_EMC_ME5012",
+                    Manufacturer = "Dell",
+                    ExistingDeviceType = "服务器",
+                    ExistingDept = "ICT"
+                };
+                var me5012Decision = ITAssetManager.AssetClassificationEngine.Evaluate(me5012Ctx, allRules, dbSubnets);
+                bool me5012Ok = me5012Decision.DeviceType == "网络存储NAS" && me5012Decision.Confidence >= 95;
+
+                // 2) Lenovo System X3250 M6 -> 机架服务器 (99%)
+                var x3250m6Ctx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "MESS",
+                    Model = "Lenovo System X3250 M6",
+                    Manufacturer = "Lenovo",
+                    ExistingDeviceType = "服务器",
+                    ExistingDept = "ICT"
+                };
+                var x3250m6Decision = ITAssetManager.AssetClassificationEngine.Evaluate(x3250m6Ctx, allRules, dbSubnets);
+                bool x3250m6Ok = x3250m6Decision.DeviceType == "机架服务器" && x3250m6Decision.Confidence >= 95;
+
+                // 3) IBM System x3250 M4 -> 机架服务器 (99%)
+                var x3250m4Ctx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "FileServer",
+                    Model = "IBM System x3250 M4",
+                    Manufacturer = "IBM",
+                    ExistingDeviceType = "服务器",
+                    ExistingDept = "ICT"
+                };
+                var x3250m4Decision = ITAssetManager.AssetClassificationEngine.Evaluate(x3250m4Ctx, allRules, dbSubnets);
+                bool x3250m4Ok = x3250m4Decision.DeviceType == "机架服务器" && x3250m4Decision.Confidence >= 95;
+
+                // 4) IBM System x3550 -> 机架服务器 (99%)
+                var x3550Ctx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "SMT-WSD",
+                    Model = "IBM System x3550",
+                    Manufacturer = "IBM",
+                    ExistingDeviceType = "服务器",
+                    ExistingDept = "ICT"
+                };
+                var x3550Decision = ITAssetManager.AssetClassificationEngine.Evaluate(x3550Ctx, allRules, dbSubnets);
+                bool x3550Ok = x3550Decision.DeviceType == "机架服务器" && x3550Decision.Confidence >= 95;
+
+                // 5) Assemble the computer (smtapms) -> 机架服务器 (92%)
+                var smtapmsCtx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "smtapms",
+                    Model = "Assemble the computer",
+                    ExistingDeviceType = "服务器",
+                    ExistingDept = "ICT"
+                };
+                var smtapmsDecision = ITAssetManager.AssetClassificationEngine.Evaluate(smtapmsCtx, allRules, dbSubnets);
+                bool smtapmsOk = smtapmsDecision.DeviceType == "机架服务器" && smtapmsDecision.Confidence >= 90;
+
+                // 6) 服务器防降级保护兜底测试
+                var unkServerCtx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "LEGACY-PROPRIETARY",
+                    Model = "Custom Proprietary Board",
+                    ExistingDeviceType = "服务器",
+                    ExistingDept = "ICT"
+                };
+                var unkServerDecision = ITAssetManager.AssetClassificationEngine.Evaluate(unkServerCtx, allRules, dbSubnets);
+                bool unkServerProtected = unkServerDecision.DeviceType == "服务器";
+
+                bool allServerRulesOk = me5012Ok && x3250m6Ok && x3250m4Ok && x3550Ok && smtapmsOk && unkServerProtected;
+
                 bool inSubnet = ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.48.55", "10.190.48.0/24");
                 bool outSubnet = !ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.50.12", "10.190.48.0/24");
 
-                if (inSubnet && outSubnet && vlanConfigOk && mesIsolated && padOk)
+                if (inSubnet && outSubnet && vlanConfigOk && mesIsolated && padOk && allServerRulesOk)
                 {
-                    Console.WriteLine($"AssetClassificationEngine & 11-VLAN IPAM Topology: OK (Count={dbSubnets.Count}, MES_Isolated={mesIsolated}, Pad_Classified={padOk})");
+                    Console.WriteLine($"AssetClassificationEngine & 11-VLAN IPAM Topology: OK (Count={dbSubnets.Count}, MES_Isolated={mesIsolated}, Pad_Classified={padOk}, Servers_Verified={allServerRulesOk})");
                 }
                 else
                 {
-                    Console.WriteLine($"AssetClassificationEngine FAIL: vlanConfigOk={vlanConfigOk}, mesIsolated={mesIsolated}, padOk={padOk}, count={dbSubnets.Count}");
+                    Console.WriteLine($"AssetClassificationEngine FAIL: vlanConfigOk={vlanConfigOk}, mesIsolated={mesIsolated}, padOk={padOk}, allServerRulesOk={allServerRulesOk} (me5012={me5012Ok}, x3250m6={x3250m6Ok}, x3250m4={x3250m4Ok}, x3550={x3550Ok}, smtapms={smtapmsOk}, unkServerProtected={unkServerProtected}), count={dbSubnets.Count}");
                     failures++;
                 }
             }

@@ -21,6 +21,7 @@ namespace ITAssetManager
         public string SnmpDescr { get; set; } = string.Empty;
         public string WebTitle { get; set; } = string.Empty;
         public string ExistingDept { get; set; } = string.Empty;
+        public string ExistingDeviceType { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -58,6 +59,7 @@ namespace ITAssetManager
                 Manufacturer = asset.Brand ?? "",
                 Model = asset.Model ?? "",
                 ExistingDept = asset.Department ?? "",
+                ExistingDeviceType = asset.DeviceType ?? "",
                 ChassisTypes = GuessChassisTypes(asset.DeviceType)
             };
 
@@ -137,8 +139,19 @@ namespace ITAssetManager
                 }
                 else
                 {
-                    decision.MatchedRuleName = "未匹配规则 (保持默认)";
-                    decision.Confidence = 60;
+                    // 资产防护红线：若原始分类已为服务器/存储/网络设备，未匹配新规则时坚决保留原始分类，严禁降级为台式电脑
+                    if (!string.IsNullOrWhiteSpace(ctx.ExistingDeviceType) &&
+                        (ctx.ExistingDeviceType.Contains("服务") || ctx.ExistingDeviceType.Contains("网络") || ctx.ExistingDeviceType.Contains("存储")))
+                    {
+                        decision.DeviceType = ctx.ExistingDeviceType;
+                        decision.MatchedRuleName = $"未匹配规则 (保持原有{ctx.ExistingDeviceType})";
+                        decision.Confidence = 75;
+                    }
+                    else
+                    {
+                        decision.MatchedRuleName = "未匹配规则 (保持默认)";
+                        decision.Confidence = 60;
+                    }
                 }
             }
 
@@ -156,10 +169,12 @@ namespace ITAssetManager
                 if (!IsInSubnet(ctx.IPAddress, r.SubnetCidr)) return false;
             }
 
-            // B. 厂商正则
+            // B. 厂商正则 (若 Brand 字段缺失，自动从 Model 复合推断厂商特征)
             if (!string.IsNullOrWhiteSpace(r.ManufacturerPattern))
             {
-                if (!RegexMatch(ctx.Manufacturer, r.ManufacturerPattern)) return false;
+                string combined = $"{ctx.Manufacturer} {ctx.Model}".Trim();
+                if (!RegexMatch(ctx.Manufacturer, r.ManufacturerPattern) && !RegexMatch(combined, r.ManufacturerPattern)) 
+                    return false;
             }
 
             // C. 型号正则
@@ -192,11 +207,18 @@ namespace ITAssetManager
                 if (ctx.ChassisTypes == null || !ChassisMatch(ctx.ChassisTypes, r.ChassisTypesPattern)) return false;
             }
 
-            // H. SNMP/Web 特征
+            // H. SNMP/Web 特征 (当规则设定了 SNMP 正则时，若上下文中采集到了 SNMP/Web，需验证匹配；若纯凭型号已精准匹配且无 SNMP 遥测，允许放行)
             if (!string.IsNullOrWhiteSpace(r.SnmpDescrPattern))
             {
                 string combined = $"{ctx.SnmpDescr} {ctx.WebTitle}".Trim();
-                if (!RegexMatch(combined, r.SnmpDescrPattern)) return false;
+                if (!string.IsNullOrWhiteSpace(combined))
+                {
+                    if (!RegexMatch(combined, r.SnmpDescrPattern)) return false;
+                }
+                else if (string.IsNullOrWhiteSpace(r.ModelPattern) && string.IsNullOrWhiteSpace(r.ManufacturerPattern))
+                {
+                    return false;
+                }
             }
 
             return true;
@@ -284,7 +306,7 @@ namespace ITAssetManager
             if (deviceType.Contains("手机") || deviceType.Contains("PDA", StringComparison.OrdinalIgnoreCase) || deviceType.Contains("手持"))
                 return new ushort[] { 11 };
             if (deviceType.Contains("一体")) return new ushort[] { 13 };
-            if (deviceType.Contains("服务器")) return new ushort[] { 23, 17, 28 };
+            if (deviceType.Contains("服务器") || deviceType.Contains("存储") || deviceType.Contains("NAS", StringComparison.OrdinalIgnoreCase)) return new ushort[] { 23, 17, 28 };
             if (deviceType.Contains("工控") || deviceType.Contains("IPC", StringComparison.OrdinalIgnoreCase)) return new ushort[] { 24, 3 };
             if (deviceType.Contains("台式") || deviceType.Contains("Desktop", StringComparison.OrdinalIgnoreCase)) return new ushort[] { 3, 4, 6, 7 };
             return null; // 对未知或特殊类型返回 null，坚决杜绝兜底为台式机 3 导致的全局误判

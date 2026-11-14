@@ -185,6 +185,9 @@
                                 <ComboBoxItem Content="(保持现状/不修改)" IsSelected="True" />
                                 <ComboBoxItem Content="生产网隔离" />
                                 <ComboBoxItem Content="办公网在线" />
+                                <ComboBoxItem Content="数据中心DMZ" />
+                                <ComboBoxItem Content="管理网在线" />
+                                <ComboBoxItem Content="算力网隔离" />
                             </ComboBox>
                         </Grid>
 
