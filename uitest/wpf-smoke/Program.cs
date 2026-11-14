@@ -1009,40 +1009,73 @@ namespace WpfSmoke
                 failures++;
             }
 
-                        // 3.8) AssetClassificationEngine & IPAM Subnet Rule Verification
+            // 3.8) AssetClassificationEngine & IPAM 11-VLAN Subnet Rule Verification
             try
             {
+                var classRepo = new ITAssetManager.ClassificationRepository();
+                classRepo.EnsureClassificationSchemaAsync().Wait();
+
+                var dbSubnets = classRepo.GetAllSubnetRulesAsync().Result;
+                var requiredVlans = new[]
+                {
+                    "10.190.48.0/24", "10.190.50.0/24", "10.190.51.0/24", "10.190.52.0/24",
+                    "10.190.53.0/24", "10.190.54.0/24", "10.190.55.0/24", "10.190.56.0/24",
+                    "10.190.58.0/24", "10.190.59.0/24", "10.190.60.0/24"
+                };
+
+                bool all11VlansExist = requiredVlans.All(v => dbSubnets.Any(s => s.SubnetCidr == v));
+                var vlan60 = dbSubnets.FirstOrDefault(s => s.SubnetCidr == "10.190.60.0/24");
+                var vlan58 = dbSubnets.FirstOrDefault(s => s.SubnetCidr == "10.190.58.0/24");
+                var vlan51 = dbSubnets.FirstOrDefault(s => s.SubnetCidr == "10.190.51.0/24");
+                var vlan50 = dbSubnets.FirstOrDefault(s => s.SubnetCidr == "10.190.50.0/24");
+                var vlan59 = dbSubnets.FirstOrDefault(s => s.SubnetCidr == "10.190.59.0/24");
+
+                bool vlanConfigOk = all11VlansExist &&
+                                    vlan60 != null && vlan60.NetworkMode == "生产网隔离" && vlan60.DefaultDeviceType == "工业工控机" &&
+                                    vlan58 != null && vlan58.DefaultDeviceType == "笔记本电脑" &&
+                                    vlan51 != null && vlan51.DefaultDeviceType == "机架服务器" &&
+                                    vlan50 != null && vlan50.ZoneName.Contains("语音") &&
+                                    vlan59 != null && vlan59.SecurityLevel == "访客外包网段";
+
+                // 测试 MES 车间隔离网断言：车间设备必须锁定“生产网隔离”，防止被通用办公规则带偏
+                var mesCtx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "MES-LINE-PLC01",
+                    IPAddress = "10.190.60.88",
+                    Model = "SIMATIC S7"
+                };
+                var officeRule = new ITAssetManager.ClassificationRule
+                {
+                    RuleName = "通用办公规则",
+                    Priority = 90,
+                    TargetDeviceType = "台式电脑",
+                    TargetNetworkMode = "办公网在线"
+                };
+                var mesDecision = ITAssetManager.AssetClassificationEngine.Evaluate(mesCtx, new List<ITAssetManager.ClassificationRule> { officeRule }, dbSubnets);
+                bool mesIsolated = mesDecision.NetworkMode == "生产网隔离";
+
+                // 测试 WiFi 网段小新Pad/iPad识别：必须判决为“平板电脑”
+                var padCtx = new ITAssetManager.AssetClassificationContext
+                {
+                    HostName = "小新Pad 2024-1",
+                    IPAddress = "10.190.58.66",
+                    Model = "TB331FC",
+                    Manufacturer = "Lenovo"
+                };
+                var allRules = classRepo.GetAllRulesAsync().Result;
+                var padDecision = ITAssetManager.AssetClassificationEngine.Evaluate(padCtx, allRules, dbSubnets);
+                bool padOk = padDecision.DeviceType == "平板电脑";
+
                 bool inSubnet = ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.48.55", "10.190.48.0/24");
                 bool outSubnet = !ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.50.12", "10.190.48.0/24");
 
-                var testCtx = new ITAssetManager.AssetClassificationContext
+                if (inSubnet && outSubnet && vlanConfigOk && mesIsolated && padOk)
                 {
-                    HostName = "SMT-LINE1-AOI",
-                    Manufacturer = "Advantech",
-                    Model = "IPC-610",
-                    IPAddress = "10.190.48.20"
-                };
-
-                var dummyRule = new ITAssetManager.ClassificationRule
-                {
-                    RuleName = "测试工控机规则",
-                    Priority = 1,
-                    ManufacturerPattern = "Advantech",
-                    TargetDeviceType = "工业工控机",
-                    TargetNetworkMode = "生产网隔离",
-                    Confidence = 99
-                };
-
-                var decision = ITAssetManager.AssetClassificationEngine.Evaluate(testCtx, new List<ITAssetManager.ClassificationRule> { dummyRule });
-                bool ruleOk = decision.DeviceType == "工业工控机" && decision.NetworkMode == "生产网隔离" && decision.Confidence == 99;
-
-                if (inSubnet && outSubnet && ruleOk)
-                {
-                    Console.WriteLine("AssetClassificationEngine & Subnet CIDR: OK");
+                    Console.WriteLine($"AssetClassificationEngine & 11-VLAN IPAM Topology: OK (Count={dbSubnets.Count}, MES_Isolated={mesIsolated}, Pad_Classified={padOk})");
                 }
                 else
                 {
-                    Console.WriteLine($"AssetClassificationEngine FAIL: inSubnet={inSubnet}, outSubnet={outSubnet}, ruleOk={ruleOk}");
+                    Console.WriteLine($"AssetClassificationEngine FAIL: vlanConfigOk={vlanConfigOk}, mesIsolated={mesIsolated}, padOk={padOk}, count={dbSubnets.Count}");
                     failures++;
                 }
             }

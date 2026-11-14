@@ -79,10 +79,11 @@
             </Grid>
 
             <TextBlock Grid.Row="3" Grid.Column="0" Text="网络安全模式:" Style="{StaticResource FormLabel}" />
-            <ComboBox Grid.Row="3" Grid.Column="1" x:Name="CmbNetworkMode" Style="{StaticResource FormCombo}">
+            <ComboBox Grid.Row="3" Grid.Column="1" x:Name="CmbNetworkMode" Style="{StaticResource FormCombo}" IsEditable="True">
                 <ComboBoxItem Content="生产网隔离" IsSelected="True" />
                 <ComboBoxItem Content="办公网在线" />
                 <ComboBoxItem Content="数据中心DMZ" />
+                <ComboBoxItem Content="管理网在线" />
             </ComboBox>
 
             <TextBlock Grid.Row="4" Grid.Column="0" Text="默认设备类型:" Style="{StaticResource FormLabel}" />
@@ -90,6 +91,8 @@
                 <ComboBoxItem Content="工业工控机" IsSelected="True" />
                 <ComboBoxItem Content="台式电脑" />
                 <ComboBoxItem Content="笔记本电脑" />
+                <ComboBoxItem Content="平板电脑" />
+                <ComboBoxItem Content="移动终端" />
                 <ComboBoxItem Content="网络设备" />
                 <ComboBoxItem Content="网络打印机" />
                 <ComboBoxItem Content="机架服务器" />
@@ -98,8 +101,10 @@
             <TextBlock Grid.Row="5" Grid.Column="0" Text="安全管控级别:" Style="{StaticResource FormLabel}" />
             <ComboBox Grid.Row="5" Grid.Column="1" x:Name="CmbSecurityLevel" Style="{StaticResource FormCombo}" IsEditable="True">
                 <ComboBoxItem Content="生产受控隔离" IsSelected="True" />
+                <ComboBoxItem Content="普通办公业务" />
                 <ComboBoxItem Content="普通办公研发" />
                 <ComboBoxItem Content="高密管理核心" />
+                <ComboBoxItem Content="受控业务网络" />
                 <ComboBoxItem Content="访客外包网段" />
             </ComboBox>
 

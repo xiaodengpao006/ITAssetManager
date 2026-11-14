@@ -111,7 +111,11 @@ namespace ITAssetManager
 
                     if (!string.IsNullOrEmpty(r.TargetNetworkMode))
                     {
-                        decision.NetworkMode = r.TargetNetworkMode;
+                        // 若所在子网已明确指定为“生产网隔离”（如车间制造专网/工控专网），优先遵循空间物理隔离属性，防止车间网内设备被强制标记为办公网在线
+                        if (matchedSubnet == null || matchedSubnet.NetworkMode != "生产网隔离" || r.TargetNetworkMode == "生产网隔离")
+                        {
+                            decision.NetworkMode = r.TargetNetworkMode;
+                        }
                     }
 
                     if (r.TargetIsVirtual.HasValue)

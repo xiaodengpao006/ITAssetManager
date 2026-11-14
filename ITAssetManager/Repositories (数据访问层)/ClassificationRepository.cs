@@ -93,11 +93,17 @@ namespace ITAssetManager
 
                         INSERT INTO Subnet_Zone_Rules (Subnet_Cidr, Zone_Name, Site, Dept, Network_Mode, Default_Device_Type, Security_Level, Remark)
                         VALUES
-                        (N'10.190.48.0/24', N'SMT贴片一厂工控区', N'松山湖一期', N'制造一部', N'生产网隔离', N'工业工控机', N'生产受控隔离', N'贴片机与AOI工控机专有网段'),
-                        (N'10.190.50.0/24', N'总部综合研发区', N'深圳总部', N'研发中心', N'办公网在线', N'台式电脑', N'核心研发网络', N'千兆桌面研发终端'),
-                        (N'10.190.52.0/24', N'总装测试车间工控区', N'松山湖一期', N'制造二部', N'生产网隔离', N'工业工控机', N'生产受控隔离', N'测试台架与PLC主机专网'),
-                        (N'10.190.54.0/24', N'行政与财务管理区', N'深圳总部', N'行政财务部', N'办公网在线', N'笔记本电脑', N'普通办公业务', N'移动办公与财务用网'),
-                        (N'10.190.58.0/24', N'核心机房带外管理区', N'深圳总部', N'IT基础架构部', N'生产网隔离', N'网络设备', N'高密管理核心', N'交换机/iLO/带外网口');
+                        (N'10.190.48.0/24', N'核心网络与基础设施区', N'总部园区', N'网络与IT运维', N'数据中心DMZ', N'网络设备', N'高密管理核心', N'核心与汇聚交换机、防火墙、深信服网关、无线AC/AP管理与基础设施服务器'),
+                        (N'10.190.50.0/24', N'IP语音电话专网', N'总部园区', N'综合运维', N'办公网在线', N'网络设备', N'受控业务网络', N'企业VoIP话机、语音网关与呼叫中心专网'),
+                        (N'10.190.51.0/24', N'核心业务服务器区', N'总部园区', N'数据中心', N'数据中心DMZ', N'机架服务器', N'高密管理核心', N'企业核心业务系统、数据库、虚拟化与应用服务器集群'),
+                        (N'10.190.52.0/24', N'二楼有线办公网', N'总部园区', N'二楼办公区', N'办公网在线', N'台式电脑', N'普通办公业务', N'二楼桌面工位有线网络连接'),
+                        (N'10.190.53.0/24', N'三楼有线办公网', N'总部园区', N'三楼办公区', N'办公网在线', N'台式电脑', N'普通办公业务', N'三楼桌面工位有线网络连接'),
+                        (N'10.190.54.0/24', N'四楼有线办公网', N'总部园区', N'四楼研发部', N'办公网在线', N'台式电脑', N'普通办公研发', N'四楼研发与技术部门桌面工位有线网络连接'),
+                        (N'10.190.55.0/24', N'五楼有线办公网', N'总部园区', N'五楼研发部', N'办公网在线', N'台式电脑', N'普通办公研发', N'五楼研发与技术部门桌面工位有线网络连接'),
+                        (N'10.190.56.0/24', N'六楼有线办公网', N'总部园区', N'六楼管理部', N'办公网在线', N'台式电脑', N'普通办公业务', N'六楼高管与职能管理部门桌面工位有线网络连接'),
+                        (N'10.190.58.0/24', N'企业员工无线网络', N'总部园区', N'全员通用', N'办公网在线', N'笔记本电脑', N'普通办公业务', N'全网员工WiFi无线覆盖，支持笔记本、小新Pad/iPad平板、智能手机等多终端无缝漫游'),
+                        (N'10.190.59.0/24', N'外部访客无线隔离', N'总部园区', N'对外接待', N'办公网在线', N'平板电脑', N'访客外包网段', N'访客/供应商/外包无线Portal认证专网，需凭专属账号密码登录，严格禁止互访内网及横向移动'),
+                        (N'10.190.60.0/24', N'MES车间制造专网', N'制造基地', N'智能制造部', N'生产网隔离', N'工业工控机', N'生产受控隔离', N'生产车间MES系统、产线工控机与PLC专网，与办公网物理/逻辑严格隔离，免于失联超时告警');
                     END");
 
                 // 3. 扩展 Assets 表虚拟化与置信度列
@@ -119,6 +125,9 @@ namespace ITAssetManager
 
                 // 4. 深信服 2026 年 CMDB 资产自动化识别与安全分类规则增量升级
                 await UpgradeSangfor2026ClassificationRulesAsync();
+
+                // 5. 按照企业网络规划架构同步与对齐 11 大标准 IPAM 网段安全区域
+                await SyncStandardSubnetZoneRulesAsync();
 
                 return true;
             }
@@ -228,23 +237,42 @@ namespace ITAssetManager
                 97
             ),
 
-            // 6. 移动智能平板与手持终端 (iPad/小新Pad/MatePad/Android/PDA)
+            // 6. 移动智能平板与手持终端 (按型号与厂商识别，如 iPad/小新Pad/MatePad/Android)
             (
                 "移动智能平板与手持终端",
                 25,
                 "苹果 iPad、联想小新Pad/TB系列、华为 MatePad、安卓平板与移动手持扫码终端",
                 "Apple|Lenovo|Huawei|Xiaomi|Samsung|Honor|OPPO|vivo|联想|华为|苹果|小米",
                 "iPad|TB[0-9]|Pad|Tab|MatePad|MediaPad|Galaxy Tab|MIIX|Yoga Duet|手持|PDA",
-                "Pad|iPad|Tablet|PDA|手持",
                 null,
                 null,
-                "11|30|31|32",
-                "android|harmonyos|ios|ipad|tablet|pad",
+                null,
+                null,
+                null,
                 "平板电脑",
                 "办公网在线",
                 false,
                 "物理机",
-                98
+                99
+            ),
+
+            // 7. 移动平板与智能终端 (按主机名特征识别)
+            (
+                "移动智能终端 (主机名特征)",
+                26,
+                "主机名包含 Pad、iPad、Tablet、PDA 或 手持 的移动智能设备",
+                null,
+                null,
+                "Pad|iPad|Tablet|PDA|手持",
+                null,
+                null,
+                null,
+                null,
+                "平板电脑",
+                "办公网在线",
+                false,
+                "物理机",
+                96
             )
         };
 
@@ -255,12 +283,32 @@ namespace ITAssetManager
                 foreach (var r in Sangfor2026ClassificationRules)
                 {
                     await SqlHelper.ExecuteNonQueryAsync(@"
-                        IF NOT EXISTS (SELECT 1 FROM Classification_Rules WHERE Rule_Name = @name)
+                        IF EXISTS (SELECT 1 FROM Classification_Rules WHERE Rule_Name = @name)
+                        BEGIN
+                            UPDATE Classification_Rules SET
+                                Priority = @priority,
+                                Description = @desc,
+                                Manufacturer_Pattern = @mfr,
+                                Model_Pattern = @model,
+                                Hostname_Pattern = @host,
+                                Mac_Oui_Pattern = @mac,
+                                Ports_Pattern = @ports,
+                                Chassis_Types_Pattern = @chassis,
+                                Snmp_Descr_Pattern = @snmp,
+                                Target_Device_Type = @targetType,
+                                Target_Network_Mode = @netMode,
+                                Target_Is_Virtual = @isVirt,
+                                Target_Virtual_Platform = @platform,
+                                Confidence = @conf,
+                                Updated_At = GETDATE()
+                            WHERE Rule_Name = @name;
+                        END
+                        ELSE
                         BEGIN
                             INSERT INTO Classification_Rules 
                             (Rule_Name, Priority, Is_Enabled, Description, Manufacturer_Pattern, Model_Pattern, Hostname_Pattern, Mac_Oui_Pattern, Ports_Pattern, Chassis_Types_Pattern, Snmp_Descr_Pattern, Target_Device_Type, Target_Network_Mode, Target_Is_Virtual, Target_Virtual_Platform, Confidence)
                             VALUES
-                            (@name, @priority, 1, @desc, @mfr, @model, @host, @mac, @ports, @chassis, @snmp, @targetType, @netMode, @isVirt, @platform, @conf)
+                            (@name, @priority, 1, @desc, @mfr, @model, @host, @mac, @ports, @chassis, @snmp, @targetType, @netMode, @isVirt, @platform, @conf);
                         END",
                         new SqlParameter("@name", r.RuleName),
                         new SqlParameter("@priority", r.Priority),
@@ -282,6 +330,192 @@ namespace ITAssetManager
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"UpgradeSangfor2026ClassificationRulesAsync 异常: {ex.Message}");
+            }
+        }
+
+        #endregion
+
+        #region 企业 11 大标准 IPAM 网段安全区域规范体系
+
+        private static readonly (string Cidr, string ZoneName, string Site, string Dept, string NetMode, string DevType, string SecLevel, string Remark)[] StandardEnterpriseSubnets =
+        {
+            // 1. VLAN 48: 交换机/防火墙/深信服/AC/AP/服务器等核心基础设施
+            (
+                "10.190.48.0/24",
+                "核心网络与基础设施区",
+                "总部园区",
+                "网络与IT运维",
+                "数据中心DMZ",
+                "网络设备",
+                "高密管理核心",
+                "核心与汇聚交换机、防火墙、深信服网关、无线AC/AP管理与基础设施服务器"
+            ),
+
+            // 2. VLAN 50: IP语音电话专网
+            (
+                "10.190.50.0/24",
+                "IP语音电话专网",
+                "总部园区",
+                "综合运维",
+                "办公网在线",
+                "网络设备",
+                "受控业务网络",
+                "企业VoIP话机、语音网关与呼叫中心专网"
+            ),
+
+            // 3. VLAN 51: 核心业务服务器区
+            (
+                "10.190.51.0/24",
+                "核心业务服务器区",
+                "总部园区",
+                "数据中心",
+                "数据中心DMZ",
+                "机架服务器",
+                "高密管理核心",
+                "企业核心业务系统、数据库、虚拟化与应用服务器集群"
+            ),
+
+            // 4. VLAN 52: 二楼有线办公网
+            (
+                "10.190.52.0/24",
+                "二楼有线办公网",
+                "总部园区",
+                "二楼办公区",
+                "办公网在线",
+                "台式电脑",
+                "普通办公业务",
+                "二楼桌面工位有线网络连接"
+            ),
+
+            // 5. VLAN 53: 三楼有线办公网
+            (
+                "10.190.53.0/24",
+                "三楼有线办公网",
+                "总部园区",
+                "三楼办公区",
+                "办公网在线",
+                "台式电脑",
+                "普通办公业务",
+                "三楼桌面工位有线网络连接"
+            ),
+
+            // 6. VLAN 54: 四楼有线办公网
+            (
+                "10.190.54.0/24",
+                "四楼有线办公网",
+                "总部园区",
+                "四楼研发部",
+                "办公网在线",
+                "台式电脑",
+                "普通办公研发",
+                "四楼研发与技术部门桌面工位有线网络连接"
+            ),
+
+            // 7. VLAN 55: 五楼有线办公网
+            (
+                "10.190.55.0/24",
+                "五楼有线办公网",
+                "总部园区",
+                "五楼研发部",
+                "办公网在线",
+                "台式电脑",
+                "普通办公研发",
+                "五楼研发与技术部门桌面工位有线网络连接"
+            ),
+
+            // 8. VLAN 56: 六楼有线办公网
+            (
+                "10.190.56.0/24",
+                "六楼有线办公网",
+                "总部园区",
+                "六楼管理部",
+                "办公网在线",
+                "台式电脑",
+                "普通办公业务",
+                "六楼高管与职能管理部门桌面工位有线网络连接"
+            ),
+
+            // 9. VLAN 58: 企业员工无线网络 (电脑、平板、手机等)
+            (
+                "10.190.58.0/24",
+                "企业员工无线网络",
+                "总部园区",
+                "全员通用",
+                "办公网在线",
+                "笔记本电脑",
+                "普通办公业务",
+                "全网员工WiFi无线覆盖，支持笔记本、小新Pad/iPad平板、智能手机等多终端无缝漫游"
+            ),
+
+            // 10. VLAN 59: 外部访客无线隔离 (需Portal账号密码认证)
+            (
+                "10.190.59.0/24",
+                "外部访客无线隔离",
+                "总部园区",
+                "对外接待",
+                "办公网在线",
+                "平板电脑",
+                "访客外包网段",
+                "访客/供应商/外包无线Portal认证专网，需凭专属账号密码登录，严格禁止互访内网及横向移动"
+            ),
+
+            // 11. VLAN 60: MES车间制造专网 (与办公网严格物理/逻辑隔离)
+            (
+                "10.190.60.0/24",
+                "MES车间制造专网",
+                "制造基地",
+                "智能制造部",
+                "生产网隔离",
+                "工业工控机",
+                "生产受控隔离",
+                "生产车间MES系统、产线工控机与PLC专网，与办公网物理/逻辑严格隔离，免于失联超时告警"
+            )
+        };
+
+        /// <summary>
+        /// 同步企业 11 大标准 IPAM 规划网段至数据库
+        /// </summary>
+        public async Task SyncStandardSubnetZoneRulesAsync()
+        {
+            try
+            {
+                foreach (var s in StandardEnterpriseSubnets)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync(@"
+                        IF EXISTS (SELECT 1 FROM Subnet_Zone_Rules WHERE Subnet_Cidr = @cidr)
+                        BEGIN
+                            UPDATE Subnet_Zone_Rules SET
+                                Zone_Name = @zone,
+                                Site = @site,
+                                Dept = @dept,
+                                Network_Mode = @netMode,
+                                Default_Device_Type = @devType,
+                                Security_Level = @secLevel,
+                                Remark = @remark,
+                                Is_Enabled = 1
+                            WHERE Subnet_Cidr = @cidr;
+                        END
+                        ELSE
+                        BEGIN
+                            INSERT INTO Subnet_Zone_Rules 
+                            (Subnet_Cidr, Zone_Name, Site, Dept, Network_Mode, Default_Device_Type, Security_Level, Remark, Is_Enabled)
+                            VALUES 
+                            (@cidr, @zone, @site, @dept, @netMode, @devType, @secLevel, @remark, 1);
+                        END",
+                        new SqlParameter("@cidr", s.Cidr),
+                        new SqlParameter("@zone", s.ZoneName),
+                        new SqlParameter("@site", s.Site),
+                        new SqlParameter("@dept", s.Dept),
+                        new SqlParameter("@netMode", s.NetMode),
+                        new SqlParameter("@devType", s.DevType),
+                        new SqlParameter("@secLevel", s.SecLevel),
+                        new SqlParameter("@remark", s.Remark));
+                }
+                _cachedSubnets = null;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"SyncStandardSubnetZoneRulesAsync 异常: {ex.Message}");
             }
         }
 
