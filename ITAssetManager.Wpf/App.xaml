@@ -8,6 +8,8 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- 设计令牌（Radix Dark / Tailwind Slate） -->
                 <ResourceDictionary Source="Themes/Theme.xaml" />
+                <!-- 2026 现代设计系统令牌与组件库 -->
+                <ResourceDictionary Source="Themes/ModernTokens.xaml" />
                 <!-- 矢量图标库（Lucide 风格） -->
                 <ResourceDictionary Source="Themes/Icons.xaml" />
                 <!-- 现代化 DataGrid 样式（全局隐式） -->
@@ -691,23 +693,28 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
 
-            <!-- 状态分布条卡片（纯展示 Border，非按钮） -->
+            <!-- 状态分布条卡片（2026 现代标高微动效卡片） -->
             <Style x:Key="KpiCardStatic" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="12" />
-                <Setter Property="Padding" Value="14,10" />
+                <Setter Property="Padding" Value="14,12" />
                 <Setter Property="Margin" Value="4" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
                 <Setter Property="Effect">
                     <Setter.Value>
-                        <DropShadowEffect BlurRadius="10" ShadowDepth="1.5" Opacity="0.05" Color="#0F172A" />
+                        <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
                     </Setter.Value>
                 </Setter>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}" />
-                        <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                        <Setter Property="Effect">
+                            <Setter.Value>
+                                <DropShadowEffect BlurRadius="22" Direction="270" ShadowDepth="4" Opacity="0.09" Color="#0F172A" />
+                            </Setter.Value>
+                        </Setter>
                     </Trigger>
                 </Style.Triggers>
             </Style>
@@ -715,14 +722,15 @@
             <!-- 状态分布条卡片：纯展示 Border，非按钮 -->
             <Style x:Key="KpiCard" TargetType="Button">
                 <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Padding" Value="14,10" />
+                <Setter Property="Padding" Value="14,12" />
                 <Setter Property="Margin" Value="4" />
                 <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
                 <Setter Property="Effect">
                     <Setter.Value>
-                        <DropShadowEffect BlurRadius="10" ShadowDepth="1.5" Opacity="0.05" Color="#0F172A" />
+                        <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
                     </Setter.Value>
                 </Setter>
                 <Setter Property="Template">
@@ -737,8 +745,12 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}" />
-                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                                    <Setter Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect BlurRadius="22" Direction="270" ShadowDepth="4" Opacity="0.09" Color="#0F172A" />
+                                        </Setter.Value>
+                                    </Setter>
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceActive}" />
@@ -1169,13 +1181,13 @@
                 </Setter>
             </Style>
 
-            <!-- 全局暗色滚动条 -->
+            <!-- 全局现代极简纤细滚动条 (2026 Fluent 2 Overlay Minimal ScrollBar) -->
             <Style TargetType="ScrollBar">
-                <Setter Property="Background" Value="{DynamicResource BrushWindowBg}" />
+                <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ScrollBar">
-                            <Grid Background="{DynamicResource BrushWindowBg}">
+                            <Grid Background="Transparent">
                                 <Track x:Name="PART_Track" IsDirectionReversed="True">
                                     <Track.DecreaseRepeatButton>
                                         <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" Opacity="0" />
@@ -1187,10 +1199,11 @@
                                         <Thumb>
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
-                                                    <Border x:Name="thumb" Background="{DynamicResource BrushScrollbarThumb}" CornerRadius="5" Margin="2" />
+                                                    <Border x:Name="thumb" Background="{DynamicResource BrushScrollbarThumb}" CornerRadius="3" Margin="1" Opacity="0.65" />
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
                                                             <Setter TargetName="thumb" Property="Background" Value="{DynamicResource BrushScrollbarThumbHover}" />
+                                                            <Setter TargetName="thumb" Property="Opacity" Value="0.95" />
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -1201,16 +1214,16 @@
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="Orientation" Value="Vertical">
-                                    <Setter Property="Width" Value="12" />
+                                    <Setter Property="Width" Value="6" />
                                     <Setter Property="Height" Value="Auto" />
-                                    <Setter Property="MinWidth" Value="12" />
+                                    <Setter Property="MinWidth" Value="6" />
                                 </Trigger>
                                 <Trigger Property="Orientation" Value="Horizontal">
                                     <Setter TargetName="PART_Track" Property="Orientation" Value="Horizontal" />
                                     <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
                                     <Setter Property="Width" Value="Auto" />
-                                    <Setter Property="Height" Value="12" />
-                                    <Setter Property="MinHeight" Value="12" />
+                                    <Setter Property="Height" Value="6" />
+                                    <Setter Property="MinHeight" Value="6" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

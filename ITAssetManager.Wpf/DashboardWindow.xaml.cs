@@ -70,14 +70,25 @@ namespace ITAssetManager.Wpf
                 {
                     if (kpi == null) return;
 
-                    // AI 健康评分与综述
+                    // AI 健康评分与综述 (2026 柔光半透明晶体胶囊)
                     txtHealthScoreNum.Text = kpi.HealthScore.ToString();
                     try
                     {
-                        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(kpi.HealthColor));
-                        brush.Freeze();
-                        borderHealthScore.Background = brush;
-                        txtHealthRating.Foreground = brush;
+                        var baseColor = (Color)ColorConverter.ConvertFromString(kpi.HealthColor);
+
+                        // 柔光浅底（约 12% 不透明度）与微光边框（约 30% 不透明度）
+                        var bgBrush = new SolidColorBrush(Color.FromArgb(28, baseColor.R, baseColor.G, baseColor.B));
+                        bgBrush.Freeze();
+                        var borderBrush = new SolidColorBrush(Color.FromArgb(75, baseColor.R, baseColor.G, baseColor.B));
+                        borderBrush.Freeze();
+                        var solidBrush = new SolidColorBrush(baseColor);
+                        solidBrush.Freeze();
+
+                        borderHealthScore.Background = bgBrush;
+                        borderHealthScore.BorderBrush = borderBrush;
+                        dotHealthPulse.Background = solidBrush;
+                        txtHealthScoreNum.Foreground = solidBrush;
+                        txtHealthRating.Foreground = solidBrush;
                     }
                     catch { }
                     txtHealthRating.Text = kpi.HealthRating;

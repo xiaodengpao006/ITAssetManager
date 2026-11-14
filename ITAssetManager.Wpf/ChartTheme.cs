@@ -15,7 +15,7 @@ namespace ITAssetManager.Wpf
 
         public static ScottPlot.Color FigureBackground => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
             ? ScottPlot.Color.FromHex("#090D14")
-            : ScottPlot.Color.FromHex("#F8FAFC");
+            : ScottPlot.Color.FromHex("#FFFFFF");
 
         public static ScottPlot.Color DataBackground => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
             ? ScottPlot.Color.FromHex("#111724")
