@@ -206,6 +206,10 @@ namespace ITAssetManager
                         CREATE INDEX IX_Software_License_Seats_SWNo ON Software_License_Seats(SW_No);
                     END");
 
+                // 7) 深信服 2026 年最新终端安全威胁库与软件归一化规则体系增量热升级
+                await UpgradeSangfor2026PoliciesAsync();
+                await UpgradeSangfor2026CatalogRulesAsync();
+
                 return true;
             }
             catch (Exception ex)
@@ -214,6 +218,153 @@ namespace ITAssetManager
                 return false;
             }
         }
+
+        #region 深信服 2026 年最新终端安全威胁库与软件归一化规则体系
+
+        private static readonly (string Pattern, string PolicyType, int Seats, string Risk, string Remark)[] Sangfor2026ThreatPolicies =
+        {
+            // --- 1. 隐蔽远控与内网穿透隧道 (违规外联高危阻断) ---
+            ("向日葵", "Blacklist", 0, "高危", "未经审批的外部远程控制工具，存在网络穿透安全隐患"),
+            ("ToDesk", "Blacklist", 0, "高危", "未经审批的外部远程接入软件"),
+            ("TeamViewer", "Blacklist", 0, "高危", "商业远程协助工具，未经授权使用可能引发法务合规风险"),
+            ("AnyDesk", "Blacklist", 0, "高危", "外部远程桌面工具"),
+            ("RustDesk", "Blacklist", 0, "高危", "【深信服2026阻断】开源私有化远程桌面工具，常用于绕过企业内网管控与合规审计"),
+            ("frp", "Blacklist", 0, "高危", "【深信服2026阻断】Fast Reverse Proxy 反向代理隧道，高频勒索与渗透穿透载荷"),
+            ("frpc", "Blacklist", 0, "高危", "【深信服2026阻断】FRP 内网穿透客户端组件，隐蔽外联隧道"),
+            ("nps", "Blacklist", 0, "高危", "【深信服2026阻断】轻量级内网穿透反向代理客户端"),
+            ("npc", "Blacklist", 0, "高危", "【深信服2026阻断】NPS 穿透代理执行程序"),
+            ("ngrok", "Blacklist", 0, "高危", "【深信服2026阻断】外部内网反向代理穿透隧道"),
+            ("Tailscale", "Blacklist", 0, "高危", "【深信服2026阻断】Mesh VPN 虚拟组网，违规穿透企业内网边界与隔离网段"),
+            ("ZeroTier", "Blacklist", 0, "高危", "【深信服2026阻断】P2P 虚拟局域网异地组网，涉嫌违规外联"),
+            ("Cloudflared", "Blacklist", 0, "高危", "【深信服2026阻断】Cloudflare Argo 隐蔽反向隧道客户端"),
+
+            // --- 2. 勒索载荷、黑客横向渗透与凭据窃取 (深信服 EDR 勒索阻断核心) ---
+            ("XMRig", "Blacklist", 0, "高危", "【深信服2026阻断】门罗币隐蔽恶意挖矿程序，耗尽系统核心计算资源"),
+            ("xmrig", "Blacklist", 0, "高危", "【深信服2026阻断】恶意挖矿木马变种及矿工组件"),
+            ("Mimikatz", "Blacklist", 0, "高危", "【深信服2026阻断】Windows LSASS 内存明文密码与凭据窃取攻击工具"),
+            ("mimikatz", "Blacklist", 0, "高危", "【深信服2026阻断】凭据窃取攻击载荷"),
+            ("Cobalt Strike", "Blacklist", 0, "高危", "【深信服2026阻断】APT 攻击与红队高危 C2 远控载荷"),
+            ("Sliver", "Blacklist", 0, "高危", "【深信服2026阻断】新一代跨平台开源 C2 远控后门框架"),
+            ("Havoc", "Blacklist", 0, "高危", "【深信服2026阻断】现代 C2 框架与免杀内存渗透载荷"),
+            ("fscan", "Blacklist", 0, "高危", "【深信服2026阻断】内网一键自动化全网横向移动与漏洞渗透扫描器"),
+            ("Goby", "Blacklist", 0, "高危", "【深信服2026阻断】网络安全实战攻击与漏洞利用框架"),
+            ("Hashcat", "Blacklist", 0, "高危", "【深信服2026阻断】多线程密码哈希暴力破解攻击工具"),
+
+            // --- 3. 非法破解激活与后门投递 (正版合规与防病毒核心) ---
+            ("KMS", "Blacklist", 0, "高危", "非法激活与破解工具，常伴随木马后门病毒"),
+            ("KMSAuto", "Blacklist", 0, "高危", "【深信服2026阻断】盗版非法激活工具，黑产供应链高频投毒样本"),
+            ("HEU_KMS", "Blacklist", 0, "高危", "【深信服2026阻断】KMS 破解激活工具，篡改系统核心安全组件"),
+            ("MAS", "Blacklist", 0, "高危", "【深信服2026阻断】Microsoft-Activation-Scripts 绕过授权激活脚本"),
+            ("KMSpico", "Blacklist", 0, "高危", "【深信服2026阻断】非正规破解器，常植入远控木马与信息窃取器"),
+            ("AAct", "Blacklist", 0, "高危", "【深信服2026阻断】非法激活工具"),
+
+            // --- 4. 违规翻墙代理与暗网外联 (深信服 AC 审计核心) ---
+            ("Clash", "Blacklist", 0, "高危", "【深信服2026阻断】翻墙代理客户端，常作为隐蔽外部通信通道"),
+            ("Clash Verge", "Blacklist", 0, "高危", "【深信服2026阻断】现代翻墙代理客户端"),
+            ("Mihomo", "Blacklist", 0, "高危", "【深信服2026阻断】Clash-Meta 翻墙代理核心引擎"),
+            ("v2ray", "Blacklist", 0, "高危", "【深信服2026阻断】混淆穿透翻墙代理"),
+            ("V2RayN", "Blacklist", 0, "高危", "【深信服2026阻断】翻墙网络代理客户端"),
+            ("Xray", "Blacklist", 0, "高危", "【深信服2026阻断】穿透网络混淆代理客户端"),
+            ("Shadowsocks", "Blacklist", 0, "高危", "【深信服2026阻断】翻墙代理工具"),
+            ("Tor Browser", "Blacklist", 0, "高危", "【深信服2026阻断】暗网洋葱路由浏览器，涉及机密勒索与非法通道"),
+
+            // --- 5. 数据防泄密 DLP 与敏感文件外发 ---
+            ("百度网盘", "Blacklist", 0, "提示", "个人云盘同步，存在商业机密与源码外泄风险"),
+            ("夸克网盘", "Blacklist", 0, "提示", "【深信服2026审计】个人网盘同步，存在商业秘密与研发代码外泄隐患"),
+            ("阿里云盘", "Blacklist", 0, "提示", "【深信服2026审计】个人云盘未审批上传企业内部资料隐患"),
+            ("Telegram", "Blacklist", 0, "中危", "【深信服2026审计】端到端加密即时通讯，逃避企业安全合规审计"),
+
+            // --- 6. 网络抓包与嗅探 (非网络管理员机违规) ---
+            ("Wireshark", "Blacklist", 0, "中危", "【深信服2026审计】局域网网络抓包嗅探工具，非网管人员终端严禁部署"),
+            ("Npcap", "Blacklist", 0, "中危", "【深信服2026审计】底层网络数据包捕获驱动，存在内网流量嗅探风险"),
+
+            // --- 7. P2P 带宽滥用与流氓弹窗捆绑 ---
+            ("迅雷", "Blacklist", 0, "中危", "P2P加速下载工具，大量占用局域网带宽"),
+            ("BitComet", "Blacklist", 0, "中危", "BT/P2P种子下载工具"),
+            ("比特彗星", "Blacklist", 0, "中危", "BT/P2P种子下载工具"),
+            ("uTorrent", "Blacklist", 0, "中危", "【深信服2026审计】P2P 种子下载工具，耗尽局域网带宽"),
+            ("qBittorrent", "Blacklist", 0, "中危", "【深信服2026审计】P2P BT/磁力下载工具"),
+            ("2345", "Blacklist", 0, "提示", "【深信服2026治理】2345 全家桶流氓捆绑与主页挟持软件"),
+            ("鲁大师", "Blacklist", 0, "提示", "附带大量弹窗推广与驻留自启动服务"),
+            ("驱动精灵", "Blacklist", 0, "提示", "【深信服2026治理】附带大量广告推广弹窗与静默后台自启")
+        };
+
+        private static readonly (string Pattern, string Canonical, string Category, string Publisher)[] Sangfor2026CatalogRules =
+        {
+            // --- 终端安全与桌管防护 (深信服全家桶与国产安全生态) ---
+            ("(?i)(深信服|Sangfor).*(EDR|终端安全|EDR Agent|ZES)", "深信服 EDR 终端安全软件", "安全防病毒", "深信服科技"),
+            ("(?i)(aTrust|深信服零信任|Sangfor aTrust)", "深信服 aTrust 零信任客户端", "安全防病毒", "深信服科技"),
+            ("(?i)(EasyConnect|Sangfor.*VPN)", "深信服 EasyConnect SSL VPN", "远程接入", "深信服科技"),
+            ("(?i)(火绒安全|Huorong)", "火绒安全企业版", "安全防病毒", "火绒网络安全"),
+            ("(?i)(奇安信|天擎|QAX)", "奇安信天擎终端安全", "安全防病毒", "奇安信科技"),
+            ("(?i)(联软|UniAccess)", "联软 UniAccess 桌面管控", "安全防病毒", "联软科技"),
+            ("(?i)(天融信|Topsec)", "天融信终端威胁防御系统", "安全防病毒", "天融信科技"),
+            ("(?i)(亚信安全|Trend Micro|OfficeScan)", "亚信安全信服网终端防毒", "安全防病毒", "亚信安全"),
+            ("(?i)Windows Defender", "Microsoft Defender Antivirus", "安全防病毒", "Microsoft Corporation"),
+
+            // --- 2026 现代 AI 生产力与新一代研发工具链 ---
+            ("(?i)Cursor", "Cursor AI 代码编辑器", "研发工具", "Anysphere"),
+            ("(?i)Trae", "Trae AI 原生 IDE", "研发工具", "ByteDance"),
+            ("(?i)Apifox", "Apifox 接口设计协同平台", "研发工具", "Apifox Inc."),
+            ("(?i)(Kubernetes|kubectl)", "Kubernetes CLI", "运维工具", "Cloud Native Computing Foundation"),
+            ("(?i)Figma", "Figma 界面设计客户端", "设计制造", "Figma Inc."),
+            ("(?i)Blender", "Blender 3D 创作套件", "设计制造", "Blender Foundation"),
+            ("(?i)Altium Designer", "Altium Designer 电子PCB设计", "设计制造", "Altium"),
+            ("(?i)Keyshot", "KeyShot 工业3D渲染器", "设计制造", "Luxion"),
+            ("(?i)(Rust|rustc|cargo)", "Rust 编程语言工具链", "研发工具", "Rust Foundation"),
+            ("(?i)Go Programming Language", "Go 语言开发环境", "研发工具", "Google LLC")
+        };
+
+        private async Task UpgradeSangfor2026PoliciesAsync()
+        {
+            try
+            {
+                foreach (var p in Sangfor2026ThreatPolicies)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync(@"
+                        IF NOT EXISTS (SELECT 1 FROM Software_Policies WHERE Software_Pattern = @pat)
+                        BEGIN
+                            INSERT INTO Software_Policies (Software_Pattern, Policy_Type, Max_Seats, Risk_Level, Remark, Created_At, Updated_At)
+                            VALUES (@pat, @type, @seats, @risk, @remark, GETDATE(), GETDATE())
+                        END",
+                        new SqlParameter("@pat", p.Pattern),
+                        new SqlParameter("@type", p.PolicyType),
+                        new SqlParameter("@seats", p.Seats),
+                        new SqlParameter("@risk", p.Risk),
+                        new SqlParameter("@remark", p.Remark));
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("升级深信服 2026 威胁拦截规则库失败：" + ex.Message);
+            }
+        }
+
+        private async Task UpgradeSangfor2026CatalogRulesAsync()
+        {
+            try
+            {
+                foreach (var s in Sangfor2026CatalogRules)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync(@"
+                        IF NOT EXISTS (SELECT 1 FROM Software_Catalog_Rules WHERE Match_Pattern = @pat)
+                        BEGIN
+                            INSERT INTO Software_Catalog_Rules (Match_Pattern, Canonical_Name, Category, Default_Publisher, Is_Active)
+                            VALUES (@pat, @canon, @cat, @pub, 1)
+                        END",
+                        new SqlParameter("@pat", s.Pattern),
+                        new SqlParameter("@canon", s.Canonical),
+                        new SqlParameter("@cat", s.Category),
+                        new SqlParameter("@pub", s.Publisher));
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("升级深信服 2026 软件归一化规则库失败：" + ex.Message);
+            }
+        }
+
+        #endregion
 
         #region 软件归一化规则库初始化种子 (50+ 主流企业级应用)
 

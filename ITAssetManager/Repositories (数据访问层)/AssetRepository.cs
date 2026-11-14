@@ -3680,6 +3680,139 @@ END;";
                         });
                     }
                 }
+
+                // 6. 【深信服2026安全基线】终端杀软脱管/未安装防病毒
+                if (a.Status != null && a.Status.Contains("在用") && !AssetDeviceTypes.NetworkTypes.Contains(a.DeviceType))
+                {
+                    bool noAv = string.IsNullOrWhiteSpace(a.Antivirus) ||
+                                a.Antivirus.Contains("未安装") ||
+                                a.Antivirus.Contains("未检测到") ||
+                                a.Antivirus.Trim() == "-";
+                    if (noAv)
+                    {
+                        list.Add(new AssetAnomalyItem
+                        {
+                            SwNo = a.SwNo,
+                            AssetName = a.AssetName,
+                            HostName = a.HostName,
+                            OwnerName = a.OwnerName,
+                            Department = a.Department,
+                            Site = a.Site,
+                            DeviceType = a.DeviceType,
+                            Model = a.Model,
+                            HardwareSpec = $"{a.Processor} / {a.RAM}",
+                            IPAddress = a.IPAddress,
+                            AnomalyCategory = "EDR/杀软脱管裸奔",
+                            RiskLevel = "高危",
+                            RiskDescription = "【深信服2026安全基线】在用计算终端未安装深信服EDR或企业防病毒软件，终端处于裸奔脱管状态，极易遭受勒索病毒与挖矿木马穿透！",
+                            SuggestedAction = "通过深信服 EDR / 域组策略快速下发安装企业终端安全客户端，开启实时防护",
+                            LastActiveTime = a.UpdatedAt
+                        });
+                    }
+                }
+
+                // 7. 【深信服2026网络基线】违规多网卡跨网段/穿透内网隔离
+                if (a.Status != null && a.Status.Contains("在用") && !string.IsNullOrWhiteSpace(a.IPAddress))
+                {
+                    var ips = a.IPAddress.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (ips.Length >= 2)
+                    {
+                        bool crossNet = ips.Any(ip => ip.StartsWith("192.168.")) && ips.Any(ip => ip.StartsWith("10."));
+                        if (crossNet || ips.Length >= 3)
+                        {
+                            list.Add(new AssetAnomalyItem
+                            {
+                                SwNo = a.SwNo,
+                                AssetName = a.AssetName,
+                                HostName = a.HostName,
+                                OwnerName = a.OwnerName,
+                                Department = a.Department,
+                                Site = a.Site,
+                                DeviceType = a.DeviceType,
+                                Model = a.Model,
+                                HardwareSpec = $"{a.Processor} / {a.RAM}",
+                                IPAddress = a.IPAddress,
+                                AnomalyCategory = "违规多网卡/跨网外联",
+                                RiskLevel = "高危",
+                                RiskDescription = $"【深信服2026网络基线】终端同时绑定多个跨网段 IP ({a.IPAddress})，疑似私接手机热点/Wi-Fi，涉嫌绕过企业统一上网行为审计与内网隔离策略！",
+                                SuggestedAction = "立即进行现场网络合规排查，禁用终端双网卡桥接或通过深信服桌管阻断违规外联",
+                                LastActiveTime = a.UpdatedAt
+                            });
+                        }
+                    }
+                }
+            }
+
+            // 8. 【深信服2026终端安全体检】防病毒实时防护与主机防火墙关闭排查
+            try
+            {
+                DataTable secDt = await SqlHelper.ExecuteTableAsync(@"
+                    IF OBJECT_ID('Assets_Security') IS NOT NULL
+                    BEGIN
+                        SELECT sec.SW_No, sec.AV_Product_Name, sec.AV_RealTime_Protection, sec.Firewall_Enabled, sec.Updated_At,
+                               a.Asset_Name, a.Host_Name, a.Owner_Name, a.Department, a.Site, a.Device_Type, a.Model, a.Processor, a.RAM, a.IP_Address
+                        FROM Assets_Security sec
+                        JOIN Assets a ON a.SW_No = sec.SW_No
+                        WHERE a.Status LIKE '%在用%' AND (sec.AV_RealTime_Protection = 0 OR sec.Firewall_Enabled = 0)
+                    END");
+
+                if (secDt != null && secDt.Rows.Count > 0)
+                {
+                    foreach (DataRow r in secDt.Rows)
+                    {
+                        string swNo = r["SW_No"]?.ToString() ?? "";
+                        bool rtProt = r["AV_RealTime_Protection"] != DBNull.Value && Convert.ToBoolean(r["AV_RealTime_Protection"]);
+                        bool fw = r["Firewall_Enabled"] != DBNull.Value && Convert.ToBoolean(r["Firewall_Enabled"]);
+
+                        if (!rtProt)
+                        {
+                            list.Add(new AssetAnomalyItem
+                            {
+                                SwNo = swNo,
+                                AssetName = r["Asset_Name"]?.ToString() ?? "",
+                                HostName = r["Host_Name"]?.ToString() ?? "",
+                                OwnerName = r["Owner_Name"]?.ToString() ?? "",
+                                Department = r["Department"]?.ToString() ?? "",
+                                Site = r["Site"]?.ToString() ?? "",
+                                DeviceType = r["Device_Type"]?.ToString() ?? "",
+                                Model = r["Model"]?.ToString() ?? "",
+                                HardwareSpec = $"{r["Processor"]} / {r["RAM"]}",
+                                IPAddress = r["IP_Address"]?.ToString() ?? "",
+                                AnomalyCategory = "防病毒实时防护关闭",
+                                RiskLevel = "高危",
+                                RiskDescription = "【深信服2026安全基线】终端杀毒软件实时防护处于关闭状态或未受管，勒索病毒与挖矿恶意代码可直接落盘穿透！",
+                                SuggestedAction = "立即通过深信服 EDR 控制台或现场排查开启实时防护引擎，防止内网沦陷",
+                                LastActiveTime = r["Updated_At"] != DBNull.Value ? Convert.ToDateTime(r["Updated_At"]) : null
+                            });
+                        }
+
+                        if (!fw)
+                        {
+                            list.Add(new AssetAnomalyItem
+                            {
+                                SwNo = swNo,
+                                AssetName = r["Asset_Name"]?.ToString() ?? "",
+                                HostName = r["Host_Name"]?.ToString() ?? "",
+                                OwnerName = r["Owner_Name"]?.ToString() ?? "",
+                                Department = r["Department"]?.ToString() ?? "",
+                                Site = r["Site"]?.ToString() ?? "",
+                                DeviceType = r["Device_Type"]?.ToString() ?? "",
+                                Model = r["Model"]?.ToString() ?? "",
+                                HardwareSpec = $"{r["Processor"]} / {r["RAM"]}",
+                                IPAddress = r["IP_Address"]?.ToString() ?? "",
+                                AnomalyCategory = "主机防火墙私自关闭",
+                                RiskLevel = "高危",
+                                RiskDescription = "【深信服2026网络基线】终端 Windows 防火墙被私自关闭，全部 RPC/SMB 等高危端口直接暴露于局域网，极易遭受横向渗透！",
+                                SuggestedAction = "通过域策略或深信服桌管强制下发防火墙启用策略，阻断横向移动攻击",
+                                LastActiveTime = r["Updated_At"] != DBNull.Value ? Convert.ToDateTime(r["Updated_At"]) : null
+                            });
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("加载终端安全基线异常失败：" + ex.Message);
             }
 
             return list.OrderBy(x => x.RiskLevel == "高危" ? 0 : (x.RiskLevel == "警告" ? 1 : 2)).ToList();

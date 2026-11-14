@@ -116,6 +116,9 @@ namespace ITAssetManager
                             ALTER TABLE Assets ADD Classified_By_Rule NVARCHAR(100) NULL;
                     END");
 
+                // 4. 深信服 2026 年 CMDB 资产自动化识别与安全分类规则增量升级
+                await UpgradeSangfor2026ClassificationRulesAsync();
+
                 return true;
             }
             catch (Exception ex)
@@ -124,6 +127,145 @@ namespace ITAssetManager
                 return false;
             }
         }
+
+        #region 深信服 2026 年 CMDB 智能资产分类规则体系
+
+        private static readonly (string RuleName, int Priority, string Desc, string? Mfr, string? Model, string? Hostname, string? Mac, string? Ports, string? Chassis, string? Snmp, string TargetType, string? NetMode, bool? IsVirt, string? Platform, int Confidence)[] Sangfor2026ClassificationRules =
+        {
+            // 1. 深信服下一代防火墙与安全网关设备
+            (
+                "深信服安全设备 (NGAF/AC/aTrust/SIP)",
+                18,
+                "深信服下一代防火墙、上网行为管理网关、零信任网关与安全态势感知探针",
+                "Sangfor|深信服",
+                "NGAF|AC-|AF-|SIP-|aGate|AD-|EDR-|SG-",
+                null,
+                null,
+                "4430|8443|443",
+                null,
+                "sangfor|深信服|ngaf|ac-|af-|sip|edr|agate",
+                "网络设备",
+                "管理网在线",
+                false,
+                "物理机",
+                99
+            ),
+
+            // 2. AI 智算与 GPU 深度学习算力节点 (2026 算力中心核心)
+            (
+                "AI 智算与 GPU 深度学习服务器",
+                12,
+                "NVIDIA DGX/HGX 高密算力集群、国产昇腾/寒武纪 AI 大模型训练与推理节点",
+                "NVIDIA|Inspur|Huawei|华为|浪潮",
+                "DGX|HGX|A100|H100|H800|H20|B200|Atlas|昇腾|寒武纪",
+                "^AI-|^GPU-|^TRAIN-|^INFER-|^LLM-",
+                null,
+                null,
+                "17|23|28",
+                null,
+                "计算终端",
+                "算力网隔离",
+                false,
+                "物理机",
+                98
+            ),
+
+            // 3. 企业级 Wi-Fi 6/7 无线控制器与高密 AP
+            (
+                "企业级无线控制器与 AP 节点",
+                48,
+                "企业级 Wi-Fi 6/7 瘦 AP 与智能无线接入控制器",
+                "Sangfor|Ruijie|Huawei|H3C|深信服|锐捷|华为|新华三",
+                "AP-|WAP-|AirEngine|RG-AP|NAP-|WX-|AirOS",
+                "^AP-|^WIFI-|^WAP-",
+                null,
+                null,
+                null,
+                "ap|wireless|access point|airengine|ruijie|sangfor",
+                "网络设备",
+                "办公网在线",
+                false,
+                "物理机",
+                96
+            ),
+
+            // 4. 工业边缘网关与智能仓储 AGV 调度台
+            (
+                "工业边缘网关与 AGV 控制调度台",
+                22,
+                "工业物联网边缘网关、PLC 通信转接模块与智能仓储 AGV 自动化调度控制台",
+                "Advantech|InHand|研华|映翰通|西门子",
+                "Gateway|AR502|EG-|IR900|IG502",
+                "^AGV-|^WMS-|^GW-|^IOT-|^SCADA-",
+                null,
+                null,
+                null,
+                "gateway|industrial|scada|plc|iot",
+                "工业工控机",
+                "生产网隔离",
+                false,
+                "物理机",
+                97
+            ),
+
+            // 5. 云原生容器计算节点 (K8s/PVE/KVM/OpenStack)
+            (
+                "云原生容器计算宿主机",
+                14,
+                "Kubernetes 容器计算节点、Proxmox VE 或 OpenStack 虚拟化集群宿主机",
+                null,
+                "Proxmox|KVM|OpenStack",
+                "^K8S-|^NODE-|^PVE-|^KVM-|^OPENSTACK-",
+                null,
+                "6443|10250|8006",
+                null,
+                null,
+                "计算终端",
+                "办公网在线",
+                false,
+                "物理机",
+                97
+            )
+        };
+
+        private async Task UpgradeSangfor2026ClassificationRulesAsync()
+        {
+            try
+            {
+                foreach (var r in Sangfor2026ClassificationRules)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync(@"
+                        IF NOT EXISTS (SELECT 1 FROM Classification_Rules WHERE Rule_Name = @name)
+                        BEGIN
+                            INSERT INTO Classification_Rules 
+                            (Rule_Name, Priority, Is_Enabled, Description, Manufacturer_Pattern, Model_Pattern, Hostname_Pattern, Mac_Oui_Pattern, Ports_Pattern, Chassis_Types_Pattern, Snmp_Descr_Pattern, Target_Device_Type, Target_Network_Mode, Target_Is_Virtual, Target_Virtual_Platform, Confidence)
+                            VALUES
+                            (@name, @priority, 1, @desc, @mfr, @model, @host, @mac, @ports, @chassis, @snmp, @targetType, @netMode, @isVirt, @platform, @conf)
+                        END",
+                        new SqlParameter("@name", r.RuleName),
+                        new SqlParameter("@priority", r.Priority),
+                        new SqlParameter("@desc", (object?)r.Desc ?? DBNull.Value),
+                        new SqlParameter("@mfr", (object?)r.Mfr ?? DBNull.Value),
+                        new SqlParameter("@model", (object?)r.Model ?? DBNull.Value),
+                        new SqlParameter("@host", (object?)r.Hostname ?? DBNull.Value),
+                        new SqlParameter("@mac", (object?)r.Mac ?? DBNull.Value),
+                        new SqlParameter("@ports", (object?)r.Ports ?? DBNull.Value),
+                        new SqlParameter("@chassis", (object?)r.Chassis ?? DBNull.Value),
+                        new SqlParameter("@snmp", (object?)r.Snmp ?? DBNull.Value),
+                        new SqlParameter("@targetType", r.TargetType),
+                        new SqlParameter("@netMode", (object?)r.NetMode ?? DBNull.Value),
+                        new SqlParameter("@isVirt", (object?)r.IsVirt ?? DBNull.Value),
+                        new SqlParameter("@platform", (object?)r.Platform ?? DBNull.Value),
+                        new SqlParameter("@conf", r.Confidence));
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"UpgradeSangfor2026ClassificationRulesAsync 异常: {ex.Message}");
+            }
+        }
+
+        #endregion
 
         /// <summary>
         /// 获取所有分类规则 (按优先级升序排，值越小越优先)

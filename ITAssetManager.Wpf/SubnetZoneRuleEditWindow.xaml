@@ -113,7 +113,7 @@
                 <Button x:Name="BtnSave" Content="保存网段" Width="100" Height="34"
                         Background="{DynamicResource PrimaryBrush}" Foreground="#FFFFFF"
                         FontWeight="Bold" Margin="0,0,10,0" Click="BtnSave_Click" />
-                <Button x:Name="BtnCancel" Content="取消" Width="80" Height="34"
+                <Button x:Name="BtnCancel" Content="取消编辑" Width="80" Height="34"
                         Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource TextBrush}"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                         Click="BtnCancel_Click" />
