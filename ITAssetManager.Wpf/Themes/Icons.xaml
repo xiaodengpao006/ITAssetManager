@@ -14,6 +14,7 @@
     <!-- 系统品牌 Logo：科技盾牌徽标 -->
     <Geometry x:Key="IconFeng">M12,2 L21,7.2 L21,16.8 L12,22 L3,16.8 L3,7.2 Z M8.5,7.5 L8.5,16.5 M8.5,7.5 L15.5,7.5 M8.5,12 L13.5,12</Geometry>
     <Geometry x:Key="IconBrand">M12,2 L21,7.2 L21,16.8 L12,22 L3,16.8 L3,7.2 Z M8.5,7.5 L8.5,16.5 M8.5,7.5 L15.5,7.5 M8.5,12 L13.5,12</Geometry>
+    <Geometry x:Key="IconShieldCheck">M12,22 C12,22 20,18 20,12 L20,5 L12,2 L4,5 L4,12 C4,18 12,22 12,22 Z M9,12 L11,14 L15,10</Geometry>
     <Geometry x:Key="IconBox">M12,3 L21,7.5 L21,16.5 L12,21 L3,16.5 L3,7.5 Z M3,7.5 L12,12 L21,7.5 M12,12 L12,21</Geometry>
 
     <!-- 搜索框标记（网络设备窗口搜索输入框左侧） -->

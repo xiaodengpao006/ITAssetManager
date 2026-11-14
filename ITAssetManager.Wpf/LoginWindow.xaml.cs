@@ -519,7 +519,7 @@ namespace ITAssetManager.Wpf
             finally
             {
                 btnSaveDb.IsEnabled = true;
-                btnSaveDb.Content = "保存并应用";
+                btnSaveDb.Content = "保存应用";
             }
         }
 
