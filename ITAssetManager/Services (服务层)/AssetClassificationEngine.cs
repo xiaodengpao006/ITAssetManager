@@ -274,9 +274,16 @@ namespace ITAssetManager
         private static ushort[]? GuessChassisTypes(string? deviceType)
         {
             if (string.IsNullOrEmpty(deviceType)) return null;
-            if (deviceType.Contains("笔记本")) return new ushort[] { 9 };
-            if (deviceType.Contains("服务器")) return new ushort[] { 23 };
-            return new ushort[] { 3 };
+            if (deviceType.Contains("笔记本")) return new ushort[] { 9, 10, 14 };
+            if (deviceType.Contains("平板") || deviceType.Contains("Pad", StringComparison.OrdinalIgnoreCase) || deviceType.Contains("Tablet", StringComparison.OrdinalIgnoreCase))
+                return new ushort[] { 30, 11, 31, 32 };
+            if (deviceType.Contains("手机") || deviceType.Contains("PDA", StringComparison.OrdinalIgnoreCase) || deviceType.Contains("手持"))
+                return new ushort[] { 11 };
+            if (deviceType.Contains("一体")) return new ushort[] { 13 };
+            if (deviceType.Contains("服务器")) return new ushort[] { 23, 17, 28 };
+            if (deviceType.Contains("工控") || deviceType.Contains("IPC", StringComparison.OrdinalIgnoreCase)) return new ushort[] { 24, 3 };
+            if (deviceType.Contains("台式") || deviceType.Contains("Desktop", StringComparison.OrdinalIgnoreCase)) return new ushort[] { 3, 4, 6, 7 };
+            return null; // 对未知或特殊类型返回 null，坚决杜绝兜底为台式机 3 导致的全局误判
         }
     }
 }

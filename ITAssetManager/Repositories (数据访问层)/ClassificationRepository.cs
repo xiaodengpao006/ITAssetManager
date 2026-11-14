@@ -67,8 +67,9 @@ namespace ITAssetManager
                         (N'企业网络存储 NAS', 60, 1, N'群晖、威联通或TrueNAS网络存储设备', NULL, N'DiskStation|RackStation|QNAP|TrueNAS', NULL, NULL, NULL, NULL, N'synology|qnap|truenas|diskstation|网络存储', N'网络存储NAS', NULL, 0, N'物理机', 96),
                         (N'智能安防/IPC网络摄像机', 70, 1, N'海康威视、大华等安防IPC或NVR录像机', N'Hikvision|Dahua|海康|大华', N'DS-|IPC-|NVR|DVR', NULL, NULL, N'8000|554', NULL, N'hikvision|dahua|网络摄像机', N'安防监控', N'生产网隔离', 0, N'物理机', 96),
                         (N'物理机架式服务器', 80, 1, N'Dell/HPE/联想机架式与刀片物理服务器', N'Dell|HP|Hewlett|Lenovo|Inspur|浪潮', N'PowerEdge|ProLiant|ThinkSystem|NF5280', NULL, NULL, NULL, N'17|23|28', NULL, N'机架服务器', NULL, 0, N'物理机', 95),
-                        (N'便携式笔记本电脑', 90, 1, N'Win32_SystemEnclosure ChassisTypes = 8/9/10/14/30/31/32', NULL, NULL, NULL, NULL, NULL, N'8|9|10|14|30|31|32', NULL, N'笔记本电脑', NULL, 0, N'物理机', 95),
-                        (N'标准商用台式机', 100, 1, N'标准商用机箱与立式塔式电脑', NULL, NULL, NULL, NULL, NULL, N'3|4|5|6|7', NULL, N'台式电脑', NULL, 0, N'物理机', 90);
+                        (N'便携式笔记本电脑', 90, 1, N'Win32_SystemEnclosure ChassisTypes = 8/9/10/14', NULL, NULL, NULL, NULL, NULL, N'8|9|10|14', NULL, N'笔记本电脑', NULL, 0, N'物理机', 95),
+                        (N'标准商用台式机', 100, 1, N'标准商用机箱与立式塔式电脑', NULL, NULL, NULL, NULL, NULL, N'3|4|5|6|7', NULL, N'台式电脑', NULL, 0, N'物理机', 90),
+                        (N'移动智能平板与手持终端', 25, 1, N'苹果 iPad、联想小新Pad/TB系列、华为 MatePad、安卓平板与移动手持扫码终端', N'Apple|Lenovo|Huawei|Xiaomi|Samsung|Honor|OPPO|vivo|联想|华为|苹果|小米', N'iPad|TB[0-9]|Pad|Tab|MatePad|MediaPad|Galaxy Tab|MIIX|Yoga Duet|手持|PDA', N'Pad|iPad|Tablet|PDA|手持', NULL, NULL, N'11|30|31|32', N'android|harmonyos|ios|ipad|tablet|pad', N'平板电脑', N'办公网在线', 0, N'物理机', 98);
                     END");
 
                 // 2. IPAM 网段与安全区域规划表 Subnet_Zone_Rules
@@ -225,6 +226,25 @@ namespace ITAssetManager
                 false,
                 "物理机",
                 97
+            ),
+
+            // 6. 移动智能平板与手持终端 (iPad/小新Pad/MatePad/Android/PDA)
+            (
+                "移动智能平板与手持终端",
+                25,
+                "苹果 iPad、联想小新Pad/TB系列、华为 MatePad、安卓平板与移动手持扫码终端",
+                "Apple|Lenovo|Huawei|Xiaomi|Samsung|Honor|OPPO|vivo|联想|华为|苹果|小米",
+                "iPad|TB[0-9]|Pad|Tab|MatePad|MediaPad|Galaxy Tab|MIIX|Yoga Duet|手持|PDA",
+                "Pad|iPad|Tablet|PDA|手持",
+                null,
+                null,
+                "11|30|31|32",
+                "android|harmonyos|ios|ipad|tablet|pad",
+                "平板电脑",
+                "办公网在线",
+                false,
+                "物理机",
+                98
             )
         };
 
