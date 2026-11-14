@@ -48,16 +48,19 @@ namespace ITAssetManager.Wpf
         #region 模式切换
         private void RbMode_Changed(object sender, RoutedEventArgs e)
         {
-            if (!IsLoaded || gridRunbooks == null || gridTickets == null) return;
+            if (gridRunbooks == null || gridTickets == null) return;
 
-            bool isRunbooks = rbModeRunbooks.IsChecked == true;
+            bool isRunbooks = rbModeRunbooks?.IsChecked == true;
             gridRunbooks.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
             gridTickets.Visibility = isRunbooks ? Visibility.Collapsed : Visibility.Visible;
 
-            btnEditArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
-            if (CurrentUser.IsAdmin)
+            if (btnEditArticle != null)
             {
-                btnDeleteArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+                btnEditArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (btnDeleteArticle != null)
+            {
+                btnDeleteArticle.Visibility = (isRunbooks && CurrentUser.IsAdmin) ? Visibility.Visible : Visibility.Collapsed;
             }
         }
         #endregion
@@ -138,7 +141,6 @@ namespace ITAssetManager.Wpf
 
         private void CatPill_Checked(object sender, RoutedEventArgs e)
         {
-            if (!IsLoaded) return;
             if (sender is RadioButton rb && rb.Tag is string tag)
             {
                 _selectedCategory = tag;

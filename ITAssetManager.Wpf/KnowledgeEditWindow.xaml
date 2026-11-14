@@ -18,10 +18,18 @@
                 Effect="{StaticResource ElevationSoft1}">
             <DockPanel LastChildFill="True">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
-                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                    <Border Width="40" Height="40" CornerRadius="12" Margin="0,0,12,0">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#2563EB" Offset="0.0" />
+                                <GradientStop Color="#4F46E5" Offset="1.0" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.3" Color="#2563EB" />
+                        </Border.Effect>
                         <Path Data="{StaticResource IconBook}" Style="{StaticResource IconPath}"
-                              Stroke="{DynamicResource BrushPrimary}" Width="18" Height="18" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                              Stroke="#FFFFFF" Width="18" Height="18" VerticalAlignment="Center" HorizontalAlignment="Center" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="lblHeaderTitle" Text="新建 IT 运维实战手册 (SOP / Runbook)" FontWeight="Bold"
