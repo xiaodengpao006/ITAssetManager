@@ -394,36 +394,61 @@
                                                     </Grid>
                                                 </Border>
 
-                                                <!-- 2026 macOS/Linux 极客黑控制台代码框 (Dark Terminal Code Block) -->
-                                                <Border Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1"
-                                                        CornerRadius="8" Margin="0,0,0,12"
+                                                <!-- Windows 命令提示符控制台风格代码框 (Windows CMD Style) -->
+                                                <Border Background="#0C0C0C" BorderBrush="#2D2D2D" BorderThickness="1"
+                                                        CornerRadius="6" Margin="0,0,0,12"
                                                         Visibility="{Binding HasCommand, Converter={StaticResource BoolToVis}}">
                                                     <Grid>
                                                         <Grid.RowDefinitions>
-                                                            <RowDefinition Height="Auto" />  <!-- 终端顶栏 -->
-                                                            <RowDefinition Height="*" />     <!-- 命令内容 -->
+                                                            <RowDefinition Height="Auto" />  <!-- Windows CMD 顶栏 -->
+                                                            <RowDefinition Height="*" />     <!-- 控制台输出 -->
                                                         </Grid.RowDefinitions>
 
-                                                        <!-- 顶栏三色小圆点 + 语言标签 + 复制按钮 -->
-                                                        <Border Grid.Row="0" Background="#1E293B" CornerRadius="8,8,0,0" Padding="10,6">
+                                                        <!-- Windows CMD 标题栏 -->
+                                                        <Border Grid.Row="0" Background="#1F1F1F" BorderBrush="#2D2D2D" BorderThickness="0,0,0,1"
+                                                                CornerRadius="5,5,0,0" Padding="10,6">
                                                             <DockPanel LastChildFill="False">
                                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                                    <Ellipse Width="9" Height="9" Fill="#EF4444" Margin="0,0,6,0" />
-                                                                    <Ellipse Width="9" Height="9" Fill="#F59E0B" Margin="0,0,6,0" />
-                                                                    <Ellipse Width="9" Height="9" Fill="#10B981" Margin="0,0,10,0" />
-                                                                    <TextBlock Text="CMD / PowerShell / Bash" Foreground="#94A3B8" FontSize="10" FontWeight="SemiBold" />
+                                                                    <!-- Windows CMD 黑色方块图标 -->
+                                                                    <Border Background="#000000" BorderBrush="#404040" BorderThickness="1" CornerRadius="3"
+                                                                            Width="18" Height="18" Margin="0,0,8,0">
+                                                                        <TextBlock Text=">_" FontFamily="Consolas" FontSize="10" FontWeight="Bold"
+                                                                                   Foreground="#CCCCCC" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0" />
+                                                                    </Border>
+                                                                    <TextBlock Text="管理员: 命令提示符" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                    <TextBlock Text=" (cmd.exe)" Foreground="#888888" FontSize="10" VerticalAlignment="Center" Margin="4,0,0,0" />
                                                                 </StackPanel>
-                                                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="24" Padding="10,0"
-                                                                        Click="BtnCopyStepCommand_Click" Tag="{Binding Command}"
-                                                                        Content="复制指令" FontSize="11" ToolTip="一键将该命令复制至剪贴板" />
+
+                                                                <!-- 右侧：复制指令按钮 + Windows 经典三键装饰 (最小化、最大化、关闭) -->
+                                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Button Style="{StaticResource PrimaryButton}" Height="24" Padding="10,0" Margin="0,0,14,0"
+                                                                            Click="BtnCopyStepCommand_Click" Tag="{Binding Command}"
+                                                                            Content="复制指令" FontSize="11" ToolTip="一键将该命令复制至 Windows 剪贴板" />
+
+                                                                    <StackPanel Orientation="Horizontal" Opacity="0.6" VerticalAlignment="Center">
+                                                                        <TextBlock Text="─" Foreground="#CCCCCC" FontSize="11" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="□" Foreground="#CCCCCC" FontSize="11" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="✕" Foreground="#CCCCCC" FontSize="11" VerticalAlignment="Center" />
+                                                                    </StackPanel>
+                                                                </StackPanel>
                                                             </DockPanel>
                                                         </Border>
 
-                                                        <!-- 代码内容 -->
-                                                        <TextBox Grid.Row="1" Text="{Binding Command}" IsReadOnly="True" BorderThickness="0"
-                                                                 Background="Transparent" Padding="12,10"
-                                                                 FontFamily="Consolas, Cascadia Code, Courier New" FontSize="12"
-                                                                 Foreground="#38BDF8" TextWrapping="Wrap" />
+                                                        <!-- 控制台黑色命令展示区 (带 Windows C:\Windows\System32> 经典命令行提示符) -->
+                                                        <Grid Grid.Row="1" Background="#0C0C0C">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <!-- 经典 Windows 路径提示符 -->
+                                                            <TextBlock Grid.Column="0" Text="C:\Windows\System32>"
+                                                                       FontFamily="Consolas, Lucida Console, Cascadia Mono, Courier New" FontSize="12"
+                                                                       Foreground="#767676" VerticalAlignment="Top" Padding="12,10,0,10" />
+                                                            <TextBox Grid.Column="1" Text="{Binding Command}" IsReadOnly="True" BorderThickness="0"
+                                                                     Background="Transparent" Padding="6,10,12,10"
+                                                                     FontFamily="Consolas, Lucida Console, Cascadia Mono, Courier New" FontSize="12"
+                                                                     Foreground="#CCCCCC" TextWrapping="Wrap" SelectionBrush="#264F78" />
+                                                        </Grid>
                                                     </Grid>
                                                 </Border>
 
