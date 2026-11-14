@@ -3,7 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="知识" Width="1320" Height="860"
         WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
-        Background="{DynamicResource WindowBgBrush}">
+        Background="{DynamicResource WindowBgBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.ClearTypeHint="Enabled"
+        FontFamily="{DynamicResource FontFamilyDocumentBody}">
 
     <Window.Resources>
         <!-- 2026 现代分类药丸样式 -->
@@ -63,7 +69,7 @@
                         <Border x:Name="bdCard" Background="{DynamicResource CardBrush}"
                                 BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="14,12"
-                                Effect="{StaticResource ElevationSoft1}" SnapsToDevicePixels="True">
+                                SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                             <Grid>
                                 <!-- 选中指示器蓝条 -->
                                 <Border x:Name="bdIndicator" Width="4" HorizontalAlignment="Left" Margin="-14,-12,0,-12"
@@ -98,7 +104,7 @@
         <!-- 顶部 2026 现代航站楼风格操作栏 -->
         <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}">
+                SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
             <DockPanel LastChildFill="True">
                 <!-- 左侧：微光徽标与模块标题 -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -173,7 +179,7 @@
             <!-- 左侧：目录与智能检索面板 -->
             <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,14"
-                    Effect="{StaticResource ElevationSoft1}">
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />  <!-- 胶囊搜索框 -->
@@ -293,7 +299,7 @@
             <!-- 右侧：2026 图文实战手册深度阅读器 -->
             <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="24,20"
-                    Effect="{StaticResource ElevationSoft1}">
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <Grid>
                     <!-- 空状态提示 -->
                     <StackPanel x:Name="pnlEmptyArticle" VerticalAlignment="Center" HorizontalAlignment="Center"
@@ -363,7 +369,7 @@
                                     <DataTemplate>
                                         <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                                 BorderThickness="1" CornerRadius="12" Padding="20,18" Margin="0,0,0,16"
-                                                Effect="{StaticResource ElevationSoft1}">
+                                                SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                                             <StackPanel>
                                                 <!-- 步骤标头 (带现代渐变圆角序号徽章) -->
                                                 <DockPanel LastChildFill="True" Margin="0,0,0,12">
@@ -486,7 +492,7 @@
                             <!-- 📎 离线工具包与脚本附件区 (Payloads & Scripts) -->
                             <Border x:Name="bdrAttachments" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1" CornerRadius="12" Padding="18,16" Margin="0,0,0,16"
-                                    Effect="{StaticResource ElevationSoft1}">
+                                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,12">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -526,7 +532,7 @@
                             <!-- 💬 一线实战踩坑笔记与补充备忘 (Field Notes & Gotchas) -->
                             <Border x:Name="bdrNotes" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1" CornerRadius="12" Padding="18,16" Margin="0,0,0,16"
-                                    Effect="{StaticResource ElevationSoft1}">
+                                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,12">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -604,7 +610,7 @@
             <!-- 顶部检索栏 -->
             <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,10" Margin="0,0,0,10"
-                    Effect="{StaticResource ElevationSoft1}">
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <DockPanel LastChildFill="True">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="历史故障排修工单沉淀库" FontWeight="Bold" FontSize="{StaticResource FontSizeMedium}" Foreground="{DynamicResource TextBrush}" />
@@ -639,7 +645,7 @@
             <!-- 知识库工单表格 -->
             <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="0"
-                    Effect="{StaticResource ElevationSoft1}">
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <DataGrid x:Name="dgvKnowledge" AutoGenerateColumns="False" IsReadOnly="True"
                           SelectionMode="Single" SelectionUnit="FullRow"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
@@ -671,7 +677,7 @@
             <!-- 详情区 -->
             <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,10,0,0"
-                    Effect="{StaticResource ElevationSoft1}">
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -696,7 +702,7 @@
             <!-- 相似历史工单推荐方案 -->
             <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,10,0,0"
-                    Effect="{StaticResource ElevationSoft1}">
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

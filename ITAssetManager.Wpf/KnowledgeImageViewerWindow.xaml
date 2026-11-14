@@ -3,7 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="查看大图" Width="1000" Height="720"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource WindowBgBrush}">
+        Background="{DynamicResource WindowBgBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.ClearTypeHint="Enabled"
+        FontFamily="{DynamicResource FontFamilyDocumentBody}">
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -14,7 +20,7 @@
         <!-- 顶部操作栏 -->
         <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}">
+                SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
             <DockPanel LastChildFill="True">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock x:Name="txtTitle" Text="实战操作截图查看器" FontWeight="Bold" FontSize="{StaticResource FontSizeMedium}"
@@ -35,7 +41,8 @@
         <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="8">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                <Image x:Name="imgFull" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Image x:Name="imgFull" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
             </ScrollViewer>
         </Border>
 

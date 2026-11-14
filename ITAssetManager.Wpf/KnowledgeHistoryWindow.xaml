@@ -3,7 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="实战手册版本修订历史与变更对比" Height="700" Width="1050"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource WindowBgBrush}">
+        Background="{DynamicResource WindowBgBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.ClearTypeHint="Enabled"
+        FontFamily="{DynamicResource FontFamilyDocumentBody}">
 
     <Grid Margin="18">
         <Grid.RowDefinitions>
@@ -15,7 +21,7 @@
         <!-- 顶部信息 -->
         <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,14"
-                Effect="{StaticResource ElevationSoft1}">
+                SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
             <DockPanel LastChildFill="True">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="#3B82F6" Width="36" Height="36" CornerRadius="8" Margin="0,0,12,0">
@@ -40,7 +46,8 @@
 
             <!-- 左侧：版本历史列表 -->
             <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="10" Padding="10" Effect="{StaticResource ElevationSoft1}">
+                    BorderThickness="1" CornerRadius="10" Padding="10"
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -77,7 +84,8 @@
 
             <!-- 右侧：快照详情与步骤对比 -->
             <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="10" Padding="16" Effect="{StaticResource ElevationSoft1}">
+                    BorderThickness="1" CornerRadius="10" Padding="16"
+                    SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="pnlRevisionDetail">
                         <TextBlock x:Name="txtRevSelectedTitle" Text="请在左侧选择需要审查的修订版本" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
