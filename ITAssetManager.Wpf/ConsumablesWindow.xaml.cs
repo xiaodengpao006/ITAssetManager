@@ -66,10 +66,24 @@ namespace ITAssetManager.Wpf
             lblTotalVal.Text = $"¥ {_allConsumables.Sum(x => x.TotalValue):N2}";
             int lowCount = _allConsumables.Count(x => x.IsLowStock);
             lblLowStock.Text = $"{lowCount} 种预警";
-            lblLowStock.Foreground = lowCount > 0 ? System.Windows.Media.Brushes.Red : System.Windows.Media.Brushes.LightGray;
+            try
+            {
+                lblLowStock.Foreground = lowCount > 0 
+                    ? (System.Windows.Media.Brush)FindResource("BrushSemanticDanger") 
+                    : (System.Windows.Media.Brush)FindResource("MutedTextBrush");
+            }
+            catch
+            {
+                lblLowStock.Foreground = lowCount > 0 ? System.Windows.Media.Brushes.Red : System.Windows.Media.Brushes.Gray;
+            }
         }
 
         private void CboFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (IsLoaded) ApplyFilter();
+        }
+
+        private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (IsLoaded) ApplyFilter();
         }
