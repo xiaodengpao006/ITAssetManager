@@ -1,60 +1,128 @@
 ﻿<Window x:Class="ITAssetManager.Wpf.AgentConsoleWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Agent 采集控制台" Width="1180" Height="680" MinWidth="920" MinHeight="520"
+        Title="探针" Width="1240" Height="760" MinWidth="960" MinHeight="560"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}">
-    <Grid Margin="16">
+    <Grid Margin="18,14,18,14">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" /> <!-- 顶部标题与说明 -->
+            <RowDefinition Height="Auto" /> <!-- 4 象限 KPI 指标卡片 -->
+            <RowDefinition Height="Auto" /> <!-- 工具栏与操作 -->
+            <RowDefinition Height="*" />    <!-- 上报记录表格 -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态与关闭 -->
         </Grid.RowDefinitions>
 
-        <TextBlock FontSize="{StaticResource FontSizeMedium}" FontWeight="Bold"
-                   Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4"
-                   Text="Agent 采集控制台（GPO 登录脚本 + 本地 Agent 上报）" />
-        <TextBlock Grid.Row="0" FontSize="{StaticResource FontSizeTiny}" Margin="0,24,0,0"
-                   Foreground="{DynamicResource MutedTextBrush}"
-                   Text="客户端登录时由 GPO 脚本本地运行 Agent 采集并 HTTP 上报；已知资产自动刷新，新机器勾选后一键入台账。" />
+        <!-- 顶部标题与说明 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconServer}" Style="{StaticResource IconPath}"
+                              Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="探针" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="企业 Agent 客户端采集与心跳控制台 · GPO 脚本静默上报 · 硬件指纹采集 · 新设备快速入库"
+                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
-        <!-- 工具栏 -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="14" Padding="12,10" Margin="0,12,0,10">
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="btnRefresh" Content="刷新" Style="{StaticResource SecondaryButton}"
-                        Padding="14,6" Click="BtnRefresh_Click" />
-                <TextBlock Text="显示" VerticalAlignment="Center" Margin="16,0,6,0"
-                           Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                <ComboBox x:Name="cmbFilter" Width="130" Height="32" SelectedIndex="0"
-                          SelectionChanged="CmbFilter_SelectionChanged">
-                    <ComboBoxItem Content="全部上报" />
-                    <ComboBoxItem Content="仅待入库" />
-                </ComboBox>
-                <TextBlock Text="厂区" VerticalAlignment="Center" Margin="16,0,6,0"
-                           Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                <TextBox x:Name="txtSite" Width="90" Height="32" VerticalContentAlignment="Center"
-                         ToolTip="入库新机器时写入的厂区（可留空）" />
-                <Button x:Name="btnIngest" Content="勾选入台账" Style="{StaticResource PrimaryButton}"
-                        Padding="14,6" Margin="16,0,0,0" Click="BtnIngest_Click" />
-                <Button Content="生成 GPO 部署包…" Style="{StaticResource SecondaryButton}"
-                        Padding="14,6" Margin="10,0,0,0" Click="BtnDeploy_Click" />
-            </StackPanel>
+        <!-- 4 象限核心 KPI 指标卡片 -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,10,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="累计上报记录" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiTotal" Text="0" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,10,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="待入库新机器" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiPending" Text="0" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,10,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="已知在册资产" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiKnown" Text="0" FontSize="24" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="覆盖终端数" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiDistinct" Text="0" FontSize="24" FontWeight="Bold" Foreground="#38BDF8" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 工具栏与操作 (严格四字动作) -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,10"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="显示范围：" VerticalAlignment="Center" Margin="0,0,6,0"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeBody}" />
+                    <ComboBox x:Name="cmbFilter" Width="130" Height="32" SelectedIndex="0"
+                              VerticalAlignment="Center" SelectionChanged="CmbFilter_SelectionChanged">
+                        <ComboBoxItem Content="全部上报" />
+                        <ComboBoxItem Content="仅待入库" />
+                    </ComboBox>
+
+                    <TextBlock Text="默认厂区：" VerticalAlignment="Center" Margin="16,0,6,0"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeBody}" />
+                    <TextBox x:Name="txtSite" Width="110" Height="32" VerticalContentAlignment="Center"
+                             ToolTip="入库新机器时写入的厂区（可留空）" Style="{StaticResource FieldInput}" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnIngest" Content="一键入库" Style="{StaticResource PrimaryButton}"
+                            Height="32" Padding="16,0" Margin="0,0,8,0" Click="BtnIngest_Click" />
+                    <Button Content="部署配置" Style="{StaticResource SecondaryButton}"
+                            Height="32" Padding="14,0" Margin="0,0,8,0" Click="BtnDeploy_Click" ToolTip="生成 Windows GPO 登录脚本与静默部署安装包" />
+                    <Button x:Name="btnRefresh" Content="刷新数据" Style="{StaticResource SecondaryButton}"
+                            Height="32" Padding="14,0" Click="BtnRefresh_Click" />
+                </StackPanel>
+            </DockPanel>
         </Border>
 
         <!-- 上报记录表格 -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="14">
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="0"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <DataGrid x:Name="dgvReports" AutoGenerateColumns="False" IsReadOnly="True"
                           SelectionMode="Extended" SelectionUnit="FullRow"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                          BorderThickness="0" Background="{DynamicResource CardBrush}"
+                          BorderThickness="0" Background="Transparent"
                           CanUserSortColumns="True" EnableRowVirtualization="True">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Width="44">
+                        <DataGridTemplateColumn Width="48">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -64,13 +132,26 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="接收时间" Width="130"
+                        <DataGridTextColumn Header="接收时间" Width="140"
                                             Binding="{Binding ReceivedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}" />
-                        <DataGridTextColumn Header="主机名" Width="130" Binding="{Binding HostName}" />
-                        <DataGridTextColumn Header="序列号" Width="140" Binding="{Binding HostSN}" />
+                        <DataGridTextColumn Header="主机名" Width="140" Binding="{Binding HostName}" FontWeight="SemiBold" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                        <DataGridTextColumn Header="序列号" Width="150" Binding="{Binding HostSN}" FontFamily="{DynamicResource FontFamilyMonospace}" />
                         <DataGridTextColumn Header="IP 地址" Width="150" Binding="{Binding IpAddress}" />
-                        <DataGridTextColumn Header="来源 IP" Width="110" Binding="{Binding SourceIp}" />
-                        <DataGridTextColumn Header="状态" Width="170" Binding="{Binding StatusText}" />
+                        <DataGridTextColumn Header="来源 IP" Width="120" Binding="{Binding SourceIp}" />
+
+                        <!-- 2026 现代微透胶囊状态列 -->
+                        <DataGridTemplateColumn Header="状态" Width="180">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="999" Padding="8,3" Background="{DynamicResource BrushPrimaryDim}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushPrimary}" Margin="0,0,5,0" />
+                                            <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
                 <TextBlock Style="{StaticResource EmptyHint}" Text="暂无 Agent 上报记录（客户端登录并运行采集脚本后自动出现）"
@@ -78,12 +159,12 @@
             </Grid>
         </Border>
 
-        <!-- 底部状态与关闭 -->
-        <Grid Grid.Row="3" Margin="0,12,0,0">
+        <!-- 底部状态与关闭 (严格四字动作) -->
+        <Grid Grid.Row="4" Margin="4,10,4,0">
             <TextBlock x:Name="lblStatus" VerticalAlignment="Center"
-                       FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}"
+                       FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}"
                        Text="正在加载…" />
-            <Button Content="关闭" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
+            <Button Content="关闭窗口" Height="32" Padding="16,0" Style="{StaticResource SecondaryButton}"
                     HorizontalAlignment="Right" Click="BtnClose_Click" />
         </Grid>
     </Grid>

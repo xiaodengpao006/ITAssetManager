@@ -1,10 +1,10 @@
 <Window x:Class="ITAssetManager.Wpf.EmployeeOffboardingWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="离职交接与退库" Width="980" Height="640" MinWidth="800" MinHeight="500"
+        Title="退库" Width="1060" Height="700" MinWidth="850" MinHeight="540"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}">
-    <Grid Margin="18">
+    <Grid Margin="18,14,18,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -12,94 +12,150 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 顶部搜索栏与离职交接说明 -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,12">
+        <!-- 顶部标题与检索胶囊栏 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,14" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Row="0" Grid.Column="0">
-                    <TextBlock Text="📋 离职资产交接清册与批量退库" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                    <TextBlock Text="离职员工资产一键归集、原值净值盘点、批量入库与签署清单导出" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconTransfer}" Style="{StaticResource IconPath}"
+                              Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="退库" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="离职员工资产一键归集 · 原值净值自动核对 · 批量退库闲置 · 签署清单导出" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
                 </StackPanel>
 
-                <!-- 搜索控件 -->
-                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,12,0,0">
-                    <TextBlock Text="离职员工姓名 / 域账号：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="13" />
-                    <TextBox x:Name="txtKeyword" Width="220" Height="32" VerticalContentAlignment="Center" Margin="8,0,8,0"
-                             Style="{StaticResource FieldInput}" KeyDown="TxtKeyword_KeyDown" />
-                    <Button x:Name="btnSearch" Content="🔍 查询名下资产" Height="32" Padding="16,0" Style="{StaticResource PrimaryButton}" Click="BtnSearch_Click" />
-                    <TextBlock x:Name="lblSearchTip" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" />
+                <!-- 现代搜索胶囊 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="280" Height="34" CornerRadius="17" Background="{DynamicResource InputBgBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,0" Margin="0,0,10,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}"
+                                  Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" x:Name="txtKeyword" BorderThickness="0" Background="Transparent"
+                                     VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}"
+                                     KeyDown="TxtKeyword_KeyDown" />
+                            <TextBlock Grid.Column="1" Text="输入离职员工姓名或域账号..."
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeBody}"
+                                       VerticalAlignment="Center" Margin="2,0,0,0" IsHitTestVisible="False"
+                                       Visibility="{Binding Text, ElementName=txtKeyword, Converter={StaticResource StringEmptyToVis}}" />
+                        </Grid>
+                    </Border>
+                    <Button x:Name="btnSearch" Content="检索资产" Height="34" Padding="18,0" Style="{StaticResource PrimaryButton}" Click="BtnSearch_Click" />
+                    <TextBlock x:Name="lblSearchTip" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 汇总卡片 -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,8" Margin="0,0,0,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="交接人" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblEmployee" Text="-" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
+        <!-- 4 象限核心 KPI 指标卡片 -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,10,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="交接责任人" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblEmployee" Text="-" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
                 </StackPanel>
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="资产总件数" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblTotalCount" Text="0 件" FontSize="15" FontWeight="Bold" Foreground="#38bdf8" Margin="0,2,0,0" />
+            </Border>
+
+            <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,10,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="待退库资产" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblTotalCount" Text="0 件" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" Margin="0,4,0,0" />
                 </StackPanel>
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="资产总原值" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblTotalBuyPrice" Text="¥ 0.00" FontSize="15" FontWeight="Bold" Foreground="#f59e0b" Margin="0,2,0,0" />
+            </Border>
+
+            <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,10,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="采购总原值" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblTotalBuyPrice" Text="¥ 0.00" FontSize="24" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
                 </StackPanel>
-                <StackPanel Grid.Column="3">
-                    <TextBlock Text="当前总账面净值" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblTotalNetValue" Text="¥ 0.00" FontSize="15" FontWeight="Bold" Foreground="#10b981" Margin="0,2,0,0" />
+            </Border>
+
+            <Border Grid.Column="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="账面总净值" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblTotalNetValue" Text="¥ 0.00" FontSize="24" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
                 </StackPanel>
-            </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 资产列表卡片容器 -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="0"
+                Effect="{StaticResource ElevationSoft1}">
+            <DataGrid x:Name="dgvAssets" AutoGenerateColumns="False" CanUserAddRows="False"
+                      HeadersVisibility="Column" SelectionMode="Extended"
+                      Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
+                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                      CanUserSortColumns="True" EnableRowVirtualization="True">
+                <DataGrid.Columns>
+                    <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50" />
+                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="115" IsReadOnly="True" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                    <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceType}" Width="105" IsReadOnly="True" />
+                    <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="95" IsReadOnly="True" />
+                    <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="140" IsReadOnly="True" />
+                    <DataGridTextColumn Header="序列号" Binding="{Binding HostSN}" Width="130" IsReadOnly="True" FontFamily="{DynamicResource FontFamilyMonospace}" />
+
+                    <!-- 2026 现代微透胶囊状态列 -->
+                    <DataGridTemplateColumn Header="状态" Width="95" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="999" Padding="8,3" Background="{DynamicResource BrushStatusInUseBg}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushStatusInUseDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                        <TextBlock Text="{Binding Status}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource BrushStatusInUseFg}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="采购原值" Binding="{Binding BuyPriceDisplay}" Width="100" IsReadOnly="True" />
+                    <DataGridTextColumn Header="账面净值" Binding="{Binding NetBookValueDisplay}" Width="100" IsReadOnly="True" Foreground="#10B981" />
+                    <DataGridTextColumn Header="厂区 / 存放位置" Binding="{Binding Floor}" Width="*" IsReadOnly="True" />
+                </DataGrid.Columns>
+            </DataGrid>
         </Border>
 
-        <!-- 资产列表 -->
-        <DataGrid Grid.Row="2" x:Name="dgvAssets" AutoGenerateColumns="False" CanUserAddRows="False"
-                  HeadersVisibility="Column" SelectionMode="Extended"
-                  Background="{DynamicResource CardBrush}"
-                  BorderBrush="{DynamicResource BorderBrush}"
-                  BorderThickness="1" RowHeaderWidth="0">
-            <DataGrid.Columns>
-                <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50" />
-                <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" IsReadOnly="True" />
-                <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceType}" Width="100" IsReadOnly="True" />
-                <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="90" IsReadOnly="True" />
-                <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="130" IsReadOnly="True" />
-                <DataGridTextColumn Header="序列号" Binding="{Binding HostSN}" Width="120" IsReadOnly="True" />
-                <DataGridTextColumn Header="当前状态" Binding="{Binding Status}" Width="80" IsReadOnly="True" />
-                <DataGridTextColumn Header="采购原值" Binding="{Binding BuyPriceDisplay}" Width="95" IsReadOnly="True" />
-                <DataGridTextColumn Header="账面净值" Binding="{Binding NetBookValueDisplay}" Width="95" IsReadOnly="True" />
-                <DataGridTextColumn Header="厂区/位置" Binding="{Binding Floor}" Width="*" IsReadOnly="True" />
-            </DataGrid.Columns>
-        </DataGrid>
-
-        <!-- 底部操作按钮 -->
+        <!-- 底部操作按钮 (严守四字动作) -->
         <Grid Grid.Row="3" Margin="0,12,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                <Button x:Name="btnSelectAll" Content="全选" Height="32" Padding="14,0" MinWidth="65" Style="{StaticResource SecondaryButton}" Click="BtnSelectAll_Click" Margin="0,0,8,0" />
-                <Button x:Name="btnUnselectAll" Content="取消全选" Height="32" Padding="14,0" MinWidth="75" Style="{StaticResource SecondaryButton}" Click="BtnUnselectAll_Click" Margin="0,0,8,0" />
-                <Button x:Name="btnExport" Content="📑 导出交接清册 (Excel)" Height="32" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" Margin="0,0,8,0" />
-                <Button x:Name="btnPrintHandover" Content="🖨️ 打印退库确认单 (签字盖章)" Height="32" Padding="16,0" Style="{StaticResource PrimaryButton}" Click="BtnPrintHandover_Click" ToolTip="生成符合 A4 标准格式的《资产退库/离职移交确认单》，含设备清单、法律责任条款及双方签字盖章区" />
+                <Button x:Name="btnSelectAll" Content="全部勾选" Height="34" Padding="16,0" Style="{StaticResource SecondaryButton}" Click="BtnSelectAll_Click" Margin="0,0,8,0" />
+                <Button x:Name="btnUnselectAll" Content="清空选择" Height="34" Padding="16,0" Style="{StaticResource SecondaryButton}" Click="BtnUnselectAll_Click" Margin="0,0,8,0" />
+                <Button x:Name="btnExport" Content="导出清单" Height="34" Padding="16,0" Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" Margin="0,0,8,0" />
+                <Button x:Name="btnPrintHandover" Content="打印单据" Height="34" Padding="16,0" Style="{StaticResource PrimaryButton}" Click="BtnPrintHandover_Click" ToolTip="生成符合 A4 标准格式的《资产退库/离职移交确认单》，含设备清单、法律责任条款及双方签字盖章区" />
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="btnReturn" Content="📦 一键退库 (转为闲置)" Height="32" Padding="16,0" Style="{StaticResource DangerButton}" Click="BtnReturn_Click" Margin="0,0,10,0" />
-                <Button Content="关闭" Height="32" Padding="16,0" MinWidth="75" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
+                <Button x:Name="btnReturn" Content="批量退库" Height="34" Padding="18,0" Style="{StaticResource DangerButton}" Click="BtnReturn_Click" Margin="0,0,10,0" ToolTip="对选中的资产执行退库操作并转为闲置状态" />
+                <Button Content="关闭窗口" Height="34" Padding="16,0" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
             </StackPanel>
         </Grid>
     </Grid>

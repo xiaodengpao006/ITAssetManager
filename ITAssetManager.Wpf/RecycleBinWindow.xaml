@@ -12,17 +12,27 @@
 
         <!-- 顶部 Header 卡片 -->
         <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <DockPanel LastChildFill="True">
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="资产回收站" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconTrash}" Style="{StaticResource IconPath}"
+                              Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="回收站" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="软删除资产暂存库 · 审计履历保留 · 一键物理恢复 · 彻底擦除与注销"
+                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,8,0"
-                            Click="BtnRefresh_Click" Content="刷新" />
-                    <Button x:Name="btnRestore" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="0,0,8,0"
+                    <Button Style="{StaticResource SecondaryButton}" Height="32" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnRefresh_Click" Content="刷新数据" />
+                    <Button x:Name="btnRestore" Style="{StaticResource PrimaryButton}" Height="32" Padding="16,0" Margin="0,0,8,0"
                             Click="BtnRestore_Click" Content="恢复设备" />
-                    <Button x:Name="btnPurge" Style="{StaticResource ContextBarDangerButton}" Height="30" Padding="14,0"
+                    <Button x:Name="btnPurge" Style="{StaticResource DangerButton}" Height="32" Padding="16,0"
                             Click="BtnPurge_Click" Content="彻底删除" />
                 </StackPanel>
             </DockPanel>
@@ -30,12 +40,13 @@
 
         <!-- 表格卡片 (对齐主界面，支持全选 CheckBox) -->
         <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="12" Padding="1">
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="0"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <DataGrid x:Name="dgvRecycleBin" AutoGenerateColumns="False" IsReadOnly="True"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                          BorderThickness="0" Background="{DynamicResource CardBrush}"
+                          BorderThickness="0" Background="Transparent"
                           CanUserSortColumns="True" EnableRowVirtualization="True">
                     <DataGrid.Columns>
                         <!-- 0. 全选/单选勾选框 -->

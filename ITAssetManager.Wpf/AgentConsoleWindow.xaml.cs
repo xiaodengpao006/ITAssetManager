@@ -71,8 +71,15 @@ namespace ITAssetManager.Wpf
             dgvReports.ItemsSource = list;
 
             int pending = _reports.Count(r => r.CanIngest);
+            int known = _reports.Count(r => !r.CanIngest);
+            int distinctHosts = _reports.Select(r => r.HostSN).Where(sn => !string.IsNullOrEmpty(sn)).Distinct().Count();
+            if (lblKpiTotal != null) lblKpiTotal.Text = _reports.Count.ToString();
+            if (lblKpiPending != null) lblKpiPending.Text = pending.ToString();
+            if (lblKpiKnown != null) lblKpiKnown.Text = known.ToString();
+            if (lblKpiDistinct != null) lblKpiDistinct.Text = distinctHosts.ToString();
+
             lblStatus.Text = $"共 {_reports.Count} 条上报 · 待入库新机器 {pending} 台" +
-                             (pending > 0 ? "（勾选后点“勾选入台账”）" : string.Empty);
+                             (pending > 0 ? "（勾选后点“一键入库”）" : string.Empty);
         }
 
         private void CmbFilter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)

@@ -107,6 +107,11 @@ namespace ITAssetManager.Wpf
             if (e.Key == Key.Enter) ApplyFilter();
         }
 
+        private void TxtSearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            if (IsLoaded) ApplyFilter();
+        }
+
         private async void BtnReturnSelected_Click(object sender, RoutedEventArgs e)
         {
             var selected = dgvAnomalies.SelectedItems.Cast<AssetAnomalyItem>().ToList();

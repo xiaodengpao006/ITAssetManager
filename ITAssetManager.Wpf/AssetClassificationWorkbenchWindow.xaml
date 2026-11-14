@@ -37,41 +37,47 @@
         </Grid.RowDefinitions>
 
         <!-- 顶部标题与主要操作 -->
-        <Border Grid.Row="0" Margin="0,0,0,12">
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="🏷️ 资产分类中心"
-                                   FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                        <Border Background="#1E293B" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="CMDB Classification" FontSize="11" Foreground="#94A3B8" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                                BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                            <Path Data="{StaticResource IconSettings}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
                         </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="分类"
+                                       FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="多维动态规则判定 · 物理机 / 虚机 / 工控机分层解耦 · IPAM 网段安全映射 · 全网零风险仿真"
+                                       FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
                     </StackPanel>
-                    <TextBlock Text="多维动态规则判定 · 物理机/虚机/工控机分层解耦 · IPAM 网段安全映射 · 全网零风险仿真对账"
-                               FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" />
                 </StackPanel>
 
-                <!-- 顶部快捷操作栏 -->
+                <!-- 顶部快捷操作栏 (严格四字动作) -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
 
-                    <Button x:Name="BtnAddRule" Content="➕ 新增规则" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnAddRule" Content="新增规则" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnAddRule_Click" />
 
-                    <Button x:Name="BtnAddSubnet" Content="🌐 新增网段" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnAddSubnet" Content="新增网段" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnAddSubnet_Click" />
 
-                    <Button x:Name="BtnDryRun" Content="⚡ 仿真运行" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnDryRun" Content="仿真运行" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource PrimaryButton}"
                             Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
 
-                    <Button x:Name="BtnApplyBatch" Content="🚀 批量生效" Height="32" Padding="14,0"
+                    <Button x:Name="BtnApplyBatch" Content="批量生效" Height="32" Padding="14,0"
                             Style="{StaticResource SuccessButton}"
                             Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
                 </StackPanel>

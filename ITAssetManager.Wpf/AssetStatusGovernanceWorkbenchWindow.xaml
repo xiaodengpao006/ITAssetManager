@@ -37,39 +37,45 @@
         </Grid.RowDefinitions>
 
         <!-- 顶部标题与主要操作 -->
-        <Border Grid.Row="0" Margin="0,0,0,12">
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="🔄 资产状态治理中心"
-                                   FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                        <Border Background="#1E293B" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="FSM Engine" FontSize="11" Foreground="#94A3B8" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                                BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                            <Path Data="{StaticResource IconCheckCircle}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
                         </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="状态"
+                                       FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="双轨制解耦架构 · 闲置自愈激活 · 失联僵尸审核 · 报修闭环回滚 · 报废防复活拦截"
+                                       FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
                     </StackPanel>
-                    <TextBlock Text="双轨制解耦架构 · 闲置自愈激活 · 失联僵尸审核 · 报修闭环回滚 · 报废防复活拦截"
-                               FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" />
                 </StackPanel>
 
-                <!-- 顶部快捷操作栏 -->
+                <!-- 顶部快捷操作栏 (严格四字动作) -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
 
-                    <Button x:Name="BtnRunAudit" Content="⚡ 全网体检" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnRunAudit" Content="全网体检" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource PrimaryButton}"
                             Click="BtnRunAudit_Click" ToolTip="全网扫描评估疑似僵尸机与失联设备，生成智能建议审核池" />
 
-                    <Button x:Name="BtnApproveBatch" Content="✅ 批量批准" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnApproveBatch" Content="批量批准" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SuccessButton}"
                             Click="BtnApproveBatch_Click" ToolTip="将选中的建议项批量落库（如将长期失联设备变更为闲置，释放责任人）" />
 
-                    <Button x:Name="BtnExportAuditLogs" Content="📊 导出流水" Height="32" Padding="14,0"
+                    <Button x:Name="BtnExportAuditLogs" Content="导出流水" Height="32" Padding="14,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnExportAuditLogs_Click" />
                 </StackPanel>
             </Grid>

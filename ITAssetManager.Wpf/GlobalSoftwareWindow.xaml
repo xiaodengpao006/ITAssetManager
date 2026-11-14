@@ -12,9 +12,10 @@
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+            <Setter Property="Padding" Value="16,12" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Effect" Value="{StaticResource ElevationSoft1}" />
         </Style>
 
         <Style x:Key="WorkbenchTabItem" TargetType="TabItem" BasedOn="{StaticResource DrawerTabItem}">
@@ -58,17 +59,19 @@
                           Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
                 </Border>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="软件全景与合规审计" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
+                    <TextBlock Text="授权" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
                                Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="全网软件台账 · 商业授权许可 · 终端合规审计 · 盗版黑产阻断" FontSize="{StaticResource FontSizeTiny}"
+                               Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
                 </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btnViewModeToggle" Content="⚡ 极简视图" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
+                <Button x:Name="btnViewModeToggle" Content="极简视图" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
                         Click="BtnViewModeToggle_Click" ToolTip="切换极简视图（核心高频列）与完整视图（全量技术列）" />
-                <Button Content="导出 Excel" Style="{StaticResource PrimaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
+                <Button Content="导出报表" Style="{StaticResource PrimaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
                         Click="BtnExportCurrentTab_Click" ToolTip="根据当前激活的 Tab 导出高质量 .xlsx 报表" />
-                <Button Content="刷新" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0"
+                <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0"
                         Click="BtnRefresh_Click" ToolTip="重新从数据库拉取全网最新软件聚合与审计数据" />
             </StackPanel>
         </Grid>
@@ -368,7 +371,7 @@
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="商业许可证资产清单 (点击某项可查看下方的分配席位与合规差量)" FontWeight="Bold"
                                                FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
-                                    <Button x:Name="btnToggleNewLicensePanel" Content="+ 登记新许可证" Style="{StaticResource PrimaryButton}"
+                                    <Button x:Name="btnToggleNewLicensePanel" Content="登记许可" Style="{StaticResource PrimaryButton}"
                                             Height="28" Padding="12,0" Margin="14,0,0,0" Click="BtnToggleNewLicensePanel_Click" />
                                 </StackPanel>
 
@@ -412,7 +415,7 @@
                                         <TextBox x:Name="txtEditLicSupplier" Width="130" Height="26" Padding="4,2" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                        <Button x:Name="btnSaveLicense" Content="保存许可证" Style="{StaticResource PrimaryButton}"
+                                        <Button x:Name="btnSaveLicense" Content="保存许可" Style="{StaticResource PrimaryButton}"
                                                 Height="26" Padding="10,0" Margin="0,0,6,0" Click="BtnSaveLicense_Click" />
                                         <Button Content="取消" Style="{StaticResource SecondaryButton}"
                                                 Height="26" Padding="8,0" Click="BtnCancelLicenseEdit_Click" />
@@ -514,7 +517,7 @@
                                     <TextBlock Grid.Column="2" Text="员工工号：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
                                     <TextBox x:Name="txtAssignEmpNo" Grid.Column="3" Height="26" Padding="4,2" Margin="0,0,6,0" />
 
-                                    <Button Grid.Column="4" Content="分配此席位" Style="{StaticResource PrimaryButton}"
+                                    <Button Grid.Column="4" Content="分配席位" Style="{StaticResource PrimaryButton}"
                                             Height="26" Padding="10,0" Click="BtnAssignSeat_Click" />
                                 </Grid>
 
@@ -772,9 +775,9 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button Content="仅看近 7 天" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
+                            <Button Content="近七日记" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
                                     Click="BtnHistory7Days_Click" />
-                            <Button Content="仅看近 30 天" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0"
+                            <Button Content="近一月记" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0"
                                     Click="BtnHistory30Days_Click" />
                         </StackPanel>
                     </Grid>
@@ -923,7 +926,7 @@
                                                   VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticDanger}"
                                                   Click="ChkSecurityRiskOnly_Click" />
 
-                                        <Button Grid.Column="1" Content="刷新健康度状态" Style="{StaticResource SecondaryButton}"
+                                        <Button Grid.Column="1" Content="健康排查" Style="{StaticResource SecondaryButton}"
                                                 Height="26" Padding="10,0" Click="BtnRefreshSecurity_Click" />
                                     </Grid>
 
@@ -1003,7 +1006,7 @@
                                                 <TextBox x:Name="txtPolicyRemark" Width="240" Height="26" Padding="4,2" />
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                                <Button x:Name="btnSavePolicy" Content="保存黑名单规则" Style="{StaticResource PrimaryButton}"
+                                                <Button x:Name="btnSavePolicy" Content="保存黑名" Style="{StaticResource PrimaryButton}"
                                                         Height="26" Padding="12,0" Margin="0,0,6,0" Click="BtnSavePolicy_Click" />
                                                 <Button Content="清空" Style="{StaticResource SecondaryButton}"
                                                         Height="26" Padding="8,0" Click="BtnClearPolicyForm_Click" />

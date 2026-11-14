@@ -106,6 +106,11 @@ namespace ITAssetManager.Wpf
             if (e.Key == Key.Enter) ApplyFilter();
         }
 
+        private void TxtSearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            if (IsLoaded) ApplyFilter();
+        }
+
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
         {
             await LoadDataAsync();

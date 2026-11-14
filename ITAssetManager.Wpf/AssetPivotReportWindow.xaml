@@ -1,11 +1,11 @@
 ﻿<Window x:Class="ITAssetManager.Wpf.AssetPivotReportWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="资产二维交叉透视分析" Height="750" Width="1260"
+        Title="透视" Height="780" Width="1300"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}">
 
-    <Grid Margin="16">
+    <Grid Margin="18,14,18,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" /> <!-- 顶部说明 -->
             <RowDefinition Height="Auto" /> <!-- 维度与指标配置工具栏 -->
@@ -14,21 +14,33 @@
         </Grid.RowDefinitions>
 
         <!-- 顶部标题说明 -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,12">
-            <StackPanel Orientation="Vertical">
-                <TextBlock Text="资产二维交叉透视分析" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                <TextBlock Text="自由组合行维度与列维度，按设备数量、采购原值或账面净值即时生成二维透视分析矩阵，支持行小计与列总计自动汇总。"
-                           FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-            </StackPanel>
-        </DockPanel>
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconChart}" Style="{StaticResource IconPath}"
+                              Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="透视" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="资产多维交叉透视分析 · 自由组合行维度与列维度 · 台数 / 原值 / 净值即时透视矩阵 · 自动汇总计算"
+                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
-        <!-- 维度与指标配置工具栏 -->
+        <!-- 维度与指标配置工具栏 (严格四字动作) -->
         <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="行维度：" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0" />
-                    <ComboBox x:Name="cboRowDim" Width="120" Height="28" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="行维度：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0" />
+                    <ComboBox x:Name="cboRowDim" Width="130" Height="32" VerticalAlignment="Center" Margin="0,0,16,0">
                         <ComboBoxItem Content="使用部门" IsSelected="True" />
                         <ComboBoxItem Content="厂区" />
                         <ComboBoxItem Content="设备类型" />
@@ -37,8 +49,8 @@
                         <ComboBoxItem Content="操作系统" />
                     </ComboBox>
 
-                    <TextBlock Text="列维度：" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0" />
-                    <ComboBox x:Name="cboColDim" Width="120" Height="28" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="列维度：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0" />
+                    <ComboBox x:Name="cboColDim" Width="130" Height="32" VerticalAlignment="Center" Margin="0,0,16,0">
                         <ComboBoxItem Content="设备类型" IsSelected="True" />
                         <ComboBoxItem Content="资产状态" />
                         <ComboBoxItem Content="厂区" />
@@ -47,21 +59,21 @@
                         <ComboBoxItem Content="使用部门" />
                     </ComboBox>
 
-                    <TextBlock Text="统计指标：" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0" />
-                    <ComboBox x:Name="cboMetric" Width="130" Height="28" VerticalAlignment="Center" Margin="0,0,18,0">
+                    <TextBlock Text="度量指标：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,0,6,0" />
+                    <ComboBox x:Name="cboMetric" Width="150" Height="32" VerticalAlignment="Center" Margin="0,0,18,0">
                         <ComboBoxItem Content="设备台数 (台)" IsSelected="True" Tag="count" />
                         <ComboBoxItem Content="采购总原值 (¥)" Tag="buyPrice" />
                         <ComboBoxItem Content="当前账面净值 (¥)" Tag="netValue" />
                     </ComboBox>
 
-                    <Button Content="⚡ 重新生成透视表" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0"
+                    <Button Content="生成透视" Style="{StaticResource PrimaryButton}" Height="32" Padding="18,0"
                             Click="BtnGenerate_Click" />
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="导出透视矩阵 (CSV)" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
+                    <Button Content="导出矩阵" Style="{StaticResource SecondaryButton}" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Click="BtnExport_Click" />
-                    <Button Content="关闭" Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0"
+                    <Button Content="关闭窗口" Style="{StaticResource SecondaryButton}" Height="32" Padding="14,0"
                             Click="BtnClose_Click" />
                 </StackPanel>
             </DockPanel>
@@ -69,14 +81,14 @@
 
         <!-- 透视矩阵表格 -->
         <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="6">
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="0"
+                Effect="{StaticResource ElevationSoft1}">
             <DataGrid x:Name="dgvPivot" AutoGenerateColumns="True" IsReadOnly="True"
-                      CanUserSortColumns="True" Background="Transparent" RowHeaderWidth="0"
-                      GridLinesVisibility="All" HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
-                      VerticalGridLinesBrush="{DynamicResource BorderBrush}" />
+                      CanUserSortColumns="True" Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
+                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}" />
         </Border>
 
         <!-- 底部状态与统计 -->
-        <TextBlock x:Name="lblStatus" Grid.Row="3" Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="准备就绪" />
+        <TextBlock x:Name="lblStatus" Grid.Row="3" Margin="4,8,0,0" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Text="准备就绪" />
     </Grid>
 </Window>
