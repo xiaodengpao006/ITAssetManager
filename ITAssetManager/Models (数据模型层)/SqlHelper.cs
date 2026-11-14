@@ -100,132 +100,239 @@ namespace ITAssetManager
             }
         }
 
+        #region 企业级瞬态故障弹性重试与 APM 慢查询探针
+
+        private const int DefaultMaxRetries = 3;
+        private const int SlowQueryThresholdMs = 500;
+
         /// <summary>
-        /// 异步版 SELECT：执行查询返回 DataTable
-        /// (SqlDataAdapter.Fill 无异步版本，故改用 ExecuteReaderAsync 异步取流 + dt.Load 同步装载)
+        /// 判定是否为 SQL Server 瞬态异常（死锁、网络丢包、连接瞬断、超时等），可进行弹性重试
         /// </summary>
-        public static async Task<DataTable> ExecuteTableAsync(string sql, params SqlParameter[] parameters)
+        public static bool IsTransient(SqlException ex)
         {
-            using (SqlConnection conn = new SqlConnection(connStr))
+            foreach (SqlError err in ex.Errors)
             {
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                switch (err.Number)
                 {
-                    if (parameters != null && parameters.Length > 0)
-                    {
-                        cmd.Parameters.AddRange(parameters);
-                    }
-
-                    await conn.OpenAsync();
-
-                    using (SqlDataReader reader = await cmd.ExecuteReaderAsync())
-                    {
-                        // DataTable 无 LoadAsync：异步读取流 + 同步装载（网络 I/O 已异步化）
-                        DataTable dt = new DataTable();
-                        dt.Load(reader);
-                        return dt;
-                    }
+                    case 1205:  // 死锁牺牲品 (Deadlock victim)
+                    case -2:    // 查询执行超时 (Timeout)
+                    case 64:    // 网络层传输失败
+                    case 233:   // 握手前连接初始化失败
+                    case 10053: // 传输级错误 (Connection aborted)
+                    case 10054: // 远端强制关闭连接
+                    case 10060: // 网络连接超时
+                    case 4060:  // 登录时数据库暂不可用
+                    case 40197: // 服务处理请求异常
+                    case 40501: // 服务繁忙
+                    case 40613: // 数据库正在故障转移/不可用
+                        return true;
                 }
             }
+            return false;
+        }
+
+        /// <summary>
+        /// 深度克隆参数集（避免在失败重试时抛出“SqlParameter 已属于另一集合”异常）
+        /// </summary>
+        public static SqlParameter[] CloneParameters(SqlParameter[]? parameters)
+        {
+            if (parameters == null || parameters.Length == 0) return Array.Empty<SqlParameter>();
+            var clones = new SqlParameter[parameters.Length];
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                var p = parameters[i];
+                clones[i] = new SqlParameter(p.ParameterName, p.SqlDbType)
+                {
+                    Value = p.Value,
+                    Direction = p.Direction,
+                    Size = p.Size,
+                    Precision = p.Precision,
+                    Scale = p.Scale,
+                    TypeName = p.TypeName
+                };
+            }
+            return clones;
+        }
+
+        /// <summary>
+        /// 全局通用弹性执行器：自动包裹连接管理、指数退避重试（带随机抖动）与 APM 慢查询监控
+        /// </summary>
+        private static async Task<T> ExecuteWithResilienceAsync<T>(
+            string sql,
+            Func<SqlConnection, Task<T>> executionFunc,
+            int maxRetries = DefaultMaxRetries)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            int attempt = 0;
+            while (true)
+            {
+                attempt++;
+                try
+                {
+                    using var conn = new SqlConnection(connStr);
+                    await conn.OpenAsync();
+                    var result = await executionFunc(conn);
+                    sw.Stop();
+
+                    if (sw.ElapsedMilliseconds > SlowQueryThresholdMs)
+                    {
+                        string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
+                        string preview = sql.Length > 100 ? sql.Substring(0, 100) + "..." : sql;
+                        AppLogger.Warn($"[慢 SQL 告警 ({sw.ElapsedMilliseconds}ms)]{trace} {preview.Replace('\r', ' ').Replace('\n', ' ')}");
+                    }
+                    return result;
+                }
+                catch (SqlException ex) when (attempt <= maxRetries && IsTransient(ex))
+                {
+                    int delayMs = (int)(Math.Pow(2, attempt - 1) * 150) + Random.Shared.Next(20, 100);
+                    string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
+                    AppLogger.Warn($"[SQL 瞬态故障弹性重试 #{attempt}/{maxRetries} (延迟 {delayMs}ms)]{trace} 错误码: {ex.Number}, 信息: {ex.Message}");
+                    await Task.Delay(delayMs);
+                }
+                catch (Exception ex)
+                {
+                    sw.Stop();
+                    string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
+                    AppLogger.Error($"[SQL 执行异常 ({sw.ElapsedMilliseconds}ms)]{trace} {ex.Message}", ex);
+                    throw;
+                }
+            }
+        }
+
+        #endregion
+
+        /// <summary>
+        /// 异步版 SELECT：执行查询返回 DataTable（已注入指数退避重试与 APM 慢查询监控）
+        /// (SqlDataAdapter.Fill 无异步版本，故改用 ExecuteReaderAsync 异步取流 + dt.Load 同步装载)
+        /// </summary>
+        public static Task<DataTable> ExecuteTableAsync(string sql, params SqlParameter[] parameters)
+        {
+            return ExecuteWithResilienceAsync(sql, async conn =>
+            {
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                if (parameters != null && parameters.Length > 0)
+                {
+                    cmd.Parameters.AddRange(CloneParameters(parameters));
+                }
+
+                using SqlDataReader reader = await cmd.ExecuteReaderAsync();
+                DataTable dt = new DataTable();
+                dt.Load(reader);
+                return dt;
+            });
         }
 
         /// <summary>
         /// 异步流式查询（零中间 DataTable / 零装箱开销）：直接通过 SqlDataReader 逐行流式映射实体，
         /// 适用于大批量数据（如万级资产列表加载、报表导出），显著减少内存开销与 GC 停顿。
         /// </summary>
-        public static async Task<List<T>> ExecuteReaderAsync<T>(string sql, Func<SqlDataReader, T> rowMapper, params SqlParameter[] parameters)
+        public static Task<List<T>> ExecuteReaderAsync<T>(string sql, Func<SqlDataReader, T> rowMapper, params SqlParameter[] parameters)
         {
-            List<T> results = new List<T>();
-            using (SqlConnection conn = new SqlConnection(connStr))
+            return ExecuteWithResilienceAsync(sql, async conn =>
             {
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                List<T> results = new List<T>();
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                if (parameters != null && parameters.Length > 0)
                 {
-                    if (parameters != null && parameters.Length > 0)
-                    {
-                        cmd.Parameters.AddRange(parameters);
-                    }
-
-                    await conn.OpenAsync();
-
-                    using (SqlDataReader reader = await cmd.ExecuteReaderAsync())
-                    {
-                        while (await reader.ReadAsync())
-                        {
-                            results.Add(rowMapper(reader));
-                        }
-                    }
+                    cmd.Parameters.AddRange(CloneParameters(parameters));
                 }
-            }
-            return results;
+
+                using SqlDataReader reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    results.Add(rowMapper(reader));
+                }
+                return results;
+            });
         }
 
         /// <summary>
-        /// 异步版写操作：执行 INSERT、UPDATE、DELETE，返回受影响的行数
+        /// 异步版写操作：执行 INSERT、UPDATE、DELETE，返回受影响的行数（已注入指数退避重试）
         /// </summary>
-        public static async Task<int> ExecuteNonQueryAsync(string sql, params SqlParameter[] parameters)
+        public static Task<int> ExecuteNonQueryAsync(string sql, params SqlParameter[] parameters)
         {
-            using (SqlConnection conn = new SqlConnection(connStr))
+            return ExecuteWithResilienceAsync(sql, async conn =>
             {
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                if (parameters != null && parameters.Length > 0)
                 {
-                    if (parameters != null && parameters.Length > 0)
-                    {
-                        cmd.Parameters.AddRange(parameters);
-                    }
-
-                    await conn.OpenAsync();
-                    return await cmd.ExecuteNonQueryAsync();
+                    cmd.Parameters.AddRange(CloneParameters(parameters));
                 }
-            }
+                return await cmd.ExecuteNonQueryAsync();
+            });
         }
 
         /// <summary>
-        /// 异步版标量查询：返回第一行第一列的值（用于 COUNT、MAX 等）
+        /// 异步版标量查询：返回第一行第一列的值（用于 COUNT、MAX 等，已注入指数退避重试）
         /// </summary>
-        public static async Task<object?> ExecuteScalarAsync(string sql, params SqlParameter[] parameters)
+        public static Task<object?> ExecuteScalarAsync(string sql, params SqlParameter[] parameters)
         {
-            using (SqlConnection conn = new SqlConnection(connStr))
+            return ExecuteWithResilienceAsync(sql, async conn =>
             {
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                if (parameters != null && parameters.Length > 0)
                 {
-                    if (parameters != null && parameters.Length > 0)
-                    {
-                        cmd.Parameters.AddRange(parameters);
-                    }
-
-                    await conn.OpenAsync();
-                    return await cmd.ExecuteScalarAsync();
+                    cmd.Parameters.AddRange(CloneParameters(parameters));
                 }
-            }
+                return await cmd.ExecuteScalarAsync();
+            });
         }
 
         /// <summary>
         /// 异步版事务（核心版）：在单个事务中执行任意一组数据库操作，全部成功才提交，任一出错整体回滚。
-        /// action 内创建的 SqlCommand 必须绑定传入的 conn 与 tx（如需要在事务中途取 SCOPE_IDENTITY() 等标量）。
-        /// isolationLevel 默认 READ COMMITTED（与 SQL Server 默认隔离级别一致，保持原有行为）。
+        /// 支持死锁牺牲品（Error 1205）与网络瞬断智能重试，并在超过 500ms 时触发 APM 慢事务监控。
         /// </summary>
         public static async Task<T> ExecuteInTransactionAsync<T>(
             Func<SqlConnection, SqlTransaction, Task<T>> action,
             IsolationLevel isolationLevel = IsolationLevel.ReadCommitted)
         {
-            using (SqlConnection conn = new SqlConnection(connStr))
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            int attempt = 0;
+            while (true)
             {
-                await conn.OpenAsync();
-
-                using (SqlTransaction tx = (SqlTransaction)await conn.BeginTransactionAsync(isolationLevel))
+                attempt++;
+                try
                 {
-                    try
+                    using (SqlConnection conn = new SqlConnection(connStr))
                     {
-                        T result = await action(conn, tx);
-                        await tx.CommitAsync();
-                        return result;
+                        await conn.OpenAsync();
+
+                        using (SqlTransaction tx = (SqlTransaction)await conn.BeginTransactionAsync(isolationLevel))
+                        {
+                            try
+                            {
+                                T result = await action(conn, tx);
+                                await tx.CommitAsync();
+                                sw.Stop();
+
+                                if (sw.ElapsedMilliseconds > SlowQueryThresholdMs)
+                                {
+                                    string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
+                                    AppLogger.Warn($"[慢事务告警 ({sw.ElapsedMilliseconds}ms)]{trace} 隔离级别: {isolationLevel}");
+                                }
+                                return result;
+                            }
+                            catch
+                            {
+                                try { await tx.RollbackAsync(); } catch { }
+                                throw;
+                            }
+                        }
                     }
-                    catch
-                    {
-                        // 回滚失败（如连接已断）时静默处理，不得掩盖原始异常
-                        try { await tx.RollbackAsync(); }
-                        catch { }
-                        throw;
-                    }
+                }
+                catch (SqlException ex) when (attempt <= DefaultMaxRetries && IsTransient(ex))
+                {
+                    int delayMs = (int)(Math.Pow(2, attempt - 1) * 200) + Random.Shared.Next(40, 120);
+                    string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
+                    AppLogger.Warn($"[事务瞬态故障/死锁自动重试 #{attempt}/{DefaultMaxRetries} (延迟 {delayMs}ms)]{trace} 错误码: {ex.Number}, 信息: {ex.Message}");
+                    await Task.Delay(delayMs);
+                }
+                catch (Exception ex)
+                {
+                    sw.Stop();
+                    string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
+                    AppLogger.Error($"[事务执行异常 ({sw.ElapsedMilliseconds}ms)]{trace} {ex.Message}", ex);
+                    throw;
                 }
             }
         }
@@ -255,7 +362,7 @@ namespace ITAssetManager
                     {
                         if (Parameters != null && Parameters.Length > 0)
                         {
-                            cmd.Parameters.AddRange(Parameters);
+                            cmd.Parameters.AddRange(CloneParameters(Parameters));
                         }
                         total += await cmd.ExecuteNonQueryAsync();
                     }

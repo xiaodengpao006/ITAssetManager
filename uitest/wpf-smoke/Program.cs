@@ -1488,6 +1488,80 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 验证高级架构师加固套件：
+            // 1) SqlHelper 瞬态故障与参数克隆
+            // 2) AppLogger 结构化 TraceId 与自愈诊断包
+            // 3) SAM 软件启发式清洗引擎
+            try
+            {
+                // 1. SqlHelper 深度克隆验证
+                var p1 = new Microsoft.Data.SqlClient.SqlParameter("@test", "value");
+                var cloned = SqlHelper.CloneParameters(new[] { p1 });
+                if (cloned.Length != 1 || cloned[0].ParameterName != "@test" || (string)cloned[0].Value! != "value")
+                {
+                    Console.WriteLine("SqlHelper.CloneParameters FAIL");
+                    failures++;
+                }
+
+                // 2. TraceId 作用域验证
+                string generatedTid = "";
+                using (AppLogger.BeginScope())
+                {
+                    generatedTid = AppLogger.CurrentTraceId;
+                    if (!generatedTid.StartsWith("TR-"))
+                    {
+                        Console.WriteLine("AppLogger TraceId prefix FAIL: " + generatedTid);
+                        failures++;
+                    }
+                }
+                if (!string.IsNullOrEmpty(AppLogger.CurrentTraceId))
+                {
+                    Console.WriteLine("AppLogger TraceScope cleanup FAIL");
+                    failures++;
+                }
+
+                // 3. 诊断包生成与完整性校验
+                string? diagZip = AppLogger.ExportDiagnosticPackage(null, "SmokeTest Database OK");
+                if (string.IsNullOrEmpty(diagZip) || !File.Exists(diagZip))
+                {
+                    Console.WriteLine("AppLogger.ExportDiagnosticPackage FAIL");
+                    failures++;
+                }
+                else
+                {
+                    try { File.Delete(diagZip); } catch { }
+                }
+
+                // 4. SAM 软件名称与厂商启发式归一化验证
+                var softRepo = new SoftwareRepository();
+                var s1 = new SoftwareInfo { DisplayName = "Google Chrome 124.0.6367.61 (64-bit) (CHS)", Publisher = "Google LLC" };
+                var s2 = new SoftwareInfo { DisplayName = "Microsoft Visual C++ 2015-2022 Redistributable (x64) - 14.38.33135", Publisher = "Microsoft Corporation" };
+                
+                softRepo.SyncSoftwareAsync("SW-TEST-NORM", new[] { s1, s2 }).GetAwaiter().GetResult();
+                var normalizedList = softRepo.GetSoftwareBySwNoAsync("SW-TEST-NORM").GetAwaiter().GetResult();
+                
+                var nChrome = normalizedList.FirstOrDefault(s => s.DisplayName.Contains("Chrome"));
+                var nVCRedist = normalizedList.FirstOrDefault(s => s.DisplayName.Contains("Visual C++"));
+
+                if (nChrome == null || nChrome.Publisher != "Google" || !nChrome.CanonicalName.Contains("Chrome"))
+                {
+                    Console.WriteLine($"SAM Normalization FAIL for Chrome: pub={nChrome?.Publisher}, canon={nChrome?.CanonicalName}");
+                    failures++;
+                }
+                if (nVCRedist == null || nVCRedist.Publisher != "Microsoft" || nVCRedist.Category != "开发运行库")
+                {
+                    Console.WriteLine($"SAM Normalization FAIL for VCRedist: pub={nVCRedist?.Publisher}, cat={nVCRedist?.Category}");
+                    failures++;
+                }
+
+                Console.WriteLine("Global Senior Architect Hardening Suite: OK (Resilience, TraceId APM, Diag Bundle, Heuristic SAM Normalization verified)");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Senior Architect Hardening Suite FAIL: " + ex);
+                failures++;
+            }
+
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
         }

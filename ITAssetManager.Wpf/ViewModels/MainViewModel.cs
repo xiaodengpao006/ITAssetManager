@@ -1678,6 +1678,42 @@ namespace ITAssetManager.Wpf.ViewModels
         }
         partial void OnShowRetiredChanged(bool value) => OnFilterChanged();
 
+        private CancellationTokenSource? _searchDebounceCts;
+
+        /// <summary>
+        /// 搜索词防抖响应：键入 260ms 后自动执行筛选，免除必须敲回车的阻断感，同时杜绝频繁过滤造成的 UI 微卡顿
+        /// </summary>
+        partial void OnSearchTextChanged(string value)
+        {
+            if (_suppressFilterLoad) return;
+            _searchDebounceCts?.Cancel();
+            _searchDebounceCts = new CancellationTokenSource();
+            var token = _searchDebounceCts.Token;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(260, token);
+                    if (!token.IsCancellationRequested)
+                    {
+                        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                        if (dispatcher != null)
+                        {
+                            await dispatcher.InvokeAsync(() =>
+                            {
+                                if (!token.IsCancellationRequested)
+                                {
+                                    OnFilterChanged();
+                                }
+                            });
+                        }
+                    }
+                }
+                catch (TaskCanceledException) { }
+            });
+        }
+
         private void UpdateViewModeFromFilters()
         {
             if (OnlySuspicious)
@@ -1831,7 +1867,11 @@ namespace ITAssetManager.Wpf.ViewModels
         public event Action? RequestFocusSearch;
 
         [RelayCommand]
-        private async Task SearchAsync() => await LoadAssetsAsync();
+        private async Task SearchAsync()
+        {
+            _searchDebounceCts?.Cancel();
+            await LoadAssetsAsync();
+        }
 
         [RelayCommand]
         private void FocusSearch() => RequestFocusSearch?.Invoke();

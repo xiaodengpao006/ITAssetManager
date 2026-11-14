@@ -568,6 +568,13 @@ namespace ITAssetManager
 
         private static void ApplyNormalization(SoftwareInfo s, List<SoftwareCatalogRule> rules)
         {
+            // 0. 厂商自动对齐与统一清洗
+            if (!string.IsNullOrWhiteSpace(s.Publisher))
+            {
+                s.Publisher = NormalizePublisher(s.Publisher);
+            }
+
+            // 1. 显式规则匹配优先（自定义规则与内置 2026 深信服/合规基线库）
             foreach (var rule in rules)
             {
                 try
@@ -578,7 +585,7 @@ namespace ITAssetManager
                         s.Category = rule.Category;
                         if (string.IsNullOrWhiteSpace(s.Publisher) && !string.IsNullOrWhiteSpace(rule.DefaultPublisher))
                         {
-                            s.Publisher = rule.DefaultPublisher;
+                            s.Publisher = NormalizePublisher(rule.DefaultPublisher);
                         }
                         return;
                     }
@@ -586,9 +593,74 @@ namespace ITAssetManager
                 catch { }
             }
 
-            // 未命中规则时默认
-            s.CanonicalName = s.DisplayName;
-            s.Category = "未分类其他";
+            // 2. 启发式归一化清洗引擎（SAM Heuristic Normalization Engine）
+            s.CanonicalName = CleanSoftwareDisplayName(s.DisplayName);
+
+            // 3. 自动类别启发式推导
+            s.Category = DeduceSoftwareCategory(s.DisplayName, s.Publisher);
+        }
+
+        private static string CleanSoftwareDisplayName(string rawName)
+        {
+            if (string.IsNullOrWhiteSpace(rawName)) return string.Empty;
+            string text = rawName.Trim();
+
+            // 剥离架构后缀 (x64, x86, 64-bit, 32-bit, 64位, 32位)
+            text = Regex.Replace(text, @"\s*\((?:x64|x86|64[- ]?bit|32[- ]?bit|64位|32位|ARM64)\)", "", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"\s+(?:x64|x86|64bit|32bit|64位|32位)\b", "", RegexOptions.IgnoreCase);
+
+            // 剥离语言/本地化标签 (MUI, CHS, CHT, ENU, 简体中文, 繁体中文等)
+            text = Regex.Replace(text, @"\s*\((?:MUI|CHS|CHT|ENU|zh[-_]CN|en[-_]US|简体中文|繁體中文)\)", "", RegexOptions.IgnoreCase);
+
+            // 剥离部署与安装包后缀 (Setup, Installer, Install)
+            text = Regex.Replace(text, @"\s+(?:Setup|Installer|Install)\b", "", RegexOptions.IgnoreCase);
+
+            // 剥离末尾冗余长版本号 (如 "Google Chrome 124.0.6367.61" -> "Google Chrome", "Git version 2.44.0" -> "Git")
+            text = Regex.Replace(text, @"\s+(?:version\s+)?v?\d+(\.\d+){1,4}(?:[-_][a-zA-Z0-9]+)?$", "", RegexOptions.IgnoreCase);
+
+            return text.Trim();
+        }
+
+        private static string NormalizePublisher(string rawPub)
+        {
+            if (string.IsNullOrWhiteSpace(rawPub)) return string.Empty;
+            string pub = rawPub.Trim();
+
+            if (Regex.IsMatch(pub, @"(?i)\b(Microsoft)\b")) return "Microsoft";
+            if (Regex.IsMatch(pub, @"(?i)\b(Google)\b")) return "Google";
+            if (Regex.IsMatch(pub, @"(?i)\b(Adobe)\b")) return "Adobe";
+            if (Regex.IsMatch(pub, @"(?i)\b(Oracle)\b")) return "Oracle";
+            if (Regex.IsMatch(pub, @"(?i)\b(Apple)\b")) return "Apple";
+            if (Regex.IsMatch(pub, @"(?i)\b(Intel)\b")) return "Intel";
+            if (Regex.IsMatch(pub, @"(?i)\b(NVIDIA)\b")) return "NVIDIA";
+            if (Regex.IsMatch(pub, @"(?i)(Tencent|腾讯)")) return "腾讯科技";
+            if (Regex.IsMatch(pub, @"(?i)(Kingsoft|金山)")) return "金山办公";
+            if (Regex.IsMatch(pub, @"(?i)(Sangfor|深信服)")) return "深信服科技";
+            if (Regex.IsMatch(pub, @"(?i)(Lenovo|联想)")) return "联想集团";
+
+            return pub;
+        }
+
+        private static string DeduceSoftwareCategory(string name, string? publisher)
+        {
+            string n = name.ToLowerInvariant();
+
+            if (n.Contains("driver") || n.Contains("驱动") || n.Contains("graphics") || n.Contains("realtek") || n.Contains("chipset"))
+                return "系统驱动";
+
+            if (Regex.IsMatch(name, @"(?i)\bKB\d{6,}\b") || n.Contains("hotfix") || n.Contains("security update") || n.Contains("安全更新"))
+                return "补丁更新";
+
+            if (n.Contains("redistributable") || n.Contains(".net runtime") || n.Contains("framework") || n.Contains("visual c++") || n.Contains("sdk"))
+                return "开发运行库";
+
+            if (n.Contains("browser") || n.Contains("浏览器") || n.Contains("chrome") || n.Contains("firefox") || n.Contains("edge"))
+                return "浏览器";
+
+            if (n.Contains("wechat") || n.Contains("微信") || n.Contains("dingtalk") || n.Contains("钉钉") || n.Contains("feishu") || n.Contains("飞书") || n.Contains("teams") || n.Contains("zoom"))
+                return "即时通信";
+
+            return "未分类其他";
         }
 
         private async Task<List<SoftwareCatalogRule>> GetActiveCatalogRulesCachedAsync()

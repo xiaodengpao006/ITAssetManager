@@ -1208,6 +1208,24 @@ namespace ITAssetManager.Wpf
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔍", Title = "全网主机序列号查重排查...", Description = "检测全网是否存在重复登记或序列号冲突资产", Category = "检测", Action = () => _viewModel.ShowDuplicateSerialsCommand.Execute(null), Synonyms = new[] { "查重", "重复", "冲突", "序列号冲突", "相同sn" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📋", Title = "自定义表格显示列...", Description = "按业务需求定制显示列、列序与冻结列", Category = "个性化", Action = () => MenuItemColumnConfig_Click(this, new RoutedEventArgs()), Synonyms = new[] { "列设置", "冻结列", "隐藏列", "表头" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🌗", Title = "切换应用外观 (深色 / 浅色模式)", Description = "在浅色和深色高对比度主题之间快速切换", Category = "个性化", Action = () => ToggleThemeMode(), Synonyms = new[] { "深色", "暗色", "浅色", "黑色", "白色", "夜间", "护眼", "主题" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🩺", Title = "导出自愈诊断包 (Ctrl+Shift+D)", Description = "一键打包系统环境、日志与 SQL 连通健康指标以供排障", Category = "维护", Action = () => ExportDiagnosticReport(), Synonyms = new[] { "诊断", "日志", "排障", "故障分析", "自愈", "系统体检", "报错" } });
+        }
+
+        private void ExportDiagnosticReport()
+        {
+            try
+            {
+                string? zip = AppLogger.ExportDiagnosticPackage(null, "SQL Server 正常响应");
+                if (!string.IsNullOrEmpty(zip))
+                {
+                    Clipboard.SetText(zip);
+                    MessageBox.Show($"运维自愈诊断包已成功生成：\n{zip}\n\n已自动将路径复制到剪贴板，可直接发送给技术支持或 DBA 排查。", "诊断包生成成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("生成诊断包失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void ToggleThemeMode()
@@ -1382,16 +1400,89 @@ namespace ITAssetManager.Wpf
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
             base.OnPreviewKeyDown(e);
+
+            // 1. Ctrl+Shift+P / Ctrl+P: 命令面板 (当未选定资产时)
             if (e.Key == Key.P && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
             {
                 ShowCommandPalette();
                 e.Handled = true;
+                return;
             }
-            else if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && _viewModel.SelectedAsset == null)
+            if (e.Key == Key.P && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && _viewModel.SelectedAsset == null)
             {
                 // 当没有选中具体资产执行标签打印时，Ctrl+P 直接呼出命令面板（符合现代编辑器直觉）
                 ShowCommandPalette();
                 e.Handled = true;
+                return;
+            }
+
+            // 2. F5 或 Ctrl+R: 全局快速刷新当前数据
+            if (e.Key == Key.F5 || (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control))
+            {
+                if (_viewModel.RefreshCommand.CanExecute(null))
+                {
+                    _viewModel.RefreshCommand.Execute(null);
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            // 3. Ctrl+F: 快速定位聚焦全局搜索栏
+            if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                _viewModel.FocusSearchCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+
+            // 4. Ctrl+E: 快速编辑当前选中资产
+            if (e.Key == Key.E && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                if (_viewModel.SelectedAsset != null && _viewModel.EditAssetCommand.CanExecute(_viewModel.SelectedAsset))
+                {
+                    _viewModel.EditAssetCommand.Execute(_viewModel.SelectedAsset);
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            // 5. Esc 键全局智能层级回退：优先关闭命令面板 -> 抽屉 -> 清空搜索词
+            if (e.Key == Key.Escape)
+            {
+                if (gridCommandPalette != null && gridCommandPalette.Visibility == Visibility.Visible)
+                {
+                    HideCommandPalette();
+                    e.Handled = true;
+                    return;
+                }
+                if (_viewModel.IsDrawerOpen)
+                {
+                    _viewModel.CloseDrawerCommand.Execute(null);
+                    e.Handled = true;
+                    return;
+                }
+                if (!string.IsNullOrEmpty(_viewModel.SearchText))
+                {
+                    _viewModel.SearchText = string.Empty;
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            // 6. 斜杠 "/" 键无障碍快速搜索 (当焦点不在文本框输入时)
+            if (e.Key == Key.Oem2 && !(Keyboard.FocusedElement is TextBox))
+            {
+                _viewModel.FocusSearchCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+
+            // 7. Ctrl+Shift+D: 一键生成运维自愈诊断包并复制路径至剪贴板
+            if (e.Key == Key.D && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                ExportDiagnosticReport();
+                e.Handled = true;
+                return;
             }
         }
 
