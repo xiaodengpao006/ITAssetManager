@@ -143,6 +143,12 @@ namespace ITAssetManager.Wpf.Utils
             return null;
         }
 
+        /// <summary>尝试获取已缓存的窗口实例（不自动触发创建）</summary>
+        public static bool TryGetCachedWindow(string tag, out Window? win)
+        {
+            return _windowCache.TryGetValue(tag, out win);
+        }
+
         /// <summary>清空工作台缓存（通常在重新登录或注销时调用）</summary>
         public static void ClearCache()
         {

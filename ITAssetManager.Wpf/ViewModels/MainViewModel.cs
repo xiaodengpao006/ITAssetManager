@@ -48,6 +48,16 @@ namespace ITAssetManager.Wpf.ViewModels
 
         public bool IsLedgerActive => CurrentModuleTag == "ledger";
 
+        private readonly Stack<string> _navigationBackStack = new();
+        private readonly Stack<string> _navigationForwardStack = new();
+        private bool _isNavigatingHistory = false;
+
+        [ObservableProperty]
+        private bool _canGoBack;
+
+        [ObservableProperty]
+        private bool _canGoForward;
+
         /// <summary>请求切换 SPA 工作台视图事件（通知 MainWindow 挂载对应工作台）</summary>
         public event Action<string>? RequestNavigateView;
 
@@ -562,6 +572,8 @@ namespace ITAssetManager.Wpf.ViewModels
         /// <summary>详情抽屉是否打开</summary>
         [ObservableProperty]
         private bool isDrawerOpen;
+
+        partial void OnIsDrawerOpenChanged(bool value) => UpdateCanNavigateState();
 
         /// <summary>抽屉字段分组：基本信息 / 硬件配置 / 网络与采购</summary>
         public ObservableCollection<FieldItem> DetailsBasic { get; } = new();
@@ -2475,6 +2487,15 @@ namespace ITAssetManager.Wpf.ViewModels
         /// </summary>
         public void SwitchToWorkbench(string tag)
         {
+            if (!_isNavigatingHistory)
+            {
+                if (!string.IsNullOrEmpty(CurrentModuleTag) && CurrentModuleTag != tag)
+                {
+                    _navigationBackStack.Push(CurrentModuleTag);
+                    _navigationForwardStack.Clear();
+                }
+            }
+
             CurrentModuleTag = tag;
             CurrentModuleSubtitle = string.Empty;
             switch (tag)
@@ -2582,6 +2603,78 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 SetLoading(false);
             }
+            UpdateCanNavigateState();
+        }
+
+        public void UpdateCanNavigateState()
+        {
+            CanGoBack = IsDrawerOpen || _navigationBackStack.Count > 0 || (CurrentModuleTag != "ledger" && !string.IsNullOrEmpty(CurrentModuleTag));
+            CanGoForward = _navigationForwardStack.Count > 0;
+        }
+
+        [RelayCommand]
+        public void GoBack()
+        {
+            if (IsDrawerOpen)
+            {
+                IsDrawerOpen = false;
+                return;
+            }
+
+            if (_navigationBackStack.Count > 0)
+            {
+                string prevTag = _navigationBackStack.Pop();
+                if (!string.IsNullOrEmpty(CurrentModuleTag))
+                {
+                    _navigationForwardStack.Push(CurrentModuleTag);
+                }
+                _isNavigatingHistory = true;
+                try
+                {
+                    SwitchToWorkbench(prevTag);
+                }
+                finally
+                {
+                    _isNavigatingHistory = false;
+                }
+            }
+            else if (CurrentModuleTag != "ledger" && !string.IsNullOrEmpty(CurrentModuleTag))
+            {
+                _navigationForwardStack.Push(CurrentModuleTag);
+                _isNavigatingHistory = true;
+                try
+                {
+                    SwitchToWorkbench("ledger");
+                }
+                finally
+                {
+                    _isNavigatingHistory = false;
+                }
+            }
+            UpdateCanNavigateState();
+        }
+
+        [RelayCommand]
+        public void GoForward()
+        {
+            if (_navigationForwardStack.Count > 0)
+            {
+                string nextTag = _navigationForwardStack.Pop();
+                if (!string.IsNullOrEmpty(CurrentModuleTag))
+                {
+                    _navigationBackStack.Push(CurrentModuleTag);
+                }
+                _isNavigatingHistory = true;
+                try
+                {
+                    SwitchToWorkbench(nextTag);
+                }
+                finally
+                {
+                    _isNavigatingHistory = false;
+                }
+            }
+            UpdateCanNavigateState();
         }
 
 

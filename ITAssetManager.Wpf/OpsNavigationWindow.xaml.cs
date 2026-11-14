@@ -232,6 +232,19 @@ namespace ITAssetManager.Wpf
         }
 
         /// <summary>
+        /// 支持鼠标侧键与导航后退：若在心跳脉冲或矩阵大盘视图，返回门户总览卡片
+        /// </summary>
+        public bool HandleInternalBack()
+        {
+            if (rbViewCard != null && rbViewCard.IsChecked != true)
+            {
+                SwitchToView("card");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// 支持以指定初始视图模式打开（card / pulse / grid）
         /// </summary>
         public OpsNavigationWindow(string defaultView) : this()

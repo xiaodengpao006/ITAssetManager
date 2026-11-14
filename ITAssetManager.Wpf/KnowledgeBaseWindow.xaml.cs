@@ -64,6 +64,19 @@ namespace ITAssetManager.Wpf
                 btnDeleteArticle.Visibility = (isRunbooks && CurrentUser.IsAdmin) ? Visibility.Visible : Visibility.Collapsed;
             }
         }
+
+        /// <summary>
+        /// 支持鼠标侧键与导航后退：若在历史工单视图，返回实战手册列表
+        /// </summary>
+        public bool HandleInternalBack()
+        {
+            if (rbModeTickets?.IsChecked == true)
+            {
+                if (rbModeRunbooks != null) rbModeRunbooks.IsChecked = true;
+                return true;
+            }
+            return false;
+        }
         #endregion
 
         #region 实战手册 (Runbooks / SOP) 业务逻辑

@@ -56,6 +56,17 @@ namespace ITAssetManager.Wpf
             EventManager.RegisterClassHandler(typeof(Window), Keyboard.PreviewKeyDownEvent,
                 new KeyEventHandler(OnWindowEscToClose), true);
 
+            // 全局鼠标侧键与导航指令支持：
+            // 侧键1 (XButton1 / 后退键)：主窗口触发「返回上一层工作台/关闭抽屉」，子窗口触发「返回上一层/关闭弹窗」。
+            // 侧键2 (XButton2 / 前进键)：主窗口触发「前进至下一工作台」。
+            EventManager.RegisterClassHandler(typeof(Window), Mouse.PreviewMouseUpEvent,
+                new MouseButtonEventHandler(OnGlobalWindowMouseUp), true);
+
+            CommandManager.RegisterClassCommandBinding(typeof(Window),
+                new CommandBinding(NavigationCommands.BrowseBack, OnGlobalBrowseBack));
+            CommandManager.RegisterClassCommandBinding(typeof(Window),
+                new CommandBinding(NavigationCommands.BrowseForward, OnGlobalBrowseForward));
+
             // 未捕获异常兜底（UI 调度器 + 应用程序域 + 异步任务调度器）
             DispatcherUnhandledException += App_DispatcherUnhandledException;
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
@@ -126,6 +137,81 @@ namespace ITAssetManager.Wpf
 
             e.Handled = true;
             win.Close();
+        }
+
+        private static void OnGlobalWindowMouseUp(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.XButton1)
+            {
+                if (HandleWindowBack(sender as Window))
+                {
+                    e.Handled = true;
+                }
+            }
+            else if (e.ChangedButton == MouseButton.XButton2)
+            {
+                if (HandleWindowForward(sender as Window))
+                {
+                    e.Handled = true;
+                }
+            }
+        }
+
+        private static void OnGlobalBrowseBack(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (HandleWindowBack(sender as Window))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private static void OnGlobalBrowseForward(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (HandleWindowForward(sender as Window))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private static bool HandleWindowBack(Window? win)
+        {
+            if (win == null) return false;
+
+            // 1. 若为主窗口，由主窗口完备的路由器执行后退（关闭抽屉/工作台历史栈）
+            if (win is MainWindow mainWin)
+            {
+                return mainWin.HandleNavigateBack();
+            }
+
+            // 2. 登录窗口不响应鼠标侧键关闭，避免误触退出程序
+            if (win is LoginWindow) return false;
+
+            // 3. 正在展开的下拉框先收起
+            if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true } cb)
+            {
+                cb.IsDropDownOpen = false;
+                return true;
+            }
+
+            // 4. 其余子窗口与对话框（标签中心、排障手册编辑、大图查看器、设备详情等），后退键代表「返回上一层/关闭弹窗」
+            try
+            {
+                win.Close();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool HandleWindowForward(Window? win)
+        {
+            if (win is MainWindow mainWin)
+            {
+                return mainWin.HandleNavigateForward();
+            }
+            return false;
         }
 
         private static bool _isShowingUnhandledError = false;

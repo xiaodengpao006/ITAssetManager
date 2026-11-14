@@ -118,6 +118,76 @@ namespace ITAssetManager.Wpf
             {
                 cbAppTheme.SelectedIndex = (int)Themes.ThemeManager.CurrentTheme;
             }
+
+            // 鼠标侧键与快捷键导航指令支持 (后退 / 前进)
+            CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack, (_, e) => { if (HandleNavigateBack()) e.Handled = true; }));
+            CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseForward, (_, e) => { if (HandleNavigateForward()) e.Handled = true; }));
+        }
+
+        /// <summary>
+        /// 全局/鼠标侧键后退处理：关闭展开的下拉框 -> 收起极速命令面板 -> 收起资产详情抽屉 -> 工作台内部子视图返回 -> SPA工作台历史栈后退 -> 返回终端台账
+        /// </summary>
+        public bool HandleNavigateBack()
+        {
+            // 1. 若下拉框处于展开状态，优先收起下拉框
+            if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true } cb)
+            {
+                cb.IsDropDownOpen = false;
+                return true;
+            }
+
+            // 2. 若全局极速命令面板展开，收起命令面板
+            if (IsCommandPaletteVisible)
+            {
+                HideCommandPalette();
+                return true;
+            }
+
+            // 3. 若右侧资产详情抽屉展开，收起抽屉
+            if (_viewModel.IsDrawerOpen)
+            {
+                _viewModel.IsDrawerOpen = false;
+                return true;
+            }
+
+            // 4. 检查当前嵌入式工作台内部是否有子视图
+            if (_viewModel.CurrentModuleTag == "opsNavigation" && WorkbenchHost.TryGetCachedWindow("opsNavigation", out var opsWin) && opsWin is OpsNavigationWindow ops)
+            {
+                if (ops.HandleInternalBack()) return true;
+            }
+            else if (_viewModel.CurrentModuleTag == "knowledgeBase" && WorkbenchHost.TryGetCachedWindow("knowledgeBase", out var kbWin) && kbWin is KnowledgeBaseWindow kb)
+            {
+                if (kb.HandleInternalBack()) return true;
+            }
+
+            // 5. 执行主工作台历史栈后退
+            if (_viewModel.CanGoBack)
+            {
+                _viewModel.GoBack();
+                return true;
+            }
+
+            // 6. 兜底返回主台账
+            if (!_viewModel.IsLedgerActive)
+            {
+                _viewModel.NavigateCommand.Execute("ledger");
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 全局/鼠标侧键前进处理：SPA工作台历史栈前进
+        /// </summary>
+        public bool HandleNavigateForward()
+        {
+            if (_viewModel.CanGoForward)
+            {
+                _viewModel.GoForward();
+                return true;
+            }
+            return false;
         }
 
         private void OnRequestNavigateView(string tag)
