@@ -216,6 +216,8 @@
                                         <Button Style="{StaticResource PrimaryButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
                                                 Click="BtnPasteImage_Click" Content="粘贴截图" ToolTip="直接从剪贴板粘贴截图 (Ctrl+V)" />
                                         <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
+                                                Click="BtnAnnotateImage_Click" Content="标注截图" ToolTip="打开标注画布，直接在截图上绘制醒目红框与箭头" />
+                                        <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
                                                 Click="BtnSelectImage_Click" Content="选择图片" ToolTip="从本地磁盘选择图片文件" />
                                         <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="0,0,6,0"
                                                 Click="BtnViewImage_Click" Content="查看大图" ToolTip="全屏预览当前步骤截图" />
@@ -236,6 +238,41 @@
                                         </StackPanel>
                                     </Grid>
                                 </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 📎 步骤附件与工具包下载区 (Payloads & Scripts) -->
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="12" Margin="0,12,0,0">
+                            <StackPanel>
+                                <DockPanel LastChildFill="True">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="📎 附件与运维脚本工具包" FontWeight="Bold"
+                                                   FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
+                                        <TextBlock Text="· 支持 .reg / .bat / .ps1 / .zip 等离线配置包" FontSize="{StaticResource FontSizeTiny}"
+                                                   Foreground="{DynamicResource MutedTextBrush}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                        <Button Style="{StaticResource SecondaryButton}" Height="26" Padding="10,0" Margin="0,0,6,0"
+                                                Click="BtnAddAttachment_Click" Content="上传附件" ToolTip="添加离线执行脚本或补丁包" />
+                                        <Button Style="{StaticResource SecondaryButton}" Height="26" Padding="8,0"
+                                                Click="BtnDeleteAttachment_Click" Content="删除附件" ToolTip="移除选中的附件文件" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <!-- 附件列表 -->
+                                <ListBox x:Name="lstAttachments" Height="80" Margin="0,8,0,0" BorderThickness="1"
+                                         Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel LastChildFill="True" Margin="2">
+                                                <TextBlock Text="{Binding FileIcon}" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding FormattedSize}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                             </StackPanel>
                         </Border>
                     </StackPanel>

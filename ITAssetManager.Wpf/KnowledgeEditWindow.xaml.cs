@@ -16,6 +16,8 @@ namespace ITAssetManager.Wpf
         private readonly KnowledgeBaseRepository _repository = new();
         private readonly KnowledgeArticle _article;
         private readonly ObservableCollection<KnowledgeStepItem> _steps = new();
+        private readonly ObservableCollection<KnowledgeAttachmentItem> _attachments = new();
+        private readonly List<(string FileName, byte[] Data)> _newAttachments = new();
         private KnowledgeStepItem? _currentStep;
         private bool _isBindingStep = false;
 
@@ -30,7 +32,7 @@ namespace ITAssetManager.Wpf
             Loaded += KnowledgeEditWindow_Loaded;
         }
 
-        private void KnowledgeEditWindow_Loaded(object sender, RoutedEventArgs e)
+        private async void KnowledgeEditWindow_Loaded(object sender, RoutedEventArgs e)
         {
             if (_article.ArticleId > 0)
             {
@@ -46,6 +48,16 @@ namespace ITAssetManager.Wpf
                 {
                     _steps.Add(step);
                 }
+
+                try
+                {
+                    var atts = await _repository.GetAttachmentsAsync(_article.ArticleId);
+                    foreach (var a in atts)
+                    {
+                        _attachments.Add(a);
+                    }
+                }
+                catch { }
             }
             else
             {
@@ -61,6 +73,7 @@ namespace ITAssetManager.Wpf
             }
 
             lstSteps.ItemsSource = _steps;
+            lstAttachments.ItemsSource = _attachments;
             if (_steps.Count > 0)
             {
                 lstSteps.SelectedIndex = 0;
@@ -278,6 +291,76 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private void BtnAnnotateImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentStep == null || string.IsNullOrWhiteSpace(_currentStep.ImageBase64))
+            {
+                MessageBox.Show("当前步骤尚未添加任何截图，请先粘贴或选择一张截图后再进行标注！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var annotator = new KnowledgeImageAnnotatorWindow(_currentStep.ImageBase64);
+            annotator.Owner = this;
+            if (annotator.ShowDialog() == true && !string.IsNullOrWhiteSpace(annotator.ResultBase64))
+            {
+                _currentStep.ImageBase64 = annotator.ResultBase64;
+                UpdateStepImagePreview(annotator.ResultBase64);
+                lstSteps.Items.Refresh();
+                lblSaveStatus.Text = "✅ 步骤配图标注已更新！";
+            }
+        }
+
+        private void BtnAddAttachment_Click(object sender, RoutedEventArgs e)
+        {
+            var ofd = new OpenFileDialog
+            {
+                Title = "选择离线运维脚本或配置工具包",
+                Filter = "常用脚本与配置 (*.reg;*.bat;*.cmd;*.ps1;*.zip;*.7z;*.inf;*.txt;*.cfg;*.json)|*.reg;*.bat;*.cmd;*.ps1;*.zip;*.7z;*.inf;*.txt;*.cfg;*.json|所有文件 (*.*)|*.*"
+            };
+
+            if (ofd.ShowDialog(this) == true)
+            {
+                var fi = new FileInfo(ofd.FileName);
+                if (fi.Length > 20 * 1024 * 1024)
+                {
+                    MessageBox.Show("单个附件大小不能超过 20MB！", "文件超限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                byte[] bytes = File.ReadAllBytes(ofd.FileName);
+                var att = new KnowledgeAttachmentItem
+                {
+                    FileName = fi.Name,
+                    FileSize = fi.Length,
+                    UploadedBy = CurrentUser.RealName ?? "系统管理员",
+                    UploadedAt = DateTime.Now
+                };
+                _attachments.Add(att);
+                _newAttachments.Add((fi.Name, bytes));
+                lblSaveStatus.Text = $"✅ 已添加附件：{fi.Name}";
+            }
+        }
+
+        private async void BtnDeleteAttachment_Click(object sender, RoutedEventArgs e)
+        {
+            if (lstAttachments.SelectedItem is not KnowledgeAttachmentItem att)
+            {
+                MessageBox.Show("请先在列表中选中要删除的附件！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (att.AttachmentId > 0)
+            {
+                await _repository.DeleteAttachmentAsync(att.AttachmentId);
+            }
+            else
+            {
+                _newAttachments.RemoveAll(x => x.FileName == att.FileName);
+            }
+            _attachments.Remove(att);
+            lblSaveStatus.Text = $"已移除附件：{att.FileName}";
+        }
+
         private void BtnViewImage_Click(object sender, RoutedEventArgs e)
         {
             if (_currentStep == null || string.IsNullOrWhiteSpace(_currentStep.ImageBase64))
@@ -328,7 +411,21 @@ namespace ITAssetManager.Wpf
             try
             {
                 lblSaveStatus.Text = "正在保存实战手册...";
-                await _repository.SaveArticleAsync(_article);
+                int artId = await _repository.SaveArticleAsync(_article);
+
+                // 保存新上传的附件包
+                foreach (var item in _newAttachments)
+                {
+                    try
+                    {
+                        await _repository.SaveAttachmentAsync(artId, item.FileName, item.Data, CurrentUser.RealName ?? "系统管理员");
+                    }
+                    catch (Exception attEx)
+                    {
+                        AppLogger.Warn($"保存附件失败: {attEx.Message}");
+                    }
+                }
+
                 MessageBox.Show("🎉 IT 运维实战手册保存成功！已安全同步入知识库。", "保存完成",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 DialogResult = true;

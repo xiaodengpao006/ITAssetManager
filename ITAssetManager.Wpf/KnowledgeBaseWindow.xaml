@@ -148,6 +148,12 @@
                             Click="BtnNewArticle_Click" Content="新建手册" ToolTip="创建新的一篇图文实战手册或配置步骤" />
                     <Button x:Name="btnEditArticle" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
                             Click="BtnEditArticle_Click" Content="编辑手册" ToolTip="修改当前选中的实战手册" />
+                    <Button x:Name="btnExportArticle" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnExportDocument_Click" Content="导出文档" ToolTip="将当前手册导出为 Markdown 或离线 HTML 文档" />
+                    <Button x:Name="btnPrintArticle" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnPrintArticle_Click" Content="打印手册" ToolTip="生成适合 A4 打印或转 PDF 的现场运维手册" />
+                    <Button x:Name="btnArticleHistory" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnArticleHistory_Click" Content="版本历史" ToolTip="查看本手册的历史修改记录并支持一键回滚" />
                     <Button x:Name="btnDeleteArticle" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
                             Click="BtnDeleteArticle_Click" Content="删除手册" ToolTip="删除选中的实战手册" />
                     <Button Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0"
@@ -419,8 +425,11 @@
                                                                     <TextBlock Text=" (cmd.exe)" Foreground="#888888" FontSize="10" VerticalAlignment="Center" Margin="4,0,0,0" />
                                                                 </StackPanel>
 
-                                                                <!-- 右侧：复制指令按钮 + Windows 经典三键装饰 (最小化、最大化、关闭) -->
+                                                                <!-- 右侧：执行指令 + 复制指令 + Windows 经典三键装饰 -->
                                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,0" Margin="0,0,8,0"
+                                                                            Click="BtnExecuteStepCommand_Click" Tag="{Binding Command}"
+                                                                            Content="⚡ 执行指令" FontSize="11" ToolTip="以 Windows 管理员提权权限 (runas) 在命令提示符中直接打开并执行该指令" />
                                                                     <Button Style="{StaticResource PrimaryButton}" Height="24" Padding="10,0" Margin="0,0,14,0"
                                                                             Click="BtnCopyStepCommand_Click" Tag="{Binding Command}"
                                                                             Content="复制指令" FontSize="11" ToolTip="一键将该命令复制至 Windows 剪贴板" />
@@ -473,6 +482,110 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <!-- 📎 离线工具包与脚本附件区 (Payloads & Scripts) -->
+                            <Border x:Name="bdrAttachments" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="12" Padding="18,16" Margin="0,0,0,16"
+                                    Effect="{StaticResource ElevationSoft1}">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True" Margin="0,0,0,12">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="📎 离线工具包与脚本附件" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock x:Name="lblAttachmentCount" Text="（共 0 个附件）" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <!-- 附件列表 -->
+                                    <ItemsControl x:Name="icAttachments">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,8">
+                                                    <DockPanel LastChildFill="True">
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="28" Padding="12,0"
+                                                                Click="BtnDownloadAttachment_Click" Tag="{Binding AttachmentId}"
+                                                                Content="下载附件" FontSize="11" ToolTip="将附件保存至本地磁盘" />
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding FileIcon}" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding FileName}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}" />
+                                                                <TextBlock Text="{Binding FormattedSize, StringFormat='文件大小：{0}'}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock x:Name="txtEmptyAttachmentsNotice" Text="当前手册暂无附带脚本或离线工具，点击顶部「编辑手册」可上传补丁包。"
+                                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="2,4,0,4" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 💬 一线实战踩坑笔记与补充备忘 (Field Notes & Gotchas) -->
+                            <Border x:Name="bdrNotes" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="12" Padding="18,16" Margin="0,0,0,16"
+                                    Effect="{StaticResource ElevationSoft1}">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True" Margin="0,0,0,12">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="💬 一线实战踩坑笔记与补充备忘" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock x:Name="lblNoteCount" Text="（共 0 条实战经验）" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="现场工程师可随时补充特殊批次、固件差异等排查备忘" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                    </DockPanel>
+
+                                    <!-- 历史笔记流 -->
+                                    <ItemsControl x:Name="icNotes">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,8">
+                                                    <StackPanel>
+                                                        <DockPanel LastChildFill="True" Margin="0,0,0,6">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Border Background="#10B981" Width="8" Height="8" CornerRadius="4" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock Text="{Binding Author}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding FormattedDate}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                        <TextBlock Text="{Binding NoteText}" FontSize="12" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" LineHeight="18" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock x:Name="txtEmptyNotesNotice" Text="暂无一线补充笔记，遇到特殊异常时可在此记录您的实战避坑经验。"
+                                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="2,0,0,8" />
+
+                                    <!-- 快速追加实战笔记输入框 -->
+                                    <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorderModern}"
+                                            BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,8,0,0">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBox Grid.Row="0" x:Name="txtNewNoteText" AcceptsReturn="True" Height="50"
+                                                     BorderThickness="0" Background="Transparent"
+                                                     FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}"
+                                                     VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" />
+                                            <TextBlock Grid.Row="0" Text="在此输入一线排障踩坑经验、机型固件版本差异、注意事项备忘..."
+                                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
+                                                       VerticalAlignment="Top" Margin="4,2,0,0" IsHitTestVisible="False"
+                                                       Visibility="{Binding Text, ElementName=txtNewNoteText, Converter={StaticResource StringEmptyToVis}}" />
+                                            <DockPanel Grid.Row="1" Margin="0,8,0,0" LastChildFill="False">
+                                                <TextBlock Text="💡 补充笔记不会修改手册主文，将作为一线工匠经验持久沉淀并在全网同步共享"
+                                                           FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0"
+                                                        Click="BtnAddNote_Click" Content="追加笔记" ToolTip="提交并追加一条现场实战排错笔记" />
+                                            </DockPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

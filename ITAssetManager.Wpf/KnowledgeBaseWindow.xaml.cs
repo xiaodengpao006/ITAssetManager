@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -54,10 +55,10 @@ namespace ITAssetManager.Wpf
             gridRunbooks.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
             gridTickets.Visibility = isRunbooks ? Visibility.Collapsed : Visibility.Visible;
 
-            if (btnEditArticle != null)
-            {
-                btnEditArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
-            }
+            if (btnEditArticle != null) btnEditArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+            if (btnExportArticle != null) btnExportArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+            if (btnPrintArticle != null) btnPrintArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+            if (btnArticleHistory != null) btnArticleHistory.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
             if (btnDeleteArticle != null)
             {
                 btnDeleteArticle.Visibility = (isRunbooks && CurrentUser.IsAdmin) ? Visibility.Visible : Visibility.Collapsed;
@@ -130,6 +131,18 @@ namespace ITAssetManager.Wpf
             }
 
             icSteps.ItemsSource = art.Steps;
+
+            // 绑定附件与离线脚本包
+            icAttachments.ItemsSource = art.Attachments;
+            lblAttachmentCount.Text = $"（共 {art.Attachments.Count} 个附件）";
+            txtEmptyAttachmentsNotice.Visibility = art.HasAttachments ? Visibility.Collapsed : Visibility.Visible;
+
+            // 绑定一线实战踩坑笔记
+            icNotes.ItemsSource = art.Notes;
+            lblNoteCount.Text = $"（共 {art.Notes.Count} 条实战经验）";
+            txtEmptyNotesNotice.Visibility = art.HasNotes ? Visibility.Collapsed : Visibility.Visible;
+            txtNewNoteText.Text = "";
+
             svArticleDetail.ScrollToTop();
         }
 
@@ -230,6 +243,335 @@ namespace ITAssetManager.Wpf
             {
                 MessageBox.Show("删除失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void BtnExecuteStepCommand_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string cmd && !string.IsNullOrWhiteSpace(cmd))
+            {
+                var confirm = MessageBox.Show(
+                    $"即将在新打开的 Windows 管理员命令提示符 (CMD) 中执行以下指令：\n\n{cmd}\n\n是否立即以管理员身份启动执行？",
+                    "提权执行确认",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (confirm != MessageBoxResult.Yes) return;
+
+                try
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "cmd.exe",
+                        Arguments = $"/k {cmd}",
+                        UseShellExecute = true,
+                        Verb = "runas"
+                    };
+                    System.Diagnostics.Process.Start(psi);
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    MessageBox.Show("已取消执行：未获得 Windows 管理员提权授权。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"启动命令失败: {ex.Message}", "执行错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private async void BtnDownloadAttachment_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is int attachmentId && attachmentId > 0)
+            {
+                try
+                {
+                    var result = await _kbRepository.GetAttachmentDataAsync(attachmentId);
+                    if (result == null)
+                    {
+                        MessageBox.Show("未找到目标附件数据！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    var sfd = new Microsoft.Win32.SaveFileDialog
+                    {
+                        FileName = result.Value.FileName,
+                        Filter = "所有文件 (*.*)|*.*",
+                        Title = "保存离线附件至本地磁盘"
+                    };
+
+                    if (sfd.ShowDialog() == true)
+                    {
+                        await System.IO.File.WriteAllBytesAsync(sfd.FileName, result.Value.Data);
+                        MessageBox.Show($"🎉 附件已成功保存至：\n{sfd.FileName}", "下载完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"下载保存附件失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private async void BtnAddNote_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentArticle == null) return;
+
+            string text = txtNewNoteText.Text.Trim();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                MessageBox.Show("请输入笔记内容后再进行追加！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                txtNewNoteText.Focus();
+                return;
+            }
+
+            try
+            {
+                string author = CurrentUser.RealName ?? "一线运维";
+                await _kbRepository.AddNoteAsync(_currentArticle.ArticleId, author, text);
+                txtNewNoteText.Text = "";
+
+                // 重新拉取最新笔记
+                var notes = await _kbRepository.GetNotesAsync(_currentArticle.ArticleId);
+                _currentArticle.Notes = notes;
+                icNotes.ItemsSource = notes;
+                lblNoteCount.Text = $"（共 {notes.Count} 条实战经验）";
+                txtEmptyNotesNotice.Visibility = notes.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+
+                MessageBox.Show("🎉 现场实战踩坑笔记已成功追加！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"追加笔记失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void BtnArticleHistory_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentArticle == null)
+            {
+                MessageBox.Show("请先在左侧选择需要查看历史版本的手册！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var win = new KnowledgeHistoryWindow(_currentArticle.ArticleId, _currentArticle.Title);
+            win.Owner = Window.GetWindow(this);
+            if (win.ShowDialog() == true && win.WasRolledBack)
+            {
+                await LoadArticlesAsync();
+            }
+        }
+
+        private void BtnExportDocument_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentArticle == null)
+            {
+                MessageBox.Show("请先在左侧选择需要导出的手册！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = $"{_currentArticle.ArticleCode}_{_currentArticle.Title}",
+                Filter = "Markdown 文档 (*.md)|*.md|离线 HTML 文档 (*.html)|*.html",
+                Title = "导出 IT 运维实战手册"
+            };
+
+            if (sfd.ShowDialog() != true) return;
+
+            try
+            {
+                string ext = System.IO.Path.GetExtension(sfd.FileName).ToLowerInvariant();
+                if (ext == ".html" || ext == ".htm")
+                {
+                    string html = GenerateArticleHtml(_currentArticle, forPrint: false);
+                    System.IO.File.WriteAllText(sfd.FileName, html, Encoding.UTF8);
+                }
+                else
+                {
+                    string md = GenerateArticleMarkdown(_currentArticle);
+                    System.IO.File.WriteAllText(sfd.FileName, md, Encoding.UTF8);
+                }
+
+                MessageBox.Show($"🎉 手册已成功导出至：\n{sfd.FileName}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"导出文档失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnPrintArticle_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentArticle == null)
+            {
+                MessageBox.Show("请先在左侧选择需要打印的手册！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                string tempHtml = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"SOP_Print_{_currentArticle.ArticleId}_{DateTime.Now.Ticks}.html");
+                string html = GenerateArticleHtml(_currentArticle, forPrint: true);
+                System.IO.File.WriteAllText(tempHtml, html, Encoding.UTF8);
+
+                // 唤起浏览器并触发打印预览
+                var psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = tempHtml,
+                    UseShellExecute = true
+                };
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"生成打印预览失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private static string GenerateArticleMarkdown(KnowledgeArticle art)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"# {art.Title}");
+            sb.AppendLine();
+            sb.AppendLine($"> **手册编号**: `{art.ArticleCode}` | **分类**: `{art.Category}` | **适用环境**: `{art.TargetEnvironment}` | **编制人**: {art.Author} | **更新时间**: {art.FormattedDate}");
+            sb.AppendLine();
+            if (!string.IsNullOrWhiteSpace(art.Keywords))
+            {
+                sb.AppendLine($"**标签**: {art.Keywords}");
+                sb.AppendLine();
+            }
+            if (!string.IsNullOrWhiteSpace(art.Summary))
+            {
+                sb.AppendLine("## 故障背景与概要");
+                sb.AppendLine(art.Summary);
+                sb.AppendLine();
+            }
+            sb.AppendLine("## 分步实战操作指南");
+            sb.AppendLine();
+            foreach (var step in art.Steps)
+            {
+                sb.AppendLine($"### 步骤 {step.StepNo}：{step.Title}");
+                sb.AppendLine();
+                if (!string.IsNullOrWhiteSpace(step.Description))
+                {
+                    sb.AppendLine(step.Description);
+                    sb.AppendLine();
+                }
+                if (!string.IsNullOrWhiteSpace(step.WarningNotice))
+                {
+                    sb.AppendLine($"> ⚠️ **避坑提醒**: {step.WarningNotice}");
+                    sb.AppendLine();
+                }
+                if (!string.IsNullOrWhiteSpace(step.Command))
+                {
+                    sb.AppendLine("```cmd");
+                    sb.AppendLine(step.Command);
+                    sb.AppendLine("```");
+                    sb.AppendLine();
+                }
+            }
+            if (art.Notes.Count > 0)
+            {
+                sb.AppendLine("## 一线实战踩坑笔记");
+                sb.AppendLine();
+                foreach (var n in art.Notes)
+                {
+                    sb.AppendLine($"- **{n.Author}** ({n.FormattedDate}): {n.NoteText}");
+                }
+                sb.AppendLine();
+            }
+            return sb.ToString();
+        }
+
+        private static string GenerateArticleHtml(KnowledgeArticle art, bool forPrint)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("<!DOCTYPE html>");
+            sb.AppendLine("<html lang=\"zh-CN\">");
+            sb.AppendLine("<head>");
+            sb.AppendLine("    <meta charset=\"UTF-8\" />");
+            sb.AppendLine($"    <title>{art.Title}</title>");
+            sb.AppendLine("    <style>");
+            sb.AppendLine("        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif; margin: 40px auto; max-width: 900px; color: #1e293b; line-height: 1.6; }");
+            sb.AppendLine("        .header { border-bottom: 2px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 24px; }");
+            sb.AppendLine("        .title { font-size: 24px; font-weight: bold; margin: 0 0 10px 0; color: #0f172a; }");
+            sb.AppendLine("        .meta { font-size: 13px; color: #64748b; }");
+            sb.AppendLine("        .badge { display: inline-block; background: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-right: 8px; }");
+            sb.AppendLine("        .summary { background: #f8fafc; border-left: 4px solid #3b82f6; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-bottom: 24px; }");
+            sb.AppendLine("        .step-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 20px; page-break-inside: avoid; }");
+            sb.AppendLine("        .step-header { font-size: 16px; font-weight: bold; margin-bottom: 8px; color: #1e3a8a; }");
+            sb.AppendLine("        .step-desc { font-size: 14px; margin-bottom: 12px; }");
+            sb.AppendLine("        .warning { background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; padding: 10px 14px; border-radius: 4px; color: #92400e; font-size: 13px; margin-bottom: 12px; }");
+            sb.AppendLine("        .cmd-box { background: #0c0c0c; color: #38bdf8; padding: 12px 14px; border-radius: 6px; font-family: Consolas, monospace; font-size: 13px; overflow-x: auto; margin-bottom: 12px; }");
+            sb.AppendLine("        .img-box { text-align: center; margin-top: 10px; }");
+            sb.AppendLine("        .img-box img { max-width: 100%; max-height: 480px; border-radius: 6px; border: 1px solid #cbd5e1; }");
+            sb.AppendLine("        .notes-section { margin-top: 30px; border-top: 1px dashed #cbd5e1; padding-top: 20px; }");
+            sb.AppendLine("        .note-item { background: #f1f5f9; padding: 10px 14px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; }");
+            sb.AppendLine("        @media print { body { margin: 20mm; font-size: 12pt; } .cmd-box { border: 1px solid #475569; } }");
+            sb.AppendLine("    </style>");
+            if (forPrint)
+            {
+                sb.AppendLine("    <script>window.onload = function() { setTimeout(function() { window.print(); }, 500); };</script>");
+            }
+            sb.AppendLine("</head>");
+            sb.AppendLine("<body>");
+            sb.AppendLine("    <div class=\"header\">");
+            sb.AppendLine($"        <h1 class=\"title\">{art.Title}</h1>");
+            sb.AppendLine("        <div class=\"meta\">");
+            sb.AppendLine($"            <span class=\"badge\">{art.Category}</span> 适用环境：{art.TargetEnvironment} | 编号：{art.ArticleCode} | 编制人：{art.Author} | 更新：{art.FormattedDate}");
+            sb.AppendLine("        </div>");
+            sb.AppendLine("    </div>");
+
+            if (!string.IsNullOrWhiteSpace(art.Summary))
+            {
+                sb.AppendLine("    <div class=\"summary\">");
+                sb.AppendLine("        <strong>故障背景与概要：</strong><br />");
+                sb.AppendLine($"        {art.Summary.Replace("\n", "<br />")}");
+                sb.AppendLine("    </div>");
+            }
+
+            sb.AppendLine("    <h2>分步实战操作指南</h2>");
+            foreach (var step in art.Steps)
+            {
+                sb.AppendLine("    <div class=\"step-card\">");
+                sb.AppendLine($"        <div class=\"step-header\">步骤 {step.StepNo}：{step.Title}</div>");
+                if (!string.IsNullOrWhiteSpace(step.Description))
+                {
+                    sb.AppendLine($"        <div class=\"step-desc\">{step.Description.Replace("\n", "<br />")}</div>");
+                }
+                if (!string.IsNullOrWhiteSpace(step.WarningNotice))
+                {
+                    sb.AppendLine($"        <div class=\"warning\">⚠️ <strong>避坑提醒：</strong>{step.WarningNotice}</div>");
+                }
+                if (!string.IsNullOrWhiteSpace(step.Command))
+                {
+                    sb.AppendLine($"        <div class=\"cmd-box\">C:\\Windows\\System32&gt; {step.Command}</div>");
+                }
+                if (!string.IsNullOrWhiteSpace(step.ImageBase64))
+                {
+                    sb.AppendLine("        <div class=\"img-box\">");
+                    sb.AppendLine($"            <img src=\"data:image/png;base64,{step.ImageBase64}\" alt=\"步骤配图\" />");
+                    sb.AppendLine("        </div>");
+                }
+                sb.AppendLine("    </div>");
+            }
+
+            if (art.Notes.Count > 0)
+            {
+                sb.AppendLine("    <div class=\"notes-section\">");
+                sb.AppendLine("        <h3>💬 一线实战踩坑笔记</h3>");
+                foreach (var n in art.Notes)
+                {
+                    sb.AppendLine("        <div class=\"note-item\">");
+                    sb.AppendLine($"            <strong>{n.Author}</strong> ({n.FormattedDate})：<br />{n.NoteText.Replace("\n", "<br />")}");
+                    sb.AppendLine("        </div>");
+                }
+                sb.AppendLine("    </div>");
+            }
+
+            sb.AppendLine("</body>");
+            sb.AppendLine("</html>");
+            return sb.ToString();
         }
 
         private void BtnCopyStepCommand_Click(object sender, RoutedEventArgs e)

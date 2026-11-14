@@ -561,6 +561,12 @@ namespace ITAssetManager.Wpf
             SidebarSettingsStore.Save(_sidebarSettings);
         }
 
+        /// <summary>抽屉推荐运维手册点击：一键跳转至知识库工作台</summary>
+        private void BtnViewDrawerSop_Click(object sender, RoutedEventArgs e)
+        {
+            _viewModel.NavigateCommand.Execute("knowledgeBase");
+        }
+
         /// <summary>点击 ☆/★：收藏或取消收藏该功能，并同步收藏面板与星标</summary>
         private void ToggleFavorite_Click(object sender, RoutedEventArgs e)
         {

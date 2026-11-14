@@ -76,6 +76,118 @@ namespace ITAssetManager
 
         [JsonIgnore]
         public string FormattedDate => UpdatedAt.ToString("yyyy-MM-dd HH:mm");
+
+        [JsonIgnore]
+        public List<KnowledgeAttachmentItem> Attachments { get; set; } = new();
+
+        [JsonIgnore]
+        public List<KnowledgeNoteItem> Notes { get; set; } = new();
+
+        [JsonIgnore]
+        public int AttachmentCount => Attachments.Count;
+
+        [JsonIgnore]
+        public bool HasAttachments => Attachments.Count > 0;
+
+        [JsonIgnore]
+        public int NoteCount => Notes.Count;
+
+        [JsonIgnore]
+        public bool HasNotes => Notes.Count > 0;
+    }
+
+    /// <summary>
+    /// 实战手册附件/脚本/工具包实体 (Payload / Attachment)
+    /// </summary>
+    public class KnowledgeAttachmentItem
+    {
+        public int AttachmentId { get; set; }
+        public int ArticleId { get; set; }
+        public string FileName { get; set; } = string.Empty;
+        public long FileSize { get; set; }
+        public string UploadedBy { get; set; } = "系统管理员";
+        public DateTime UploadedAt { get; set; } = DateTime.Now;
+
+        [JsonIgnore]
+        public string FormattedSize
+        {
+            get
+            {
+                if (FileSize < 1024) return $"{FileSize} B";
+                if (FileSize < 1024 * 1024) return $"{FileSize / 1024.0:F1} KB";
+                return $"{FileSize / (1024.0 * 1024.0):F2} MB";
+            }
+        }
+
+        [JsonIgnore]
+        public string FileIcon
+        {
+            get
+            {
+                string ext = System.IO.Path.GetExtension(FileName).ToLowerInvariant();
+                return ext switch
+                {
+                    ".reg" => "🔧",
+                    ".bat" or ".cmd" => "⚡",
+                    ".ps1" => "📜",
+                    ".zip" or ".rar" or ".7z" => "📦",
+                    ".inf" or ".sys" or ".dll" => "⚙️",
+                    ".txt" or ".log" => "📄",
+                    ".pdf" => "📕",
+                    _ => "📎"
+                };
+            }
+        }
+
+        [JsonIgnore]
+        public string FormattedDate => UploadedAt.ToString("yyyy-MM-dd HH:mm");
+    }
+
+    /// <summary>
+    /// 一线实战踩坑笔记/补充注意事项 (Field Notes & Gotchas)
+    /// </summary>
+    public class KnowledgeNoteItem
+    {
+        public int NoteId { get; set; }
+        public int ArticleId { get; set; }
+        public string Author { get; set; } = "现场工程师";
+        public string NoteText { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+        [JsonIgnore]
+        public string FormattedDate => CreatedAt.ToString("yyyy-MM-dd HH:mm");
+    }
+
+    /// <summary>
+    /// 实战手册版本修订历史记录 (Revision History & Audit Trail)
+    /// </summary>
+    public class KnowledgeRevisionItem
+    {
+        public int RevisionId { get; set; }
+        public int ArticleId { get; set; }
+        public int RevisionNo { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string StepsJson { get; set; } = "[]";
+        public string ChangeSummary { get; set; } = string.Empty;
+        public string ModifiedBy { get; set; } = "系统管理员";
+        public DateTime ModifiedAt { get; set; } = DateTime.Now;
+
+        [JsonIgnore]
+        public string FormattedDate => ModifiedAt.ToString("yyyy-MM-dd HH:mm");
+
+        [JsonIgnore]
+        public int StepCount
+        {
+            get
+            {
+                try
+                {
+                    var list = JsonSerializer.Deserialize<List<KnowledgeStepItem>>(StepsJson);
+                    return list?.Count ?? 0;
+                }
+                catch { return 0; }
+            }
+        }
     }
 
     /// <summary>

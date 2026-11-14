@@ -215,7 +215,12 @@ namespace ITAssetManager.Wpf
             if (dgvWorkOrders.SelectedItem is DataRowView rowView)
             {
                 string swNo = rowView["SwNo"]?.ToString() ?? "";
+                string symptom = rowView["Symptom"]?.ToString() ?? "";
+                string category = rowView["IssueCategory"]?.ToString() ?? "";
                 txtAssetSwNoBadge.Text = string.IsNullOrEmpty(swNo) ? "未关联资产编号" : swNo;
+
+                // 智能关联推荐匹配的 SOP 手册
+                _ = LoadRecommendedSopsForOrderAsync(symptom, category);
 
                 if (!string.IsNullOrWhiteSpace(swNo))
                 {
@@ -266,6 +271,62 @@ namespace ITAssetManager.Wpf
             txtAssetEmptyNotice.Visibility = Visibility.Visible;
             pnlAssetContent.Visibility = Visibility.Collapsed;
             txtAssetSwNoBadge.Text = "未选中或未找到资产";
+        }
+
+        private async Task LoadRecommendedSopsForOrderAsync(string symptom, string category)
+        {
+            try
+            {
+                var kb = new KnowledgeBaseRepository();
+                string kw = !string.IsNullOrWhiteSpace(symptom) ? symptom : category;
+                var list = await kb.GetArticlesAsync(kw);
+                if (list.Count == 0 && !string.IsNullOrWhiteSpace(category))
+                {
+                    list = await kb.GetArticlesAsync(category);
+                }
+
+                if (list.Count > 0)
+                {
+                    borderRecommendedSops.Visibility = Visibility.Visible;
+                    lblRecommendedSopCount.Text = $"{list.Count} 条匹配";
+                    icRecommendedSops.ItemsSource = list.Take(2).ToList();
+                }
+                else
+                {
+                    borderRecommendedSops.Visibility = Visibility.Collapsed;
+                }
+            }
+            catch
+            {
+                borderRecommendedSops.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void BtnApplySopSolution_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is KnowledgeArticle sop)
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine($"【SOP 处置方案参考：{sop.Title}】");
+                foreach (var s in sop.Steps)
+                {
+                    sb.AppendLine($"• {s.Title}：{s.Description}");
+                    if (!string.IsNullOrWhiteSpace(s.Command))
+                    {
+                        sb.AppendLine($"  命令：{s.Command}");
+                    }
+                }
+                string content = sb.ToString();
+                try
+                {
+                    Clipboard.SetText(content);
+                    MessageBox.Show($"已将 SOP 标准排障步骤复制至剪贴板！可在办结窗口中直接粘贴作为处置对策。\n\n{sop.Title}", "方案已复制", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("复制失败: " + ex.Message);
+                }
+            }
         }
 
         private void BtnCopySn_Click(object sender, RoutedEventArgs e)

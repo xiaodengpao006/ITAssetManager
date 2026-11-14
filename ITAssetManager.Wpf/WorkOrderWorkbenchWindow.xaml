@@ -372,6 +372,32 @@
                                 <TextBlock Grid.Column="0" Text="S/N" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
                                 <TextBlock Grid.Column="1" x:Name="txtSn" Text="-" FontSize="11" Foreground="{DynamicResource TextBrush}" FontFamily="Consolas" />
                             </Grid>
+
+                            <!-- 💡 智能上下文关联推荐排障方案 (SOP & Runbooks) -->
+                            <Border x:Name="borderRecommendedSops" Margin="0,10,0,0" Padding="10,8" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" Visibility="Collapsed">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True" Margin="0,0,0,6">
+                                        <TextBlock Text="💡 推荐排障方案 (SOP)" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="lblRecommendedSopCount" DockPanel.Dock="Right" Text="1 条匹配" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ItemsControl x:Name="icRecommendedSops">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,6">
+                                                    <DockPanel LastChildFill="True">
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="24" Padding="8,0"
+                                                                Content="复制对策" FontSize="10" Click="BtnApplySopSolution_Click" Tag="{Binding}" ToolTip="一键将该手册的排障步骤复制至剪贴板" />
+                                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Summary}" FontSize="10.5" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

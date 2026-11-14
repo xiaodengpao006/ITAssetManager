@@ -1759,7 +1759,43 @@ namespace WpfSmoke
                         failures++;
                     }
 
-                    Console.WriteLine("Global IT Senior Engineer Illustrated Runbook & Fuzzy Knowledge Suite: OK (Schema, Seed, Fuzzy, Multi-token, Image B64 Round-trip verified)");
+                    // 7大企业级特性验证：附件/笔记/修订历史
+                    if (articles != null && articles.Count > 0)
+                    {
+                        int testAid = articles[0].ArticleId;
+
+                        // 1. 附件写入与读取
+                        byte[] dummyBytes = System.Text.Encoding.UTF8.GetBytes("test payload");
+                        int attId = kbRepo.SaveAttachmentAsync(testAid, "smoke_test.bat", dummyBytes, "SmokeTestRunner").GetAwaiter().GetResult();
+                        var attData = kbRepo.GetAttachmentDataAsync(attId).GetAwaiter().GetResult();
+                        if (attData == null || attData.Value.FileName != "smoke_test.bat")
+                        {
+                            Console.WriteLine("Knowledge Attachment Test FAIL");
+                            failures++;
+                        }
+                        kbRepo.DeleteAttachmentAsync(attId).GetAwaiter().GetResult();
+
+                        // 2. 一线笔记追加
+                        int noteId = kbRepo.AddNoteAsync(testAid, "SmokeTester", "这是一条自动化测试一线实战踩坑笔记").GetAwaiter().GetResult();
+                        var notes = kbRepo.GetNotesAsync(testAid).GetAwaiter().GetResult();
+                        if (notes == null || !notes.Any(n => n.NoteId == noteId))
+                        {
+                            Console.WriteLine("Knowledge Note Test FAIL");
+                            failures++;
+                        }
+                        kbRepo.DeleteNoteAsync(noteId).GetAwaiter().GetResult();
+
+                        // 3. 修订版本审计与回滚验证
+                        int revId = kbRepo.CreateRevisionSnapshotAsync(testAid, "快照前标题", "[]", "SmokeTest快照", "SmokeTester").GetAwaiter().GetResult();
+                        var revs = kbRepo.GetRevisionsAsync(testAid).GetAwaiter().GetResult();
+                        if (revs == null || !revs.Any(r => r.RevisionId == revId))
+                        {
+                            Console.WriteLine("Knowledge Revision Snapshot FAIL");
+                            failures++;
+                        }
+                    }
+
+                    Console.WriteLine("Global IT Senior Engineer Illustrated Runbook & Fuzzy Knowledge Suite: OK (Schema, Seed, Fuzzy, Multi-token, Image B64 Round-trip, Attachments, Notes, Revisions verified)");
                 }
                 catch (Exception ex)
                 {

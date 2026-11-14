@@ -603,6 +603,13 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private bool hasAiInsights;
 
+        /// <summary>推荐实战运维手册条目清单</summary>
+        public ObservableCollection<KnowledgeArticle> RecommendedSops { get; } = new();
+
+        /// <summary>是否存在推荐实战手册</summary>
+        [ObservableProperty]
+        private bool hasRecommendedSops;
+
         /// <summary>履历分页大小</summary>
         private const int LogPageSize = 8;
 
@@ -794,6 +801,8 @@ namespace ITAssetManager.Wpf.ViewModels
                 HardwareUpgradeAdvice = string.Empty;
                 AiInsights.Clear();
                 HasAiInsights = false;
+                RecommendedSops.Clear();
+                HasRecommendedSops = false;
                 AiHealthScore = 100;
                 AiHealthGrade = "健康运行";
                 AiSummaryBrief = string.Empty;
@@ -819,6 +828,36 @@ namespace ITAssetManager.Wpf.ViewModels
             _ = LoadRelationsAsync(value.SwNo);
             _ = LoadSoftwareAsync(value.SwNo);
             _ = LoadUsbHistoriesAsync(value.SwNo);
+            _ = LoadRecommendedSopsAsync(value);
+        }
+
+        private async Task LoadRecommendedSopsAsync(Asset a)
+        {
+            try
+            {
+                var kb = new KnowledgeBaseRepository();
+                string kw = !string.IsNullOrWhiteSpace(a.Model) ? a.Model : (!string.IsNullOrWhiteSpace(a.Brand) ? a.Brand : a.DeviceType);
+                var list = await kb.GetArticlesAsync(kw);
+                if (list.Count == 0 && !string.IsNullOrWhiteSpace(a.OS))
+                {
+                    list = await kb.GetArticlesAsync(a.OS);
+                }
+                if (list.Count == 0)
+                {
+                    list = await kb.GetArticlesAsync("");
+                }
+
+                RecommendedSops.Clear();
+                foreach (var art in list.Take(2))
+                {
+                    RecommendedSops.Add(art);
+                }
+                HasRecommendedSops = RecommendedSops.Count > 0;
+            }
+            catch
+            {
+                HasRecommendedSops = false;
+            }
         }
 
         private void RebuildSelectedDetails(Asset a)

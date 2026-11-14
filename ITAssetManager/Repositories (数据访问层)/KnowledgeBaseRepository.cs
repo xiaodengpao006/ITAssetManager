@@ -43,6 +43,47 @@ BEGIN
     );
     CREATE INDEX IX_IT_KA_Cat ON dbo.IT_Knowledge_Articles(Category);
     CREATE INDEX IX_IT_KA_Title ON dbo.IT_Knowledge_Articles(Title);
+END;
+
+IF OBJECT_ID(N'dbo.IT_Knowledge_Attachments') IS NULL
+BEGIN
+    CREATE TABLE dbo.IT_Knowledge_Attachments (
+        Attachment_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_IT_Knowledge_Attachments PRIMARY KEY,
+        Article_ID    INT NOT NULL,
+        File_Name     NVARCHAR(255) NOT NULL,
+        File_Size     BIGINT NOT NULL,
+        File_Data     VARBINARY(MAX) NOT NULL,
+        Uploaded_By   NVARCHAR(50) NOT NULL,
+        Uploaded_At   DATETIME2 NOT NULL CONSTRAINT DF_IT_KA_Att_Date DEFAULT(GETDATE())
+    );
+    CREATE INDEX IX_IT_KA_Att_Art ON dbo.IT_Knowledge_Attachments(Article_ID);
+END;
+
+IF OBJECT_ID(N'dbo.IT_Knowledge_Notes') IS NULL
+BEGIN
+    CREATE TABLE dbo.IT_Knowledge_Notes (
+        Note_ID     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_IT_Knowledge_Notes PRIMARY KEY,
+        Article_ID  INT NOT NULL,
+        Author      NVARCHAR(50) NOT NULL,
+        Note_Text   NVARCHAR(MAX) NOT NULL,
+        Created_At  DATETIME2 NOT NULL CONSTRAINT DF_IT_KA_Note_Date DEFAULT(GETDATE())
+    );
+    CREATE INDEX IX_IT_KA_Note_Art ON dbo.IT_Knowledge_Notes(Article_ID);
+END;
+
+IF OBJECT_ID(N'dbo.IT_Knowledge_Revisions') IS NULL
+BEGIN
+    CREATE TABLE dbo.IT_Knowledge_Revisions (
+        Revision_ID    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_IT_Knowledge_Revisions PRIMARY KEY,
+        Article_ID     INT NOT NULL,
+        Revision_No    INT NOT NULL,
+        Title          NVARCHAR(200) NOT NULL,
+        Steps_Json     NVARCHAR(MAX) NOT NULL,
+        Change_Summary NVARCHAR(500) NULL,
+        Modified_By    NVARCHAR(50) NOT NULL,
+        Modified_At    DATETIME2 NOT NULL CONSTRAINT DF_IT_KA_Rev_Date DEFAULT(GETDATE())
+    );
+    CREATE INDEX IX_IT_KA_Rev_Art ON dbo.IT_Knowledge_Revisions(Article_ID);
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(sql);
 
@@ -123,7 +164,7 @@ WHERE 1=1";
         }
 
         /// <summary>
-        /// 获取单篇手册完整详情并原子增加阅读次数
+        /// 获取单篇手册完整详情并原子增加阅读次数（含关联附件与一线笔记）
         /// </summary>
         public async Task<KnowledgeArticle?> GetArticleByIdAsync(int articleId)
         {
@@ -138,11 +179,14 @@ WHERE 1=1";
             DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@id", articleId));
             if (dt.Rows.Count == 0) return null;
 
-            return MapArticleRow(dt.Rows[0]);
+            var art = MapArticleRow(dt.Rows[0]);
+            art.Attachments = await GetAttachmentsAsync(articleId);
+            art.Notes = await GetNotesAsync(articleId);
+            return art;
         }
 
         /// <summary>
-        /// 保存或更新手册（新建/编辑闭环）
+        /// 保存或更新手册（新建/编辑闭环，更新前自动生成审计快照）
         /// </summary>
         public async Task<int> SaveArticleAsync(KnowledgeArticle article)
         {
@@ -184,6 +228,24 @@ SELECT SCOPE_IDENTITY();";
             }
             else
             {
+                // 自动保存修改前的版本快照
+                try
+                {
+                    string oldSql = "SELECT Title, Steps_Json, Author FROM dbo.IT_Knowledge_Articles WHERE Article_ID = @id";
+                    DataTable oldDt = await SqlHelper.ExecuteTableAsync(oldSql, new SqlParameter("@id", article.ArticleId));
+                    if (oldDt.Rows.Count > 0)
+                    {
+                        string oldTitle = oldDt.Rows[0]["Title"]?.ToString() ?? "";
+                        string oldSteps = oldDt.Rows[0]["Steps_Json"]?.ToString() ?? "[]";
+                        string oldAuthor = oldDt.Rows[0]["Author"]?.ToString() ?? "系统管理员";
+                        await CreateRevisionSnapshotAsync(article.ArticleId, oldTitle, oldSteps, "编辑前自动快照", oldAuthor);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Warn($"保存修订快照跳过: {ex.Message}");
+                }
+
                 string updateSql = @"
 UPDATE dbo.IT_Knowledge_Articles SET
     Title = @title,
@@ -212,6 +274,207 @@ WHERE Article_ID = @id";
                 return article.ArticleId;
             }
         }
+
+        #region 附件与工具包 (Attachments)
+        public async Task<List<KnowledgeAttachmentItem>> GetAttachmentsAsync(int articleId)
+        {
+            await EnsureSchemaAsync();
+            string sql = @"SELECT Attachment_ID, Article_ID, File_Name, File_Size, Uploaded_By, Uploaded_At 
+                           FROM dbo.IT_Knowledge_Attachments 
+                           WHERE Article_ID = @aid 
+                           ORDER BY Attachment_ID ASC";
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@aid", articleId));
+            var list = new List<KnowledgeAttachmentItem>();
+            foreach (DataRow row in dt.Rows)
+            {
+                list.Add(new KnowledgeAttachmentItem
+                {
+                    AttachmentId = Convert.ToInt32(row["Attachment_ID"]),
+                    ArticleId = Convert.ToInt32(row["Article_ID"]),
+                    FileName = row["File_Name"]?.ToString() ?? "",
+                    FileSize = Convert.ToInt64(row["File_Size"]),
+                    UploadedBy = row["Uploaded_By"]?.ToString() ?? "系统管理员",
+                    UploadedAt = Convert.ToDateTime(row["Uploaded_At"])
+                });
+            }
+            return list;
+        }
+
+        public async Task<int> SaveAttachmentAsync(int articleId, string fileName, byte[] data, string uploadedBy)
+        {
+            await EnsureSchemaAsync();
+            string sql = @"
+INSERT INTO dbo.IT_Knowledge_Attachments (Article_ID, File_Name, File_Size, File_Data, Uploaded_By, Uploaded_At)
+VALUES (@aid, @name, @size, @data, @by, GETDATE());
+SELECT SCOPE_IDENTITY();";
+            var ps = new[]
+            {
+                new SqlParameter("@aid", articleId),
+                new SqlParameter("@name", fileName),
+                new SqlParameter("@size", (long)data.Length),
+                new SqlParameter("@data", SqlDbType.VarBinary, -1) { Value = data },
+                new SqlParameter("@by", string.IsNullOrWhiteSpace(uploadedBy) ? "系统管理员" : uploadedBy)
+            };
+            object? id = await SqlHelper.ExecuteScalarAsync(sql, ps);
+            return Convert.ToInt32(id);
+        }
+
+        public async Task<(string FileName, byte[] Data)?> GetAttachmentDataAsync(int attachmentId)
+        {
+            await EnsureSchemaAsync();
+            string sql = "SELECT File_Name, File_Data FROM dbo.IT_Knowledge_Attachments WHERE Attachment_ID = @id";
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@id", attachmentId));
+            if (dt.Rows.Count == 0) return null;
+            string fileName = dt.Rows[0]["File_Name"]?.ToString() ?? "attachment.dat";
+            byte[] data = (byte[])dt.Rows[0]["File_Data"];
+            return (fileName, data);
+        }
+
+        public async Task<bool> DeleteAttachmentAsync(int attachmentId)
+        {
+            await EnsureSchemaAsync();
+            string sql = "DELETE FROM dbo.IT_Knowledge_Attachments WHERE Attachment_ID = @id";
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", attachmentId));
+            return rows > 0;
+        }
+        #endregion
+
+        #region 一线实战笔记 (Field Notes)
+        public async Task<List<KnowledgeNoteItem>> GetNotesAsync(int articleId)
+        {
+            await EnsureSchemaAsync();
+            string sql = @"SELECT Note_ID, Article_ID, Author, Note_Text, Created_At 
+                           FROM dbo.IT_Knowledge_Notes 
+                           WHERE Article_ID = @aid 
+                           ORDER BY Created_At DESC, Note_ID DESC";
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@aid", articleId));
+            var list = new List<KnowledgeNoteItem>();
+            foreach (DataRow row in dt.Rows)
+            {
+                list.Add(new KnowledgeNoteItem
+                {
+                    NoteId = Convert.ToInt32(row["Note_ID"]),
+                    ArticleId = Convert.ToInt32(row["Article_ID"]),
+                    Author = row["Author"]?.ToString() ?? "现场工程师",
+                    NoteText = row["Note_Text"]?.ToString() ?? "",
+                    CreatedAt = Convert.ToDateTime(row["Created_At"])
+                });
+            }
+            return list;
+        }
+
+        public async Task<int> AddNoteAsync(int articleId, string author, string noteText)
+        {
+            await EnsureSchemaAsync();
+            string sql = @"
+INSERT INTO dbo.IT_Knowledge_Notes (Article_ID, Author, Note_Text, Created_At)
+VALUES (@aid, @author, @text, GETDATE());
+SELECT SCOPE_IDENTITY();";
+            var ps = new[]
+            {
+                new SqlParameter("@aid", articleId),
+                new SqlParameter("@author", string.IsNullOrWhiteSpace(author) ? "现场工程师" : author),
+                new SqlParameter("@text", noteText)
+            };
+            object? id = await SqlHelper.ExecuteScalarAsync(sql, ps);
+            return Convert.ToInt32(id);
+        }
+
+        public async Task<bool> DeleteNoteAsync(int noteId)
+        {
+            await EnsureSchemaAsync();
+            string sql = "DELETE FROM dbo.IT_Knowledge_Notes WHERE Note_ID = @id";
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", noteId));
+            return rows > 0;
+        }
+        #endregion
+
+        #region 版本修订历史 (Revisions)
+        public async Task<List<KnowledgeRevisionItem>> GetRevisionsAsync(int articleId)
+        {
+            await EnsureSchemaAsync();
+            string sql = @"SELECT Revision_ID, Article_ID, Revision_No, Title, Steps_Json, Change_Summary, Modified_By, Modified_At 
+                           FROM dbo.IT_Knowledge_Revisions 
+                           WHERE Article_ID = @aid 
+                           ORDER BY Revision_No DESC";
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@aid", articleId));
+            var list = new List<KnowledgeRevisionItem>();
+            foreach (DataRow row in dt.Rows)
+            {
+                list.Add(new KnowledgeRevisionItem
+                {
+                    RevisionId = Convert.ToInt32(row["Revision_ID"]),
+                    ArticleId = Convert.ToInt32(row["Article_ID"]),
+                    RevisionNo = Convert.ToInt32(row["Revision_No"]),
+                    Title = row["Title"]?.ToString() ?? "",
+                    StepsJson = row["Steps_Json"]?.ToString() ?? "[]",
+                    ChangeSummary = row["Change_Summary"]?.ToString() ?? "",
+                    ModifiedBy = row["Modified_By"]?.ToString() ?? "系统管理员",
+                    ModifiedAt = Convert.ToDateTime(row["Modified_At"])
+                });
+            }
+            return list;
+        }
+
+        public async Task<int> CreateRevisionSnapshotAsync(int articleId, string title, string stepsJson, string summary, string modifiedBy)
+        {
+            await EnsureSchemaAsync();
+            string sql = @"
+DECLARE @nextNo INT;
+SELECT @nextNo = ISNULL(MAX(Revision_No), 0) + 1 FROM dbo.IT_Knowledge_Revisions WHERE Article_ID = @aid;
+
+INSERT INTO dbo.IT_Knowledge_Revisions (Article_ID, Revision_No, Title, Steps_Json, Change_Summary, Modified_By, Modified_At)
+VALUES (@aid, @nextNo, @title, @steps, @summary, @by, GETDATE());
+SELECT SCOPE_IDENTITY();";
+
+            var ps = new[]
+            {
+                new SqlParameter("@aid", articleId),
+                new SqlParameter("@title", title),
+                new SqlParameter("@steps", stepsJson),
+                new SqlParameter("@summary", (object?)summary ?? DBNull.Value),
+                new SqlParameter("@by", string.IsNullOrWhiteSpace(modifiedBy) ? "系统管理员" : modifiedBy)
+            };
+            object? id = await SqlHelper.ExecuteScalarAsync(sql, ps);
+            return Convert.ToInt32(id);
+        }
+
+        public async Task<bool> RollbackToRevisionAsync(int articleId, int revisionId, string rollbackAuthor)
+        {
+            await EnsureSchemaAsync();
+            string getSql = "SELECT Title, Steps_Json FROM dbo.IT_Knowledge_Revisions WHERE Revision_ID = @rid AND Article_ID = @aid";
+            DataTable dt = await SqlHelper.ExecuteTableAsync(getSql, new SqlParameter("@rid", revisionId), new SqlParameter("@aid", articleId));
+            if (dt.Rows.Count == 0) return false;
+
+            string targetTitle = dt.Rows[0]["Title"]?.ToString() ?? "";
+            string targetSteps = dt.Rows[0]["Steps_Json"]?.ToString() ?? "[]";
+
+            // 先将当前版本快照保存进修订表
+            var current = await GetArticleByIdAsync(articleId);
+            if (current != null)
+            {
+                await CreateRevisionSnapshotAsync(articleId, current.Title, current.StepsJson, $"回滚至修订版本 #{revisionId} 前的备份", rollbackAuthor);
+            }
+
+            string updateSql = @"
+UPDATE dbo.IT_Knowledge_Articles SET
+    Title = @title,
+    Steps_Json = @steps,
+    Author = @author,
+    Updated_At = GETDATE()
+WHERE Article_ID = @id";
+
+            var ps = new[]
+            {
+                new SqlParameter("@title", targetTitle),
+                new SqlParameter("@steps", targetSteps),
+                new SqlParameter("@author", rollbackAuthor),
+                new SqlParameter("@id", articleId)
+            };
+            int rows = await SqlHelper.ExecuteNonQueryAsync(updateSql, ps);
+            return rows > 0;
+        }
+        #endregion
 
         /// <summary>
         /// 删除实战手册
@@ -402,10 +665,16 @@ WHERE Article_ID = @id";
                     }
                 };
 
-                await SaveArticleAsync(sop1);
+                int id1 = await SaveArticleAsync(sop1);
                 await SaveArticleAsync(sop2);
                 await SaveArticleAsync(sop3);
                 await SaveArticleAsync(sop4);
+
+                // 为 SOP 1 自动注入离线工具附件与一线踩坑笔记
+                string regContent = "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Control\\Print]\r\n\"RpcAuthnLevelPrivacyEnabled\"=dword:00000000\r\n";
+                byte[] regBytes = System.Text.Encoding.UTF8.GetBytes(regContent);
+                await SaveAttachmentAsync(id1, "Fix_Print_RpcAuthnLevel_0x0000011b.reg", regBytes, "全球IT工程师");
+                await AddNoteAsync(id1, "张工 (现场一线运维)", "实测对 Windows 11 22H2/23H2/24H2 共享打印机报错 100% 修复有效。注意：只需在连接物理打印机的服务端电脑执行，客户端电脑无需修改！");
             }
             catch (Exception ex)
             {

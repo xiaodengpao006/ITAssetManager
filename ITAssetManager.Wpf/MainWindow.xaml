@@ -1585,6 +1585,43 @@
                                                 </StackPanel>
                                             </Border>
 
+                                            <!-- 💡 推荐实战运维手册 (SOP & Runbooks) -->
+                                            <Border Margin="0,6,0,10" Padding="12,10" CornerRadius="10"
+                                                    Background="{DynamicResource BrushSidebarBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                                    Visibility="{Binding HasRecommendedSops, Converter={StaticResource BoolToVis}}" SnapsToDevicePixels="True">
+                                                <Border.Effect>
+                                                    <DropShadowEffect BlurRadius="8" Direction="270" ShadowDepth="1.5" Opacity="0.06" Color="#0F172A" />
+                                                </Border.Effect>
+                                                <StackPanel>
+                                                    <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Border Background="#2563EB" CornerRadius="4" Padding="5,2" Margin="0,0,6,0">
+                                                                <TextBlock Text="📖 SOP" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
+                                                            </Border>
+                                                            <TextBlock Text="推荐实战运维手册" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </DockPanel>
+
+                                                    <ItemsControl ItemsSource="{Binding RecommendedSops}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Margin="0,0,0,6" Padding="8,6" Background="{DynamicResource BrushSurfaceCard}"
+                                                                        BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="6">
+                                                                    <DockPanel LastChildFill="True">
+                                                                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="24" Padding="10,0"
+                                                                                Content="查看手册" FontSize="11" Tag="{Binding ArticleId}" Click="BtnViewDrawerSop_Click" />
+                                                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                                                            <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextHigh}" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Text="{Binding Summary}" FontSize="10.5" Foreground="{DynamicResource BrushTextMedium}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                                                        </StackPanel>
+                                                                    </DockPanel>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+
 
                                             <TextBlock Text="网络与采购" Style="{StaticResource DrawerSectionTitle}" />
                                             <ItemsControl ItemsSource="{Binding DetailsNetwork}"
