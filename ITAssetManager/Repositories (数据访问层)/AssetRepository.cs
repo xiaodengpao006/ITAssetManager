@@ -756,6 +756,11 @@ namespace ITAssetManager
                 await SqlHelper.ExecuteInTransactionAsync(
                     (updateSql, updateParams),
                     SqlHelper.BuildLogCommand(swNo, "设备报废", "管理员办理设备报废操作", operatorName));
+
+                // 全生命周期状态机级联：自动释放软件席位、闭环维修工单、记录配件警示
+                await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                    swNo, "在用", AssetStatus.Retired, operatorName);
+
                 return true;
             }
             catch (SqlException ex) when (ex.Number == 50002)
@@ -765,7 +770,7 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 异步版彻底删除：级联清理所有关联表（工单关联解耦/日志/转移/盘点明细/软件清单/关联关系），避免遗留孤儿数据
+        /// 异步版彻底删除：级联清理所有关联表（工单关联解耦/日志/转移/盘点明细/软件清单/授权席位/耗材解耦/状态审计/关联关系），避免遗留孤儿数据
         /// </summary>
         public async Task<int> PurgeAssetAsync(string swNo)
         {
@@ -777,6 +782,10 @@ namespace ITAssetManager
             SqlParameter[] invP = { new SqlParameter("@swNo", swNo) };
             SqlParameter[] swP = { new SqlParameter("@swNo", swNo) };
             SqlParameter[] relP = { new SqlParameter("@swNo", swNo) };
+            SqlParameter[] licP = { new SqlParameter("@swNo", swNo) };
+            SqlParameter[] consP = { new SqlParameter("@swNo", swNo) };
+            SqlParameter[] statusLogP = { new SqlParameter("@swNo", swNo) };
+            SqlParameter[] statusRecP = { new SqlParameter("@swNo", swNo) };
             SqlParameter[] masterP = { new SqlParameter("@swNo", swNo) };
 
             return await SqlHelper.ExecuteInTransactionAsync(
@@ -786,6 +795,10 @@ namespace ITAssetManager
                 ("DELETE FROM Inventory_Details WHERE SW_No = @swNo", invP),
                 ("DELETE FROM Assets_Software WHERE SW_No = @swNo", swP),
                 ("DELETE FROM Asset_Relations WHERE SW_No = @swNo OR Related_SW_No = @swNo", relP),
+                ("IF OBJECT_ID('dbo.Software_License_Seats') IS NOT NULL DELETE FROM dbo.Software_License_Seats WHERE SW_No = @swNo", licP),
+                ("IF OBJECT_ID('dbo.Consumables_Logs') IS NOT NULL UPDATE dbo.Consumables_Logs SET Related_SW_No = NULL WHERE Related_SW_No = @swNo", consP),
+                ("IF OBJECT_ID('dbo.Asset_Status_Audit_Logs') IS NOT NULL DELETE FROM dbo.Asset_Status_Audit_Logs WHERE SW_No = @swNo", statusLogP),
+                ("IF OBJECT_ID('dbo.Asset_Status_Recommendations') IS NOT NULL DELETE FROM dbo.Asset_Status_Recommendations WHERE SW_No = @swNo", statusRecP),
                 ("DELETE FROM Assets_Master WHERE SW_No = @swNo AND IsDeleted = 1", masterP));
         }
 
@@ -1200,7 +1213,16 @@ namespace ITAssetManager
                 commands.Add(SqlHelper.BuildLogCommand(swNo, "批量改状态",
                     $"批量操作：状态改为【{newStatus}】", operatorName));
             }
-            return await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+            int affected = await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+            if (affected > 0)
+            {
+                foreach (string swNo in swNos)
+                {
+                    _ = AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                        swNo, "批量改状态", newStatus, operatorName);
+                }
+            }
+            return affected;
         }
 
         /// <summary>
@@ -1245,7 +1267,16 @@ namespace ITAssetManager
                 commands.Add(SqlHelper.BuildLogCommand(swNo, "批量报废",
                     "批量操作：管理员办理设备报废", operatorName));
             }
-            return await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+            int affected = await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+            if (affected > 0)
+            {
+                foreach (string swNo in swNos)
+                {
+                    _ = AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                        swNo, "在用", AssetStatus.Retired, operatorName);
+                }
+            }
+            return affected;
         }
 
         /// <summary>
@@ -1264,7 +1295,16 @@ namespace ITAssetManager
                 commands.Add(SqlHelper.BuildLogCommand(swNo, "删除设备",
                     "批量操作：设备移入回收站", operatorName));
             }
-            return await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+            int affected = await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+            if (affected > 0)
+            {
+                foreach (string swNo in swNos)
+                {
+                    _ = AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                        swNo, "在用", "已删除", operatorName);
+                }
+            }
+            return affected;
         }
 
         /// <summary>
@@ -1713,6 +1753,143 @@ namespace ITAssetManager
             if (rows > 0)
             {
                 await SqlHelper.WriteLogAsync(asset.SwNo, "修改设备", logDetails, operatorName);
+
+                if (!string.IsNullOrWhiteSpace(asset.Status))
+                {
+                    await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                        asset.SwNo, "修改前", asset.Status, operatorName);
+                }
+
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 实体脏检查增量补丁更新 (Dirty Checking & Granular Delta Patching)：
+        /// 仅针对发生真实变更的列动态生成精准的 UPDATE 语句，彻底杜绝全量 40+ 字段改写覆盖后台 WMI 探针与并发写入。
+        /// 若无字段修改直接短路返回 true，不产生无意义 DB 事务与行锁。
+        /// </summary>
+        public async Task<bool> PatchAssetAsync(
+            string swNo,
+            Dictionary<string, object?> changedFields,
+            string logDetails,
+            string operatorName,
+            DateTime? expectedUpdatedAt = null)
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return false;
+            if (changedFields == null || changedFields.Count == 0) return true;
+
+            var setClauses = new List<string>();
+            var parameters = new List<SqlParameter>
+            {
+                new SqlParameter("@swNo", swNo)
+            };
+
+            var columnMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "Site", "Site" }, { "厂区", "Site" },
+                { "Department", "Department" }, { "使用部门", "Department" }, { "部门", "Department" },
+                { "DeviceType", "Device_Type" }, { "设备类型", "Device_Type" },
+                { "Brand", "Brand" }, { "品牌", "Brand" },
+                { "Model", "Model" }, { "型号", "Model" },
+                { "OwnerName", "Owner_Chinese_Name" }, { "姓名", "Owner_Chinese_Name" }, { "使用人", "Owner_Chinese_Name" },
+                { "HostSN", "Host_SN" }, { "序列号", "Host_SN" },
+                { "HostName", "Host_Name" }, { "主机名", "Host_Name" },
+                { "Processor", "Processor" }, { "处理器", "Processor" },
+                { "RAM", "RAM" }, { "内存", "RAM" },
+                { "HardDisk", "Hard_disk" }, { "硬盘", "Hard_disk" },
+                { "MemoryType", "Memory_Type" }, { "内存类型", "Memory_Type" },
+                { "MemoryDetail", "Memory_Detail" }, { "内存明细", "Memory_Detail" },
+                { "MemorySlots", "Memory_Slots" }, { "内存插槽", "Memory_Slots" },
+                { "DiskModel", "Disk_Model" }, { "硬盘型号", "Disk_Model" },
+                { "DiskType", "Disk_Type" }, { "硬盘类型", "Disk_Type" },
+                { "OS", "OS" }, { "操作系统", "OS" },
+                { "Antivirus", "Antivirus" }, { "防毒软件", "Antivirus" },
+                { "Status", "STATUS" }, { "状态", "STATUS" },
+                { "AssetName", "Asset_Name" }, { "名称", "Asset_Name" },
+                { "IPAddress", "IP_Address" }, { "IP地址", "IP_Address" },
+                { "Floor", "Floor" }, { "楼层", "Floor" },
+                { "BuyDate", "Buy_Date" }, { "购买日期", "Buy_Date" },
+                { "InTune", "InTune" },
+                { "Automox", "Automox" },
+                { "AutomoxRemark", "Automox_Remark" }, { "Automox备注", "Automox_Remark" },
+                { "CanupgradeToWin11", "CanupgradeToWin11" }, { "Win11就绪", "CanupgradeToWin11" },
+                { "UpgradeToWin11Remark", "UpgradeToWin11_Remark" }, { "Win11升级备注", "UpgradeToWin11_Remark" },
+                { "BuyPrice", "Buy_Price" }, { "采购原值", "Buy_Price" },
+                { "PoNumber", "PO_Number" }, { "采购PO号", "PO_Number" },
+                { "InvoiceNo", "Invoice_No" }, { "发票号", "Invoice_No" },
+                { "Vendor", "Vendor" }, { "供应商", "Vendor" },
+                { "DepreciationYears", "Depreciation_Years" }, { "折旧年限", "Depreciation_Years" },
+                { "SalvageRate", "Salvage_Rate" }, { "残值率", "Salvage_Rate" },
+                { "WarrantyLevel", "Warranty_Level" }, { "维保服务级别", "Warranty_Level" },
+                { "SupportContact", "Support_Contact" },
+                { "Warranty", "Warranty" },
+                { "BaselineSpecs", "Baseline_Specs" },
+                { "HardwareIntegrityRate", "Hardware_Integrity_Rate" },
+                { "SecurityBaseline", "Security_Baseline" },
+                { "NetworkMode", "Network_Mode" }, { "网络维护模式", "Network_Mode" }
+            };
+
+            int paramIndex = 0;
+            string? newStatusValue = null;
+
+            foreach (var kvp in changedFields)
+            {
+                if (!columnMap.TryGetValue(kvp.Key, out string? dbCol))
+                    continue;
+
+                string pName = $"@p_{paramIndex++}";
+                setClauses.Add($"[{dbCol}] = {pName}");
+
+                object dbVal;
+                if (kvp.Value == null)
+                {
+                    dbVal = DBNull.Value;
+                }
+                else if (string.Equals(dbCol, "Buy_Date", StringComparison.OrdinalIgnoreCase))
+                {
+                    string norm = Asset.NormalizeDate(kvp.Value.ToString() ?? "");
+                    dbVal = string.IsNullOrWhiteSpace(norm) ? DBNull.Value : norm;
+                }
+                else
+                {
+                    dbVal = kvp.Value;
+                }
+
+                parameters.Add(new SqlParameter(pName, dbVal));
+
+                if (string.Equals(dbCol, "STATUS", StringComparison.OrdinalIgnoreCase))
+                {
+                    newStatusValue = kvp.Value?.ToString();
+                }
+            }
+
+            if (setClauses.Count == 0) return true;
+
+            setClauses.Add("UpdatedAt = GETDATE()");
+
+            string sql = $@"
+UPDATE Assets_Master
+SET {string.Join(", ", setClauses)}
+WHERE SW_No = @swNo
+  AND NOT (STATUS IN (N'报废', N'Retired') AND @statusParam NOT IN (N'报废', N'Retired'))
+  AND (@expectedUpdatedAt IS NULL OR UpdatedAt = @expectedUpdatedAt OR DATEDIFF(SECOND, UpdatedAt, @expectedUpdatedAt) = 0);";
+
+            parameters.Add(new SqlParameter("@statusParam", (object?)newStatusValue ?? DBNull.Value));
+            parameters.Add(new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value));
+
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters.ToArray());
+            if (rows > 0)
+            {
+                await SqlHelper.WriteLogAsync(swNo, "增量修改", logDetails, operatorName);
+
+                if (!string.IsNullOrWhiteSpace(newStatusValue))
+                {
+                    await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                        swNo, "修改前", newStatusValue, operatorName);
+                }
+
                 return true;
             }
             return false;

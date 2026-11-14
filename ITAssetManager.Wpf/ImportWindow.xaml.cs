@@ -18,6 +18,7 @@ namespace ITAssetManager.Wpf
     {
         private DataTable? _importTable;
         private readonly AssetRepository _assetRepository = new();
+        private readonly List<ImportDryRunIssue> _dryRunIssues = new();
 
         private static readonly string[] RequiredColumns =
         {
@@ -153,14 +154,218 @@ namespace ITAssetManager.Wpf
 
                 _importTable = dt;
                 dgvPreview.ItemsSource = _importTable.DefaultView;
-                btnImport.IsEnabled = _importTable.Rows.Count > 0;
-                UpdateImportProgress(100, $"成功读取 {_importTable.Rows.Count} 条记录，请核对预览无误后点击【确认批量导入】");
+                btnDryRun.IsEnabled = _importTable.Rows.Count > 0;
+                UpdateImportProgress(100, $"成功读取 {_importTable.Rows.Count} 条记录，正在自动执行沙箱预检校验...");
+
+                // 自动执行内存沙箱预检
+                await RunDryRunValidationAsync();
             }
             catch (Exception ex)
             {
                 UpdateImportProgress(0, "解析失败：" + ex.Message);
                 MessageBox.Show("解析 CSV 文件失败，请检查文件是否被 Excel 打开占用了。\n错误信息：" + ex.Message, "错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // ==================== 2.5 导入沙箱预检校验 (Pre-flight Dry-Run) ====================
+
+        private async void BtnDryRun_Click(object sender, RoutedEventArgs e)
+        {
+            await RunDryRunValidationAsync();
+        }
+
+        private async Task RunDryRunValidationAsync()
+        {
+            if (_importTable == null || _importTable.Rows.Count == 0) return;
+
+            UpdateImportProgress(20, "正在执行导入沙箱预检校验...", isIndeterminate: true);
+            _dryRunIssues.Clear();
+
+            int totalRows = _importTable.Rows.Count;
+            HashSet<string> seenSwNos = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seenSNs = new(StringComparer.OrdinalIgnoreCase);
+
+            var swNoList = new List<string>();
+            foreach (DataRow r in _importTable.Rows)
+            {
+                string sw = Cell(r, "资产编号");
+                if (!string.IsNullOrEmpty(sw)) swNoList.Add(sw);
+            }
+
+            HashSet<string> dbExisting = await _assetRepository.GetExistingSwNosAsync(swNoList);
+
+            int errorCount = 0;
+            int warningCount = 0;
+
+            for (int i = 0; i < totalRows; i++)
+            {
+                DataRow r = _importTable.Rows[i];
+                int lineNo = i + 2;
+                string swNo = Cell(r, "资产编号");
+                string sn = Cell(r, "序列号");
+                string status = Cell(r, "状态");
+                string dept = Cell(r, "使用部门");
+                string devType = Cell(r, "设备类型");
+                string owner = Cell(r, "姓名");
+
+                // 字段超长行级阻断检测
+                string? lenErr = ValidateImportRow(r);
+                if (lenErr != null)
+                {
+                    errorCount++;
+                    _dryRunIssues.Add(new ImportDryRunIssue
+                    {
+                        RowIndex = lineNo,
+                        SwNo = swNo,
+                        Severity = "高危阻断",
+                        IssueItem = "字段长度超限",
+                        Reason = lenErr,
+                        Suggestion = "缩短该字段字符长度至数据库字段规范以内"
+                    });
+                }
+
+                if (string.IsNullOrWhiteSpace(swNo))
+                {
+                    errorCount++;
+                    _dryRunIssues.Add(new ImportDryRunIssue
+                    {
+                        RowIndex = lineNo,
+                        SwNo = "-",
+                        Severity = "高危阻断",
+                        IssueItem = "资产编号缺失",
+                        Reason = "未填写资产编号，无法作为台账唯一主键",
+                        Suggestion = "请补齐符合编码规范的资产编号（如 BGX-PC-001）"
+                    });
+                    continue;
+                }
+
+                if (!seenSwNos.Add(swNo))
+                {
+                    errorCount++;
+                    _dryRunIssues.Add(new ImportDryRunIssue
+                    {
+                        RowIndex = lineNo,
+                        SwNo = swNo,
+                        Severity = "高危阻断",
+                        IssueItem = "文件内编号重复",
+                        Reason = $"资产编号【{swNo}】在当前导入文件中多次出现",
+                        Suggestion = "请核实并删除重复行，确保编号唯一"
+                    });
+                }
+
+                if (dbExisting.Contains(swNo))
+                {
+                    errorCount++;
+                    _dryRunIssues.Add(new ImportDryRunIssue
+                    {
+                        RowIndex = lineNo,
+                        SwNo = swNo,
+                        Severity = "高危阻断",
+                        IssueItem = "主账已存在冲突",
+                        Reason = $"资产编号【{swNo}】在数据库主台账中已存在",
+                        Suggestion = "如需更新现有资产请在主台账中修改，不可重复新建"
+                    });
+                }
+
+                if (!string.IsNullOrWhiteSpace(sn) && sn != "-" && !seenSNs.Add(sn))
+                {
+                    warningCount++;
+                    _dryRunIssues.Add(new ImportDryRunIssue
+                    {
+                        RowIndex = lineNo,
+                        SwNo = swNo,
+                        Severity = "一般警告",
+                        IssueItem = "硬件序列号重号",
+                        Reason = $"硬件序列号【{sn}】在文件中重复出现",
+                        Suggestion = "请核对是否将同一台电脑或批次序列号误填"
+                    });
+                }
+
+                if ((status.Contains("在用") || status.Equals("In Use", StringComparison.OrdinalIgnoreCase)) &&
+                    (string.IsNullOrWhiteSpace(dept) || string.IsNullOrWhiteSpace(owner)))
+                {
+                    warningCount++;
+                    _dryRunIssues.Add(new ImportDryRunIssue
+                    {
+                        RowIndex = lineNo,
+                        SwNo = swNo,
+                        Severity = "一般警告",
+                        IssueItem = "在用归属缺失",
+                        Reason = "设备状态为【在用】，但未填写使用部门或使用人",
+                        Suggestion = "建议补齐部门与姓名，避免产生账实不明设备"
+                    });
+                }
+
+                if (string.IsNullOrWhiteSpace(devType))
+                {
+                    warningCount++;
+                    _dryRunIssues.Add(new ImportDryRunIssue
+                    {
+                        RowIndex = lineNo,
+                        SwNo = swNo,
+                        Severity = "一般警告",
+                        IssueItem = "设备类型未填",
+                        Reason = "未填写设备类型（台式电脑/笔记本/服务器等）",
+                        Suggestion = "建议填写标准设备类型便于分类治理"
+                    });
+                }
+            }
+
+            int validCount = totalRows - errorCount;
+            if (validCount < 0) validCount = 0;
+
+            lblStatTotal.Text = $"总计读取: {totalRows}";
+            lblStatValid.Text = $"预检合格: {validCount}";
+            lblStatWarnings.Text = $"存在警告: {warningCount}";
+            lblStatErrors.Text = $"阻断错误: {errorCount}";
+
+            dgvDryRunIssues.ItemsSource = null;
+            dgvDryRunIssues.ItemsSource = _dryRunIssues;
+
+            btnExportReport.IsEnabled = _dryRunIssues.Count > 0;
+            btnImport.IsEnabled = totalRows > 0 && errorCount == 0;
+
+            if (errorCount > 0)
+            {
+                tabDryRun.IsSelected = true;
+                UpdateImportProgress(0, $"预检沙箱拦截：发现 {errorCount} 处阻断错误，{warningCount} 处警告，请查看预检报告修复后再导入。");
+            }
+            else
+            {
+                UpdateImportProgress(100, $"预检通过！共 {validCount} 台资产可安全入库（存在 {warningCount} 处非阻断警告）。");
+            }
+        }
+
+        private void BtnExportReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_dryRunIssues.Count == 0)
+            {
+                MessageBox.Show("当前没有预检问题需要导出！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            SaveFileDialog sfd = new SaveFileDialog
+            {
+                Filter = "CSV 校验报告 (*.csv)|*.csv",
+                FileName = $"资产导入沙箱预检报告_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
+            };
+            if (sfd.ShowDialog() != true) return;
+
+            try
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine("行号,资产编号,严重级别,检查项目,详细原因,修复建议");
+                foreach (var issue in _dryRunIssues)
+                {
+                    sb.AppendLine($"{issue.RowIndex},\"{issue.SwNo}\",\"{issue.Severity}\",\"{issue.IssueItem}\",\"{issue.Reason.Replace("\"", "\"\"")}\",\"{issue.Suggestion.Replace("\"", "\"\"")}\"");
+                }
+                File.WriteAllText(sfd.FileName, sb.ToString(), CsvUtils.Utf8Bom);
+                MessageBox.Show($"预检报告已成功导出！共 {_dryRunIssues.Count} 条问题项。", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -389,5 +594,18 @@ namespace ITAssetManager.Wpf
             }
             return string.Join("\n", lines);
         }
+    }
+
+    /// <summary>
+    /// 导入沙箱预检问题条目
+    /// </summary>
+    public class ImportDryRunIssue
+    {
+        public int RowIndex { get; set; }
+        public string SwNo { get; set; } = string.Empty;
+        public string Severity { get; set; } = "一般警告";
+        public string IssueItem { get; set; } = string.Empty;
+        public string Reason { get; set; } = string.Empty;
+        public string Suggestion { get; set; } = string.Empty;
     }
 }

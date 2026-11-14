@@ -425,6 +425,55 @@ namespace ITAssetManager.Wpf
             await LoadInventoryDataAsync();
         }
 
+        private async void MiCreateTicket_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = GetSelectedRows();
+            if (rows.Count == 0) return;
+
+            string confirmPrompt = rows.Count == 1
+                ? $"确定要为盘亏/异常设备【{rows[0].SwNo}】自动生成现场排查工单吗？"
+                : $"确定要为选中的 {rows.Count} 台盘亏/异常设备批量生成现场排查工单吗？";
+
+            if (MessageBox.Show(confirmPrompt, "生成排查工单", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            var woRepo = new WorkOrderRepository();
+            int createdCount = 0;
+            string op = CurrentUser.RealName ?? "IT运维";
+
+            foreach (var r in rows)
+            {
+                bool ok = await woRepo.AddWorkOrderAsync(
+                    r.SwNo,
+                    string.IsNullOrWhiteSpace(r.OwnerName) ? "现场盘点组" : r.OwnerName,
+                    "资产盘点差异",
+                    $"【实物盘点差异待查】：任务批次 [{_currentTaskId}] 核验未找到该设备。登记部门: [{r.Department}]，登记责任人: [{r.OwnerName}]。需运维工程师现场核实物理位置与使用状态。",
+                    false,
+                    "",
+                    "盘点异常, 盘亏待查",
+                    op);
+                if (ok) createdCount++;
+            }
+
+            MessageBox.Show($"已成功生成 {createdCount} 张现场排查工单，已联动推送至工单大盘！", "工单已建立",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void MiQuickRegister_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = GetSelectedRows();
+            string targetSwNo = rows.Count > 0 ? rows[0].SwNo : "";
+            var editWin = new AssetEditWindow(targetSwNo);
+            editWin.ShowDialogCentered(this);
+        }
+
+        private void MiLocateLedger_Click(object sender, RoutedEventArgs e)
+        {
+            var rows = GetSelectedRows();
+            if (rows.Count == 0) return;
+            ITAssetManager.Wpf.Utils.AppNavigation.LocateAssetInLedger(rows[0].SwNo);
+        }
+
         private async void MiCorrectOwner_Click(object sender, RoutedEventArgs e)
         {
             if (_isCurrentTaskFinished) return;

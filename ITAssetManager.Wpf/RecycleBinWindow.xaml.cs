@@ -137,12 +137,12 @@ namespace ITAssetManager.Wpf
 
             if (btnRestore != null)
             {
-                btnRestore.Content = selected > 1 ? $"批量恢复 ({selected} 台)" : "一键恢复设备";
+                btnRestore.Content = "恢复设备";
             }
 
             if (btnPurge != null)
             {
-                btnPurge.Content = selected > 1 ? $"批量彻底删除 ({selected} 台)" : "彻底删除";
+                btnPurge.Content = "彻底删除";
             }
         }
 
@@ -207,26 +207,26 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string prompt = targetList.Count == 1
-                ? $"确定要彻底删除设备【{targetList[0].SwNo}】吗？\n此操作不可恢复，将同时清除该设备的历史日志！"
-                : $"确定要彻底删除选中的 {targetList.Count} 台设备吗？\n此操作不可恢复，将同时清除这些设备的所有历史日志！";
+            // 工业级安全气囊：强制手动键入校验词，终结回车误触与弹窗疲劳
+            var (confirmed, reason) = DestructiveActionSafetyDialog.ShowGate(
+                this, "彻底物理删除资产", targetList.Count, "彻底删除");
 
-            if (MessageBox.Show(prompt, "彻底删除确认", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-            {
-                return;
-            }
+            if (!confirmed) return;
 
             try
             {
                 int successCount = 0;
                 string opUser = CurrentUser.RealName ?? "IT管理员";
+                string auditDetail = string.IsNullOrWhiteSpace(reason)
+                    ? "从回收站物理彻底删除设备"
+                    : $"从回收站物理彻底删除设备 (事由/单号: {reason})";
 
                 foreach (var item in targetList)
                 {
                     int rows = await _assetRepository.PurgeAssetAsync(item.SwNo);
                     if (rows > 0)
                     {
-                        await SqlHelper.WriteLogAsync(item.SwNo, "彻底删除", "从回收站彻底删除设备", opUser);
+                        await SqlHelper.WriteLogAsync(item.SwNo, "彻底删除", auditDetail, opUser);
                         successCount++;
                     }
                 }

@@ -182,10 +182,13 @@
                         <ContextMenu>
                             <MenuItem x:Name="miMarkInventoried" Header="已盘标记" Click="MiMarkInventoried_Click" />
                             <MenuItem x:Name="miResetPending" Header="待盘重置" Click="MiResetPending_Click" />
-                            <MenuItem x:Name="miMarkMissing" Header="异常标记" Click="MiMarkMissing_Click" />
-                            <MenuItem x:Name="miRemove" Header="剔除批次" Click="MiRemove_Click" />
+                            <MenuItem x:Name="miMarkMissing" Header="标记盘亏" Click="MiMarkMissing_Click" />
+                            <MenuItem x:Name="miCreateTicket" Header="转待查单" Click="MiCreateTicket_Click" />
+                            <MenuItem x:Name="miQuickRegister" Header="快速建卡" Click="MiQuickRegister_Click" />
                             <Separator />
                             <MenuItem x:Name="miCorrectOwner" Header="修正归属" Click="MiCorrectOwner_Click" />
+                            <MenuItem x:Name="miLocateLedger" Header="定位台账" Click="MiLocateLedger_Click" />
+                            <MenuItem x:Name="miRemove" Header="剔除明细" Click="MiRemove_Click" />
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     <DataGrid.Columns>

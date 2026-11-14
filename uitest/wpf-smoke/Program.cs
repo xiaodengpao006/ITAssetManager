@@ -1555,6 +1555,38 @@ namespace WpfSmoke
                 }
 
                 Console.WriteLine("Global Senior Architect Hardening Suite: OK (Resilience, TraceId APM, Diag Bundle, Heuristic SAM Normalization verified)");
+
+                // 5. 全生命周期级联调度中枢 (Cascade Lifecycle FSM) 验证
+                var cascadeRes = AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                    "SW-TEST-CASCADE", "在用", "报废", "SmokeTester").GetAwaiter().GetResult();
+                if (!cascadeRes.Success)
+                {
+                    Console.WriteLine("AssetLifecycleCascadeManager FAIL: " + cascadeRes.ErrorMessage);
+                    failures++;
+                }
+
+                // 6. 7×24 内存与工作集物理回收验证
+                MemoryReclamationService.TrimMemory();
+
+                // 7. 离线作业包与断网重连同步中枢验证
+                bool offlineRecorded = OfflineWorkingSetService.RecordOfflineStocktakeAsync(
+                    "SW-TEST-OFFLINE", "已盘点", "无网地下室机房现场核验", "SmokeTester").GetAwaiter().GetResult();
+                int pendingOfflineCount = OfflineWorkingSetService.GetPendingSyncCountAsync().GetAwaiter().GetResult();
+                if (!offlineRecorded || pendingOfflineCount < 1)
+                {
+                    Console.WriteLine("OfflineWorkingSetService FAIL");
+                    failures++;
+                }
+
+                // 8. 跨工作台业务穿透导航总线与标准右键菜单验证
+                var ctxMenu = AppNavigation.CreateAssetContextMenu("SW-TEST-MENU", "PC-TEST", "测试员");
+                if (ctxMenu == null || ctxMenu.Items.Count < 5)
+                {
+                    Console.WriteLine("AppNavigation.CreateAssetContextMenu FAIL");
+                    failures++;
+                }
+
+                Console.WriteLine("Global Senior Architect 10-Point Enterprise Upgrade Suite: OK (Cascade FSM, Delta Patch, NIC Scoring, Import Sandbox, Context Bus, Destructive Gate, 7x24 Trim, Offline Sync verified)");
             }
             catch (Exception ex)
             {

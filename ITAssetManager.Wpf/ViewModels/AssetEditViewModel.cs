@@ -528,11 +528,86 @@ namespace ITAssetManager.Wpf.ViewModels
                         ? $"{logPrefix}{oldAsset.DeviceTag} 修改项：" + string.Join("; ", changeList)
                         : $"{oldAsset.DeviceTag} 未修改任何内容";
 
+                    // 构造精准增量变更集 (Delta Patching)
+                    var dirtyFields = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                    void CheckAndAdd(string propName, string? oldVal, string? newVal)
+                    {
+                        oldVal = (oldVal ?? "").Trim();
+                        newVal = (newVal ?? "").Trim();
+                        if (oldVal != newVal) dirtyFields[propName] = newVal;
+                    }
+
+                    CheckAndAdd("Site", oldAsset.Site, newAsset.Site);
+                    CheckAndAdd("Department", oldAsset.Department, newAsset.Department);
+                    CheckAndAdd("DeviceType", oldAsset.DeviceType, newAsset.DeviceType);
+                    CheckAndAdd("Brand", oldAsset.Brand, newAsset.Brand);
+                    CheckAndAdd("Model", oldAsset.Model, newAsset.Model);
+                    CheckAndAdd("OwnerName", oldAsset.OwnerName, newAsset.OwnerName);
+                    CheckAndAdd("HostSN", oldAsset.HostSN, newAsset.HostSN);
+                    CheckAndAdd("HostName", oldAsset.HostName, newAsset.HostName);
+                    CheckAndAdd("Processor", oldAsset.Processor, newAsset.Processor);
+                    CheckAndAdd("RAM", oldAsset.RAM, newAsset.RAM);
+                    CheckAndAdd("MemoryType", oldAsset.MemoryType, newAsset.MemoryType);
+                    CheckAndAdd("MemorySlots", oldAsset.MemorySlots, newAsset.MemorySlots);
+                    CheckAndAdd("MemoryDetail", oldAsset.MemoryDetail, newAsset.MemoryDetail);
+                    CheckAndAdd("HardDisk", oldAsset.HardDisk, newAsset.HardDisk);
+                    CheckAndAdd("DiskType", oldAsset.DiskType, newAsset.DiskType);
+                    CheckAndAdd("DiskModel", oldAsset.DiskModel, newAsset.DiskModel);
+                    CheckAndAdd("OS", oldAsset.OS, newAsset.OS);
+                    CheckAndAdd("Antivirus", oldAsset.Antivirus, newAsset.Antivirus);
+                    CheckAndAdd("Status", oldAsset.Status, newAsset.Status);
+                    CheckAndAdd("BuyDate", oldAsset.BuyDate, newAsset.BuyDate);
+                    CheckAndAdd("AssetName", oldAsset.AssetName, newAsset.AssetName);
+                    CheckAndAdd("IPAddress", oldAsset.IPAddress, newAsset.IPAddress);
+                    CheckAndAdd("Floor", oldAsset.Floor, newAsset.Floor);
+                    CheckAndAdd("InTune", oldAsset.InTune, newAsset.InTune);
+                    CheckAndAdd("Automox", oldAsset.Automox, newAsset.Automox);
+                    CheckAndAdd("AutomoxRemark", oldAsset.AutomoxRemark, newAsset.AutomoxRemark);
+                    CheckAndAdd("CanupgradeToWin11", oldAsset.CanupgradeToWin11, newAsset.CanupgradeToWin11);
+                    CheckAndAdd("UpgradeToWin11Remark", oldAsset.UpgradeToWin11Remark, newAsset.UpgradeToWin11Remark);
+                    CheckAndAdd("PoNumber", oldAsset.PoNumber, newAsset.PoNumber);
+                    CheckAndAdd("InvoiceNo", oldAsset.InvoiceNo, newAsset.InvoiceNo);
+                    CheckAndAdd("Vendor", oldAsset.Vendor, newAsset.Vendor);
+                    CheckAndAdd("WarrantyLevel", oldAsset.WarrantyLevel, newAsset.WarrantyLevel);
+                    CheckAndAdd("SupportContact", oldAsset.SupportContact, newAsset.SupportContact);
+                    CheckAndAdd("Warranty", oldAsset.Warranty, newAsset.Warranty);
+                    CheckAndAdd("NetworkMode", oldAsset.NetworkMode, newAsset.NetworkMode);
+
+                    if (oldAsset.BuyPrice != newAsset.BuyPrice) dirtyFields["BuyPrice"] = newAsset.BuyPrice;
+                    if (oldAsset.DepreciationYears != newAsset.DepreciationYears) dirtyFields["DepreciationYears"] = newAsset.DepreciationYears;
+                    if (Math.Abs(oldAsset.SalvageRate - newAsset.SalvageRate) > 0.001m) dirtyFields["SalvageRate"] = newAsset.SalvageRate;
+
+                    if (dirtyFields.Count == 0)
+                    {
+                        MessageBox.Show("数据未作任何修改，已是最新状态。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                        RequestClose?.Invoke();
+                        return;
+                    }
+
+                    // 全生命周期配件与授权提醒：若改为报废/退库/闲置且历史有加装高价值配件，提前警示
+                    if (dirtyFields.ContainsKey("Status"))
+                    {
+                        string targetStatus = newAsset.Status ?? "";
+                        if (targetStatus.Contains("报废") || targetStatus.Contains("退库") || targetStatus.Contains("闲置") ||
+                            targetStatus.Equals("Retired", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var parts = await AssetLifecycleCascadeManager.Instance.GetUpgradedPartsAsync(_editSwNo);
+                            if (parts.Count > 0)
+                            {
+                                string partsList = string.Join("\n", parts.Select(p => $"• {p.ActionType}: {p.ConsumableName} x{p.Quantity} (型号: {p.ConsumableModel})"));
+                                var confirm = MessageBox.Show(
+                                    $"【全生命周期配件与授权提醒】\n\n该设备历史登记加装过以下 {parts.Count} 项配件：\n{partsList}\n\n状态变更为【{targetStatus}】将自动回收商业软件授权席位并记录配件审计流水。\n是否确认提交？",
+                                    "配件与授权级联确认", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                                if (confirm != MessageBoxResult.Yes) return;
+                            }
+                        }
+                    }
+
                     newAsset.SwNo = _editSwNo;
-                    success = await _assetRepository.UpdateAssetAsync(newAsset, logDetails, CurrentUser.RealName ?? "IT管理员", oldAsset.UpdatedAt);
+                    success = await _assetRepository.PatchAssetAsync(_editSwNo, dirtyFields, logDetails, CurrentUser.RealName ?? "IT管理员", oldAsset.UpdatedAt);
                     if (success)
                     {
-                        MessageBox.Show("所有设备信息修改成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                        MessageBox.Show("设备信息增量保存成功！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
                     }
                     else
                     {

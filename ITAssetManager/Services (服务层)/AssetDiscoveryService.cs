@@ -2127,6 +2127,10 @@ namespace ITAssetManager
 
         /// <summary>
         /// 网络采集：启用且非虚拟网卡的 IPv4 与 MAC（过滤 Docker/VMware/VPN 等，与局域网扫描同口径）。
+        /// <summary>
+        /// 网络采集与多网卡指纹裁决算法 (Multi-Homing Physical Resolution)：
+        /// 针对开发与运维终端安装 VMware/VirtualBox/WSL2/Docker/VPN 导致的多网卡并存痛点，
+        /// 实施物理网卡特征过滤与有效默认网关裁决打分，确保物理有线/主Wi-Fi真实网络指纹排在首位入库。
         /// </summary>
         private static (List<string> Ips, List<string> Macs) QueryNetwork(ManagementScope scope)
         {
@@ -2135,9 +2139,11 @@ namespace ITAssetManager
             try
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
-                    scope, new ObjectQuery("SELECT IPAddress, MACAddress, Description, IPEnabled FROM Win32_NetworkAdapterConfiguration")))
+                    scope, new ObjectQuery("SELECT IPAddress, MACAddress, Description, IPEnabled, DefaultIPGateway, DHCPEnabled FROM Win32_NetworkAdapterConfiguration")))
                 using (ManagementObjectCollection results = searcher.Get())
                 {
+                    var candidates = new List<CandidatePhysicalAdapter>();
+
                     foreach (ManagementObject obj in results)
                     {
                         using (obj)
@@ -2146,28 +2152,56 @@ namespace ITAssetManager
                             string? desc = obj["Description"]?.ToString();
                             if (LanScanner.IsVirtualDescription(desc)) continue;
 
-                            if (obj["MACAddress"] is string mac && !string.IsNullOrWhiteSpace(mac) && !macs.Contains(mac))
+                            string? mac = obj["MACAddress"]?.ToString();
+                            bool dhcp = obj["DHCPEnabled"] is bool d && d;
+                            bool hasGw = false;
+                            if (obj["DefaultIPGateway"] is string[] gateways && gateways.Length > 0)
                             {
-                                macs.Add(mac);
+                                hasGw = gateways.Any(g => !string.IsNullOrWhiteSpace(g) && g != "0.0.0.0");
                             }
+
+                            var nic = new CandidatePhysicalAdapter
+                            {
+                                Description = desc,
+                                MacAddress = mac,
+                                HasDefaultGateway = hasGw,
+                                DhcpEnabled = dhcp
+                            };
+
                             if (obj["IPAddress"] is string[] arr)
                             {
                                 foreach (string ip in arr)
                                 {
-                                    if (System.Net.IPAddress.TryParse(ip, out System.Net.IPAddress? parsedIp) && !ips.Contains(ip))
+                                    if (System.Net.IPAddress.TryParse(ip, out System.Net.IPAddress? parsedIp))
                                     {
-                                        // 仅采集 IPv4 地址（排除链路本地与公网 IPv6 地址）
                                         if (parsedIp.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
                                         {
-                                            ips.Add(ip);
+                                            nic.IPv4List.Add(ip);
                                         }
-                                        // [未来升级预留] IPv6 地址暂不采集入库，待后续网络基础设施升级 IPv6 时启用
-                                        // else if (parsedIp.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
-                                        // {
-                                        //     // 可在后续升级中保存到独立字段（如 IPv6Address）或双栈合并存储
-                                        // }
                                     }
                                 }
+                            }
+
+                            if (nic.IPv4List.Count > 0 || !string.IsNullOrWhiteSpace(nic.MacAddress))
+                            {
+                                nic.Score = ScoreNetworkAdapter(nic);
+                                candidates.Add(nic);
+                            }
+                        }
+                    }
+
+                    // 按裁决得分降序排列：物理主网卡（带默认网关与物理芯片特征）优先
+                    foreach (var c in candidates.OrderByDescending(x => x.Score))
+                    {
+                        if (!string.IsNullOrWhiteSpace(c.MacAddress) && !macs.Contains(c.MacAddress))
+                        {
+                            macs.Add(c.MacAddress);
+                        }
+                        foreach (var ip in c.IPv4List)
+                        {
+                            if (!ips.Contains(ip))
+                            {
+                                ips.Add(ip);
                             }
                         }
                     }
@@ -2175,6 +2209,43 @@ namespace ITAssetManager
             }
             catch { /* 网络信息缺失不影响 */ }
             return (ips, macs);
+        }
+
+        private class CandidatePhysicalAdapter
+        {
+            public string? Description { get; set; }
+            public string? MacAddress { get; set; }
+            public List<string> IPv4List { get; set; } = new();
+            public bool HasDefaultGateway { get; set; }
+            public bool DhcpEnabled { get; set; }
+            public int Score { get; set; }
+        }
+
+        private static int ScoreNetworkAdapter(CandidatePhysicalAdapter nic)
+        {
+            int score = 10;
+
+            // 1. 具有活动默认网关 (+50 分)：路由主通道
+            if (nic.HasDefaultGateway) score += 50;
+
+            // 2. 物理硬件厂商与接口特征 (+30 分)
+            string desc = (nic.Description ?? "").ToLowerInvariant();
+            string[] physicalKeywords = { "intel", "realtek", "broadcom", "qualcomm", "atheros", "killer", "marvell", "ethernet", "gigabit", "wi-fi", "wireless", "802.11" };
+            if (physicalKeywords.Any(kw => desc.Contains(kw))) score += 30;
+
+            // 3. 有效局域网段 (+20 分，排除 169.254.x 与 Docker 默认 172.17.0.x 与环回)
+            bool hasValidRoutableIp = nic.IPv4List.Any(ip =>
+                !ip.StartsWith("127.") &&
+                !ip.StartsWith("169.254.") &&
+                !ip.StartsWith("172.17.0.") &&
+                !ip.StartsWith("172.18.0.") &&
+                (ip.StartsWith("10.") || ip.StartsWith("192.168.") || (ip.StartsWith("172.") && !ip.EndsWith(".1"))));
+            if (hasValidRoutableIp) score += 20;
+
+            // 4. DHCP 启用 (+5 分)
+            if (nic.DhcpEnabled) score += 5;
+
+            return score;
         }
 
         /// <summary>电池健康度：当前电量 + 健康度（FullChargeCapacity/DesignCapacity）；台式机/无电池返回空</summary>

@@ -35,6 +35,9 @@ namespace ITAssetManager.Wpf
             // 全局主题系统初始化（加载用户上次保存的主题偏好）
             ITAssetManager.Wpf.Themes.ThemeManager.Initialize();
 
+            // 7×24 内存与显存长期挂机物理回收中枢启动
+            MemoryReclamationService.StartMonitoring();
+
             // 系统级浅色：所有窗口加载后强制浅色原生标题栏（与浅色主题一致，避免内容浅色 + 标题栏深色的割裂）
             EventManager.RegisterClassHandler(typeof(Window), Window.LoadedEvent,
                 new RoutedEventHandler((_, _) =>

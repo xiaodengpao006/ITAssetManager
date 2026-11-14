@@ -53,6 +53,24 @@ namespace ITAssetManager.Wpf.ViewModels
 
         public MainViewModel()
         {
+            AppNavigation.RequestNavigateWorkbench += (tag, keyword) =>
+            {
+                if (tag == "ledger")
+                {
+                    CurrentModuleTag = "ledger";
+                    CurrentModuleTitle = "终端";
+                    RequestNavigateView?.Invoke("ledger");
+                    if (!string.IsNullOrWhiteSpace(keyword))
+                    {
+                        SearchText = keyword.Trim();
+                    }
+                }
+                else
+                {
+                    SwitchToWorkbench(tag);
+                }
+            };
+
             AppNavigation.RequestDrillDown += (dimension, value) =>
             {
                 // 若请求直接切换至其他工作台
