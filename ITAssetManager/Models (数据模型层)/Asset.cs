@@ -142,6 +142,14 @@ namespace ITAssetManager
         [DisplayName("楼层")]
         public string Floor { get; set; } = string.Empty;
 
+        /// <summary>IP地址显示值（为空时显示短横线，保证表格微观韵律统一）</summary>
+        [Browsable(false)]
+        public string IPAddressDisplay => string.IsNullOrWhiteSpace(IPAddress) ? "-" : IPAddress;
+
+        /// <summary>楼层显示值（为空时显示短横线）</summary>
+        [Browsable(false)]
+        public string FloorDisplay => string.IsNullOrWhiteSpace(Floor) ? "-" : Floor;
+
         [DisplayName("硬盘序列号")]
         public string DiskSerials { get; set; } = string.Empty;
 
@@ -755,7 +763,8 @@ namespace ITAssetManager
                 if (Status.Contains("在用", StringComparison.OrdinalIgnoreCase) || Status.Contains("In Use", StringComparison.OrdinalIgnoreCase))
                 {
                     var days = DaysSinceLastSeen;
-                    if (!days.HasValue || days.Value > 90) return "办公网失联 (>3个月)";
+                    if (!days.HasValue) return "待探针采集";
+                    if (days.Value > 90) return "办公网失联 (>3个月)";
                     if (days.Value > 30) return "阶段静默";
                     return "活跃在线";
                 }
@@ -783,15 +792,16 @@ namespace ITAssetManager
                 if (IsAirGapped)
                 {
                     if (LastAuditDate.HasValue && (DateTime.Today - LastAuditDate.Value.Date).TotalDays > 180)
-                        return "📋 待周期巡检";
-                    return "🏭 生产网·受控离线";
+                        return "📋 待巡检";
+                    return "🏭 生产隔离";
                 }
 
                 if (Status.Contains("在用", StringComparison.OrdinalIgnoreCase) || Status.Contains("In Use", StringComparison.OrdinalIgnoreCase))
                 {
                     var days = DaysSinceLastSeen;
-                    if (!days.HasValue || days.Value > 90) return "🚨 办公网失联 (>3个月)";
-                    if (days.Value > 30) return "🟡 阶段静默";
+                    if (!days.HasValue) return "⚪ 待采集";
+                    if (days.Value > 90) return "⚠️ 失联 90天+";
+                    if (days.Value > 30) return "🟡 静默 30天+";
                     return "🟢 活跃在线";
                 }
 
@@ -805,12 +815,13 @@ namespace ITAssetManager
         [Browsable(false)]
         public string VitalityBadgeBg => VitalityStatus switch
         {
-            "活跃在线" => "#1510B981",           // 柔和翡翠绿底
-            "阶段静默" => "#15F59E0B",           // 柔和琥珀黄底
-            "办公网失联 (>3个月)" => "#20EF4444",    // 警告红底
-            "受控离线" => "#150284C7",           // 沉稳工业蓝底
-            "待周期巡检" => "#20D97706",         // 巡检橙底
-            _ => "#1264748B"                     // 中性板岩底
+            "活跃在线" => "#1210B981",           // 柔和翡翠绿底
+            "阶段静默" => "#12F59E0B",           // 柔和琥珀黄底
+            "办公网失联 (>3个月)" => "#15EF4444",    // 警告红底 (柔和15%不刺眼)
+            "待探针采集" => "#1064748B",         // 中性未采集灰底
+            "受控离线" => "#120284C7",           // 沉稳工业蓝底
+            "待周期巡检" => "#18D97706",         // 巡检橙底
+            _ => "#1064748B"                     // 中性板岩底
         };
 
         /// <summary>生命体征徽章文字与边框色（Hex）</summary>
@@ -820,10 +831,34 @@ namespace ITAssetManager
             "活跃在线" => "#10B981",
             "阶段静默" => "#F59E0B",
             "办公网失联 (>3个月)" => "#EF4444",
+            "待探针采集" => "#64748B",
             "受控离线" => "#0284C7",
             "待周期巡检" => "#D97706",
             _ => "#64748B"
         };
+
+        /// <summary>生命体征悬浮提示详细说明</summary>
+        [Browsable(false)]
+        public string VitalityBadgeTooltip
+        {
+            get
+            {
+                if (IsAirGapped)
+                    return $"生产网物理隔离受控设备 (区域: {FloorDisplay})，免网络超时告警";
+
+                if (Status.Contains("在用", StringComparison.OrdinalIgnoreCase) || Status.Contains("In Use", StringComparison.OrdinalIgnoreCase))
+                {
+                    var days = DaysSinceLastSeen;
+                    var lastSeenStr = (UpdatedAt ?? LastAuditDate)?.ToString("yyyy-MM-dd") ?? "未记录";
+                    if (!days.HasValue) return "【未探针采集】该设备尚未获取到网络探针或主动扫描心跳记录";
+                    if (days.Value > 90) return $"【严重失联】办公网已失联达 {days.Value} 天 (上次在线: {lastSeenStr})，建议进行现场盘点核实";
+                    if (days.Value > 30) return $"【阶段静默】办公网已连续 {days.Value} 天未通信 (上次在线: {lastSeenStr})";
+                    return $"【活跃在线】网络心跳正常 (最近在线: {lastSeenStr})";
+                }
+
+                return $"当前设备状态: {Status}";
+            }
+        }
 
         #endregion
 

@@ -180,15 +180,65 @@
                 <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
             </Style>
 
-            <!-- 紧凑型 KPI 胶囊卡片（高度 52px，2026 现代空间标高与超椭圆曲率） -->
+            <!-- 2026 现代度量脉冲 KPI 交互卡片（高度 74px，超椭圆 10px 圆角与柔和浮岛标高） -->
             <Style x:Key="KpiCardCapsule" TargetType="Button">
                 <Setter Property="Background" Value="{DynamicResource CardBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Padding" Value="12,6" />
+                <Setter Property="Padding" Value="14,9" />
                 <Setter Property="Margin" Value="0,0,8,0" />
                 <Setter Property="Cursor" Value="Hand" />
-                <Setter Property="Height" Value="52" />
+                <Setter Property="Height" Value="74" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="UseLayoutRounding" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="10"
+                                    Padding="{TemplateBinding Padding}"
+                                    SnapsToDevicePixels="True">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+                                </Border.Effect>
+                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                                    <Setter TargetName="bd" Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect BlurRadius="20" Direction="270" ShadowDepth="4" Opacity="0.08" Color="#0F172A" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceActive}" />
+                                    <Setter TargetName="bd" Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect BlurRadius="4" Direction="270" ShadowDepth="1" Opacity="0.03" Color="#0F172A" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 2026 专题切片微胶囊药丸按钮（高度 25px，柔和中性底，超椭圆 12px 圆角） -->
+            <Style x:Key="FilterChipCapsule" TargetType="Button">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="9,2" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="Height" Value="25" />
+                <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="SnapsToDevicePixels" Value="True" />
                 <Setter Property="UseLayoutRounding" Value="True" />
                 <Setter Property="Template">
@@ -200,27 +250,16 @@
                                     CornerRadius="12"
                                     Padding="{TemplateBinding Padding}"
                                     SnapsToDevicePixels="True">
-                                <Border.Effect>
-                                    <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
-                                </Border.Effect>
-                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
-                                    <Setter TargetName="bd" Property="Effect">
-                                        <Setter.Value>
-                                            <DropShadowEffect BlurRadius="22" Direction="270" ShadowDepth="4" Opacity="0.09" Color="#0F172A" />
-                                        </Setter.Value>
-                                    </Setter>
+                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceActive}" />
-                                    <Setter TargetName="bd" Property="Effect">
-                                        <Setter.Value>
-                                            <DropShadowEffect BlurRadius="4" Direction="270" ShadowDepth="1" Opacity="0.03" Color="#0F172A" />
-                                        </Setter.Value>
-                                    </Setter>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
