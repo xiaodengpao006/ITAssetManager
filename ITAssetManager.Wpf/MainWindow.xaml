@@ -1063,78 +1063,40 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <!-- 右侧：专题快捷切片栏（横向滚动，不换行胶囊药丸） -->
-                        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="切片预设：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <!-- 右侧：专题快捷切片下拉菜单（2026 紧凑企业级下拉选择器） -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <TextBlock Text="切片预设：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox x:Name="cbTopicFilter" Width="195" Height="26" VerticalAlignment="Center"
+                                      ItemsSource="{Binding TopicOptions}"
+                                      SelectedItem="{Binding SelectedTopicOption}"
+                                      ToolTip="按业务专题快速切片过滤资产台账">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel LastChildFill="True" Margin="2,1">
+                                            <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{DynamicResource TextBrush}" FontWeight="Medium" VerticalAlignment="Center" />
+                                            <Border DockPanel.Dock="Right" Background="{DynamicResource BrushSurfaceMuted}"
+                                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                                    CornerRadius="8" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding Count}" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                            </Border>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
 
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="all"
-                                        ToolTip="查看全部资产">
-                                    <TextBlock Text="全部" FontSize="11" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="win10"
-                                        ToolTip="查看运行 Windows 10 的终端（建议排查升级计划）">
-                                    <TextBlock Text="⚡ Win10 待升级" FontSize="11" FontWeight="Medium" Foreground="#7C3AED" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="win11"
-                                        ToolTip="查看已完成升级至 Windows 11 的合规终端">
-                                    <TextBlock Text="✓ Win11 已合规" FontSize="11" FontWeight="Medium" Foreground="#059669" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="incompatible"
-                                        ToolTip="查看因硬件配置过旧无法直接运行 Win 11、建议列入换新预算的设备">
-                                    <TextBlock Text="⚠️ 硬件受限" FontSize="11" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="legacy_os"
-                                        ToolTip="查看运行 Win7 / Win8 / XP 等停更超期系统的设备（高危漏洞风险）">
-                                    <TextBlock Text="🛑 停更旧系统" FontSize="11" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="high_value_idle"
-                                        ToolTip="查看处于闲置/备用状态且原值 >= 3000 元的高价值设备（优先盘活调拨）">
-                                    <TextBlock Text="💎 高价值闲置" FontSize="11" Foreground="#D97706" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="overdue_age"
-                                        ToolTip="查看服役年限大于等于 5 年的超期设备（建议评估淘汰或置换）">
-                                    <TextBlock Text="⏳ 超期 (≥5年)" FontSize="11" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="depreciated"
-                                        ToolTip="查看已提足折旧、账面净值已降至残值的设备">
-                                    <TextBlock Text="📉 已提足折旧" FontSize="11" />
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="office_zombie"
-                                        ToolTip="查看办公网失联超 90 天的在用电脑（已自动剔除生产网隔离设备，精准排查失联与僵尸资产）">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="⚠️ 办公网失联 (≥90天)" FontSize="11" Foreground="#EF4444" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding TopicCountOfficeZombie, StringFormat=' ({0})'}" FontSize="11" Foreground="#EF4444" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </Button>
-
-                                <Button Style="{StaticResource FilterChipCapsule}"
-                                        Command="{Binding SelectTopicCommand}" CommandParameter="air_gapped"
-                                        ToolTip="查看全厂生产网/物理隔离设备（车间/SMT/测试/工模工控机，免除网络超时告警）">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="🏭 生产网隔离" FontSize="11" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding TopicCountAirGapped, StringFormat=' ({0})'}" FontSize="11" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </ScrollViewer>
+                            <!-- 当切片非全部时，显示快捷重置/清除按钮 -->
+                            <Button Style="{StaticResource ContextBarButton}"
+                                    Command="{Binding SelectTopicCommand}" CommandParameter="all"
+                                    Visibility="{Binding IsTopicAll, Converter={StaticResource InverseBoolToVis}}"
+                                    ToolTip="清除当前切片，查看全部资产" Height="24" Padding="8,1" Margin="6,0,0,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="✕ 清除" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                     </Grid>
                 </Grid>
             </Border>

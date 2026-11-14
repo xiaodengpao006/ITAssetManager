@@ -181,6 +181,8 @@ namespace ITAssetManager.Wpf.ViewModels
                     StatusText = $"[任务完成] {info.TaskName}: {info.Summary}";
                 });
             };
+
+            InitTopicOptions();
         }
 
         // ==================== 全局后台长耗时任务中心 ====================
@@ -322,9 +324,32 @@ namespace ITAssetManager.Wpf.ViewModels
         private LedgerViewMode currentViewMode = LedgerViewMode.All;
 
         // ==================== 专题快捷筛选 ====================
+        /// <summary>终端台账专题切片选项列表（驱动下拉菜单）</summary>
+        public ObservableCollection<TopicFilterItem> TopicOptions { get; } = new();
+
+        [ObservableProperty]
+        private TopicFilterItem? selectedTopicOption;
+
+        partial void OnSelectedTopicOptionChanged(TopicFilterItem? value)
+        {
+            if (value != null && value.Key != SelectedTopicFilter)
+            {
+                SelectTopic(value.Key);
+            }
+        }
+
         /// <summary>当前选中的专题快捷筛选（all / win10 / win11 / incompatible / legacy_os / high_value_idle / overdue_age / depreciated）</summary>
         [ObservableProperty]
         private string selectedTopicFilter = "all";
+
+        partial void OnSelectedTopicFilterChanged(string value)
+        {
+            var match = TopicOptions.FirstOrDefault(t => t.Key == value);
+            if (match != null && SelectedTopicOption != match)
+            {
+                SelectedTopicOption = match;
+            }
+        }
 
         [ObservableProperty]
         private int topicCountAll;
@@ -719,6 +744,23 @@ namespace ITAssetManager.Wpf.ViewModels
                     CurrentViewMode = LedgerViewMode.All;
                     break;
             }
+        }
+
+                private void InitTopicOptions()
+        {
+            TopicOptions.Clear();
+            TopicOptions.Add(new TopicFilterItem { Key = "all", Name = "全部预设 (全量资产)", Icon = "📋", ToolTip = "查看全量资产台账，无任何附加切片" });
+            TopicOptions.Add(new TopicFilterItem { Key = "win10", Name = "Win10 待升级", Icon = "⚡", AccentColor = "#7C3AED", ToolTip = "查看运行 Windows 10 的终端（建议排查升级计划）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "win11", Name = "Win11 已合规", Icon = "✓", AccentColor = "#059669", ToolTip = "查看已完成升级至 Windows 11 的合规终端" });
+            TopicOptions.Add(new TopicFilterItem { Key = "incompatible", Name = "硬件受限 (换新)", Icon = "⚠️", AccentColor = "#D97706", ToolTip = "查看因硬件配置过旧无法直接运行 Win 11、建议列入换新预算的设备" });
+            TopicOptions.Add(new TopicFilterItem { Key = "legacy_os", Name = "停更旧系统 (XP/7)", Icon = "🛑", AccentColor = "#DC2626", ToolTip = "查看运行 Win7 / Win8 / XP 等停更超期系统的设备（高危漏洞风险）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "high_value_idle", Name = "高价值闲置 (≥3000)", Icon = "💎", AccentColor = "#B45309", ToolTip = "查看处于闲置/备用状态且原值 >= 3000 元的高价值设备（优先盘活调拨）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "overdue_age", Name = "超期服役 (≥5年)", Icon = "⏳", ToolTip = "查看服役年限大于等于 5 年的超期设备（建议评估淘汰或置换）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "depreciated", Name = "已提足折旧", Icon = "📉", ToolTip = "查看已提足折旧、账面净值已降至残值的设备" });
+            TopicOptions.Add(new TopicFilterItem { Key = "office_zombie", Name = "办公网失联 (≥90天)", Icon = "⚠️", AccentColor = "#EF4444", ToolTip = "查看办公网失联超 90 天的在用电脑（已自动剔除生产网隔离设备，精准排查失联与僵尸资产）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "air_gapped", Name = "生产网物理隔离", Icon = "🏭", AccentColor = "#2563EB", ToolTip = "查看全厂生产网/物理隔离设备（车间/SMT/测试/工模工控机，免除网络超时告警）" });
+
+            SelectedTopicOption = TopicOptions.FirstOrDefault(t => t.Key == "all");
         }
 
         [RelayCommand]
@@ -1839,6 +1881,14 @@ namespace ITAssetManager.Wpf.ViewModels
                 TopicCountDepreciated = topicCounts.GetValueOrDefault("depreciated");
                 TopicCountOfficeZombie = topicCounts.GetValueOrDefault("office_zombie");
                 TopicCountAirGapped = topicCounts.GetValueOrDefault("air_gapped");
+
+                foreach (var opt in TopicOptions)
+                {
+                    if (topicCounts.TryGetValue(opt.Key, out int count))
+                    {
+                        opt.Count = count;
+                    }
+                }
             }
             catch (Exception ex)
             {
