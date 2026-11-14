@@ -300,8 +300,7 @@ namespace ITAssetManager.Wpf
             }
 
             var annotator = new KnowledgeImageAnnotatorWindow(_currentStep.ImageBase64);
-            annotator.Owner = this;
-            if (annotator.ShowDialog() == true && !string.IsNullOrWhiteSpace(annotator.ResultBase64))
+            if (annotator.ShowDialogCentered(this) == true && !string.IsNullOrWhiteSpace(annotator.ResultBase64))
             {
                 _currentStep.ImageBase64 = annotator.ResultBase64;
                 UpdateStepImagePreview(annotator.ResultBase64);
@@ -370,8 +369,7 @@ namespace ITAssetManager.Wpf
             }
 
             var viewer = new KnowledgeImageViewerWindow(_currentStep.ImageBase64, $"【步骤 {_currentStep.StepNo}】{_currentStep.Title}");
-            viewer.Owner = this;
-            viewer.ShowDialog();
+            viewer.ShowDialogCentered(this);
         }
 
         private void BtnRemoveImage_Click(object sender, RoutedEventArgs e)

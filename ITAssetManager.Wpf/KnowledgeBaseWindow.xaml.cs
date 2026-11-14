@@ -193,8 +193,7 @@ namespace ITAssetManager.Wpf
         private async void BtnNewArticle_Click(object sender, RoutedEventArgs e)
         {
             var win = new KnowledgeEditWindow();
-            win.Owner = Window.GetWindow(this);
-            if (win.ShowDialog() == true)
+            if (win.ShowDialogCentered() == true)
             {
                 await LoadArticlesAsync();
             }
@@ -209,8 +208,7 @@ namespace ITAssetManager.Wpf
             }
 
             var win = new KnowledgeEditWindow(_currentArticle);
-            win.Owner = Window.GetWindow(this);
-            if (win.ShowDialog() == true)
+            if (win.ShowDialogCentered() == true)
             {
                 await LoadArticlesAsync();
             }
@@ -354,8 +352,7 @@ namespace ITAssetManager.Wpf
             }
 
             var win = new KnowledgeHistoryWindow(_currentArticle.ArticleId, _currentArticle.Title);
-            win.Owner = Window.GetWindow(this);
-            if (win.ShowDialog() == true && win.WasRolledBack)
+            if (win.ShowDialogCentered() == true && win.WasRolledBack)
             {
                 await LoadArticlesAsync();
             }
@@ -604,8 +601,7 @@ namespace ITAssetManager.Wpf
             if (sender is Button btn && btn.Tag is string base64 && !string.IsNullOrWhiteSpace(base64))
             {
                 var viewer = new KnowledgeImageViewerWindow(base64, $"【实战步骤截图】{_currentArticle?.Title ?? "手册查看"}");
-                viewer.Owner = Window.GetWindow(this);
-                viewer.ShowDialog();
+                viewer.ShowDialogCentered();
             }
         }
         #endregion
@@ -763,8 +759,7 @@ namespace ITAssetManager.Wpf
             };
 
             var editWin = new KnowledgeEditWindow(draftArticle);
-            editWin.Owner = Window.GetWindow(this);
-            if (editWin.ShowDialog() == true)
+            if (editWin.ShowDialogCentered() == true)
             {
                 rbModeRunbooks.IsChecked = true;
                 await LoadArticlesAsync();

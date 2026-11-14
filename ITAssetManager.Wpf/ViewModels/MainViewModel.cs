@@ -1113,8 +1113,7 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             if (SelectedAsset == null || string.IsNullOrEmpty(SelectedAsset.SwNo)) return;
             var win = new WorkOrderWindow(SelectedAsset.SwNo);
-            win.Owner = Application.Current?.MainWindow;
-            win.ShowDialog();
+            win.ShowDialogCentered();
         }
 
         /// <summary>AI Copilot 复制诊断报告</summary>

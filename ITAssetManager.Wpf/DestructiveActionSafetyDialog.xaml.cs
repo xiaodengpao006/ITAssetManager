@@ -29,11 +29,7 @@ namespace ITAssetManager.Wpf
         public static (bool Confirmed, string Reason) ShowGate(Window? owner, string actionName, int targetCount, string requiredPhrase = "彻底删除")
         {
             var dialog = new DestructiveActionSafetyDialog(actionName, targetCount, requiredPhrase);
-            if (owner != null)
-            {
-                dialog.Owner = owner;
-            }
-            dialog.ShowDialog();
+            dialog.ShowDialogCentered(owner);
             return (dialog.IsConfirmed, dialog.OperationReason);
         }
 

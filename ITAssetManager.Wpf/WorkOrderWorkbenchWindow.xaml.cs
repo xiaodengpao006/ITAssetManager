@@ -347,7 +347,6 @@ namespace ITAssetManager.Wpf
                 try
                 {
                     var win = new LogHistoryWindow(sw);
-                    win.Owner = this;
                     win.ShowDialogCentered();
                 }
                 catch (Exception ex)

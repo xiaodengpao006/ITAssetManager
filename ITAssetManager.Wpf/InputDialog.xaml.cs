@@ -31,8 +31,7 @@ namespace ITAssetManager.Wpf
         public static string? Show(Window? owner, string prompt, string defaultValue = "", string title = "输入", bool allowEmpty = false)
         {
             InputDialog dlg = new InputDialog(prompt, defaultValue, title, allowEmpty);
-            dlg.SetSafeOwner(owner);
-            return dlg.ShowDialog() == true ? dlg.ResultValue : null;
+            return dlg.ShowDialogCentered(owner) == true ? dlg.ResultValue : null;
         }
 
         /// <summary>快捷显示输入框（自动居中主窗口或屏幕）</summary>

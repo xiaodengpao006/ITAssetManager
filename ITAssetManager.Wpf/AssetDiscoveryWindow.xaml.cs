@@ -1630,8 +1630,7 @@ namespace ITAssetManager.Wpf
 
             // 弹出企业级 AI 智能对账与治理报告
             var reportDialog = new AiReconciliationReportDialog(targets, consistent, merged, drift, shadow);
-            reportDialog.Owner = this;
-            if (reportDialog.ShowDialog() == true)
+            if (reportDialog.ShowDialogCentered() == true)
             {
                 if (reportDialog.ActionRequested == "audit")
                 {
