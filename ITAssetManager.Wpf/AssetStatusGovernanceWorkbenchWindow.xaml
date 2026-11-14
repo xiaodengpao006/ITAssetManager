@@ -169,12 +169,16 @@
                                 <ComboBox x:Name="CmbTriggerFilter" Width="140" Height="28" SelectionChanged="CmbTriggerFilter_SelectionChanged">
                                     <ComboBoxItem Content="全部" IsSelected="True" />
                                     <ComboBoxItem Content="办公网失联预警" />
+                                    <ComboBoxItem Content="生产网离线在用" />
                                     <ComboBoxItem Content="借用超期催还" />
                                     <ComboBoxItem Content="通电自愈激活" />
                                 </ComboBox>
                             </StackPanel>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnSetIsolatedBatch" Content="🛡️ 设为隔离" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                        Style="{StaticResource PrimaryButton}" Click="BtnSetIsolatedBatch_Click"
+                                        ToolTip="将选中的车间产线/工控设备一键设为【生产网隔离】，永久豁免办公网失联告警" />
                                 <Button x:Name="BtnBatchDismiss" Content="❌ 批量驳回" Height="28" Padding="12,0" Margin="0,0,8,0"
                                         Style="{StaticResource DangerButton}" Click="BtnBatchDismiss_Click" />
                                 <Button x:Name="BtnCreateDispatchTicket" Content="📋 派发工单" Height="28" Padding="12,0"

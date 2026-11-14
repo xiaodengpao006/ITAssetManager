@@ -173,5 +173,14 @@ namespace ITAssetManager
             }
             return count;
         }
+
+        /// <summary>
+        /// 批量将选中的建议项设为【生产网隔离】并完成治理确权
+        /// </summary>
+        public async Task<int> BatchSetIsolatedModeAsync(List<int> ids, string operatorName)
+        {
+            if (ids == null || ids.Count == 0) return 0;
+            return await Repository.BatchSetIsolatedModeAsync(ids, operatorName);
+        }
     }
 }

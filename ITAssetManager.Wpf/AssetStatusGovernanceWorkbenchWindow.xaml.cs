@@ -210,6 +210,46 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private async void BtnSetIsolatedBatch_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = _recommendations.Where(x => x.IsSelected).ToList();
+            if (selected.Count == 0)
+            {
+                MessageBox.Show("请先勾选需要设为【生产网隔离】的建议项！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"确定要将选中的 {selected.Count} 台车间生产设备批量设为【生产网隔离】吗？\n\n" +
+                "• 系统将自动更新资产网络属性为 [生产网隔离]；\n" +
+                "• 永久免除办公网 AD 域与连续心跳检测，杜绝误报僵尸机；\n" +
+                "• 自动归档并结案对应的待审核建议项。",
+                "确认设为生产网隔离",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            BtnSetIsolatedBatch.IsEnabled = false;
+            try
+            {
+                string op = CurrentUser.RealName ?? "系统管理员";
+                List<int> ids = selected.Select(x => x.RecommendationId).ToList();
+                int affected = await _engine.BatchSetIsolatedModeAsync(ids, op);
+
+                MessageBox.Show($"成功将 {affected} 台生产设备设为【生产网隔离】并完成白名单建档！", "治理成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                await RefreshAllAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("操作失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnSetIsolatedBatch.IsEnabled = true;
+            }
+        }
+
         private async void BtnSingleApprove_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.Tag is int id)

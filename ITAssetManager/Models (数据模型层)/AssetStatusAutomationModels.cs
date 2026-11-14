@@ -11,6 +11,7 @@ namespace ITAssetManager
     {
         public const string ZeroTouchActivation = "通电自愈激活";
         public const string ZombieDetected = "办公网失联预警";
+        public const string ProductionOfflineInUse = "生产网离线在用";
         public const string OverdueLoan = "借用超期催还";
         public const string RepairStarted = "故障报修送修";
         public const string RepairCompleted = "维修办结闭环";

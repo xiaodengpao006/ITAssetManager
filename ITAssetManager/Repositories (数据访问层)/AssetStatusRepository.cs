@@ -437,6 +437,68 @@ WHERE Recommendation_Id = @id";
         }
 
         /// <summary>
+        /// 批量将建议项对应的资产设为【生产网隔离】，并结案待审核建议（豁免办公网心跳检测，杜绝误报）
+        /// </summary>
+        public async Task<int> BatchSetIsolatedModeAsync(List<int> recommendationIds, string operatorName)
+        {
+            if (recommendationIds == null || recommendationIds.Count == 0) return 0;
+            int count = 0;
+            try
+            {
+                foreach (int recId in recommendationIds)
+                {
+                    string selectSql = @"
+SELECT SW_No, Current_Status, Department, Trigger_Type, Reason
+FROM dbo.Asset_Status_Recommendations
+WHERE Recommendation_Id = @id";
+
+                    DataTable dt = await SqlHelper.ExecuteTableAsync(selectSql, new SqlParameter("@id", recId));
+                    if (dt.Rows.Count == 0) continue;
+
+                    DataRow r = dt.Rows[0];
+                    string swNo = r["SW_No"]?.ToString() ?? string.Empty;
+                    string currStatus = r["Current_Status"]?.ToString() ?? "在用";
+                    string dept = r["Department"]?.ToString() ?? string.Empty;
+
+                    if (string.IsNullOrEmpty(swNo)) continue;
+
+                    // 1. 将资产的 Network_Mode 更新为 '生产网隔离'，保持原有在用状态
+                    string updateAssetSql = @"
+UPDATE dbo.Assets_Master
+SET Network_Mode = N'生产网隔离', UpdatedAt = GETDATE()
+WHERE SW_No = @swNo";
+                    await SqlHelper.ExecuteNonQueryAsync(updateAssetSql, new SqlParameter("@swNo", swNo));
+
+                    // 2. 将建议项标记为已批准
+                    string updateRecSql = @"
+UPDATE dbo.Asset_Status_Recommendations
+SET Review_Status = N'已批准',
+    Recommended_Status = N'在用(生产网隔离)',
+    Processed_At = GETDATE(),
+    Processed_By = @op,
+    Reason = Reason + N' [确权治理: 经核查为车间离线在用设备，已标记为【生产网隔离】并免除办公网心跳告警]'
+WHERE Recommendation_Id = @id";
+                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                        new SqlParameter("@op", operatorName),
+                        new SqlParameter("@id", recId));
+
+                    // 3. 记录状态审计日志
+                    await RecordStatusAuditLogAsync(swNo, currStatus, currStatus,
+                        "生产隔离确权",
+                        $"部门 [{dept}] 设备确权为车间生产在用，网络模式标记为【生产网隔离】，永久豁免办公网心跳考核",
+                        98, operatorName);
+
+                    count++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("BatchSetIsolatedModeAsync 异常: " + ex.Message);
+            }
+            return count;
+        }
+
+        /// <summary>
         /// 查询全网状态变更审计流水
         /// </summary>
         public async Task<List<StatusAuditLogItem>> GetStatusAuditLogsAsync(string? swNo = null, string? triggerType = null, int limit = 200)
@@ -552,6 +614,19 @@ WHERE Trigger_Type = @rogueTrigger";
         }
 
         /// <summary>
+        /// 判断部门是否为车间生产/工程/品质/仓储等非办公环境（天然物理隔离网）
+        /// </summary>
+        public static bool IsProductionDepartment(string? dept)
+        {
+            if (string.IsNullOrWhiteSpace(dept)) return false;
+            string d = dept.Trim().ToUpperInvariant();
+            return d.Contains("PROD") || d.Contains("SMT") || d.Contains("QA") || d.Contains("ME") ||
+                   d.Contains("FACILITY") || d.Contains("WH") || d.Contains("MES") || d.Contains("PMC") ||
+                   d.Contains("SHIPPING") || d.Contains("制造") || d.Contains("车间") || d.Contains("生产") ||
+                   d.Contains("品质") || d.Contains("工程") || d.Contains("仓储") || d.Contains("仓库");
+        }
+
+        /// <summary>
         /// 查询符合“办公网在线且长周期（>Threshold天）无心跳”的疑似僵尸/闲置设备
         /// </summary>
         public async Task<List<StatusRecommendationItem>> FindZombieCandidatesAsync(int daysThreshold)
@@ -581,26 +656,61 @@ WHERE (IsDeleted IS NULL OR IsDeleted = 0)
                 foreach (DataRow r in dt.Rows)
                 {
                     int days = r["DaysInactive"] != DBNull.Value ? Convert.ToInt32(r["DaysInactive"]) : daysThreshold;
-                    list.Add(new StatusRecommendationItem
+                    string swNo = r["SW_No"]?.ToString() ?? string.Empty;
+                    string deviceType = r["Device_Type"]?.ToString() ?? string.Empty;
+                    string brand = r["Brand"]?.ToString() ?? string.Empty;
+                    string model = r["Model"]?.ToString() ?? string.Empty;
+                    string currentStatus = r["STATUS"]?.ToString() ?? "在用";
+                    string dept = r["Department"]?.ToString() ?? string.Empty;
+                    string owner = r["Owner_Chinese_Name"]?.ToString() ?? string.Empty;
+                    string ip = r["IP_Address"]?.ToString() ?? string.Empty;
+                    DateTime? lastSeen = r["UpdatedAt"] != DBNull.Value ? Convert.ToDateTime(r["UpdatedAt"]) : null;
+
+                    bool isProd = IsProductionDepartment(dept);
+                    if (isProd)
                     {
-                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
-                        DeviceType = r["Device_Type"]?.ToString() ?? string.Empty,
-                        Brand = r["Brand"]?.ToString() ?? string.Empty,
-                        Model = r["Model"]?.ToString() ?? string.Empty,
-                        CurrentStatus = r["STATUS"]?.ToString() ?? "在用",
-                        RecommendedStatus = AssetStatus.InStock,
-                        TriggerType = StatusTransitionTrigger.ZombieDetected,
-                        Reason = days > 180
-                            ? $"【AI 研判】：已连续 {days} 天无网络心跳与域登录。判定为长期失联僵尸机，建议转为【闲置】并收回软件授权，防范账实倒挂与资产流失"
-                            : $"【AI 研判】：失联 {days} 天未通电。疑似换机留置或居家办公未联网，建议派单核查或建议跃迁为【闲置】",
-                        RiskLevel = days > 180 ? "高风险" : "中风险",
-                        Confidence = days > 180 ? 98 : (days > 90 ? 92 : 88),
-                        DaysInactive = days,
-                        Department = r["Department"]?.ToString() ?? string.Empty,
-                        OwnerName = r["Owner_Chinese_Name"]?.ToString() ?? string.Empty,
-                        IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
-                        LastSeenDate = r["UpdatedAt"] != DBNull.Value ? Convert.ToDateTime(r["UpdatedAt"]) : null
-                    });
+                        list.Add(new StatusRecommendationItem
+                        {
+                            SwNo = swNo,
+                            DeviceType = deviceType,
+                            Brand = brand,
+                            Model = model,
+                            CurrentStatus = currentStatus,
+                            RecommendedStatus = "生产隔离",
+                            TriggerType = StatusTransitionTrigger.ProductionOfflineInUse,
+                            Reason = $"【AI 研判】：车间生产部门 [{dept}]，已离线 {days} 天。判定为车间产线离线在用设备（天然物理隔离/无办公网），建议【设为隔离】建立工控安全档案并免除办公失联告警",
+                            RiskLevel = "低风险 (车间在用)",
+                            Confidence = 96,
+                            DaysInactive = days,
+                            Department = dept,
+                            OwnerName = owner,
+                            IpAddress = ip,
+                            LastSeenDate = lastSeen
+                        });
+                    }
+                    else
+                    {
+                        list.Add(new StatusRecommendationItem
+                        {
+                            SwNo = swNo,
+                            DeviceType = deviceType,
+                            Brand = brand,
+                            Model = model,
+                            CurrentStatus = currentStatus,
+                            RecommendedStatus = AssetStatus.InStock,
+                            TriggerType = StatusTransitionTrigger.ZombieDetected,
+                            Reason = days > 180
+                                ? $"【AI 研判】：办公部门 [{dept}] 已连续 {days} 天无网络心跳与域登录。判定为长期失联僵尸机，建议转为【闲置】并收回软件授权，防范账实倒挂与资产流失"
+                                : $"【AI 研判】：办公部门 [{dept}] 失联 {days} 天未通电。疑似换机留置或居家办公未联网，建议派单核查或建议跃迁为【闲置】",
+                            RiskLevel = days > 180 ? "高风险" : "中风险",
+                            Confidence = days > 180 ? 98 : (days > 90 ? 92 : 88),
+                            DaysInactive = days,
+                            Department = dept,
+                            OwnerName = owner,
+                            IpAddress = ip,
+                            LastSeenDate = lastSeen
+                        });
+                    }
                 }
             }
             catch (Exception ex)
