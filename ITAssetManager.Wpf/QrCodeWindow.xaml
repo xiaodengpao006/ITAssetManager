@@ -3,78 +3,143 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="资产标签与打印中心 - IT管理系统"
         Icon="app.ico"
-        Width="1080" Height="820"
-        MinWidth="960" MinHeight="680"
+        Width="1180" Height="860"
+        MinWidth="1040" MinHeight="720"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource BrushWindowBg}"
+        Background="{DynamicResource WindowBgBrush}"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.ClearTypeHint="Enabled"
+        FontFamily="{DynamicResource FontFamilyDocumentBody}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         Loaded="Window_Loaded" KeyDown="Window_KeyDown">
+
+    <Window.Resources>
+        <!-- 2026 现代交互字段芯片样式 (Chip CheckBox) -->
+        <Style x:Key="ModernFieldChip" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="bdChip" Background="{DynamicResource BrushSurfaceMuted}"
+                                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                CornerRadius="8" Padding="10,5" SnapsToDevicePixels="True">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="txtCheck" Text="✓" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource BrushPrimary}" Margin="0,0,6,0"
+                                           Visibility="Collapsed" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bdChip" Property="Background" Value="{DynamicResource BrushPrimarySurface}" />
+                                <Setter TargetName="bdChip" Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                                <Setter TargetName="txtCheck" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                    <Condition Property="IsChecked" Value="False" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="bdChip" Property="Background" Value="{DynamicResource CardBrush}" />
+                                <Setter TargetName="bdChip" Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 表单行标签标准样式 -->
+        <Style x:Key="FormRowLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />  <!-- 顶部 2026 品牌与设备导航坞 -->
+            <RowDefinition Height="*" />     <!-- 主体：左侧所见即所得舞台 + 右侧工业级参数控制台 -->
+            <RowDefinition Height="Auto" />  <!-- 底部固定动作停靠栏 -->
         </Grid.RowDefinitions>
 
-        <!-- Row 0：顶部资产切换导航 + 标题栏 -->
-        <Border Grid.Row="0" Background="{DynamicResource BrushSurfaceCard}"
-                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1"
-                Padding="20,12">
+        <!-- Row 0：顶部 2026 品牌徽标 + 资产切换导航坞 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="20,12" SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
             <DockPanel LastChildFill="True">
-                <!-- 左侧：上一台 / 下一台导航 -->
+                <!-- 左侧：品牌微光图标与模块标题 -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="btnPrev" Style="{StaticResource SecondaryButton}"
-                            Height="32" Padding="14,0" Click="BtnPrev_Click" ToolTip="快捷键：键盘 ←">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="◀ 上一台 (←)" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="btnNext" Style="{StaticResource SecondaryButton}"
-                            Height="32" Padding="14,0" Margin="8,0,0,0" Click="BtnNext_Click" ToolTip="快捷键：键盘 →">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="下一台 (→) ▶" />
-                        </StackPanel>
-                    </Button>
-                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6"
-                            Padding="10,4" Margin="14,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="lblNav" Foreground="{DynamicResource BrushPrimary}"
-                                   FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" />
+                    <Border Width="40" Height="40" CornerRadius="12" Margin="0,0,14,0" Background="#2563EB">
+                        <Path Data="{StaticResource IconQr}" Style="{StaticResource IconPath}"
+                              Stroke="#FFFFFF" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
                     </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="资产标签与打印中心" FontSize="{StaticResource FontSizeTitle}"
+                                       FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                            <Border Background="{DynamicResource BrushPrimarySurface}" BorderBrush="{DynamicResource BrushPrimary}"
+                                    BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Label Studio 2026" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="工业级热敏条码 · 矢量高清二维码 · 70×50mm多模板 · A4残页续打无损拼版"
+                                   FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
                 </StackPanel>
 
-                <!-- 右侧：品牌标识 -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="24" Height="24" CornerRadius="6"
-                            Background="{DynamicResource BrushPrimaryDim}"
-                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
-                            Margin="0,0,8,0" VerticalAlignment="Center">
-                        <Path Data="{StaticResource IconBrand}" Width="13" Height="13" Stretch="Uniform"
-                              Stroke="{DynamicResource BrushPrimary}" StrokeThickness="1.6"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <!-- 右侧：现代设备切换导航胶囊 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <!-- 当前资产速览胶囊 -->
+                    <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorderModern}"
+                            BorderThickness="1" CornerRadius="8" Padding="12,5" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="lblAssetBrief" Foreground="{DynamicResource TextBrush}"
+                                   FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320" />
                     </Border>
-                    <TextBlock Text="资产标签与打印中心" FontSize="{StaticResource FontSizeMedium}"
-                               FontWeight="SemiBold" Foreground="{DynamicResource BrushTextHigh}" />
-                </StackPanel>
 
-                <!-- 中间：当前资产摘要 -->
-                <TextBlock x:Name="lblAssetBrief" Foreground="{DynamicResource BrushTextMedium}"
-                           FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center"
-                           HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="10,0" />
+                    <!-- 分页切换控件坞 (二字寻路，四字动作) -->
+                    <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorderModern}"
+                            BorderThickness="1" CornerRadius="18" Padding="3" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="btnPrev" Style="{StaticResource SecondaryButton}"
+                                    Height="28" Padding="10,0" Click="BtnPrev_Click" ToolTip="快捷键：键盘 ←">
+                                <TextBlock Text="◀ 上一设备" FontSize="11" />
+                            </Button>
+                            <Border Background="Transparent" Padding="10,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="lblNav" Foreground="{DynamicResource BrushPrimary}"
+                                           FontSize="12" FontWeight="Bold" />
+                            </Border>
+                            <Button x:Name="btnNext" Style="{StaticResource SecondaryButton}"
+                                    Height="28" Padding="10,0" Click="BtnNext_Click" ToolTip="快捷键：键盘 →">
+                                <TextBlock Text="下一设备 ▶" FontSize="11" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </DockPanel>
         </Border>
 
-        <!-- Row 1：主体工作区（左侧实时预览 + 右侧参数控制） -->
+        <!-- Row 1：主体工作区（左侧所见即所得舞台 + 右侧工业级参数控制台） -->
         <Grid Grid.Row="1" Margin="20,16,20,12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="480" />
+                <ColumnDefinition Width="490" />
                 <ColumnDefinition Width="14" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- 左列：所见即所得卡片实时预览 + 编码数据 -->
+            <!-- 左列：所见即所得卡片实时预览 + 编码数据检查器 -->
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
@@ -82,9 +147,9 @@
                 </Grid.RowDefinitions>
 
                 <!-- 标签卡片舞台容器 -->
-                <Border Grid.Row="0" Background="{DynamicResource BrushSurfaceCard}"
-                        BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                        CornerRadius="12" Padding="16">
+                <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="16" SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -92,80 +157,103 @@
                         </Grid.RowDefinitions>
 
                         <!-- 预览顶栏尺寸指示 -->
-                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                            <TextBlock Text="所见即所得高清预览" FontSize="{StaticResource FontSizeSmall}"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource BrushTextHigh}" />
-                            <TextBlock x:Name="lblDimensionBadge" DockPanel.Dock="Right" Text="70 × 50 mm (300 DPI)"
-                                       FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}"
-                                       HorizontalAlignment="Right" />
+                        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="🎨 所见即所得物理画布" FontSize="{StaticResource FontSizeMedium}"
+                                           FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                            </StackPanel>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource BrushPrimarySurface}"
+                                    BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
+                                    CornerRadius="6" Padding="8,2" HorizontalAlignment="Right">
+                                <TextBlock x:Name="lblDimensionBadge" Text="70 × 50 mm · 300 DPI 矢量级"
+                                           FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                            </Border>
                         </DockPanel>
 
-                        <!-- 卡片渲染宿主（Viewbox 弹性等比自适应显示，渲染输出仍按真实毫米/像素 DPI） -->
-                        <Border Grid.Row="1" Background="{DynamicResource BrushSurfaceHover}" BorderBrush="{DynamicResource BrushBorder}"
-                                BorderThickness="1" CornerRadius="8" Padding="14">
+                        <!-- 卡片渲染画板舞台（微柔和工程背景 + 实体贴纸微阴影 + Viewbox 自适应等比缩放） -->
+                        <Border Grid.Row="1" Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorderModern}"
+                                BorderThickness="1" CornerRadius="10" Padding="16">
                             <Viewbox x:Name="previewHost" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <!-- 动态标签卡片容器（由 C# 模板引擎动态构建） -->
-                                <Border x:Name="cardContainer" Width="380" Height="260"
-                                        TextOptions.TextFormattingMode="Ideal"
-                                        TextOptions.TextRenderingMode="ClearType"
-                                        RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                        RenderOptions.ClearTypeHint="Enabled" />
+                                <!-- 物理纸张容器（带实体贴纸纸质微投影） -->
+                                <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="2">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="18" Direction="270" ShadowDepth="3" Opacity="0.12" Color="#0F172A" />
+                                    </Border.Effect>
+                                    <!-- 动态标签卡片容器（由 C# 模板引擎动态构建） -->
+                                    <Border x:Name="cardContainer" Width="380" Height="260"
+                                            TextOptions.TextFormattingMode="Display"
+                                            TextOptions.TextRenderingMode="ClearType"
+                                            RenderOptions.BitmapScalingMode="HighQuality"
+                                            RenderOptions.ClearTypeHint="Enabled" />
+                                </Border>
                             </Viewbox>
                         </Border>
                     </Grid>
                 </Border>
 
-                <!-- 二维码实际编码文本预览 -->
-                <Border Grid.Row="1" Background="{DynamicResource BrushSurfaceCard}"
-                        BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                        CornerRadius="10" Padding="12,10" Margin="0,10,0,0">
+                <!-- 二维码实际编码文本检查器 -->
+                <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="14,12" Margin="0,12,0,0"
+                        SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                     <StackPanel>
-                        <DockPanel Margin="0,0,0,4">
-                            <TextBlock Text="二维码实际编码内容" FontSize="{StaticResource FontSizeSmall}"
-                                       Foreground="{DynamicResource BrushTextMedium}" FontWeight="SemiBold" />
-                            <TextBlock x:Name="lblPayloadLen" Text="0 字节" FontSize="{StaticResource FontSizeTiny}"
-                                       Foreground="{DynamicResource BrushTextLow}" HorizontalAlignment="Right" />
+                        <DockPanel Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="⚡ 二维码芯片实际载荷 (Payload)" FontSize="12.5"
+                                           Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource BrushSurfaceMuted}"
+                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                    CornerRadius="4" Padding="6,1" HorizontalAlignment="Right">
+                                <TextBlock x:Name="lblPayloadLen" Text="0 字节" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" FontWeight="SemiBold" />
+                            </Border>
                         </DockPanel>
                         <TextBox x:Name="txtPayload" IsReadOnly="True" TextWrapping="Wrap" Height="68"
-                                 FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="{DynamicResource FontSizeBody}"
-                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
-                                 Foreground="{DynamicResource BrushTextHigh}" VerticalScrollBarVisibility="Auto"
-                                 Padding="8,6" ToolTip="扫码枪或手机扫码后实际读取的内容" />
+                                 FontFamily="Consolas, Cascadia Code, Courier New" FontSize="12"
+                                 Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                 Foreground="{DynamicResource TextBrush}" VerticalScrollBarVisibility="Auto"
+                                 Padding="10,8" ToolTip="扫码枪或移动设备扫码后读取的真实数据流" />
                     </StackPanel>
                 </Border>
             </Grid>
 
             <!-- 分割空隙 -->
-            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Center" Background="Transparent" />
+            <GridSplitter Grid.Column="1" Width="2" HorizontalAlignment="Center" Background="{DynamicResource BorderBrush}" />
 
-            <!-- 右列：控制面板（选项卡/分组模块） -->
-            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <!-- 右列：控制面板（4大现代化工业级配置卡片） -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
                 <StackPanel>
                     <!-- 1. 版式风格与物理规格 -->
-                    <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12"
+                            SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                         <StackPanel>
-                            <TextBlock Text="1. 标签模板与规格" FontSize="{StaticResource FontSizeBody}"
-                                       FontWeight="Bold" Foreground="{DynamicResource BrushTextHigh}" Margin="0,0,0,10" />
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="🎨 1. 标签模板与规格" FontSize="{StaticResource FontSizeMedium}"
+                                           FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock DockPanel.Dock="Right" Text="标准 300 DPI 印刷规格" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </DockPanel>
 
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="公司抬头" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <TextBox x:Name="txtCompanyTitle" Grid.Column="1" Height="32" VerticalContentAlignment="Center"
-                                         Padding="8,0" Text="固定资产管理标签" TextChanged="TxtCompanyTitle_TextChanged"
+                                <TextBlock Text="公司抬头" Style="{StaticResource FormRowLabel}" />
+                                <TextBox x:Name="txtCompanyTitle" Grid.Column="1" Style="{StaticResource FieldInput}"
+                                         Text="固定资产管理标签" TextChanged="TxtCompanyTitle_TextChanged"
                                          ToolTip="打印在标签顶部的企业名称或管理标签抬头" />
                             </Grid>
 
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="版式模板" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <ComboBox x:Name="cbTemplate" Grid.Column="1" Height="32" SelectionChanged="CbTemplate_Changed">
+                                <TextBlock Text="版式模板" Style="{StaticResource FormRowLabel}" />
+                                <ComboBox x:Name="cbTemplate" Grid.Column="1" Style="{StaticResource FieldCombo}" SelectionChanged="CbTemplate_Changed">
                                     <ComboBoxItem Content="⭐ 工业高对比上下分区版（推荐：大编号+条码+大二维码）" />
                                     <ComboBoxItem Content="🖨️ 黑白热敏标准版（斑马/得力等标签机专用）" />
                                     <ComboBoxItem Content="📑 经典商务表格版（正规固定资产双线网格）" />
@@ -174,42 +262,42 @@
                                 </ComboBox>
                             </Grid>
 
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="物理尺寸" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <ComboBox x:Name="cbSize" Grid.Column="1" Height="32" SelectionChanged="CbSize_SelectionChanged" />
+                                <TextBlock Text="物理尺寸" Style="{StaticResource FormRowLabel}" />
+                                <ComboBox x:Name="cbSize" Grid.Column="1" Style="{StaticResource FieldCombo}" SelectionChanged="CbSize_SelectionChanged" />
                             </Grid>
 
                             <!-- 自定义物理尺寸面板 (宽 x 高 mm) -->
-                            <Grid x:Name="panelCustomSize" Margin="0,0,0,8" Visibility="Collapsed">
+                            <Grid x:Name="panelCustomSize" Margin="0,0,0,10" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="20" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="输入尺寸" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
+                                <TextBlock Text="输入尺寸" Style="{StaticResource FormRowLabel}" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBox x:Name="txtCustomWidth" Width="55" Height="30" VerticalContentAlignment="Center" Text="70" TextChanged="TxtCustomSize_TextChanged" Padding="4,0" />
-                                    <TextBlock Text="宽 mm" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}" />
+                                    <TextBox x:Name="txtCustomWidth" Width="70" Style="{StaticResource FieldInput}" Text="70" TextChanged="TxtCustomSize_TextChanged" />
+                                    <TextBlock Text="宽 mm" VerticalAlignment="Center" Margin="6,0,0,0" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="2" Text="×" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
+                                <TextBlock Grid.Column="2" Text="×" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBox x:Name="txtCustomHeight" Width="55" Height="30" VerticalContentAlignment="Center" Text="50" TextChanged="TxtCustomSize_TextChanged" Padding="4,0" />
-                                    <TextBlock Text="高 mm" VerticalAlignment="Center" Margin="4,0,0,0" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}" />
+                                    <TextBox x:Name="txtCustomHeight" Width="70" Style="{StaticResource FieldInput}" Text="50" TextChanged="TxtCustomSize_TextChanged" />
+                                    <TextBlock Text="高 mm" VerticalAlignment="Center" Margin="6,0,0,0" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
                                 </StackPanel>
                             </Grid>
 
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="条码形式" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <ComboBox x:Name="cbBarcodeMode" Grid.Column="1" Height="32" SelectionChanged="CbBarcodeMode_Changed">
+                                <TextBlock Text="条码形式" Style="{StaticResource FormRowLabel}" />
+                                <ComboBox x:Name="cbBarcodeMode" Grid.Column="1" Style="{StaticResource FieldCombo}" SelectionChanged="CbBarcodeMode_Changed">
                                     <ComboBoxItem Content="二维码 + 条形码双模（推荐）" />
                                     <ComboBoxItem Content="仅二维码 (QR Code)" />
                                     <ComboBoxItem Content="仅一维条形码 (Code128)" />
@@ -221,77 +309,87 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="容错级别" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <ComboBox x:Name="cbEcc" Grid.Column="1" Height="32" SelectionChanged="CbEcc_SelectionChanged" />
+                                <TextBlock Text="容错级别" Style="{StaticResource FormRowLabel}" />
+                                <ComboBox x:Name="cbEcc" Grid.Column="1" Style="{StaticResource FieldCombo}" SelectionChanged="CbEcc_SelectionChanged" />
                             </Grid>
                         </StackPanel>
                     </Border>
 
-                    <!-- 2. 二维码编码模式 -->
-                    <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                    <!-- 2. 二维码内容与编码 -->
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12"
+                            SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                         <StackPanel>
-                            <TextBlock Text="2. 二维码内容与编码" FontSize="{StaticResource FontSizeBody}"
-                                       FontWeight="Bold" Foreground="{DynamicResource BrushTextHigh}" Margin="0,0,0,10" />
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="⚡ 2. 二维码内容与编码" FontSize="{StaticResource FontSizeMedium}"
+                                           FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock DockPanel.Dock="Right" Text="离线名片与线上 URL" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </DockPanel>
 
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="内容模式" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <ComboBox x:Name="cbQrMode" Grid.Column="1" Height="32" SelectionChanged="CbQrMode_Changed">
+                                <TextBlock Text="内容模式" Style="{StaticResource FormRowLabel}" />
+                                <ComboBox x:Name="cbQrMode" Grid.Column="1" Style="{StaticResource FieldCombo}" SelectionChanged="CbQrMode_Changed">
                                     <ComboBoxItem Content="规整中文名片卡（离线全量设备档案，推荐）" />
                                     <ComboBoxItem Content="紧凑纯文本（仅核心关键凭证）" />
                                     <ComboBoxItem Content="移动端 URL（手机扫码直接打开详情/报修页）" />
                                 </ComboBox>
                             </Grid>
 
-                            <Grid x:Name="panelServerBase" Margin="0,0,0,8">
+                            <Grid x:Name="panelServerBase" Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="服务器基地址" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <TextBox x:Name="txtServerBase" Grid.Column="1" Height="32" VerticalContentAlignment="Center"
-                                         Padding="8,0" TextChanged="TxtServerBase_Changed"
+                                <TextBlock Text="服务器地址" Style="{StaticResource FormRowLabel}" />
+                                <TextBox x:Name="txtServerBase" Grid.Column="1" Style="{StaticResource FieldInput}"
+                                         TextChanged="TxtServerBase_Changed"
                                          ToolTip="例如：http://192.168.1.10:5188" />
                             </Grid>
 
-                            <TextBlock Text="编码包含字段（离线名片）：" FontSize="{StaticResource FontSizeTiny}"
-                                       Foreground="{DynamicResource BrushTextLow}" Margin="0,4,0,6" />
+                            <TextBlock Text="编码包含字段（离线中文名片载荷）：" FontSize="12"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,8" />
                             <WrapPanel Orientation="Horizontal">
-                                <CheckBox x:Name="chkSwNo" Content="资产编号" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkSn" Content="序列号 SN" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkOwner" Content="责任人" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkDept" Content="使用部门" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkModelPayload" Content="品牌型号" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkConfigPayload" Content="硬件配置" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkBuyDatePayload" Content="启用日期" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
-                                <CheckBox x:Name="chkSitePayload" Content="所属厂区" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Margin="0,0,14,6" />
+                                <CheckBox x:Name="chkSwNo" Content="资产编号" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkSn" Content="序列号 SN" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkOwner" Content="责任人" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkDept" Content="使用部门" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkModelPayload" Content="品牌型号" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkConfigPayload" Content="硬件配置" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkBuyDatePayload" Content="启用日期" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkSitePayload" Content="所属厂区" IsChecked="True" Checked="Chk_Changed" Unchecked="Chk_Changed" Style="{StaticResource ModernFieldChip}" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
 
                     <!-- 3. 标签卡片展示字段 -->
-                    <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12"
+                            SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                         <StackPanel>
-                            <TextBlock Text="3. 卡片打印显示字段" FontSize="{StaticResource FontSizeBody}"
-                                       FontWeight="Bold" Foreground="{DynamicResource BrushTextHigh}" Margin="0,0,0,10" />
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="🏷️ 3. 卡片打印显示字段" FontSize="{StaticResource FontSizeMedium}"
+                                           FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock DockPanel.Dock="Right" Text="勾选即时在左侧预览" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </DockPanel>
 
-                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <CheckBox x:Name="chkShowOwner" Content="责 任 人" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowDept" Content="使用部门" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowModel" Content="设备型号" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowBrand" Content="设备品牌" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowSn" Content="序列号 SN" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowConfig" Content="硬件配置" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowBuyDate" Content="启用日期" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowSite" Content="所属厂区" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowIp" Content="IP 地址" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowFloor" Content="楼层位置" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
-                                <CheckBox x:Name="chkShowHotline" Content="底栏提示/服务热线" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Margin="0,0,16,8" />
+                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <CheckBox x:Name="chkShowOwner" Content="责 任 人" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowDept" Content="使用部门" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowModel" Content="设备型号" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowBrand" Content="设备品牌" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowSn" Content="序列号 SN" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowConfig" Content="硬件配置" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowBuyDate" Content="启用日期" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowSite" Content="所属厂区" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowIp" Content="IP 地址" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowFloor" Content="楼层位置" IsChecked="False" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
+                                <CheckBox x:Name="chkShowHotline" Content="底栏提示/服务热线" IsChecked="True" Checked="ChkField_Changed" Unchecked="ChkField_Changed" Style="{StaticResource ModernFieldChip}" />
                             </WrapPanel>
 
                             <Grid Margin="0,4,0,0">
@@ -299,38 +397,43 @@
                                     <ColumnDefinition Width="100" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="底栏热线文字" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <TextBox x:Name="txtHotline" Grid.Column="1" Height="30" VerticalContentAlignment="Center"
-                                         Padding="8,0" Text="IT服务支持: 8888 · 扫码查看设备档案" TextChanged="TxtHotline_TextChanged" />
+                                <TextBlock Text="底栏热线文字" Style="{StaticResource FormRowLabel}" />
+                                <TextBox x:Name="txtHotline" Grid.Column="1" Style="{StaticResource FieldInput}"
+                                         Text="IT服务支持: 8888 · 扫码查看设备档案" TextChanged="TxtHotline_TextChanged" />
                             </Grid>
                         </StackPanel>
                     </Border>
 
                     <!-- 4. 打印机与 A4 拼版参数 -->
-                    <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}"
-                            BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,6">
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,6"
+                            SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                         <StackPanel>
-                            <TextBlock Text="4. 打印机与 A4 拼版参数" FontSize="{StaticResource FontSizeBody}"
-                                       FontWeight="Bold" Foreground="{DynamicResource BrushTextHigh}" Margin="0,0,0,10" />
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="🖨️ 4. 打印机与 A4 拼版参数" FontSize="{StaticResource FontSizeMedium}"
+                                           FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock DockPanel.Dock="Right" Text="支持热敏直出与激光A4贴纸" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </DockPanel>
 
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="120" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="单台连续打印份数" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <TextBox x:Name="txtCopies" Grid.Column="1" Height="30" Width="90" HorizontalAlignment="Left"
-                                         VerticalContentAlignment="Center" Padding="8,0" Text="1"
+                                <TextBlock Text="单台打印份数" Style="{StaticResource FormRowLabel}" />
+                                <TextBox x:Name="txtCopies" Grid.Column="1" Width="100" HorizontalAlignment="Left"
+                                         Style="{StaticResource FieldInput}" Text="1"
                                          ToolTip="热敏连续打印时每台资产输出的标签张数" />
                             </Grid>
 
-                            <Grid Margin="0,0,0,8">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="120" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="A4 拼版贴纸规格" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMedium}" />
-                                <ComboBox x:Name="cbA4" Grid.Column="1" Height="32">
+                                <TextBlock Text="A4 拼版贴纸规格" Style="{StaticResource FormRowLabel}" />
+                                <ComboBox x:Name="cbA4" Grid.Column="1" Style="{StaticResource FieldCombo}">
                                     <ComboBoxItem Content="2 × 4 联（每页 8 张，99 × 67.7 mm）" />
                                     <ComboBoxItem Content="2 × 8 联（每页 16 张，105 × 37 mm）" />
                                     <ComboBoxItem Content="3 × 8 联（每页 24 张，70 × 37 mm）" />
@@ -343,16 +446,15 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <TextBlock Text="A4 残页起始格数" Foreground="{DynamicResource BrushTextMedium}" />
-                                    <TextBlock Text="（残页跳格续打）" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushPrimary}" />
+                                    <TextBlock Text="A4 残页起始格数" Style="{StaticResource FormRowLabel}" />
+                                    <TextBlock Text="（残页跳格续打）" FontSize="11" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBox x:Name="txtA4StartOffset" Height="30" Width="60"
-                                             VerticalContentAlignment="Center" Padding="8,0" Text="1"
+                                    <TextBox x:Name="txtA4StartOffset" Width="80" Style="{StaticResource FieldInput}" Text="1"
                                              ToolTip="输入 1 表示从第 1 格开始打；如果之前贴纸已用了 3 格，填 4 即可从第 4 格继续打印" />
-                                    <TextBlock Text="（从第 1~24 格开始打，不浪费未用完的残页贴纸）"
-                                               FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}"
-                                               VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    <TextBlock Text="（环保续打：跳过已用格位，绝不浪费残页贴纸）"
+                                               FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}"
+                                               VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -361,45 +463,45 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- Row 2：底部固定操作工具栏 -->
-        <Border Grid.Row="2" Background="{DynamicResource BrushSurfaceCard}"
-                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,1,0,0"
-                Padding="16,10">
+        <!-- Row 2：底部固定操作工具栏 (二字寻路，四字动作) -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Padding="20,12" SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
             <DockPanel LastChildFill="False">
-                <!-- 左侧：主要打印动作 -->
+                <!-- 左侧：主要打印动作 (四字动作) -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <Button Style="{StaticResource PrimaryButton}" Height="36" Padding="14,0" Margin="0,0,8,0"
-                            Click="BtnPrint_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🖨️ 打印当前标签" FontWeight="Bold" />
+                    <Button Style="{StaticResource PrimaryButton}" Height="36" Padding="18,0" Margin="0,0,10,0"
+                            Click="BtnPrint_Click" ToolTip="直接发送到当前连接的热敏标签打印机">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="🖨️ 打印当前" FontWeight="Bold" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource PrimaryButton}" Height="36" Padding="14,0" Margin="0,0,8,0"
-                            Click="BtnBatchPrint_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📑 批量连续打印" FontWeight="Bold" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="16,0" Margin="0,0,10,0"
+                            Click="BtnBatchPrint_Click" ToolTip="连续不间断输出当前选中批次的所有资产标签">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="📑 批量打印" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource PrimaryButton}" Height="36" Padding="14,0" Margin="0,0,8,0"
-                            Click="BtnA4_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📄 A4 拼版打印" FontWeight="Bold" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="16,0" Margin="0,0,10,0"
+                            Click="BtnA4_Click" ToolTip="以标准 A4 多联不干胶格式拼版排版后打印">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="📄 拼版打印" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
 
-                <!-- 中间与右侧：导出与关闭 -->
+                <!-- 右侧：导出与关闭 (四字动作) -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="12,0" Margin="0,0,8,0"
-                            Click="BtnSave_Click" Content="💾 保存高清 PNG" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="12,0" Margin="0,0,8,0"
-                            Click="BtnExportBatch_Click" Content="📦 批量导出 PNG" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="12,0" Margin="0,0,8,0"
-                            Click="BtnCopy_Click" Content="📋 复制图片" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="12,0" Margin="0,0,8,0"
-                            Click="BtnCopyText_Click" Content="📋 复制内容" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="36" Width="80"
-                            Click="BtnClose_Click" Content="关闭" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnSave_Click" Content="💾 保存高清" ToolTip="导出当前标签 300 DPI 印刷级 PNG 图片" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnExportBatch_Click" Content="📦 批量导出" ToolTip="将全量标签打包导出为高清图片压缩包" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnCopy_Click" Content="📋 复制图片" ToolTip="复制标签高精度图像至剪贴板" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnCopyText_Click" Content="📋 复制内容" ToolTip="复制二维码真实文本载荷" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="36" Width="88"
+                            Click="BtnClose_Click" Content="关闭窗口" />
                 </StackPanel>
             </DockPanel>
         </Border>
