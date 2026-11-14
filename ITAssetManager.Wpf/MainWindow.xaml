@@ -855,16 +855,49 @@
                             </Grid>
                         </Border>
 
-                        <!-- 4 个下拉筛选框 -->
+                        <!-- 5 个下拉筛选框：厂区 + 部门 + 类型 + 状态 + 业务预设切片（同一行排布，无前缀字样） -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <ComboBox Width="92" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
+                            <ComboBox Width="86" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding SiteOptions}" SelectedItem="{Binding SelectedSite}" />
-                            <ComboBox Width="120" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
+                            <ComboBox Width="110" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding DeptOptions}" SelectedItem="{Binding SelectedDept}" />
-                            <ComboBox Width="92" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
+                            <ComboBox Width="86" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}" />
-                            <ComboBox Width="92" Height="28" Margin="0,0,0,0" VerticalAlignment="Center"
+                            <ComboBox Width="86" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
                                       ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding SelectedStatus}" />
+
+                            <!-- 业务切片预设下拉框（直接放在筛选栏同排，无冗余“切片预设”字样） -->
+                            <ComboBox x:Name="cbTopicFilter" Width="165" Height="28" VerticalAlignment="Center"
+                                      ItemsSource="{Binding TopicOptions}"
+                                      SelectedItem="{Binding SelectedTopicOption}"
+                                      ToolTip="按业务专题快速切片过滤资产台账">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel LastChildFill="True" Margin="2,1">
+                                            <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{DynamicResource TextBrush}" FontWeight="Medium" VerticalAlignment="Center" />
+                                            <Border DockPanel.Dock="Right" Background="{DynamicResource BrushSurfaceMuted}"
+                                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                                    CornerRadius="8" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding Count}" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                            </Border>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <!-- 当切片非全部时，显示快捷重置/清除按钮 -->
+                            <Button Style="{StaticResource ContextBarButton}"
+                                    Command="{Binding SelectTopicCommand}" CommandParameter="all"
+                                    Visibility="{Binding IsTopicAll, Converter={StaticResource InverseBoolToVis}}"
+                                    ToolTip="清除当前切片，查看全部资产" Height="26" Padding="6,0" Margin="4,0,0,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="✕" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,3,0" />
+                                    <TextBlock Text="清除" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
 
                         <!-- 右侧主要操作组 -->
@@ -949,15 +982,11 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 行1：上下文操作胶囊与切片预设栏（带自适应滚动容器） -->
-                    <Grid Grid.Row="1" Margin="0,7,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <!-- 左侧：单选 / 多选操作区（选中设备时点亮呈现） -->
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <!-- 行1：选中设备上下文操作栏（选中单台或多台设备时动态呈现，未选时完全折叠） -->
+                    <Grid Grid.Row="1" Margin="0,8,0,0"
+                          Visibility="{Binding HasSelectionOrMulti, Converter={StaticResource BoolToVis}}">
+                        <!-- 单选 / 多选操作区 -->
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- 单选操作区 -->
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                         Visibility="{Binding HasMultiSelection, Converter={StaticResource InverseBoolToVis}}">
@@ -1085,41 +1114,6 @@
                                 <Button Style="{StaticResource ContextBarButton}" Command="{Binding DeselectAssetCommand}"
                                         ToolTip="取消选择 (Esc)" Content="取消 (Esc)" Height="25" Padding="8,1" Margin="6,0,0,0" />
                             </StackPanel>
-                        </StackPanel>
-
-                        <!-- 右侧：专题快捷切片下拉菜单（2026 紧凑企业级下拉选择器） -->
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
-                            <TextBlock Text="切片预设：" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                            <ComboBox x:Name="cbTopicFilter" Width="195" Height="26" VerticalAlignment="Center"
-                                      ItemsSource="{Binding TopicOptions}"
-                                      SelectedItem="{Binding SelectedTopicOption}"
-                                      ToolTip="按业务专题快速切片过滤资产台账">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel LastChildFill="True" Margin="2,1">
-                                            <TextBlock Text="{Binding Icon}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="{DynamicResource TextBrush}" FontWeight="Medium" VerticalAlignment="Center" />
-                                            <Border DockPanel.Dock="Right" Background="{DynamicResource BrushSurfaceMuted}"
-                                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                                                    CornerRadius="8" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                    Visibility="{Binding HasCount, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="{Binding Count}" FontSize="10" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource MutedTextBrush}" />
-                                            </Border>
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-
-                            <!-- 当切片非全部时，显示快捷重置/清除按钮 -->
-                            <Button Style="{StaticResource ContextBarButton}"
-                                    Command="{Binding SelectTopicCommand}" CommandParameter="all"
-                                    Visibility="{Binding IsTopicAll, Converter={StaticResource InverseBoolToVis}}"
-                                    ToolTip="清除当前切片，查看全部资产" Height="24" Padding="8,1" Margin="6,0,0,0">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="✕ 清除" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-                                </StackPanel>
-                            </Button>
                         </StackPanel>
                     </Grid>
                 </Grid>
