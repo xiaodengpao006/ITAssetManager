@@ -410,15 +410,26 @@ namespace ITAssetManager.Wpf
                 UpdateImportProgress(75, "[3/4] 正在执行字段格式与合法性行级校验...");
                 DataTable masterTable = BuildMasterBulkTable();
                 DataTable logTable = BuildLogBulkTable();
+                List<DataRow> toPatchRows = new();
                 List<string> failures = new();
                 int failedCount = 0;
+                int patchedCount = 0;
+                bool doPatch = rbDeltaPatch.IsChecked == true;
+                bool doOverwrite = rbOverwrite.IsChecked == true;
 
                 foreach (DataRow row in toInsert)
                 {
                     string swNo = Cell(row, "资产编号");
                     if (existingSwNos.Contains(swNo))
                     {
-                        skipCount++;
+                        if (doPatch || doOverwrite)
+                        {
+                            toPatchRows.Add(row);
+                        }
+                        else
+                        {
+                            skipCount++;
+                        }
                         continue;
                     }
 
@@ -443,8 +454,106 @@ namespace ITAssetManager.Wpf
                         CurrentUser.RealName ?? "Admin", DateTime.Now);
                 }
 
+                // 3.5) 已有资产执行增量对账补丁更新 (Delta Patch)
+                if (toPatchRows.Count > 0 && (doPatch || doOverwrite))
+                {
+                    UpdateImportProgress(80, $"[3/4] 正在对 {toPatchRows.Count} 台已有资产执行增量对账补丁合并...");
+                    var existingAssets = await _assetRepository.GetAssetsBySwNosBatchAsync(toPatchRows.Select(r => Cell(r, "资产编号")));
+                    string op = CurrentUser.RealName ?? "系统管理员";
+
+                    foreach (var row in toPatchRows)
+                    {
+                        string swNo = Cell(row, "资产编号");
+                        if (!existingAssets.TryGetValue(swNo, out var existingAsset) || existingAsset == null)
+                        {
+                            skipCount++;
+                            continue;
+                        }
+
+                        var changedFields = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+
+                        void CheckAndPatch(string fieldKey, string excelVal, string? currentDbVal, bool isHardware = false)
+                        {
+                            if (string.IsNullOrWhiteSpace(excelVal)) return;
+
+                            if (doOverwrite)
+                            {
+                                if (!string.Equals(excelVal, currentDbVal, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    changedFields[fieldKey] = excelVal;
+                                }
+                            }
+                            else if (doPatch)
+                            {
+                                // 增量补丁模式 (Delta Patch)
+                                if (string.IsNullOrWhiteSpace(currentDbVal))
+                                {
+                                    changedFields[fieldKey] = excelVal;
+                                }
+                                else if (isHardware)
+                                {
+                                    // 硬件防降级保护：若数据库已有在线探针规格，防止被 Excel 陈旧低配覆盖
+                                    if (currentDbVal.Contains("未知") || currentDbVal.Contains("Default") || currentDbVal.Length < 3)
+                                    {
+                                        changedFields[fieldKey] = excelVal;
+                                    }
+                                }
+                                else
+                                {
+                                    // 业务属性、位置等字段：若有有效补充且不相等，进行合并更新
+                                    if (!string.Equals(excelVal, currentDbVal, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        changedFields[fieldKey] = excelVal;
+                                    }
+                                }
+                            }
+                        }
+
+                        CheckAndPatch("Site", Cell(row, "厂区"), existingAsset.Site);
+                        CheckAndPatch("Department", Cell(row, "使用部门"), existingAsset.Department);
+                        CheckAndPatch("DeviceType", Cell(row, "设备类型"), existingAsset.DeviceType);
+                        CheckAndPatch("Brand", Cell(row, "品牌"), existingAsset.Brand);
+                        CheckAndPatch("Model", Cell(row, "型号"), existingAsset.Model);
+                        CheckAndPatch("HostSN", Cell(row, "序列号"), existingAsset.HostSN);
+                        CheckAndPatch("HostName", Cell(row, "主机名"), existingAsset.HostName);
+                        CheckAndPatch("Processor", Cell(row, "处理器"), existingAsset.Processor, isHardware: true);
+                        CheckAndPatch("RAM", Cell(row, "内存"), existingAsset.RAM, isHardware: true);
+                        CheckAndPatch("HardDisk", Cell(row, "硬盘"), existingAsset.HardDisk, isHardware: true);
+                        CheckAndPatch("OS", Cell(row, "操作系统"), existingAsset.OS, isHardware: true);
+                        CheckAndPatch("Antivirus", Cell(row, "防毒软件"), existingAsset.Antivirus);
+                        CheckAndPatch("OwnerName", Cell(row, "姓名"), existingAsset.OwnerName);
+                        CheckAndPatch("AssetName", Cell(row, "名称"), existingAsset.AssetName);
+                        CheckAndPatch("IPAddress", Cell(row, "IP地址"), existingAsset.IPAddress);
+                        CheckAndPatch("Floor", Cell(row, "楼层"), existingAsset.Floor);
+
+                        if (row.Table.Columns.Contains("购买日期")) CheckAndPatch("BuyDate", Cell(row, "购买日期"), existingAsset.BuyDate);
+                        if (row.Table.Columns.Contains("采购原值")) CheckAndPatch("BuyPrice", Cell(row, "采购原值"), existingAsset.BuyPriceDisplay);
+                        if (row.Table.Columns.Contains("采购PO号")) CheckAndPatch("PoNumber", Cell(row, "采购PO号"), "");
+                        if (row.Table.Columns.Contains("供应商")) CheckAndPatch("Vendor", Cell(row, "供应商"), "");
+
+                        if (changedFields.Count > 0)
+                        {
+                            string patchModeName = doOverwrite ? "管理员强制覆盖" : "智能增量补丁(保护探针硬件)";
+                            bool ok = await _assetRepository.PatchAssetAsync(swNo, changedFields, $"Excel对账导入[{patchModeName}]：增量更新 {changedFields.Count} 个属性", op);
+                            if (ok)
+                            {
+                                patchedCount++;
+                            }
+                            else
+                            {
+                                failedCount++;
+                                failures.Add($"资产 [{swNo}] 补丁写入失败");
+                            }
+                        }
+                        else
+                        {
+                            skipCount++; // 属性完全一致，无须补丁
+                        }
+                    }
+                }
+
                 // 4) 仓储层单事务 + SqlBulkCopy 整批写入 (阶段 4: 75% -> 100%)
-                UpdateImportProgress(90, $"[4/4] 正在执行 SqlBulkCopy 高速批量写入 (待入库 {masterTable.Rows.Count} 台)...");
+                UpdateImportProgress(90, $"[4/4] 正在执行 SqlBulkCopy 高速批量写入 (待入库新资产 {masterTable.Rows.Count} 台)...");
                 int successCount = 0;
                 if (masterTable.Rows.Count > 0)
                 {
@@ -460,9 +569,13 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                UpdateImportProgress(100, "[4/4] 批量入库完成！");
+                UpdateImportProgress(100, "[4/4] 批量入库与对账补丁完成！");
 
-                string msg = $"批量导入完成！\n成功导入：{successCount} 条\n重复跳过：{skipCount} 条\n失败：{failedCount} 条";
+                string msg = $"批量导入与对账补丁完成！\n" +
+                             $"• 成功新增入库：{successCount} 台\n" +
+                             $"• 成功对账补丁：{patchedCount} 台（安全补全空缺属性，保护实时硬件配置）\n" +
+                             $"• 重复无变更跳过：{skipCount} 条\n" +
+                             $"• 异常失败：{failedCount} 条";
                 if (failedCount > 0)
                 {
                     msg += "\n\n失败明细：\n" + string.Join("\n", failures.Take(20));
@@ -472,7 +585,7 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                MessageBox.Show(msg, "导入结果", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(msg, "导入与对账结果", MessageBoxButton.OK, MessageBoxImage.Information);
                 DialogResult = true;
                 Close();
             }

@@ -31,9 +31,20 @@
                             ToolTip="将预检发现的错误与警告明细导出为 CSV 报告" />
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <TextBlock Text="导入对账策略:" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource SubTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                    <RadioButton x:Name="rbDeltaPatch" Content="🛡️ 增量补丁" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0"
+                                 Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}"
+                                 ToolTip="智能增量对账补丁：已有资产安全补充财务/空缺信息，绝不降级覆盖实时探针在线硬件配置" />
+                    <RadioButton x:Name="rbSkipExisting" Content="跳过已有" VerticalAlignment="Center" Margin="0,0,10,0"
+                                 Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}"
+                                 ToolTip="仅入库数据库中不存在的新资产，跳过已存在的资产编号" />
+                    <RadioButton x:Name="rbOverwrite" Content="强制覆盖" VerticalAlignment="Center" Margin="0,0,12,0"
+                                 Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}"
+                                 ToolTip="强制全量覆盖已有资产所有属性（管理员维护专用）" />
                     <Button x:Name="btnImport" Style="{StaticResource PrimaryButton}"
-                            Padding="16,6" IsEnabled="False" Click="BtnImport_Click" Content="批量导入"
+                            Padding="16,6" IsEnabled="False" Click="BtnImport_Click" Content="开始导入"
                             ToolTip="仅在预检无阻断错误或确认合格后原子写入数据库" />
                 </StackPanel>
             </DockPanel>

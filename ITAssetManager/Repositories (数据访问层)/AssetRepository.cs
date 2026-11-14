@@ -1496,6 +1496,35 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 批量获取多台资产完整实体映射（用于 Excel 导入对账与增量补丁）
+        /// </summary>
+        public async Task<Dictionary<string, Asset>> GetAssetsBySwNosBatchAsync(IEnumerable<string> swNos)
+        {
+            var dict = new Dictionary<string, Asset>(StringComparer.OrdinalIgnoreCase);
+            var list = swNos?.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+            if (list == null || list.Count == 0) return dict;
+
+            for (int i = 0; i < list.Count; i += 800)
+            {
+                var batch = list.Skip(i).Take(800).ToList();
+                var pNames = batch.Select((_, idx) => $"@p{idx}").ToList();
+                string sql = $"SELECT * FROM dbo.Assets_Master WHERE SW_No IN ({string.Join(",", pNames)}) AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                var ps = batch.Select((s, idx) => new SqlParameter($"@p{idx}", s)).ToArray();
+
+                DataTable dt = await SqlHelper.ExecuteTableAsync(sql, ps);
+                foreach (DataRow r in dt.Rows)
+                {
+                    var asset = MapAssetRow(r);
+                    if (!string.IsNullOrEmpty(asset.SwNo))
+                    {
+                        dict[asset.SwNo] = asset;
+                    }
+                }
+            }
+            return dict;
+        }
+
+        /// <summary>
         /// 按机器身份在台账中查重：序列号优先，序列号为空时按主机名匹配，两者都未命中时按 MAC 兜底。
         /// 用于资产收集入库前去重——同一台机器经多个 IP 采集（或台账中已存在但资产编号不同）时避免重复入库。
         /// MAC 兜底覆盖「无序列号 + 主机名缺失/变更」的多网卡、品牌机场景：
