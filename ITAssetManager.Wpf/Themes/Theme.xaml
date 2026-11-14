@@ -15,7 +15,7 @@
     <Color x:Key="ColorSurfaceCard">#FFFFFF</Color>       <!-- 卡片 / 表面：纯白 -->
     <Color x:Key="ColorSurfaceHover">#F1F5F9</Color>      <!-- 悬停浅灰 -->
     <Color x:Key="ColorSurfaceActive">#E2E8F0</Color>     <!-- 按压加强灰 -->
-    <Color x:Key="ColorBorder">#E2E8F0</Color>            <!-- 1px 结构细分线 -->
+    <Color x:Key="ColorBorder">#EAEFF5</Color>            <!-- 2026 柔和轻透微边框 (取代死板灰线) -->
     <Color x:Key="ColorBorderStrong">#CBD5E1</Color>      <!-- 强调轮廓边框 -->
     <Color x:Key="ColorInputBg">#FFFFFF</Color>           <!-- 输入框底色 -->
     <Color x:Key="ColorRowAlt">#F8FAFC</Color>            <!-- 表格隔行微底色 -->
@@ -84,15 +84,15 @@
 
     <!-- ============ 补充令牌 ============ -->
     <Color x:Key="ColorSidebarText">#1E293B</Color>
-    <Color x:Key="ColorSidebarHover">#E2E8F0</Color>
-    <Color x:Key="ColorSidebarActive">#CBD5E1</Color>
+    <Color x:Key="ColorSidebarHover">#EAEFF5</Color>
+    <Color x:Key="ColorSidebarActive">#E2E8F0</Color>
     <Color x:Key="ColorSemanticDangerFg">#DC2626</Color>
     <Color x:Key="ColorSemanticDangerFgHover">#B91C1C</Color>
     <Color x:Key="ColorSemanticDangerHoverBg">#FEF2F2</Color>
     <Color x:Key="ColorSemanticDangerPressedBg">#FEE2E2</Color>
     <Color x:Key="ColorScrollbarThumb">#CBD5E1</Color>
     <Color x:Key="ColorScrollbarThumbHover">#94A3B8</Color>
-    <Color x:Key="ColorGridLine">#E2E8F0</Color>
+    <Color x:Key="ColorGridLine">#F1F5F9</Color>
 
     <!-- ============ 字号 FontSize (对齐红框最舒适紧凑比例尺：正文 13px，大标题 18px) ============ -->
     <sys:Double x:Key="FontSizeTiny">11</sys:Double>

@@ -154,13 +154,13 @@
              ============================================================ -->
         <Border x:Name="SidebarBorder" Grid.Column="0"
                 Background="{DynamicResource BrushSidebarBg}" HorizontalAlignment="Stretch"
-                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,1,0"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="0,0,1,0"
                 CornerRadius="0">
             <DockPanel>
                 <!-- 顶部：Logo + 用户信息 + 折叠按钮 -->
                 <Grid DockPanel.Dock="Top" Margin="14,18,10,6">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="28" Height="28" CornerRadius="6"
+                        <Border Width="28" Height="28" CornerRadius="8"
                                 Background="{DynamicResource BrushPrimaryDim}"
                                 BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
                                 VerticalAlignment="Center">
@@ -568,7 +568,7 @@
                     </Button>
 
                     <Border Background="{DynamicResource BrushSurfaceCard}"
-                            BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                            BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
                             CornerRadius="8" Padding="6,2" VerticalAlignment="Center">
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="6" Direction="270" ShadowDepth="1" Opacity="0.04" Color="#0F172A" />
@@ -765,7 +765,7 @@
                         <!-- 左侧：搜索框（弹性伸缩 220~500px） -->
                         <Border Grid.Column="0" Height="30"
                                 Background="{DynamicResource InputBgBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
                                 CornerRadius="8" Padding="6,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -1106,12 +1106,12 @@
                 </Grid>
             </Border>
 
-            <!-- ============ 资产表格（核心列）+ 详情抽屉（12px 空间标高浮岛） ============ -->
+            <!-- ============ 资产表格（核心列）+ 详情抽屉（2026 现代 12px 空间标高浮岛卡片） ============ -->
             <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12"
+                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" CornerRadius="12"
                     ClipToBounds="True" SnapsToDevicePixels="True" UseLayoutRounding="True">
                 <Border.Effect>
-                    <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2.5" Opacity="0.06" Color="#0F172A" />
+                    <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
                 </Border.Effect>
                 <Grid>
                     <Grid.ColumnDefinitions>

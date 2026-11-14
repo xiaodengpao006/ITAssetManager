@@ -11,20 +11,29 @@
         <!-- 近 30 次响应延迟趋势微图转换器 -->
         <conv:HeartbeatsToSparklineConverter x:Key="HeartbeatsToSparkline" />
 
-        <!-- 交互式 KPI 状态卡片（圆角 12px，支持悬浮动效，对齐主界面规范） -->
+        <!-- 交互式 KPI 状态卡片（2026 空间标高与超椭圆曲率，圆角 12px） -->
         <Style x:Key="KpiCardInteractive" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="16,12" />
             <Setter Property="Margin" Value="0,0,10,0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                    <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                    <Setter Property="Effect">
+                        <Setter.Value>
+                            <DropShadowEffect BlurRadius="22" Direction="270" ShadowDepth="4" Opacity="0.09" Color="#0F172A" />
+                        </Setter.Value>
+                    </Setter>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -157,9 +166,10 @@
             </Border>
         </UniformGrid>
 
-        <!-- 工具栏：搜索 + 自动巡检设置 + 视图切换 + 操作按钮 (圆角 12px) -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,12">
+        <!-- 工具栏：搜索 + 自动巡检设置 + 视图切换 + 操作按钮 (2026 空间标高浮岛卡片，圆角 12px) -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <StackPanel>
                 <!-- 第一行：分类切换 + 视图切换 (卡片/SLA表格) -->
                 <DockPanel>
@@ -432,10 +442,11 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <!-- 视图 1.2：企业级 NOC 运维态势感知中心 (大屏模式下黄金双栏填充) -->
+                <!-- 视图 1.2：企业级 NOC 运维态势感知中心 (2026 空间标高浮岛大屏) -->
                 <Border x:Name="pnlNocDashboard" Margin="0,12,10,16" Background="{DynamicResource CardBrush}"
-                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                        CornerRadius="14" Padding="18,16" SnapsToDevicePixels="True">
+                        BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                        CornerRadius="14" Padding="18,16" SnapsToDevicePixels="True"
+                        Effect="{StaticResource ElevationSoft1}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <!-- 左栏：全网响应延迟与性能排行榜 (Top 5) -->
@@ -759,9 +770,10 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- 视图 3：SLA 运行考核指标监控大屏数据表格 (圆角 12px) -->
-            <Border x:Name="bdGridView" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="12" Padding="2" Visibility="Collapsed">
+            <!-- 视图 3：SLA 运行考核指标监控大屏数据表格 (2026 空间标高浮岛卡片，圆角 12px) -->
+            <Border x:Name="bdGridView" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                    BorderThickness="1" CornerRadius="12" Padding="2" Visibility="Collapsed"
+                    Effect="{StaticResource ElevationSoft1}">
                 <DataGrid x:Name="dgvSla" AutoGenerateColumns="False" IsReadOnly="True"
                           SelectionMode="Single" SelectionUnit="FullRow"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"

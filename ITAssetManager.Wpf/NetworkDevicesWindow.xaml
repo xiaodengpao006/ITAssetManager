@@ -7,31 +7,45 @@
         Loaded="Window_Loaded"
         Closing="Window_Closing">
     <Window.Resources>
-        <!-- 交互式 KPI 状态卡片（圆角 12px，对齐主界面视觉规范） -->
+        <!-- 交互式 KPI 状态卡片（2026 空间标高与超椭圆曲率） -->
         <Style x:Key="KpiCardInteractive" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="16,12" />
             <Setter Property="Margin" Value="0,0,10,0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                    <Setter Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                    <Setter Property="Effect">
+                        <Setter.Value>
+                            <DropShadowEffect BlurRadius="22" Direction="270" ShadowDepth="4" Opacity="0.09" Color="#0F172A" />
+                        </Setter.Value>
+                    </Setter>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="KpiCardStaticClean" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Padding" Value="16,12" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -77,9 +91,10 @@
             </Border>
         </UniformGrid>
 
-        <!-- 筛选 + 操作工具行（对齐主界面模板：圆角 12px，胶囊搜索框与主副操作按钮） -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+        <!-- 筛选 + 操作工具行（2026 空间标高浮岛卡片，圆角 12px） -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <StackPanel>
                 <!-- 第一行：筛选条件（主界面 FilterLabel 风格与标准下拉框） -->
                 <WrapPanel VerticalAlignment="Center">
@@ -156,13 +171,13 @@
                             <TextBlock x:Name="txtCheckAll" Text="全网连通性检测" />
                         </Button>
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0"
-                                Click="BtnRefresh_Click" Content="刷新" />
+                                Click="BtnRefresh_Click" Content="刷新数据" />
                     </StackPanel>
 
                     <!-- 右侧操作组 -->
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
-                                Click="BtnAdd_Click" Content="+ 新增设备" />
+                                Click="BtnAdd_Click" Content="新增设备" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
                                 Click="BtnExport_Click" Content="导出台账" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
@@ -191,8 +206,9 @@
                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
 
             <!-- Zabbix 触发器全网智能体检与告警面板 -->
-            <Border x:Name="bdAuditPanel" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10" Visibility="Collapsed">
+            <Border x:Name="bdAuditPanel" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                    BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10" Visibility="Collapsed"
+                    Effect="{StaticResource ElevationSoft1}">
                 <StackPanel>
                     <!-- 标头与评分 -->
                     <DockPanel Margin="0,0,0,8">
@@ -248,9 +264,10 @@
             </Border>
         </StackPanel>
 
-        <!-- 表格卡片容器（圆角 12px，对齐主界面 DataGrid） -->
-        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="12" Padding="1">
+        <!-- 表格卡片容器（2026 空间标高浮岛卡片，圆角 12px） -->
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" Padding="1"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <DataGrid x:Name="dgv" AutoGenerateColumns="False" IsReadOnly="True"
                           SelectionMode="Single" SelectionUnit="FullRow"

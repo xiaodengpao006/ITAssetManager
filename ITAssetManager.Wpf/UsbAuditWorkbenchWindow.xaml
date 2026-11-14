@@ -6,13 +6,19 @@
         Background="{DynamicResource WindowBgBrush}">
 
     <Window.Resources>
+        <!-- 2026 现代空间标高 KPI 卡片 -->
         <Style x:Key="KpiCard" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16,12" />
             <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -46,12 +52,12 @@
 
                 <!-- 顶部快捷操作栏 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnRefresh" Content="🔄 刷新" Width="76" Height="32" Margin="0,0,8,0"
+                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
-                    <Button x:Name="BtnWhitelist" Content="🛡️ 白名单管理" Height="32" Padding="12,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnWhitelist" Content="白名单库" Height="32" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnWhitelist_Click"
                             ToolTip="登记与维护企业官方受控移动硬盘/U盘物理序列号白名单" />
-                    <Button x:Name="BtnExport" Content="📊 导出审计报告" Height="32" Padding="14,0"
+                    <Button x:Name="BtnExport" Content="导出审计" Height="32" Padding="14,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnExport_Click"
                             ToolTip="导出当前全网移动介质插拔痕迹与安全合规审计表 (CSV)" />
                 </StackPanel>
@@ -114,9 +120,10 @@
             </Border>
         </Grid>
 
-        <!-- 数据表格主控面板 -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="12">
+        <!-- 数据表格主控面板（2026 空间标高浮岛卡片，圆角 12px） -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" Padding="14,12"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

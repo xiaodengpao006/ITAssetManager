@@ -12,9 +12,10 @@
             <RowDefinition Height="Auto" />  <!-- 底部状态条 -->
         </Grid.RowDefinitions>
 
-        <!-- 顶部操作栏与业务说明 -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,12">
+        <!-- 顶部操作栏与业务说明（2026 空间标高浮岛卡片） -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -35,19 +36,20 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="btnNewOrder" Content="➕ 登记报修工单" Height="32" Padding="16,0"
+                    <Button x:Name="btnNewOrder" Content="登记报修" Height="32" Padding="16,0"
                             Style="{StaticResource PrimaryButton}" Click="BtnNewOrder_Click" Margin="0,0,8,0" />
-                    <Button x:Name="btnExport" Content="📑 导出清单" Height="32" Padding="14,0"
+                    <Button x:Name="btnExport" Content="导出清单" Height="32" Padding="14,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" Margin="0,0,8,0" />
-                    <Button x:Name="btnRefresh" Content="🔄 刷新" Height="32" Padding="14,0"
+                    <Button x:Name="btnRefresh" Content="刷新数据" Height="32" Padding="14,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- KPI 统计卡片与多维筛选栏 -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+        <!-- KPI 统计卡片与多维筛选栏（2026 空间标高浮岛卡片） -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -136,9 +138,9 @@
                 <ColumnDefinition Width="340" />
             </Grid.ColumnDefinitions>
 
-            <!-- 左侧：工单数据大厅 -->
-            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="8">
+            <!-- 左侧：工单数据大厅（2026 空间标高浮岛卡片，圆角 12px） -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                    BorderThickness="1" CornerRadius="12" Effect="{StaticResource ElevationSoft1}">
                 <DataGrid x:Name="dgvWorkOrders" AutoGenerateColumns="False" IsReadOnly="True"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
@@ -289,9 +291,10 @@
             </DataGrid>
         </Border>
 
-        <!-- 右侧：资产微型档案与硬件漂移体检浮窗 -->
-        <Border Grid.Column="1" Margin="10,0,0,0" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+        <!-- 右侧：资产微型档案与硬件漂移体检浮窗（2026 空间标高浮岛卡片，圆角 12px） -->
+        <Border Grid.Column="1" Margin="12,0,0,0" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" CornerRadius="12" Padding="14"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

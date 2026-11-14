@@ -6,13 +6,19 @@
         Background="{DynamicResource WindowBgBrush}">
 
     <Window.Resources>
+        <!-- 2026 现代空间标高 KPI 卡片 -->
         <Style x:Key="KpiCard" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16,12" />
             <Setter Property="Margin" Value="4,0" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -76,9 +82,10 @@
             </Border>
         </Grid>
 
-        <!-- 需求智能匹配推荐面板 -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+        <!-- 需求智能匹配推荐面板（2026 空间标高浮岛卡片，圆角 12px） -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -131,9 +138,10 @@
             </Grid>
         </Border>
 
-        <!-- 闲置设备台账表格 -->
-        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="6">
+        <!-- 闲置设备台账表格（2026 空间标高浮岛卡片，圆角 12px） -->
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12"
+                Effect="{StaticResource ElevationSoft1}">
             <DataGrid x:Name="dgvIdleAssets" AutoGenerateColumns="False" IsReadOnly="True"
                       SelectionMode="Single" CanUserSortColumns="True"
                       Background="Transparent" RowHeaderWidth="0">
