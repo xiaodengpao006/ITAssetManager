@@ -3929,7 +3929,7 @@ END;";
                         SELECT sec.SW_No, sec.AV_Product_Name, sec.AV_RealTime_Protection, sec.Firewall_Enabled, sec.Updated_At,
                                a.Asset_Name, a.Host_Name, a.Owner_Name, a.Department, a.Site, a.Device_Type, a.Model, a.Processor, a.RAM, a.IP_Address
                         FROM Assets_Security sec
-                        JOIN Assets a ON a.SW_No = sec.SW_No
+                        JOIN dbo.Assets_Master a ON a.SW_No = sec.SW_No
                         WHERE a.Status LIKE '%在用%' AND (sec.AV_RealTime_Protection = 0 OR sec.Firewall_Enabled = 0)
                     END");
 

@@ -1137,7 +1137,23 @@ namespace WpfSmoke
                 var unkServerDecision = ITAssetManager.AssetClassificationEngine.Evaluate(unkServerCtx, allRules, dbSubnets);
                 bool unkServerProtected = unkServerDecision.DeviceType == "服务器";
 
-                bool allServerRulesOk = me5012Ok && x3250m6Ok && x3250m4Ok && x3550Ok && smtapmsOk && unkServerProtected;
+                // 7) 批量应用 SQL 表名回归测试 (确保使用 Assets_Master 且表与列结构完全合法，不抛 "对象名 'Assets' 无效")
+                var testChangeItem = new ITAssetManager.ClassificationChangeItem
+                {
+                    SwNo = "__TEST_REGRESSION_SW_NO__",
+                    OldDeviceType = "未知类型",
+                    NewDeviceType = "机架服务器",
+                    OldNetworkMode = "办公网在线",
+                    NewNetworkMode = "数据中心DMZ",
+                    NewIsVirtual = false,
+                    NewPlatform = "物理机",
+                    MatchedRuleName = "回归测试规则",
+                    Confidence = 99
+                };
+                int applyBatchResult = classRepo.ApplyClassificationBatchAsync(new List<ITAssetManager.ClassificationChangeItem> { testChangeItem }, "SmokeTest").Result;
+                bool batchSqlOk = applyBatchResult == 0; // 0 rows affected because test SW_No doesn't exist, but SQL schema/table executed with 0 errors!
+
+                bool allServerRulesOk = me5012Ok && x3250m6Ok && x3250m4Ok && x3550Ok && smtapmsOk && unkServerProtected && batchSqlOk;
 
                 bool inSubnet = ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.48.55", "10.190.48.0/24");
                 bool outSubnet = !ITAssetManager.AssetClassificationEngine.IsInSubnet("10.190.50.12", "10.190.48.0/24");

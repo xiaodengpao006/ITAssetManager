@@ -116,21 +116,24 @@ namespace ITAssetManager
                         (N'10.190.60.0/24', N'MES车间制造专网', N'制造基地', N'智能制造部', N'生产网隔离', N'工业工控机', N'生产受控隔离', N'生产车间MES系统、产线工控机与PLC专网，与办公网物理/逻辑严格隔离，免于失联超时告警');
                     END");
 
-                // 3. 扩展 Assets 表虚拟化与置信度列
+                // 3. 扩展 Assets_Master 表虚拟化、置信度与网络模式列
                 await SqlHelper.ExecuteNonQueryAsync(@"
-                    IF OBJECT_ID('Assets') IS NOT NULL
+                    IF OBJECT_ID('dbo.Assets_Master') IS NOT NULL
                     BEGIN
-                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('Assets') AND name = 'Is_Virtual')
-                            ALTER TABLE Assets ADD Is_Virtual BIT NOT NULL DEFAULT 0;
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'Is_Virtual')
+                            ALTER TABLE dbo.Assets_Master ADD Is_Virtual BIT NOT NULL DEFAULT 0;
 
-                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('Assets') AND name = 'Virtual_Platform')
-                            ALTER TABLE Assets ADD Virtual_Platform NVARCHAR(50) NULL DEFAULT '物理机';
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'Virtual_Platform')
+                            ALTER TABLE dbo.Assets_Master ADD Virtual_Platform NVARCHAR(50) NULL DEFAULT '物理机';
 
-                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('Assets') AND name = 'Classification_Confidence')
-                            ALTER TABLE Assets ADD Classification_Confidence INT NULL DEFAULT 100;
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'Classification_Confidence')
+                            ALTER TABLE dbo.Assets_Master ADD Classification_Confidence INT NULL DEFAULT 100;
 
-                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('Assets') AND name = 'Classified_By_Rule')
-                            ALTER TABLE Assets ADD Classified_By_Rule NVARCHAR(100) NULL;
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'Classified_By_Rule')
+                            ALTER TABLE dbo.Assets_Master ADD Classified_By_Rule NVARCHAR(100) NULL;
+
+                        IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'Network_Mode')
+                            ALTER TABLE dbo.Assets_Master ADD Network_Mode NVARCHAR(50) NULL DEFAULT '办公网在线';
                     END");
 
                 // 4. 深信服 2026 年 CMDB 资产自动化识别与安全分类规则增量升级
@@ -944,14 +947,14 @@ namespace ITAssetManager
             foreach (var item in changedList)
             {
                 string sql = @"
-                    UPDATE Assets SET
+                    UPDATE dbo.Assets_Master SET
                         Device_Type = @devType,
                         Network_Mode = @netMode,
                         Is_Virtual = @isVirt,
                         Virtual_Platform = @platform,
                         Classification_Confidence = @conf,
                         Classified_By_Rule = @rule,
-                        Updated_At = GETDATE()
+                        UpdatedAt = GETDATE()
                     WHERE SW_No = @swNo";
 
                 var ps = new[]
@@ -966,7 +969,15 @@ namespace ITAssetManager
                 };
 
                 int r = await SqlHelper.ExecuteNonQueryAsync(sql, ps);
-                if (r > 0) updated++;
+                if (r > 0)
+                {
+                    updated++;
+                    await SqlHelper.WriteLogAsync(
+                        item.SwNo,
+                        "分类规则对账",
+                        $"系统自动化分类引擎批量应用：{item.ChangeSummary} (命中规则:{item.MatchedRuleName}, 置信度:{item.Confidence}%)",
+                        operatorName);
+                }
             }
 
             return updated;
