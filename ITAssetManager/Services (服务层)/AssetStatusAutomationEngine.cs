@@ -182,5 +182,14 @@ namespace ITAssetManager
             if (ids == null || ids.Count == 0) return 0;
             return await Repository.BatchSetIsolatedModeAsync(ids, operatorName);
         }
+
+        /// <summary>
+        /// 为待审核建议项生成真实的【现场资产核验】ITSM 工单
+        /// </summary>
+        public async Task<int> DispatchVerificationWorkOrdersAsync(List<StatusRecommendationItem> items, string operatorName)
+        {
+            var woRepo = new WorkOrderRepository();
+            return await woRepo.CreateVerificationWorkOrdersAsync(items, operatorName);
+        }
     }
 }

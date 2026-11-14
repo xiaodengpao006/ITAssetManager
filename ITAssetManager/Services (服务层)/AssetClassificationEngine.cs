@@ -129,6 +129,15 @@ namespace ITAssetManager
                 }
             }
 
+            // 自动继承车间生产隔离：若设备所在部门属于车间生产/工程/品质/仓储等，且所在子网未明确指定为其它模式，自动派生网络模式为「生产网隔离」
+            if (string.IsNullOrEmpty(decision.NetworkMode) || decision.NetworkMode == "办公网在线")
+            {
+                if (AssetStatusRepository.IsProductionDepartment(ctx.ExistingDept))
+                {
+                    decision.NetworkMode = "生产网隔离";
+                }
+            }
+
             // 3. 兜底策略与置信度校准
             if (!ruleMatched)
             {

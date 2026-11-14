@@ -141,6 +141,18 @@ END;";
                         case nameof(policy.EnableRogueRetiredAlert):
                             policy.EnableRogueRetiredAlert = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
                             break;
+                        case nameof(policy.ProdAuditCycleDays):
+                            if (int.TryParse(val, out int pc)) policy.ProdAuditCycleDays = pc;
+                            break;
+                        case nameof(policy.MultiDeviceRetentionDays):
+                            if (int.TryParse(val, out int mr)) policy.MultiDeviceRetentionDays = mr;
+                            break;
+                        case nameof(policy.EnableMultiDeviceAudit):
+                            policy.EnableMultiDeviceAudit = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            break;
+                        case nameof(policy.EnableInventoryTelemetrySync):
+                            policy.EnableInventoryTelemetrySync = val == "1" || val.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            break;
                     }
                 }
             }
@@ -166,7 +178,11 @@ END;";
                     [nameof(policy.AutoAssignLoggedInUser)] = policy.AutoAssignLoggedInUser ? "1" : "0",
                     [nameof(policy.EnableZombieSuggestion)] = policy.EnableZombieSuggestion ? "1" : "0",
                     [nameof(policy.EnableRepairClosureSync)] = policy.EnableRepairClosureSync ? "1" : "0",
-                    [nameof(policy.EnableRogueRetiredAlert)] = policy.EnableRogueRetiredAlert ? "1" : "0"
+                    [nameof(policy.EnableRogueRetiredAlert)] = policy.EnableRogueRetiredAlert ? "1" : "0",
+                    [nameof(policy.ProdAuditCycleDays)] = policy.ProdAuditCycleDays.ToString(),
+                    [nameof(policy.MultiDeviceRetentionDays)] = policy.MultiDeviceRetentionDays.ToString(),
+                    [nameof(policy.EnableMultiDeviceAudit)] = policy.EnableMultiDeviceAudit ? "1" : "0",
+                    [nameof(policy.EnableInventoryTelemetrySync)] = policy.EnableInventoryTelemetrySync ? "1" : "0"
                 };
 
                 foreach (var kv in dict)
@@ -627,30 +643,53 @@ WHERE Trigger_Type = @rogueTrigger";
         }
 
         /// <summary>
-        /// 查询符合“办公网在线且长周期（>Threshold天）无心跳”的疑似僵尸/闲置设备
+        /// 全球IT经理级多模态研判：查询符合“长周期无网络心跳”的设备，结合实物盘点、一人多机、车间部门及脱管状态精准分流
         /// </summary>
         public async Task<List<StatusRecommendationItem>> FindZombieCandidatesAsync(int daysThreshold)
         {
             var list = new List<StatusRecommendationItem>();
             try
             {
+                var policy = await GetPoliciesAsync();
+                int multiDeviceDays = policy.MultiDeviceRetentionDays > 0 ? policy.MultiDeviceRetentionDays : 60;
+                int prodAuditDays = policy.ProdAuditCycleDays > 0 ? policy.ProdAuditCycleDays : 180;
+
                 string sql = @"
+WITH LatestScan AS (
+    SELECT SW_No, MAX(Scan_Time) AS Last_Scan_Time
+    FROM dbo.Inventory_Details
+    WHERE Scan_Status = N'已盘点'
+    GROUP BY SW_No
+),
+ActiveDevicePerOwner AS (
+    SELECT Owner_Chinese_Name, COUNT(1) AS ActiveCount
+    FROM dbo.Assets_Master
+    WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+      AND (STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%')
+      AND Owner_Chinese_Name IS NOT NULL AND Owner_Chinese_Name <> ''
+    GROUP BY Owner_Chinese_Name
+)
 SELECT 
-    SW_No,
-    ISNULL(Device_Type, '') AS Device_Type,
-    ISNULL(Brand, '') AS Brand,
-    ISNULL(Model, '') AS Model,
-    ISNULL(STATUS, '') AS STATUS,
-    ISNULL(Department, '') AS Department,
-    ISNULL(Owner_Chinese_Name, '') AS Owner_Chinese_Name,
-    ISNULL(IP_Address, '') AS IP_Address,
-    UpdatedAt,
-    DATEDIFF(day, ISNULL(UpdatedAt, '2000-01-01'), GETDATE()) AS DaysInactive
-FROM dbo.Assets_Master
-WHERE (IsDeleted IS NULL OR IsDeleted = 0)
-  AND ISNULL(Network_Mode, '办公网在线') <> '生产网隔离'
-  AND (STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%')
-  AND (UpdatedAt IS NULL OR UpdatedAt < DATEADD(day, -@days, GETDATE()))";
+    a.SW_No,
+    ISNULL(a.Device_Type, '') AS Device_Type,
+    ISNULL(a.Brand, '') AS Brand,
+    ISNULL(a.Model, '') AS Model,
+    ISNULL(a.STATUS, '') AS STATUS,
+    ISNULL(a.Department, '') AS Department,
+    ISNULL(a.Owner_Chinese_Name, '') AS Owner_Chinese_Name,
+    ISNULL(a.IP_Address, '') AS IP_Address,
+    a.UpdatedAt,
+    DATEDIFF(day, ISNULL(a.UpdatedAt, '2000-01-01'), GETDATE()) AS DaysInactive,
+    inv.Last_Scan_Time,
+    DATEDIFF(day, ISNULL(inv.Last_Scan_Time, '2000-01-01'), GETDATE()) AS DaysSinceScan,
+    ISNULL(ad.ActiveCount, 0) AS OwnerActiveDeviceCount
+FROM dbo.Assets_Master a
+LEFT JOIN LatestScan inv ON a.SW_No = inv.SW_No
+LEFT JOIN ActiveDevicePerOwner ad ON a.Owner_Chinese_Name = ad.Owner_Chinese_Name
+WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+  AND ISNULL(a.Network_Mode, '办公网在线') <> '生产网隔离'
+  AND (a.STATUS LIKE '%在用%' OR a.STATUS LIKE '%In Use%')
+  AND (a.UpdatedAt IS NULL OR a.UpdatedAt < DATEADD(day, -@days, GETDATE()))";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@days", daysThreshold));
                 foreach (DataRow r in dt.Rows)
@@ -666,9 +705,38 @@ WHERE (IsDeleted IS NULL OR IsDeleted = 0)
                     string ip = r["IP_Address"]?.ToString() ?? string.Empty;
                     DateTime? lastSeen = r["UpdatedAt"] != DBNull.Value ? Convert.ToDateTime(r["UpdatedAt"]) : null;
 
+                    DateTime? lastScanTime = r["Last_Scan_Time"] != DBNull.Value ? Convert.ToDateTime(r["Last_Scan_Time"]) : null;
+                    int daysSinceScan = r["DaysSinceScan"] != DBNull.Value ? Convert.ToInt32(r["DaysSinceScan"]) : 9999;
+                    int ownerActiveCount = r["OwnerActiveDeviceCount"] != DBNull.Value ? Convert.ToInt32(r["OwnerActiveDeviceCount"]) : 0;
+
                     bool isProd = IsProductionDepartment(dept);
-                    if (isProd)
+                    bool hasPhysicalScan = policy.EnableInventoryTelemetrySync && lastScanTime.HasValue && daysSinceScan <= prodAuditDays;
+
+                    if (hasPhysicalScan)
                     {
+                        // 维度一：实物盘点数据与状态机自愈联动 (现场扫码在位凭证)
+                        list.Add(new StatusRecommendationItem
+                        {
+                            SwNo = swNo,
+                            DeviceType = deviceType,
+                            Brand = brand,
+                            Model = model,
+                            CurrentStatus = currentStatus,
+                            RecommendedStatus = "现场在用",
+                            TriggerType = StatusTransitionTrigger.PhysicalScanVerified,
+                            Reason = $"【实物自愈】：该设备于 {lastScanTime.Value:yyyy-MM-dd} 经现场盘点扫码核验在用（距今 {daysSinceScan} 天在有效巡检期内），物理实体在位运转，自动豁免失联告警",
+                            RiskLevel = "免测 (实物在册)",
+                            Confidence = 99,
+                            DaysInactive = days,
+                            Department = dept,
+                            OwnerName = owner,
+                            IpAddress = ip,
+                            LastSeenDate = lastScanTime
+                        });
+                    }
+                    else if (isProd)
+                    {
+                        // 维度二：车间生产隔离在用设备
                         list.Add(new StatusRecommendationItem
                         {
                             SwNo = swNo,
@@ -688,8 +756,53 @@ WHERE (IsDeleted IS NULL OR IsDeleted = 0)
                             LastSeenDate = lastSeen
                         });
                     }
+                    else if (policy.EnableMultiDeviceAudit && ownerActiveCount > 1 && days >= multiDeviceDays)
+                    {
+                        // 维度三：一人多机留置检测 (换新后旧电脑塞桌底落灰)
+                        list.Add(new StatusRecommendationItem
+                        {
+                            SwNo = swNo,
+                            DeviceType = deviceType,
+                            Brand = brand,
+                            Model = model,
+                            CurrentStatus = currentStatus,
+                            RecommendedStatus = AssetStatus.InStock,
+                            TriggerType = StatusTransitionTrigger.MultiDeviceRetention,
+                            Reason = $"【换机留置风险】：领用人 [{owner}] 名下绑定了 {ownerActiveCount} 台在用设备。本机已连续 {days} 天无心跳，高度疑似换新后旧机留置工位落灰，建议【催缴入库】并释放软件授权",
+                            RiskLevel = "高风险 (换机留置)",
+                            Confidence = 95,
+                            DaysInactive = days,
+                            Department = dept,
+                            OwnerName = owner,
+                            IpAddress = ip,
+                            LastSeenDate = lastSeen
+                        });
+                    }
+                    else if (string.IsNullOrWhiteSpace(owner) && days > 60)
+                    {
+                        // 维度四：无主悬空资产
+                        list.Add(new StatusRecommendationItem
+                        {
+                            SwNo = swNo,
+                            DeviceType = deviceType,
+                            Brand = brand,
+                            Model = model,
+                            CurrentStatus = currentStatus,
+                            RecommendedStatus = AssetStatus.InStock,
+                            TriggerType = StatusTransitionTrigger.ZombieDetected,
+                            Reason = $"【资产脱管预警】：设备无领用人且已连续 {days} 天无网络心跳，处于脱管状态，建议立即收回库房【设为闲置】",
+                            RiskLevel = "高危 (无主脱管)",
+                            Confidence = 98,
+                            DaysInactive = days,
+                            Department = dept,
+                            OwnerName = owner,
+                            IpAddress = ip,
+                            LastSeenDate = lastSeen
+                        });
+                    }
                     else
                     {
+                        // 维度五：普通办公网长期失联僵尸机
                         list.Add(new StatusRecommendationItem
                         {
                             SwNo = swNo,

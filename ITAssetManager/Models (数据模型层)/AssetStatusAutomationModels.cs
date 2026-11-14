@@ -12,6 +12,8 @@ namespace ITAssetManager
         public const string ZeroTouchActivation = "通电自愈激活";
         public const string ZombieDetected = "办公网失联预警";
         public const string ProductionOfflineInUse = "生产网离线在用";
+        public const string PhysicalScanVerified = "实物盘点在用";
+        public const string MultiDeviceRetention = "一人多机留置";
         public const string OverdueLoan = "借用超期催还";
         public const string RepairStarted = "故障报修送修";
         public const string RepairCompleted = "维修办结闭环";
@@ -46,6 +48,18 @@ namespace ITAssetManager
 
         /// <summary>是否开启已报废资产非法复活连网最高级安全拦截与警报（单向锁定不可逆）</summary>
         public bool EnableRogueRetiredAlert { get; set; } = true;
+
+        /// <summary>生产隔离网现场实物核验周期（默认 180 天，此周期内具有盘点或隔离确权免测心跳）</summary>
+        public int ProdAuditCycleDays { get; set; } = 180;
+
+        /// <summary>一人多机换机留置检测阈值（默认 60 天无活动且同人有其它在用机时标记留置）</summary>
+        public int MultiDeviceRetentionDays { get; set; } = 60;
+
+        /// <summary>是否开启一人多机留置风险智能识别</summary>
+        public bool EnableMultiDeviceAudit { get; set; } = true;
+
+        /// <summary>是否开启实物盘点数据与状态机自愈联动（现场扫码即刷新在用凭据）</summary>
+        public bool EnableInventoryTelemetrySync { get; set; } = true;
     }
 
     /// <summary>

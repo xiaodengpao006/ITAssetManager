@@ -87,6 +87,10 @@ namespace ITAssetManager.Wpf
             ChkAutoAssignUser.IsChecked = _currentPolicy.AutoAssignLoggedInUser;
             ChkEnableRepairSync.IsChecked = _currentPolicy.EnableRepairClosureSync;
             ChkEnableRogueAlert.IsChecked = _currentPolicy.EnableRogueRetiredAlert;
+            TxtProdAuditDays.Text = _currentPolicy.ProdAuditCycleDays.ToString();
+            ChkEnableInventoryTelemetry.IsChecked = _currentPolicy.EnableInventoryTelemetrySync;
+            TxtMultiDeviceDays.Text = _currentPolicy.MultiDeviceRetentionDays.ToString();
+            ChkEnableMultiDeviceAudit.IsChecked = _currentPolicy.EnableMultiDeviceAudit;
         }
 
         private async Task LoadAuditLogsAsync()
@@ -313,27 +317,18 @@ namespace ITAssetManager.Wpf
 
             try
             {
-                var workOrderRepo = new WorkOrderRepository();
                 string op = CurrentUser.RealName ?? "系统管理员";
-                int ticketCount = 0;
+                int ticketCount = await _engine.DispatchVerificationWorkOrdersAsync(selected, op);
 
-                foreach (var item in selected)
-                {
-                    string symptom = $"【长周期失联】该办公网设备已连续 {item.DaysInactive} 天无心跳，原领用人 [{item.OwnerName}]（{item.Department}），请片区网管现场核查是否存在设备吃灰或离职未退库。";
-                    bool created = await workOrderRepo.AddWorkOrderAsync(
-                        item.SwNo,
-                        string.IsNullOrWhiteSpace(item.OwnerName) ? "资产自动巡检" : item.OwnerName,
-                        "资产盘点核查",
-                        symptom,
-                        false,
-                        string.Empty,
-                        "僵尸机,失联核查",
-                        op);
-
-                    if (created) ticketCount++;
-                }
-
-                MessageBox.Show($"已成功生成并派发 {ticketCount} 张现场核查服务台工单！工程师可在【IT工单大厅】跟进闭环。", "派单成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(
+                    $"已成功生成并派发 {ticketCount} 张【现场资产核查】ITSM 工单！\n\n" +
+                    "• 现场工程师可在【工单】工作台查看明细工单；\n" +
+                    "• 经现场扫码核实后，可在工单直接确认在用或办理入库退库；\n" +
+                    "• 资产状态机与台账履历已同步归档记账。",
+                    "派单成功",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                await RefreshAllAsync();
             }
             catch (Exception ex)
             {
@@ -369,6 +364,16 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("请输入有效的失联判定天数（必须为 ≥7 的整数）！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            if (!int.TryParse(TxtProdAuditDays.Text.Trim(), out int prodAuditDays) || prodAuditDays < 30)
+            {
+                MessageBox.Show("请输入有效的生产隔离实物巡检周期（必须为 ≥30 的整数）！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (!int.TryParse(TxtMultiDeviceDays.Text.Trim(), out int multiDays) || multiDays < 15)
+            {
+                MessageBox.Show("请输入有效的一人多机留置判定天数（必须为 ≥15 的整数）！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
             _currentPolicy.ZombieDaysThreshold = zombieDays;
             _currentPolicy.EnableZombieSuggestion = ChkEnableZombieSuggestion.IsChecked == true;
@@ -376,6 +381,10 @@ namespace ITAssetManager.Wpf
             _currentPolicy.AutoAssignLoggedInUser = ChkAutoAssignUser.IsChecked == true;
             _currentPolicy.EnableRepairClosureSync = ChkEnableRepairSync.IsChecked == true;
             _currentPolicy.EnableRogueRetiredAlert = ChkEnableRogueAlert.IsChecked == true;
+            _currentPolicy.ProdAuditCycleDays = prodAuditDays;
+            _currentPolicy.EnableInventoryTelemetrySync = ChkEnableInventoryTelemetry.IsChecked == true;
+            _currentPolicy.MultiDeviceRetentionDays = multiDays;
+            _currentPolicy.EnableMultiDeviceAudit = ChkEnableMultiDeviceAudit.IsChecked == true;
 
             bool ok = await _engine.Repository.SavePolicyAsync(_currentPolicy);
             if (ok)

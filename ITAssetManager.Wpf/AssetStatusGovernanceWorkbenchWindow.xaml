@@ -170,6 +170,8 @@
                                     <ComboBoxItem Content="全部" IsSelected="True" />
                                     <ComboBoxItem Content="办公网失联预警" />
                                     <ComboBoxItem Content="生产网离线在用" />
+                                    <ComboBoxItem Content="实物盘点在用" />
+                                    <ComboBoxItem Content="一人多机留置" />
                                     <ComboBoxItem Content="借用超期催还" />
                                     <ComboBoxItem Content="通电自愈激活" />
                                 </ComboBox>
@@ -381,6 +383,40 @@
                                            FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <CheckBox x:Name="ChkEnableRogueAlert" Content="开启已报废资产非法连网实时拦截与告警（红线防御）" IsChecked="True"
                                           Foreground="{DynamicResource TextBrush}" Margin="0,0,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Group 5: 生产网隔离与实物巡检周期 -->
+                        <Border Style="{StaticResource KpiCard}" Margin="0,0,0,16" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="5. 生产隔离网实物巡检与自愈策略 (Air-Gapped &amp; Physical Scan Sync)"
+                                           FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="车间产线/工控设备天然物理隔离。系统以现场实物扫码盘点记录作为存活依据，周期内自动豁免网络心跳失联判定。"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="实物核验有效周期:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBox x:Name="TxtProdAuditDays" Width="80" Height="28" Text="180" Margin="0,0,8,0" VerticalContentAlignment="Center" />
+                                    <TextBlock Text="天（在此天数内有现场实物扫码记录即自动豁免失联告警）" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" />
+                                </StackPanel>
+                                <CheckBox x:Name="ChkEnableInventoryTelemetry" Content="开启现场实物扫码盘点数据与状态机自愈联动（扫码即在用）" IsChecked="True"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Group 6: 一人多机换机留置排查 -->
+                        <Border Style="{StaticResource KpiCard}" Margin="0,0,0,16" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="6. 一人多机沉睡与换机留置排查策略 (Multi-Device Retention Audit)"
+                                           FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="当同一领用人名下挂有多台在用设备，且其中某台设备长期无活动时，智能识别为换新未退库留置设备，防范落灰流失。"
+                                           FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="留置排查判定阈值:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBox x:Name="TxtMultiDeviceDays" Width="80" Height="28" Text="60" Margin="0,0,8,0" VerticalContentAlignment="Center" />
+                                    <TextBlock Text="天（同人有其它在用设备且本机超期无心跳时触发留置预警）" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" />
+                                </StackPanel>
+                                <CheckBox x:Name="ChkEnableMultiDeviceAudit" Content="开启一人多机沉睡留置风险智能识别与催缴建议" IsChecked="True"
+                                          Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
 

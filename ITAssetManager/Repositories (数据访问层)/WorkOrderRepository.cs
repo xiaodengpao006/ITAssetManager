@@ -246,5 +246,54 @@ END;";
 
             return rows > 0;
         }
+
+        /// <summary>
+        /// 状态治理联动：为待审核的失联/异常设备生成真实的【现场资产核验】ITSM 工单
+        /// </summary>
+        public async Task<int> CreateVerificationWorkOrdersAsync(List<StatusRecommendationItem> items, string operatorName)
+        {
+            if (items == null || items.Count == 0) return 0;
+            await EnsureSchemaAsync();
+            int count = 0;
+
+            foreach (var item in items)
+            {
+                string symptom = $"【现场核实】{item.TriggerType}：资产编号 {item.SwNo} ({item.DeviceType} {item.Brand} {item.Model})，所属部门：{item.Department}，领用人：{item.OwnerName}，已失联 {item.DaysInactive} 天。诊断建议：{item.Reason}";
+                string solution = "待现场技术员核实：1) 若在车间/工位在用，请在台账标记为[生产网隔离]；2) 若工位落灰闲置，请收回办理交接退库；3) 若实物不存在，请核实盘亏。";
+                string keywords = $"失联核查,现场核实,{item.TriggerType},{item.Department}";
+
+                string insertSql = @"
+                    INSERT INTO IT_Troubleshooting_Logs 
+                    (SW_No, Repair_Date, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
+                    VALUES 
+                    (@swNo, GETDATE(), @requester, N'现场资产核查', @symptom, 0, @solution, @keywords, @handler)";
+
+                SqlParameter[] ps = new SqlParameter[]
+                {
+                    new SqlParameter("@swNo", item.SwNo),
+                    new SqlParameter("@requester", operatorName),
+                    new SqlParameter("@symptom", symptom),
+                    new SqlParameter("@solution", solution),
+                    new SqlParameter("@keywords", keywords),
+                    new SqlParameter("@handler", "现场运维组")
+                };
+
+                int r = await SqlHelper.ExecuteNonQueryAsync(insertSql, ps);
+                if (r > 0)
+                {
+                    count++;
+                    // 更新建议表说明已派单
+                    string updateRecSql = @"
+UPDATE dbo.Asset_Status_Recommendations
+SET Review_Remark = N'已派发现场资产核查工单'
+WHERE Recommendation_Id = @id";
+                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql, new SqlParameter("@id", item.RecommendationId));
+
+                    // 写入资产履历
+                    await SqlHelper.WriteLogAsync(item.SwNo, "状态治理", $"已派发现场资产核查工单至服务台：{symptom}", operatorName);
+                }
+            }
+            return count;
+        }
     }
 }
