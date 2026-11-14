@@ -21,7 +21,9 @@ namespace ITAssetManager.Wpf
         private KnowledgeStepItem? _currentStep;
         private bool _isBindingStep = false;
 
-        public KnowledgeEditWindow(KnowledgeArticle? article = null)
+        public KnowledgeEditWindow() : this(null) { }
+
+        public KnowledgeEditWindow(KnowledgeArticle? article)
         {
             InitializeComponent();
             _article = article ?? new KnowledgeArticle();

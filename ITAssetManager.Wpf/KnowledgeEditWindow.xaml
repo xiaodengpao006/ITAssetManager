@@ -67,7 +67,7 @@
 
                 <StackPanel Grid.Row="0" Grid.Column="2">
                     <TextBlock Text="分类" Style="{StaticResource FieldLabel}" />
-                    <ComboBox x:Name="cbCategory" Style="{StaticResource FormComboBox}">
+                    <ComboBox x:Name="cbCategory" Style="{StaticResource FieldCombo}">
                         <ComboBoxItem Content="系统部署" IsSelected="True" />
                         <ComboBoxItem Content="软件安装" />
                         <ComboBoxItem Content="网络服务" />
