@@ -174,18 +174,24 @@
                         <Border Grid.Row="1" Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorderModern}"
                                 BorderThickness="1" CornerRadius="10" Padding="16">
                             <Viewbox x:Name="previewHost" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <!-- 物理纸张容器（带实体贴纸纸质微投影） -->
-                                <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="2">
-                                    <Border.Effect>
-                                        <DropShadowEffect BlurRadius="18" Direction="270" ShadowDepth="3" Opacity="0.12" Color="#0F172A" />
-                                    </Border.Effect>
-                                    <!-- 动态标签卡片容器（由 C# 模板引擎动态构建） -->
+                                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <!-- 拟真物理贴纸底层微阴影（独立层，避免破坏卡片内部 ClearType 文本渲染） -->
+                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4"
+                                            Width="{Binding ElementName=cardContainer, Path=Width}"
+                                            Height="{Binding ElementName=cardContainer, Path=Height}">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="18" Direction="270" ShadowDepth="3" Opacity="0.12" Color="#0F172A" />
+                                        </Border.Effect>
+                                    </Border>
+                                    <!-- 动态标签卡片容器（由 C# 模板引擎动态构建，纯净渲染无滤镜，极速高清） -->
                                     <Border x:Name="cardContainer" Width="380" Height="260"
+                                            Background="Transparent"
+                                            CornerRadius="4"
                                             TextOptions.TextFormattingMode="Display"
                                             TextOptions.TextRenderingMode="ClearType"
                                             RenderOptions.BitmapScalingMode="HighQuality"
                                             RenderOptions.ClearTypeHint="Enabled" />
-                                </Border>
+                                </Grid>
                             </Viewbox>
                         </Border>
                     </Grid>
@@ -254,11 +260,13 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="版式模板" Style="{StaticResource FormRowLabel}" />
                                 <ComboBox x:Name="cbTemplate" Grid.Column="1" Style="{StaticResource FieldCombo}" SelectionChanged="CbTemplate_Changed">
-                                    <ComboBoxItem Content="⭐ 工业高对比上下分区版（推荐：大编号+条码+大二维码）" />
-                                    <ComboBoxItem Content="🖨️ 黑白热敏标准版（斑马/得力等标签机专用）" />
-                                    <ComboBoxItem Content="📑 经典商务表格版（正规固定资产双线网格）" />
-                                    <ComboBoxItem Content="📏 机房狭窄条形版（服务器/交换机紧凑贴标）" />
-                                    <ComboBoxItem Content="🌿 现代科技版（徽标标识 + 商务绿调）" />
+                                    <ComboBoxItem Content="✨ 2026 旗舰极光版（推荐：科技蓝调 · 极简微圆角 · 现代化多维排版）" />
+                                    <ComboBoxItem Content="💎 2026 极简钛金版（瑞士极简 · 黄金比例 · 呼吸感设计）" />
+                                    <ComboBoxItem Content="🛡️ 2026 工业安全版（深色标头 · 防伪防撕 · 坚固机房标签）" />
+                                    <ComboBoxItem Content="🖨️ 2026 热敏高保真版（斑马/得力等热敏机 · 纯黑白零毛刺）" />
+                                    <ComboBoxItem Content="⭐ 工业高对比上下分区版（传统经典：大编号+条码+大二维码）" />
+                                    <ComboBoxItem Content="📑 经典商务双线版（传统财务与国企资产审计表格）" />
+                                    <ComboBoxItem Content="📏 机房狭窄条形版（服务器刀片/交换机/外设紧凑贴标）" />
                                 </ComboBox>
                             </Grid>
 

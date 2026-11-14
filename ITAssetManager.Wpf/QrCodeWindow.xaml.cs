@@ -57,6 +57,7 @@ namespace ITAssetManager.Wpf
         // 统一标签高保真字体（优先微软雅黑UI、黑体，规避宋体横细发虚问题）
         private static readonly FontFamily CardFontFamily = new FontFamily("Microsoft YaHei UI, SimHei, Segoe UI, Arial");
         private static readonly FontFamily CardCodeFontFamily = new FontFamily("Microsoft YaHei UI, Consolas, Arial, Segoe UI");
+        private static readonly FontFamily ModernCodeFontFamily = new FontFamily("Cascadia Code, Consolas, Segoe UI, Microsoft YaHei UI");
 
         // Code 128 (Code B) 符号宽度表
         private static readonly string[] Code128Widths =
@@ -312,15 +313,17 @@ namespace ITAssetManager.Wpf
         {
             return templateIndex switch
             {
-                1 => BuildThermalMonochromeTemplate(data, size, showQr, showBar, qrBmp, barBmp),
-                2 => BuildClassicGridTemplate(data, size, showQr, showBar, qrBmp, barBmp),
-                3 => BuildCompactStripTemplate(data, size, showQr, showBar, qrBmp, barBmp),
-                4 => BuildModernTemplate(data, size, showQr, showBar, qrBmp, barBmp),
-                _ => BuildSplitHighContrastTemplate(data, size, showQr, showBar, qrBmp, barBmp)
+                1 => BuildTitaniumMinimalistTemplate(data, size, showQr, showBar, qrBmp, barBmp),
+                2 => BuildIndustrialSafetyTemplate(data, size, showQr, showBar, qrBmp, barBmp),
+                3 => BuildThermalProTemplate(data, size, showQr, showBar, qrBmp, barBmp),
+                4 => BuildSplitHighContrastTemplate(data, size, showQr, showBar, qrBmp, barBmp),
+                5 => BuildClassicGridTemplate(data, size, showQr, showBar, qrBmp, barBmp),
+                6 => BuildCompactStripTemplate(data, size, showQr, showBar, qrBmp, barBmp),
+                _ => BuildAurora2026Template(data, size, showQr, showBar, qrBmp, barBmp)
             };
         }
 
-        // ------------ 模板 0: 工业高对比上下分区版（大编号+条码+大二维码+离线设备名片） ------------
+        // ------------ 模板 4: 工业高对比上下分区版（传统经典：大编号+条码+大二维码+离线设备名片） ------------
         private FrameworkElement BuildSplitHighContrastTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
         {
             double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.72, 1.45);
@@ -602,203 +605,371 @@ namespace ITAssetManager.Wpf
             parent.Children.Add(g);
         }
 
-        // ------------ 模板 4: 现代科技版 ------------
-        private FrameworkElement BuildModernTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        // ------------ 模板 0: ✨ 2026 旗舰极光版 (科技蓝调 · 微圆角 · 现代化多维排版) ------------
+        private FrameworkElement BuildAurora2026Template(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
         {
+            double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.65, 1.5);
+
             var root = new Border
             {
                 Width = size.WidthDip,
                 Height = size.HeightDip,
                 Background = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(16, 185, 129)), // #10B981
-                BorderThickness = new Thickness(1.5),
-                CornerRadius = new CornerRadius(6)
+                BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)), // #CBD5E1 Slate 300
+                BorderThickness = new Thickness(1.2 * scale),
+                CornerRadius = new CornerRadius(4 * scale),
+                ClipToBounds = true
             };
-            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
             TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
             var grid = new Grid();
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); // Header
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Body
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) }); // Footer
+            // Row 0: 顶栏极光渐变品牌条
+            // Row 1: 核心资产大编号 + Code128 条码
+            // Row 2: 中间主体：左侧二维码 + 右侧结构化数据
+            // Row 3: 底栏微底色服务热线与安全标识
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(26 * scale) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18 * scale) });
 
-            // 顶部条
+            // 0. 顶部极光渐变品牌条 (#0F172A -> #1E3A8A -> #2563EB)
+            string companyTitle = !string.IsNullOrWhiteSpace(txtCompanyTitle?.Text) ? txtCompanyTitle.Text.Trim() : "固定资产管理标签";
+            var headerBrush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 0),
+                GradientStops = new GradientStopCollection
+                {
+                    new GradientStop(Color.FromRgb(15, 23, 42), 0.0),   // Slate 900
+                    new GradientStop(Color.FromRgb(30, 58, 138), 0.5),  // Blue 900
+                    new GradientStop(Color.FromRgb(37, 99, 235), 1.0)   // Blue 600
+                }
+            };
             var header = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)), // #F0FDF4
-                BorderBrush = new SolidColorBrush(Color.FromRgb(209, 250, 229)),
-                BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(6, 0, 6, 0)
+                Background = headerBrush,
+                Padding = new Thickness(7 * scale, 0, 7 * scale, 0)
             };
             var headerDock = new DockPanel();
 
-            // Logo + 品牌名
+            // 左侧：品牌 Logo 徽章 + 公司抬头
             var brandStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (TryFindResource("IconBrand") is Geometry iconGeo || TryFindResource("IconFeng") is Geometry iconGeoFallback && (iconGeo = iconGeoFallback) != null)
+            var logoBadge = new Border
             {
-                var iconBorder = new Border
-                {
-                    Width = 16, Height = 16, CornerRadius = new CornerRadius(3.5),
-                    Background = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
-                    Margin = new Thickness(0, 0, 5, 0),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                var path = new System.Windows.Shapes.Path
-                {
-                    Data = iconGeo, Width = 10, Height = 10, Stretch = Stretch.Uniform,
-                    Stroke = Brushes.White, StrokeThickness = 1.3,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                };
-                iconBorder.Child = path;
-                brandStack.Children.Add(iconBorder);
-            }
-            brandStack.Children.Add(new TextBlock
-            {
-                Text = "IT 资产管理",
-                FontSize = 11.5, FontWeight = FontWeights.Bold,
-                FontFamily = CardFontFamily,
-                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                Width = 14 * scale,
+                Height = 14 * scale,
+                CornerRadius = new CornerRadius(3 * scale),
+                Background = new SolidColorBrush(Color.FromArgb(48, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)),
+                BorderThickness = new Thickness(0.8 * scale),
+                Margin = new Thickness(0, 0, 5 * scale, 0),
                 VerticalAlignment = VerticalAlignment.Center
-            });
+            };
+            logoBadge.Child = new TextBlock
+            {
+                Text = "✦",
+                FontSize = 8 * scale,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            brandStack.Children.Add(logoBadge);
+
+            var titleBlock = new TextBlock
+            {
+                Text = companyTitle,
+                FontSize = 10.8 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.White,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            brandStack.Children.Add(titleBlock);
             DockPanel.SetDock(brandStack, Dock.Left);
             headerDock.Children.Add(brandStack);
 
-            // 设备类型徽章
-            var typeBorder = new Border
+            // 右侧：设备类型胶囊
+            if (!string.IsNullOrWhiteSpace(data.DeviceType))
             {
-                Background = new SolidColorBrush(Color.FromRgb(220, 252, 231)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(16, 185, 129)),
-                BorderThickness = new Thickness(0.8),
-                CornerRadius = new CornerRadius(3.5),
-                Padding = new Thickness(5, 1, 5, 1),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            typeBorder.Child = new TextBlock
-            {
-                Text = string.IsNullOrWhiteSpace(data.DeviceType) ? "固定资产" : data.DeviceType,
-                FontSize = 9.5, FontWeight = FontWeights.Bold,
-                FontFamily = CardFontFamily,
-                Foreground = new SolidColorBrush(Color.FromRgb(6, 95, 70))
-            };
-            DockPanel.SetDock(typeBorder, Dock.Right);
-            headerDock.Children.Add(typeBorder);
-
+                var typeBadge = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromArgb(45, 255, 255, 255)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)),
+                    BorderThickness = new Thickness(0.8 * scale),
+                    CornerRadius = new CornerRadius(3 * scale),
+                    Padding = new Thickness(6 * scale, 1.2 * scale, 6 * scale, 1.2 * scale),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                typeBadge.Child = new TextBlock
+                {
+                    Text = data.DeviceType,
+                    FontSize = 8.8 * scale,
+                    FontWeight = FontWeights.Bold,
+                    FontFamily = CardFontFamily,
+                    Foreground = Brushes.White
+                };
+                DockPanel.SetDock(typeBadge, Dock.Right);
+                headerDock.Children.Add(typeBadge);
+            }
             header.Child = headerDock;
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
 
-            // 中间主体
-            var body = new Grid { Margin = new Thickness(6, 4, 6, 2) };
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(showQr || showBar ? 84 : 0) });
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            // 左侧：条形码/二维码
-            if (showQr || showBar)
+            // 1. 核心资产编号 + Code128 条形码
+            var topPanel = new StackPanel
             {
-                var codeStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                if (showQr && qrBmp != null)
+                Margin = new Thickness(7 * scale, 3 * scale, 7 * scale, 3 * scale)
+            };
+            var idDock = new DockPanel();
+            var swBlock = new TextBlock
+            {
+                Text = data.SwNo,
+                FontSize = 15.5 * scale,
+                FontWeight = FontWeights.ExtraBold,
+                FontFamily = ModernCodeFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(swBlock, Dock.Left);
+            idDock.Children.Add(swBlock);
+
+            var verifyChip = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(240, 253, 244)), // Emerald 50
+                BorderBrush = new SolidColorBrush(Color.FromRgb(187, 247, 208)), // Emerald 200
+                BorderThickness = new Thickness(0.8 * scale),
+                CornerRadius = new CornerRadius(3 * scale),
+                Padding = new Thickness(5 * scale, 1 * scale, 5 * scale, 1 * scale),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            verifyChip.Child = new TextBlock
+            {
+                Text = "● 认证资产 · 2026 IN-SERVICE",
+                FontSize = 7.8 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(4, 120, 87)) // Emerald 700
+            };
+            DockPanel.SetDock(verifyChip, Dock.Right);
+            idDock.Children.Add(verifyChip);
+            topPanel.Children.Add(idDock);
+
+            if (showBar && barBmp != null)
+            {
+                var barImg = new Image
                 {
-                    var qrBox = new Border
-                    {
-                        BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(3.5),
-                        Padding = new Thickness(2),
-                        Background = Brushes.White,
-                        HorizontalAlignment = HorizontalAlignment.Center
-                    };
-                    var qrImg = new Image { Source = qrBmp, Width = showBar ? 58 : 72, Height = showBar ? 58 : 72, Stretch = Stretch.Uniform };
-                    RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
-                    RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
-                    qrBox.Child = qrImg;
-                    codeStack.Children.Add(qrBox);
-                }
-                if (showBar && barBmp != null)
-                {
-                    var barImg = new Image
-                    {
-                        Source = barBmp,
-                        Width = 78,
-                        Height = showQr ? 18 : 42,
-                        Margin = new Thickness(0, showQr ? 2 : 0, 0, 0),
-                        Stretch = Stretch.Uniform
-                    };
-                    RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
-                    RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
-                    codeStack.Children.Add(barImg);
-                }
-                Grid.SetColumn(codeStack, 0);
-                body.Children.Add(codeStack);
+                    Source = barBmp,
+                    Width = Math.Min(size.WidthDip - 18 * scale, 185 * scale),
+                    Height = showQr ? 18 * scale : 34 * scale,
+                    Margin = new Thickness(0, 2 * scale, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                topPanel.Children.Add(barImg);
             }
 
-            // 右侧：属性字段列表
-            var fieldsStack = new StackPanel { Margin = new Thickness(showQr || showBar ? 6 : 0, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            AddModernField(fieldsStack, "编号", data.SwNo, true, Color.FromRgb(16, 185, 129));
-            if (chkShowModel.IsChecked == true) AddModernField(fieldsStack, "型号", data.Model, false);
-            if (chkShowSn.IsChecked == true) AddModernField(fieldsStack, "序列", data.Sn, false);
-            if (chkShowBrand.IsChecked == true && !string.IsNullOrWhiteSpace(data.Brand)) AddModernField(fieldsStack, "品牌", data.Brand, false);
-            if (chkShowOwner.IsChecked == true) AddModernField(fieldsStack, "姓名", data.Owner, false);
-            if (chkShowDept.IsChecked == true) AddModernField(fieldsStack, "部门", data.Dept, false);
-            if (chkShowBuyDate.IsChecked == true && !string.IsNullOrWhiteSpace(data.BuyDate)) AddModernField(fieldsStack, "日期", data.BuyDate, false);
-            if (chkShowIp.IsChecked == true && !string.IsNullOrWhiteSpace(data.Ip)) AddModernField(fieldsStack, "IP", data.Ip, false);
-            if (chkShowFloor.IsChecked == true && !string.IsNullOrWhiteSpace(data.Floor)) AddModernField(fieldsStack, "位置", data.Floor, false);
+            var topDivider = new Border
+            {
+                BorderBrush = new SolidColorBrush(Color.FromRgb(241, 245, 249)), // Slate 100
+                BorderThickness = new Thickness(0, 0, 0, 1 * scale),
+                Child = topPanel
+            };
+            Grid.SetRow(topDivider, 1);
+            grid.Children.Add(topDivider);
+
+            // 2. 中间左右分列区（左侧大二维码 + 右侧结构化信息）
+            var body = new Grid { Margin = new Thickness(6 * scale, 2 * scale, 6 * scale, 2 * scale) };
+            double qrColWidth = showQr ? Math.Max(72 * scale, size.HeightDip * 0.42) : 0;
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(qrColWidth) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            if (showQr && qrBmp != null)
+            {
+                var qrStack = new StackPanel
+                {
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var qrBox = new Border
+                {
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)), // Slate 200
+                    BorderThickness = new Thickness(1 * scale),
+                    CornerRadius = new CornerRadius(3.5 * scale),
+                    Padding = new Thickness(2.5 * scale),
+                    Background = Brushes.White
+                };
+                var qrImg = new Image
+                {
+                    Source = qrBmp,
+                    Width = qrColWidth - 10 * scale,
+                    Height = qrColWidth - 10 * scale,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                qrBox.Child = qrImg;
+                qrStack.Children.Add(qrBox);
+
+                var qrTip = new TextBlock
+                {
+                    Text = "扫码核验 / 报修",
+                    FontSize = 7.6 * scale,
+                    FontWeight = FontWeights.SemiBold,
+                    FontFamily = CardFontFamily,
+                    Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), // Slate 500
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 1.5 * scale, 0, 0)
+                };
+                qrStack.Children.Add(qrTip);
+
+                Grid.SetColumn(qrStack, 0);
+                body.Children.Add(qrStack);
+            }
+
+            // 右侧属性字段
+            var fieldsStack = new StackPanel
+            {
+                Margin = new Thickness(showQr ? 6 * scale : 2 * scale, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            // 使用人 & 部门
+            if (chkShowOwner.IsChecked == true || chkShowDept.IsChecked == true)
+            {
+                string ownerStr = "";
+                if (chkShowOwner.IsChecked == true && chkShowDept.IsChecked == true)
+                    ownerStr = !string.IsNullOrWhiteSpace(data.Dept) ? $"{data.Owner} ({data.Dept})" : data.Owner;
+                else if (chkShowOwner.IsChecked == true)
+                    ownerStr = data.Owner;
+                else
+                    ownerStr = data.Dept;
+                AddAuroraField(fieldsStack, "使用人", ownerStr, scale);
+            }
+
+            // 型号 / 品牌
+            if (chkShowModel.IsChecked == true || chkShowBrand.IsChecked == true)
+            {
+                string modelStr = "";
+                if (chkShowBrand.IsChecked == true && chkShowModel.IsChecked == true)
+                    modelStr = string.Join(" ", new[] { data.Brand, data.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                else if (chkShowModel.IsChecked == true)
+                    modelStr = data.Model;
+                else
+                    modelStr = data.Brand;
+                AddAuroraField(fieldsStack, "型 号", modelStr, scale);
+            }
+
+            // 序列号
+            if (chkShowSn.IsChecked == true)
+            {
+                AddAuroraField(fieldsStack, "序列号", data.Sn, scale, isMonospace: true);
+            }
+
+            // 硬件配置
+            if (chkShowConfig.IsChecked == true && !string.IsNullOrWhiteSpace(data.HardwareSummary))
+            {
+                AddAuroraField(fieldsStack, "配 置", data.HardwareSummary, scale);
+            }
+
+            // 启用日期
+            if (chkShowBuyDate.IsChecked == true && !string.IsNullOrWhiteSpace(data.BuyDate))
+            {
+                AddAuroraField(fieldsStack, "日 期", data.BuyDate, scale);
+            }
+
+            // 所属厂区
+            if (chkShowSite.IsChecked == true && !string.IsNullOrWhiteSpace(data.Site))
+            {
+                AddAuroraField(fieldsStack, "厂 区", data.Site, scale);
+            }
+
+            // IP 地址
+            if (chkShowIp.IsChecked == true && !string.IsNullOrWhiteSpace(data.Ip))
+            {
+                AddAuroraField(fieldsStack, "I P", data.Ip, scale, isMonospace: true);
+            }
+
+            // 楼层位置
+            if (chkShowFloor.IsChecked == true && !string.IsNullOrWhiteSpace(data.Floor))
+            {
+                AddAuroraField(fieldsStack, "位 置", data.Floor, scale);
+            }
 
             Grid.SetColumn(fieldsStack, 1);
             body.Children.Add(fieldsStack);
-
-            Grid.SetRow(body, 1);
+            Grid.SetRow(body, 2);
             grid.Children.Add(body);
 
-            // 底栏热线
+            // 3. 底栏服务热线
             var footer = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-                BorderThickness = new Thickness(0, 1, 0, 0),
-                Padding = new Thickness(4, 0, 4, 0)
+                Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)), // Slate 50
+                BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                BorderThickness = new Thickness(0, 1 * scale, 0, 0),
+                Padding = new Thickness(6 * scale, 0, 6 * scale, 0)
             };
-            footer.Child = new TextBlock
+            var footerDock = new DockPanel();
+            var hotlineBlock = new TextBlock
             {
-                Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline.Text)
+                Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline?.Text)
                     ? txtHotline.Text.Trim()
-                    : "资产认证 · 扫码报修/盘点 · IT 支持",
-                FontSize = 9.2,
+                    : "🔒 内部资产 撕毁无效 · 服务支持: 8888",
+                FontSize = 8.6 * scale,
                 FontWeight = FontWeights.SemiBold,
                 FontFamily = CardFontFamily,
-                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
-                HorizontalAlignment = HorizontalAlignment.Center,
+                Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), // Slate 600
                 VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetRow(footer, 2);
+            DockPanel.SetDock(hotlineBlock, Dock.Left);
+            footerDock.Children.Add(hotlineBlock);
+
+            var signBlock = new TextBlock
+            {
+                Text = "ITSM · 2026",
+                FontSize = 7.8 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = ModernCodeFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)), // Slate 400
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(signBlock, Dock.Right);
+            footerDock.Children.Add(signBlock);
+
+            footer.Child = footerDock;
+            Grid.SetRow(footer, 3);
             grid.Children.Add(footer);
 
             root.Child = grid;
             return root;
         }
 
-        private static void AddModernField(StackPanel parent, string label, string value, bool isPrimary, Color? color = null)
+        private static void AddAuroraField(StackPanel parent, string label, string value, double scale, bool isMonospace = false)
         {
-            var g = new Grid { Margin = new Thickness(0, 0.8, 0, 0.8) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+            var g = new Grid { Margin = new Thickness(0, 0.6 * scale, 0, 0.6 * scale) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44 * scale) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             var lbl = new TextBlock
             {
                 Text = label + "：",
-                FontSize = isPrimary ? 11 : 10,
-                FontWeight = FontWeights.Bold,
+                FontSize = 9.4 * scale,
+                FontWeight = FontWeights.SemiBold,
                 FontFamily = CardFontFamily,
-                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), // Slate 500
                 VerticalAlignment = VerticalAlignment.Center
             };
             var val = new TextBlock
             {
                 Text = string.IsNullOrEmpty(value) ? "—" : value,
-                FontSize = isPrimary ? 12 : 10.5,
+                FontSize = 9.8 * scale,
                 FontWeight = FontWeights.Bold,
-                FontFamily = isPrimary ? CardCodeFontFamily : CardFontFamily,
-                Foreground = color.HasValue ? new SolidColorBrush(color.Value) : new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                FontFamily = isMonospace ? ModernCodeFontFamily : CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)), // Slate 900
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
@@ -809,108 +980,228 @@ namespace ITAssetManager.Wpf
             parent.Children.Add(g);
         }
 
-        // ------------ 模板 1: 黑白热敏高对比版 ------------
-        private FrameworkElement BuildThermalMonochromeTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        // ------------ 模板 1: 💎 2026 极简钛金版 (瑞士极简 · 黄金比例 · 呼吸感设计) ------------
+        private FrameworkElement BuildTitaniumMinimalistTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
         {
+            double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.65, 1.5);
+
             var root = new Border
             {
                 Width = size.WidthDip,
                 Height = size.HeightDip,
                 Background = Brushes.White,
-                BorderBrush = Brushes.Black,
-                BorderThickness = new Thickness(2),
-                CornerRadius = new CornerRadius(0)
+                BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), // Slate 400
+                BorderThickness = new Thickness(1.2 * scale),
+                CornerRadius = new CornerRadius(5 * scale),
+                ClipToBounds = true
             };
-            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
             TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
             var grid = new Grid();
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(26) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24 * scale) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(17 * scale) });
 
-            // 黑底白字标题
-            var header = new Border { Background = Brushes.Black };
-            header.Child = new TextBlock
+            // 0. 极简顶栏
+            string companyTitle = !string.IsNullOrWhiteSpace(txtCompanyTitle?.Text) ? txtCompanyTitle.Text.Trim() : "固定资产标识卡";
+            var header = new Border
             {
-                Text = $"固定资产标签 · {data.SwNo}",
-                FontSize = 11.5, FontWeight = FontWeights.Bold,
-                FontFamily = CardCodeFontFamily,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
+                Background = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)), // Slate 200
+                BorderThickness = new Thickness(0, 0, 0, 1 * scale),
+                Padding = new Thickness(8 * scale, 0, 8 * scale, 0)
+            };
+            var headerDock = new DockPanel();
+            var titleBlock = new TextBlock
+            {
+                Text = companyTitle,
+                FontSize = 10.5 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
                 VerticalAlignment = VerticalAlignment.Center
             };
+            DockPanel.SetDock(titleBlock, Dock.Left);
+            headerDock.Children.Add(titleBlock);
+
+            if (!string.IsNullOrWhiteSpace(data.DeviceType))
+            {
+                var typeBadge = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                    CornerRadius = new CornerRadius(2.5 * scale),
+                    Padding = new Thickness(6 * scale, 1 * scale, 6 * scale, 1 * scale),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                typeBadge.Child = new TextBlock
+                {
+                    Text = data.DeviceType,
+                    FontSize = 8.5 * scale,
+                    FontWeight = FontWeights.Bold,
+                    FontFamily = CardFontFamily,
+                    Foreground = Brushes.White
+                };
+                DockPanel.SetDock(typeBadge, Dock.Right);
+                headerDock.Children.Add(typeBadge);
+            }
+            header.Child = headerDock;
             Grid.SetRow(header, 0);
             grid.Children.Add(header);
 
-            // 中间网格
-            var body = new Grid { Margin = new Thickness(5, 3, 5, 2) };
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(showQr || showBar ? 80 : 0) });
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            if (showQr || showBar)
+            // 1. 资产大号编号 + 条形码
+            var topPanel = new StackPanel { Margin = new Thickness(8 * scale, 3 * scale, 8 * scale, 2 * scale) };
+            var swBlock = new TextBlock
             {
-                var codeStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                if (showQr && qrBmp != null)
+                Text = data.SwNo,
+                FontSize = 16 * scale,
+                FontWeight = FontWeights.ExtraBold,
+                FontFamily = ModernCodeFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            topPanel.Children.Add(swBlock);
+
+            if (showBar && barBmp != null)
+            {
+                var barImg = new Image
                 {
-                    var qrImg = new Image { Source = qrBmp, Width = showBar ? 56 : 68, Height = showBar ? 56 : 68, Stretch = Stretch.Uniform };
-                    RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
-                    RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
-                    codeStack.Children.Add(qrImg);
-                }
-                if (showBar && barBmp != null)
-                {
-                    var barImg = new Image { Source = barBmp, Width = 74, Height = showQr ? 18 : 38, Margin = new Thickness(0, 2, 0, 0), Stretch = Stretch.Uniform };
-                    RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
-                    RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
-                    codeStack.Children.Add(barImg);
-                }
-                Grid.SetColumn(codeStack, 0);
-                body.Children.Add(codeStack);
+                    Source = barBmp,
+                    Width = Math.Min(size.WidthDip - 20 * scale, 180 * scale),
+                    Height = showQr ? 18 * scale : 32 * scale,
+                    Margin = new Thickness(0, 1.5 * scale, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                topPanel.Children.Add(barImg);
             }
 
-            var fields = new StackPanel { Margin = new Thickness(showQr || showBar ? 5 : 0, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            AddMonoField(fields, "型号", data.Model);
-            AddMonoField(fields, "SN", data.Sn);
-            AddMonoField(fields, "姓名", data.Owner);
-            AddMonoField(fields, "部门", data.Dept);
-            if (chkShowBuyDate.IsChecked == true) AddMonoField(fields, "日期", data.BuyDate);
-            if (chkShowIp.IsChecked == true) AddMonoField(fields, "IP", data.Ip);
-            if (chkShowFloor.IsChecked == true) AddMonoField(fields, "位置", data.Floor);
+            var topBorder = new Border
+            {
+                BorderBrush = new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+                BorderThickness = new Thickness(0, 0, 0, 1 * scale),
+                Child = topPanel
+            };
+            Grid.SetRow(topBorder, 1);
+            grid.Children.Add(topBorder);
 
-            Grid.SetColumn(fields, 1);
-            body.Children.Add(fields);
-            Grid.SetRow(body, 1);
+            // 2. 中部数据区
+            var body = new Grid { Margin = new Thickness(7 * scale, 3 * scale, 7 * scale, 2 * scale) };
+            double qrColWidth = showQr ? Math.Max(70 * scale, size.HeightDip * 0.42) : 0;
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(qrColWidth) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            if (showQr && qrBmp != null)
+            {
+                var qrBox = new Border
+                {
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                    BorderThickness = new Thickness(1 * scale),
+                    CornerRadius = new CornerRadius(3 * scale),
+                    Padding = new Thickness(2 * scale),
+                    Background = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var qrImg = new Image
+                {
+                    Source = qrBmp,
+                    Width = qrColWidth - 8 * scale,
+                    Height = qrColWidth - 8 * scale,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                qrBox.Child = qrImg;
+                Grid.SetColumn(qrBox, 0);
+                body.Children.Add(qrBox);
+            }
+
+            var fieldsStack = new StackPanel
+            {
+                Margin = new Thickness(showQr ? 6 * scale : 2 * scale, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (chkShowOwner.IsChecked == true || chkShowDept.IsChecked == true)
+            {
+                string o = (chkShowOwner.IsChecked == true && chkShowDept.IsChecked == true && !string.IsNullOrWhiteSpace(data.Dept))
+                    ? $"{data.Owner} / {data.Dept}"
+                    : (chkShowOwner.IsChecked == true ? data.Owner : data.Dept);
+                AddTitaniumRow(fieldsStack, "使用人", o, scale);
+            }
+            if (chkShowModel.IsChecked == true || chkShowBrand.IsChecked == true)
+            {
+                string m = string.Join(" ", new[] { data.Brand, data.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                AddTitaniumRow(fieldsStack, "型 号", string.IsNullOrWhiteSpace(m) ? data.Model : m, scale);
+            }
+            if (chkShowSn.IsChecked == true) AddTitaniumRow(fieldsStack, "序列号", data.Sn, scale);
+            if (chkShowConfig.IsChecked == true && !string.IsNullOrWhiteSpace(data.HardwareSummary)) AddTitaniumRow(fieldsStack, "配 置", data.HardwareSummary, scale);
+            if (chkShowBuyDate.IsChecked == true && !string.IsNullOrWhiteSpace(data.BuyDate)) AddTitaniumRow(fieldsStack, "日 期", data.BuyDate, scale);
+            if (chkShowSite.IsChecked == true && !string.IsNullOrWhiteSpace(data.Site)) AddTitaniumRow(fieldsStack, "厂 区", data.Site, scale);
+            if (chkShowIp.IsChecked == true && !string.IsNullOrWhiteSpace(data.Ip)) AddTitaniumRow(fieldsStack, "I P", data.Ip, scale);
+            if (chkShowFloor.IsChecked == true && !string.IsNullOrWhiteSpace(data.Floor)) AddTitaniumRow(fieldsStack, "位 置", data.Floor, scale);
+
+            Grid.SetColumn(fieldsStack, 1);
+            body.Children.Add(fieldsStack);
+            Grid.SetRow(body, 2);
             grid.Children.Add(body);
 
-            // 底部黑字
-            var footer = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 1, 0, 0) };
+            // 3. 底栏
+            var footer = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
+                BorderThickness = new Thickness(0, 1 * scale, 0, 0),
+                Padding = new Thickness(6 * scale, 0, 6 * scale, 0)
+            };
             footer.Child = new TextBlock
             {
-                Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline.Text)
+                Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline?.Text)
                     ? txtHotline.Text.Trim()
-                    : "内部资产 · 妥善保管 · 遗失必究",
-                FontSize = 9.2, FontWeight = FontWeights.Bold,
+                    : "PROPERTY OF ENTERPRISE · 扫码直达设备档案",
+                FontSize = 8.4 * scale,
+                FontWeight = FontWeights.SemiBold,
                 FontFamily = CardFontFamily,
-                Foreground = Brushes.Black,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetRow(footer, 2);
+            Grid.SetRow(footer, 3);
             grid.Children.Add(footer);
 
             root.Child = grid;
             return root;
         }
 
-        private static void AddMonoField(StackPanel parent, string label, string value)
+        private static void AddTitaniumRow(StackPanel parent, string label, string value, double scale)
         {
-            var g = new Grid { Margin = new Thickness(0, 0.8, 0, 0.8) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+            var g = new Grid { Margin = new Thickness(0, 0.6 * scale, 0, 0.6 * scale) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42 * scale) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var lbl = new TextBlock { Text = label + "：", FontSize = 10.2, FontWeight = FontWeights.Bold, FontFamily = CardFontFamily, Foreground = Brushes.Black };
-            var val = new TextBlock { Text = string.IsNullOrEmpty(value) ? "—" : value, FontSize = 10.5, FontWeight = FontWeights.Bold, FontFamily = CardFontFamily, Foreground = Brushes.Black, TextTrimming = TextTrimming.CharacterEllipsis };
+            var lbl = new TextBlock
+            {
+                Text = label,
+                FontSize = 9.2 * scale,
+                FontWeight = FontWeights.SemiBold,
+                FontFamily = CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var val = new TextBlock
+            {
+                Text = string.IsNullOrEmpty(value) ? "—" : value,
+                FontSize = 9.8 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
             Grid.SetColumn(lbl, 0);
             Grid.SetColumn(val, 1);
             g.Children.Add(lbl);
@@ -918,7 +1209,464 @@ namespace ITAssetManager.Wpf
             parent.Children.Add(g);
         }
 
-        // ------------ 模板 2: 经典商务表格版 ------------
+        // ------------ 模板 2: 🛡️ 2026 工业安全版 (深色标头 · 防伪防撕 · 坚固机房标签) ------------
+        private FrameworkElement BuildIndustrialSafetyTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        {
+            double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.65, 1.5);
+
+            var root = new Border
+            {
+                Width = size.WidthDip,
+                Height = size.HeightDip,
+                Background = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.FromRgb(51, 65, 85)), // Slate 700
+                BorderThickness = new Thickness(1.5 * scale),
+                CornerRadius = new CornerRadius(3 * scale),
+                ClipToBounds = true
+            };
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
+
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(27 * scale) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18 * scale) });
+
+            // 0. 深色工控安全标头
+            string companyTitle = !string.IsNullOrWhiteSpace(txtCompanyTitle?.Text) ? txtCompanyTitle.Text.Trim() : "工控与网络资产标牌";
+            var headerGrid = new Grid { Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)) };
+            headerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2.5 * scale) });
+            headerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            // 醒目安全黄条
+            var safetyBar = new Border { Background = new SolidColorBrush(Color.FromRgb(245, 158, 11)) }; // Amber 500
+            Grid.SetRow(safetyBar, 0);
+            headerGrid.Children.Add(safetyBar);
+
+            var headerContent = new DockPanel { Margin = new Thickness(7 * scale, 0, 7 * scale, 0) };
+            var titleBlock = new TextBlock
+            {
+                Text = companyTitle,
+                FontSize = 10.5 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.White,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(titleBlock, Dock.Left);
+            headerContent.Children.Add(titleBlock);
+
+            var warnBadge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(245, 158, 11)),
+                CornerRadius = new CornerRadius(2 * scale),
+                Padding = new Thickness(5 * scale, 1 * scale, 5 * scale, 1 * scale),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            warnBadge.Child = new TextBlock
+            {
+                Text = !string.IsNullOrWhiteSpace(data.DeviceType) ? $"⚠️ {data.DeviceType}" : "⚠️ 工控在册",
+                FontSize = 8.5 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42))
+            };
+            DockPanel.SetDock(warnBadge, Dock.Right);
+            headerContent.Children.Add(warnBadge);
+
+            Grid.SetRow(headerContent, 1);
+            headerGrid.Children.Add(headerContent);
+            Grid.SetRow(headerGrid, 0);
+            grid.Children.Add(headerGrid);
+
+            // 1. 核心编号 + 条码
+            var topPanel = new StackPanel { Margin = new Thickness(7 * scale, 3 * scale, 7 * scale, 2 * scale) };
+            var swBlock = new TextBlock
+            {
+                Text = data.SwNo,
+                FontSize = 16 * scale,
+                FontWeight = FontWeights.ExtraBold,
+                FontFamily = ModernCodeFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            topPanel.Children.Add(swBlock);
+
+            if (showBar && barBmp != null)
+            {
+                var barImg = new Image
+                {
+                    Source = barBmp,
+                    Width = Math.Min(size.WidthDip - 20 * scale, 185 * scale),
+                    Height = showQr ? 18 * scale : 34 * scale,
+                    Margin = new Thickness(0, 1.5 * scale, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                topPanel.Children.Add(barImg);
+            }
+
+            var topBorder = new Border
+            {
+                BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                BorderThickness = new Thickness(0, 0, 0, 1 * scale),
+                Child = topPanel
+            };
+            Grid.SetRow(topBorder, 1);
+            grid.Children.Add(topBorder);
+
+            // 2. 中部数据区
+            var body = new Grid { Margin = new Thickness(6 * scale, 3 * scale, 6 * scale, 2 * scale) };
+            double qrColWidth = showQr ? Math.Max(72 * scale, size.HeightDip * 0.43) : 0;
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(qrColWidth) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            if (showQr && qrBmp != null)
+            {
+                var qrBox = new Border
+                {
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                    BorderThickness = new Thickness(1.2 * scale),
+                    Padding = new Thickness(2 * scale),
+                    Background = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var qrImg = new Image
+                {
+                    Source = qrBmp,
+                    Width = qrColWidth - 8 * scale,
+                    Height = qrColWidth - 8 * scale,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                qrBox.Child = qrImg;
+                Grid.SetColumn(qrBox, 0);
+                body.Children.Add(qrBox);
+            }
+
+            var fieldsStack = new StackPanel
+            {
+                Margin = new Thickness(showQr ? 6 * scale : 2 * scale, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (chkShowIp.IsChecked == true && !string.IsNullOrWhiteSpace(data.Ip))
+                AddIndustrialField(fieldsStack, "IP 地址", data.Ip, scale, isHighRisk: true);
+            if (chkShowSn.IsChecked == true)
+                AddIndustrialField(fieldsStack, "主机 SN", data.Sn, scale);
+            if (chkShowFloor.IsChecked == true && !string.IsNullOrWhiteSpace(data.Floor))
+                AddIndustrialField(fieldsStack, "机位/楼层", data.Floor, scale);
+            if (chkShowModel.IsChecked == true || chkShowBrand.IsChecked == true)
+            {
+                string m = string.Join(" ", new[] { data.Brand, data.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                AddIndustrialField(fieldsStack, "设备型号", string.IsNullOrWhiteSpace(m) ? data.Model : m, scale);
+            }
+            if (chkShowOwner.IsChecked == true || chkShowDept.IsChecked == true)
+            {
+                string o = (chkShowOwner.IsChecked == true && chkShowDept.IsChecked == true && !string.IsNullOrWhiteSpace(data.Dept))
+                    ? $"{data.Owner} ({data.Dept})"
+                    : (chkShowOwner.IsChecked == true ? data.Owner : data.Dept);
+                AddIndustrialField(fieldsStack, "运维责任", o, scale);
+            }
+            if (chkShowConfig.IsChecked == true && !string.IsNullOrWhiteSpace(data.HardwareSummary))
+                AddIndustrialField(fieldsStack, "硬件配置", data.HardwareSummary, scale);
+            if (chkShowBuyDate.IsChecked == true && !string.IsNullOrWhiteSpace(data.BuyDate))
+                AddIndustrialField(fieldsStack, "上线日期", data.BuyDate, scale);
+
+            Grid.SetColumn(fieldsStack, 1);
+            body.Children.Add(fieldsStack);
+            Grid.SetRow(body, 2);
+            grid.Children.Add(body);
+
+            // 3. 底栏安全警告
+            var footer = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(254, 243, 199)), // Amber 100
+                BorderBrush = new SolidColorBrush(Color.FromRgb(253, 230, 138)),
+                BorderThickness = new Thickness(0, 1 * scale, 0, 0),
+                Padding = new Thickness(6 * scale, 0, 6 * scale, 0)
+            };
+            footer.Child = new TextBlock
+            {
+                Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline?.Text)
+                    ? txtHotline.Text.Trim()
+                    : "⚠️ 特种工控资产 严禁私自拆卸 · 运维专线: 8888",
+                FontSize = 8.5 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(146, 64, 14)), // Amber 800
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(footer, 3);
+            grid.Children.Add(footer);
+
+            root.Child = grid;
+            return root;
+        }
+
+        private static void AddIndustrialField(StackPanel parent, string label, string value, double scale, bool isHighRisk = false)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0.6 * scale, 0, 0.6 * scale) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46 * scale) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var lbl = new TextBlock
+            {
+                Text = label + "：",
+                FontSize = 9.2 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var val = new TextBlock
+            {
+                Text = string.IsNullOrEmpty(value) ? "—" : value,
+                FontSize = 9.8 * scale,
+                FontWeight = FontWeights.ExtraBold,
+                FontFamily = isHighRisk ? ModernCodeFontFamily : CardFontFamily,
+                Foreground = isHighRisk ? new SolidColorBrush(Color.FromRgb(180, 83, 9)) : new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumn(lbl, 0);
+            Grid.SetColumn(val, 1);
+            g.Children.Add(lbl);
+            g.Children.Add(val);
+            parent.Children.Add(g);
+        }
+
+        // ------------ 模板 3: 🖨️ 2026 热敏高保真版 (斑马/得力等热敏机 · 纯黑白零毛刺) ------------
+        private FrameworkElement BuildThermalProTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        {
+            double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.65, 1.5);
+
+            var root = new Border
+            {
+                Width = size.WidthDip,
+                Height = size.HeightDip,
+                Background = Brushes.White,
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(1.5 * scale),
+                CornerRadius = new CornerRadius(0)
+            };
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
+
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24 * scale) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(17 * scale) });
+
+            // 0. 纯黑反白标题栏
+            string companyTitle = !string.IsNullOrWhiteSpace(txtCompanyTitle?.Text) ? txtCompanyTitle.Text.Trim() : "固定资产管理标签";
+            var header = new Border
+            {
+                Background = Brushes.Black,
+                Padding = new Thickness(7 * scale, 0, 7 * scale, 0)
+            };
+            var headerDock = new DockPanel();
+            var titleBlock = new TextBlock
+            {
+                Text = companyTitle,
+                FontSize = 10.8 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.White,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(titleBlock, Dock.Left);
+            headerDock.Children.Add(titleBlock);
+
+            if (!string.IsNullOrWhiteSpace(data.DeviceType))
+            {
+                var typeBadge = new Border
+                {
+                    BorderBrush = Brushes.White,
+                    BorderThickness = new Thickness(1 * scale),
+                    Padding = new Thickness(5 * scale, 1 * scale, 5 * scale, 1 * scale),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                typeBadge.Child = new TextBlock
+                {
+                    Text = data.DeviceType,
+                    FontSize = 8.8 * scale,
+                    FontWeight = FontWeights.Bold,
+                    FontFamily = CardFontFamily,
+                    Foreground = Brushes.White
+                };
+                DockPanel.SetDock(typeBadge, Dock.Right);
+                headerDock.Children.Add(typeBadge);
+            }
+            header.Child = headerDock;
+            Grid.SetRow(header, 0);
+            grid.Children.Add(header);
+
+            // 1. 编号 + 条码
+            var topPanel = new StackPanel { Margin = new Thickness(6 * scale, 2 * scale, 6 * scale, 2 * scale) };
+            var swBlock = new TextBlock
+            {
+                Text = data.SwNo,
+                FontSize = 16 * scale,
+                FontWeight = FontWeights.ExtraBold,
+                FontFamily = ModernCodeFontFamily,
+                Foreground = Brushes.Black,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            topPanel.Children.Add(swBlock);
+
+            if (showBar && barBmp != null)
+            {
+                var barImg = new Image
+                {
+                    Source = barBmp,
+                    Width = Math.Min(size.WidthDip - 18 * scale, 185 * scale),
+                    Height = showQr ? 18 * scale : 34 * scale,
+                    Margin = new Thickness(0, 1.5 * scale, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                topPanel.Children.Add(barImg);
+            }
+
+            var topDivider = new Border
+            {
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(0, 0, 0, 1 * scale),
+                Child = topPanel
+            };
+            Grid.SetRow(topDivider, 1);
+            grid.Children.Add(topDivider);
+
+            // 2. 数据主体
+            var body = new Grid { Margin = new Thickness(6 * scale, 2 * scale, 6 * scale, 2 * scale) };
+            double qrColWidth = showQr ? Math.Max(72 * scale, size.HeightDip * 0.43) : 0;
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(qrColWidth) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            if (showQr && qrBmp != null)
+            {
+                var qrBox = new Border
+                {
+                    BorderBrush = Brushes.Black,
+                    BorderThickness = new Thickness(1 * scale),
+                    Padding = new Thickness(2 * scale),
+                    Background = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var qrImg = new Image
+                {
+                    Source = qrBmp,
+                    Width = qrColWidth - 8 * scale,
+                    Height = qrColWidth - 8 * scale,
+                    Stretch = Stretch.Uniform
+                };
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                qrBox.Child = qrImg;
+                Grid.SetColumn(qrBox, 0);
+                body.Children.Add(qrBox);
+            }
+
+            var fieldsStack = new StackPanel
+            {
+                Margin = new Thickness(showQr ? 6 * scale : 2 * scale, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (chkShowOwner.IsChecked == true || chkShowDept.IsChecked == true)
+            {
+                string o = (chkShowOwner.IsChecked == true && chkShowDept.IsChecked == true && !string.IsNullOrWhiteSpace(data.Dept))
+                    ? $"{data.Owner} ({data.Dept})"
+                    : (chkShowOwner.IsChecked == true ? data.Owner : data.Dept);
+                AddThermalField(fieldsStack, "使用人", o, scale);
+            }
+            if (chkShowModel.IsChecked == true || chkShowBrand.IsChecked == true)
+            {
+                string m = string.Join(" ", new[] { data.Brand, data.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                AddThermalField(fieldsStack, "型 号", string.IsNullOrWhiteSpace(m) ? data.Model : m, scale);
+            }
+            if (chkShowSn.IsChecked == true) AddThermalField(fieldsStack, "序列号", data.Sn, scale);
+            if (chkShowConfig.IsChecked == true && !string.IsNullOrWhiteSpace(data.HardwareSummary)) AddThermalField(fieldsStack, "配 置", data.HardwareSummary, scale);
+            if (chkShowBuyDate.IsChecked == true && !string.IsNullOrWhiteSpace(data.BuyDate)) AddThermalField(fieldsStack, "日 期", data.BuyDate, scale);
+            if (chkShowSite.IsChecked == true && !string.IsNullOrWhiteSpace(data.Site)) AddThermalField(fieldsStack, "厂 区", data.Site, scale);
+            if (chkShowIp.IsChecked == true && !string.IsNullOrWhiteSpace(data.Ip)) AddThermalField(fieldsStack, "I P", data.Ip, scale);
+            if (chkShowFloor.IsChecked == true && !string.IsNullOrWhiteSpace(data.Floor)) AddThermalField(fieldsStack, "位 置", data.Floor, scale);
+
+            Grid.SetColumn(fieldsStack, 1);
+            body.Children.Add(fieldsStack);
+            Grid.SetRow(body, 2);
+            grid.Children.Add(body);
+
+            // 3. 底部黑线与热线
+            var footer = new Border
+            {
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(0, 1 * scale, 0, 0),
+                Padding = new Thickness(4 * scale, 0, 4 * scale, 0)
+            };
+            footer.Child = new TextBlock
+            {
+                Text = chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline?.Text)
+                    ? txtHotline.Text.Trim()
+                    : "内部资产 · 妥善保管 · 遗失必究",
+                FontSize = 8.6 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(footer, 3);
+            grid.Children.Add(footer);
+
+            root.Child = grid;
+            return root;
+        }
+
+        private static void AddThermalField(StackPanel parent, string label, string value, double scale)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0.6 * scale, 0, 0.6 * scale) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42 * scale) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var lbl = new TextBlock
+            {
+                Text = label + "：",
+                FontSize = 9.4 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var val = new TextBlock
+            {
+                Text = string.IsNullOrEmpty(value) ? "—" : value,
+                FontSize = 9.8 * scale,
+                FontWeight = FontWeights.Bold,
+                FontFamily = CardFontFamily,
+                Foreground = Brushes.Black,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumn(lbl, 0);
+            Grid.SetColumn(val, 1);
+            g.Children.Add(lbl);
+            g.Children.Add(val);
+            parent.Children.Add(g);
+        }
+
+        // ------------ 模板 5: 经典商务双线版 ------------
         private FrameworkElement BuildClassicGridTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
         {
             var root = new Border
@@ -1225,7 +1973,12 @@ namespace ITAssetManager.Wpf
 
         // ==================== 用户操作处理 ====================
 
-        private void CbTemplate_Changed(object sender, SelectionChangedEventArgs e) => Regenerate();
+        private void CbTemplate_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            Regenerate();
+            SaveConfig();
+        }
         private void CbSize_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (cbSize == null) return;
@@ -1290,6 +2043,11 @@ namespace ITAssetManager.Wpf
                     string json = File.ReadAllText(ConfigPath);
                     using var doc = JsonDocument.Parse(json);
                     var root = doc.RootElement;
+                    if (root.TryGetProperty("TemplateIndex", out var pTpl) && pTpl.TryGetInt32(out int tplIdx) && cbTemplate != null)
+                    {
+                        if (tplIdx >= 0 && tplIdx < cbTemplate.Items.Count)
+                            cbTemplate.SelectedIndex = tplIdx;
+                    }
                     if (root.TryGetProperty("MobileBaseUrl", out var pUrl) && !string.IsNullOrWhiteSpace(pUrl.GetString()))
                         _mobileBaseUrl = pUrl.GetString()!;
                     if (root.TryGetProperty("CompanyTitle", out var pComp) && txtCompanyTitle != null && !string.IsNullOrWhiteSpace(pComp.GetString()))
@@ -1309,8 +2067,9 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                var dict = new Dictionary<string, string>
+                var dict = new Dictionary<string, object>
                 {
+                    ["TemplateIndex"] = cbTemplate?.SelectedIndex ?? 0,
                     ["MobileBaseUrl"] = _mobileBaseUrl,
                     ["CompanyTitle"] = txtCompanyTitle?.Text?.Trim() ?? "",
                     ["Hotline"] = txtHotline?.Text?.Trim() ?? "",
