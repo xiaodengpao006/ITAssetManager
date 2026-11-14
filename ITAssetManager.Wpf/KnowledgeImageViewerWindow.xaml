@@ -1,0 +1,47 @@
+<Window x:Class="ITAssetManager.Wpf.KnowledgeImageViewerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="查看大图" Width="1000" Height="720"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 顶部操作栏 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="txtTitle" Text="实战操作截图查看器" FontWeight="Bold" FontSize="{StaticResource FontSizeMedium}"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock x:Name="txtSubtitle" Text="可使用鼠标滚轮查看完整细节" FontSize="{StaticResource FontSizeSmall}"
+                               Foreground="{DynamicResource MutedTextBrush}" Margin="12,2,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource SecondaryButton}" Height="32" Padding="14,0" Margin="0,0,10,0"
+                            Click="BtnCopy_Click" Content="复制图片" ToolTip="复制高清图片到剪贴板" />
+                    <Button Style="{StaticResource PrimaryButton}" Height="32" Padding="16,0"
+                            Click="BtnClose_Click" Content="关闭窗口" ToolTip="关闭大图预览" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 图像主展区 -->
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="8">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <Image x:Name="imgFull" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </ScrollViewer>
+        </Border>
+
+        <!-- 底部快捷提示 -->
+        <TextBlock Grid.Row="2" Text="提示：截图采用高质量无损压缩存储，可直接复制粘贴到聊天工具或交付文档。"
+                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}"
+                   Margin="4,8,0,0" />
+    </Grid>
+</Window>

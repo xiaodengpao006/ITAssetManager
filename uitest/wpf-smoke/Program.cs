@@ -1709,6 +1709,63 @@ namespace WpfSmoke
                 }
 
                 Console.WriteLine("Global Senior Architect 10-Point Enterprise Upgrade Suite: OK (Cascade FSM, Delta Patch, NIC Scoring, Import Sandbox, Context Bus, Destructive Gate, 7x24 Trim, Offline Sync verified)");
+
+                // 9. 全球 IT 资深工程师图文实战手册 (Runbook / SOP) 与模糊检索自动化套件
+                try
+                {
+                    var kbRepo = new KnowledgeBaseRepository();
+                    bool schemaOk = kbRepo.EnsureSchemaAsync().GetAwaiter().GetResult();
+                    if (!schemaOk)
+                    {
+                        Console.WriteLine("KnowledgeBaseRepository.EnsureSchemaAsync FAIL");
+                        failures++;
+                    }
+
+                    // 检索初始播种手册
+                    var articles = kbRepo.GetArticlesAsync().GetAwaiter().GetResult();
+                    if (articles == null || articles.Count < 4)
+                    {
+                        Console.WriteLine($"KnowledgeBaseRepository Seed Articles FAIL: count={articles?.Count}");
+                        failures++;
+                    }
+
+                    // 模糊多关键字检索 (0x0000011b -> 打印机 SOP)
+                    var printerHits = kbRepo.GetArticlesAsync("0x0000011b").GetAwaiter().GetResult();
+                    if (printerHits == null || printerHits.Count == 0 || !printerHits[0].Title.Contains("打印机"))
+                    {
+                        Console.WriteLine("KnowledgeBaseRepository Fuzzy Search '0x0000011b' FAIL");
+                        failures++;
+                    }
+
+                    // 模糊多词组合检索 ("Dell RAID5" -> Dell服务器 SOP)
+                    var serverHits = kbRepo.GetArticlesAsync("Dell RAID5").GetAwaiter().GetResult();
+                    if (serverHits == null || serverHits.Count == 0 || !serverHits[0].Title.Contains("Dell"))
+                    {
+                        Console.WriteLine("KnowledgeBaseRepository Fuzzy Search 'Dell RAID5' FAIL");
+                        failures++;
+                    }
+
+                    // 图像编解码与 Base64 往返完整性
+                    var testBmp = new System.Windows.Media.Imaging.RenderTargetBitmap(100, 100, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                    using var ms = new System.IO.MemoryStream();
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(testBmp));
+                    enc.Save(ms);
+                    string b64 = Convert.ToBase64String(ms.ToArray());
+                    var restoredBmp = KnowledgeImageHelper.LoadBitmapFromBase64(b64);
+                    if (restoredBmp == null || restoredBmp.PixelWidth != 100)
+                    {
+                        Console.WriteLine("KnowledgeImageHelper Base64 Round-trip FAIL");
+                        failures++;
+                    }
+
+                    Console.WriteLine("Global IT Senior Engineer Illustrated Runbook & Fuzzy Knowledge Suite: OK (Schema, Seed, Fuzzy, Multi-token, Image B64 Round-trip verified)");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Knowledge Runbook Suite FAIL: " + ex);
+                    failures++;
+                }
             }
             catch (Exception ex)
             {

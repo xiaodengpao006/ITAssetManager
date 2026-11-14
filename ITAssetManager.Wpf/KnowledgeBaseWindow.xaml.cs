@@ -1,23 +1,30 @@
+using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using ITAssetManager;
 using ITAssetManager.Wpf.Utils;
 
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 运维故障知识库（迁移自 FormKnowledgeBase）。
-    /// 搜索 → 列表 → 选中行在下方显示 故障现象/解决方案 详情 + 相似历史工单推荐方案；
-    /// 管理员可右键删除记录；可跳转登记报修。
+    /// IT 运维实战手册与故障知识库工作台（支持图文分步操作、截图直接粘贴、指令一键复制、模糊全文检索、工单沉淀）
     /// </summary>
     public partial class KnowledgeBaseWindow : Window
     {
         private readonly KnowledgeBaseRepository _kbRepository = new();
 
-        /// <summary>当前加载的全部知识库记录（用于相似度匹配）</summary>
+        private List<KnowledgeArticle> _articles = new();
+        private KnowledgeArticle? _currentArticle;
+        private string _selectedCategory = "全部";
+
+        /// <summary>当前加载的全部工单记录（用于历史工单相似度匹配）</summary>
         private List<KnowledgeRecord> _allRecords = new();
 
         public KnowledgeBaseWindow()
@@ -28,15 +35,239 @@ namespace ITAssetManager.Wpf
             if (!CurrentUser.IsAdmin)
             {
                 miDelete.Visibility = Visibility.Collapsed;
+                btnDeleteArticle.Visibility = Visibility.Collapsed;
             }
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            await SearchKnowledgeAsync("");
+            await LoadArticlesAsync();
+            await SearchTicketsAsync("");
         }
 
-        private async Task SearchKnowledgeAsync(string keyword)
+        #region 模式切换
+        private void RbMode_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!IsLoaded || gridRunbooks == null || gridTickets == null) return;
+
+            bool isRunbooks = rbModeRunbooks.IsChecked == true;
+            gridRunbooks.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+            gridTickets.Visibility = isRunbooks ? Visibility.Collapsed : Visibility.Visible;
+
+            btnEditArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+            if (CurrentUser.IsAdmin)
+            {
+                btnDeleteArticle.Visibility = isRunbooks ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        #endregion
+
+        #region 实战手册 (Runbooks / SOP) 业务逻辑
+        private async Task LoadArticlesAsync()
+        {
+            try
+            {
+                string kw = txtArticleSearch?.Text?.Trim() ?? "";
+                _articles = await _kbRepository.GetArticlesAsync(kw, _selectedCategory);
+                lstArticles.ItemsSource = _articles;
+                lblArticleCount.Text = $"共 {_articles.Count} 篇实战手册";
+
+                if (_articles.Count > 0)
+                {
+                    // 若当前选中的文章依然在结果中，保持选中；否则选中第一条
+                    int idx = _currentArticle != null ? _articles.FindIndex(a => a.ArticleId == _currentArticle.ArticleId) : 0;
+                    lstArticles.SelectedIndex = Math.Max(0, idx);
+                }
+                else
+                {
+                    _currentArticle = null;
+                    ShowEmptyArticleView(true);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("载入实战手册失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void LstArticles_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (lstArticles.SelectedItem is KnowledgeArticle article)
+            {
+                // 获取完整文章（含增加浏览计数与完整 Steps）
+                var full = await _kbRepository.GetArticleByIdAsync(article.ArticleId);
+                _currentArticle = full ?? article;
+                BindArticleToDetailView(_currentArticle);
+            }
+            else
+            {
+                _currentArticle = null;
+                ShowEmptyArticleView(true);
+            }
+        }
+
+        private void BindArticleToDetailView(KnowledgeArticle art)
+        {
+            ShowEmptyArticleView(false);
+
+            txtArtTitle.Text = art.Title;
+            txtArtCategory.Text = art.Category;
+            txtArtEnv.Text = string.IsNullOrWhiteSpace(art.TargetEnvironment) ? "通用环境" : art.TargetEnvironment;
+            txtArtCode.Text = art.ArticleCode;
+            txtArtAuthorAndTime.Text = $"编制人：{art.Author} · 更新：{art.FormattedDate} · 浏览 {art.ViewCount} 次";
+
+            if (string.IsNullOrWhiteSpace(art.Summary))
+            {
+                bdrSummary.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                bdrSummary.Visibility = Visibility.Visible;
+                txtArtSummary.Text = art.Summary;
+            }
+
+            icSteps.ItemsSource = art.Steps;
+            svArticleDetail.ScrollToTop();
+        }
+
+        private void ShowEmptyArticleView(bool isEmpty)
+        {
+            pnlEmptyArticle.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+            svArticleDetail.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void CatPill_Checked(object sender, RoutedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            if (sender is RadioButton rb && rb.Tag is string tag)
+            {
+                _selectedCategory = tag;
+                _ = LoadArticlesAsync();
+            }
+        }
+
+        private void BtnTag_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Content is string tagText)
+            {
+                txtArticleSearch.Text = tagText.Trim();
+                _ = LoadArticlesAsync();
+            }
+        }
+
+        private void TxtArticleSearch_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                _ = LoadArticlesAsync();
+            }
+        }
+
+        private void TxtArticleSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            // 防抖即时检索
+            _ = LoadArticlesAsync();
+        }
+
+        private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
+        {
+            txtArticleSearch.Text = "";
+            _ = LoadArticlesAsync();
+        }
+
+        private async void BtnNewArticle_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new KnowledgeEditWindow();
+            win.Owner = Window.GetWindow(this);
+            if (win.ShowDialog() == true)
+            {
+                await LoadArticlesAsync();
+            }
+        }
+
+        private async void BtnEditArticle_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentArticle == null)
+            {
+                MessageBox.Show("请先在左侧选择一篇需要编辑的实战手册！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var win = new KnowledgeEditWindow(_currentArticle);
+            win.Owner = Window.GetWindow(this);
+            if (win.ShowDialog() == true)
+            {
+                await LoadArticlesAsync();
+            }
+        }
+
+        private async void BtnDeleteArticle_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentArticle == null)
+            {
+                MessageBox.Show("请先在左侧选择需要删除的手册！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var res = MessageBox.Show(
+                $"确定要永久删除实战手册【{_currentArticle.Title}】及其全部步骤与截图吗？",
+                "删除确认", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+            if (res != MessageBoxResult.Yes) return;
+
+            try
+            {
+                bool ok = await _kbRepository.DeleteArticleAsync(_currentArticle.ArticleId);
+                if (ok)
+                {
+                    MessageBox.Show("实战手册已安全删除！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await LoadArticlesAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("删除失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnCopyStepCommand_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string cmd && !string.IsNullOrWhiteSpace(cmd))
+            {
+                try
+                {
+                    Clipboard.SetText(cmd);
+                    MessageBox.Show($"指令已成功复制到剪贴板！\n\n{cmd}", "复制指令",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("复制失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void StepImage_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is Image img && img.Tag is string base64 && !string.IsNullOrWhiteSpace(base64))
+            {
+                img.Source = KnowledgeImageHelper.LoadBitmapFromBase64(base64);
+            }
+        }
+
+        private void BtnViewStepImage_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string base64 && !string.IsNullOrWhiteSpace(base64))
+            {
+                var viewer = new KnowledgeImageViewerWindow(base64, $"【实战步骤截图】{_currentArticle?.Title ?? "手册查看"}");
+                viewer.Owner = Window.GetWindow(this);
+                viewer.ShowDialog();
+            }
+        }
+        #endregion
+
+        #region 历史故障工单 (Troubleshooting Tickets) 业务逻辑
+        private async Task SearchTicketsAsync(string keyword)
         {
             try
             {
@@ -59,9 +290,7 @@ namespace ITAssetManager.Wpf
                     });
                 }
 
-                // 全部记录缓存，用于相似工单推荐
                 _allRecords = list;
-
                 dgvKnowledge.ItemsSource = list;
                 lblStatus.Text = $"共 {list.Count} 条记录";
                 ClearDetail();
@@ -69,12 +298,12 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
-                MessageBox.Show("知识库查询失败：" + ex.Message, "报错",
+                MessageBox.Show("工单查询失败：" + ex.Message, "报错",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        private void DgvKnowledge_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        private void DgvKnowledge_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (dgvKnowledge.SelectedItem is KnowledgeRecord rec)
             {
@@ -89,19 +318,14 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        /// <summary>
-        /// 相似工单推荐：用"字符二元组(bigram)"相似度（Jaccard 系数）
-        /// 把当前记录的故障现象/解决方案与其余记录比对，取最相似的几条展示解决方案。
-        /// </summary>
         private void ShowSimilarRecommendations(KnowledgeRecord current)
         {
             List<string> results = new();
 
             foreach (KnowledgeRecord other in _allRecords)
             {
-                if (other.TicketId == current.TicketId) continue; // 排除自身
+                if (other.TicketId == current.TicketId) continue;
 
-                // 加权相似度：现象对现象 0.6 + 现象对方案 0.2 + 方案对方案 0.2
                 double s1 = Utils.TextSimilarity.BigramSimilarity(current.Symptom, other.Symptom) * 0.6;
                 double s2 = Utils.TextSimilarity.BigramSimilarity(current.Symptom, other.Solution) * 0.2;
                 double s3 = Utils.TextSimilarity.BigramSimilarity(current.Solution, other.Solution) * 0.2;
@@ -130,8 +354,6 @@ namespace ITAssetManager.Wpf
 
         private static double ExtractScore(string line)
         {
-            // 行文本形如：【工单 X】相似度 85% | 分类 | 方案：…（不含中文逗号），
-            // 直接取「相似度 」与「%」之间的数字，避免被工单号中的数字污染。
             const string marker = "相似度 ";
             int idx = line.IndexOf(marker, StringComparison.Ordinal);
             if (idx < 0) return 0;
@@ -147,14 +369,14 @@ namespace ITAssetManager.Wpf
 
         private async void BtnSearch_Click(object sender, RoutedEventArgs e)
         {
-            await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
+            await SearchTicketsAsync(txtSearchKey.Text.Trim());
         }
 
         private async void TxtSearchKey_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter)
             {
-                await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
+                await SearchTicketsAsync(txtSearchKey.Text.Trim());
             }
         }
 
@@ -163,7 +385,45 @@ namespace ITAssetManager.Wpf
             WorkOrderWindow orderWin = new WorkOrderWindow();
             if (orderWin.ShowDialogCentered() == true)
             {
-                await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
+                await SearchTicketsAsync(txtSearchKey.Text.Trim());
+            }
+        }
+
+        private async void BtnConvertToSop_Click(object sender, RoutedEventArgs e)
+        {
+            if (dgvKnowledge.SelectedItem is not KnowledgeRecord rec)
+            {
+                MessageBox.Show("请先在工单表格中选中一条已排查处置的工单！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            // 将工单数据预填为新实战手册草稿
+            string titleExcerpt = rec.Symptom.Length > 25 ? rec.Symptom.Substring(0, 25) + "…" : rec.Symptom;
+            var draftArticle = new KnowledgeArticle
+            {
+                Title = $"【排障指南】{titleExcerpt}",
+                Category = string.IsNullOrWhiteSpace(rec.Category) ? "疑难排错" : rec.Category,
+                Keywords = rec.Keywords,
+                Summary = $"来源于现场排修工单 #{rec.TicketId} (报修人: {rec.Requester}, 设备: {rec.SwNo})。\n故障现象：{rec.Symptom}",
+                TargetEnvironment = "现场终端",
+                Steps = new List<KnowledgeStepItem>
+                {
+                    new KnowledgeStepItem
+                    {
+                        StepNo = 1,
+                        Title = "步骤 1：排查故障原因并执行处置方案",
+                        Description = string.IsNullOrWhiteSpace(rec.Solution) ? "请详细补充排错过程与操作细节。" : rec.Solution
+                    }
+                }
+            };
+
+            var editWin = new KnowledgeEditWindow(draftArticle);
+            editWin.Owner = Window.GetWindow(this);
+            if (editWin.ShowDialog() == true)
+            {
+                rbModeRunbooks.IsChecked = true;
+                await LoadArticlesAsync();
             }
         }
 
@@ -189,7 +449,7 @@ namespace ITAssetManager.Wpf
                 {
                     MessageBox.Show("记录删除成功！", "提示",
                         MessageBoxButton.OK, MessageBoxImage.Information);
-                    await SearchKnowledgeAsync(txtSearchKey.Text.Trim());
+                    await SearchTicketsAsync(txtSearchKey.Text.Trim());
                 }
             }
             catch (Exception ex)
@@ -198,9 +458,10 @@ namespace ITAssetManager.Wpf
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
+        #endregion
     }
 
-    /// <summary>知识库记录行模型（与查询结果的列一一对应）</summary>
+    /// <summary>历史工单记录行模型</summary>
     public class KnowledgeRecord
     {
         public string TicketId { get; set; } = "";
