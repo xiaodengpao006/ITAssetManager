@@ -57,11 +57,11 @@ namespace ITAssetManager
             EnsureTable();
             string sql = """
             SELECT r.*, 
-                   s.主机名 AS SourceHost, s.设备类型 AS SourceType, s.名称 AS SourceName,
-                   t.主机名 AS TargetHost, t.设备类型 AS TargetType, t.名称 AS TargetName
+                   s.Host_Name AS SourceHost, s.Device_Type AS SourceType, s.Asset_Name AS SourceName,
+                   t.Host_Name AS TargetHost, t.Device_Type AS TargetType, t.Asset_Name AS TargetName
             FROM CI_Relationships r
-            LEFT JOIN Assets_Master s ON r.Source_SwNo = s.资产编号
-            LEFT JOIN Assets_Master t ON r.Target_SwNo = t.资产编号
+            LEFT JOIN Assets_Master s ON r.Source_SwNo = s.SW_No
+            LEFT JOIN Assets_Master t ON r.Target_SwNo = t.SW_No
             ORDER BY r.Relation_ID DESC;
             """;
 
@@ -120,8 +120,8 @@ namespace ITAssetManager
             try
             {
                 // 获取当前已有的前几个资产编号做关联种子
-                string sqlGetAssets = "SELECT TOP 5 资产编号, 主机名 FROM Assets_Master ORDER BY 资产编号 ASC";
-                var assets = await SqlHelper.ExecuteReaderAsync(sqlGetAssets, r => (SwNo: r["资产编号"]?.ToString() ?? "", Host: r["主机名"]?.ToString() ?? ""));
+                string sqlGetAssets = "SELECT TOP 5 SW_No, Host_Name FROM Assets_Master ORDER BY SW_No ASC";
+                var assets = await SqlHelper.ExecuteReaderAsync(sqlGetAssets, r => (SwNo: r["SW_No"]?.ToString() ?? "", Host: r["Host_Name"]?.ToString() ?? ""));
                 if (assets.Count >= 2)
                 {
                     await AddRelationshipAsync(new CiRelationship
