@@ -28,10 +28,22 @@ namespace ITAssetManager.Wpf.Utils
             _suppressNotification = true;
             try
             {
-                Items.Clear();
-                foreach (var item in collection)
+                if (Items is List<T> list)
                 {
-                    Items.Add(item);
+                    list.Clear();
+                    if (collection is ICollection<T> col && list.Capacity < col.Count)
+                    {
+                        list.Capacity = col.Count;
+                    }
+                    list.AddRange(collection);
+                }
+                else
+                {
+                    Items.Clear();
+                    foreach (var item in collection)
+                    {
+                        Items.Add(item);
+                    }
                 }
             }
             finally

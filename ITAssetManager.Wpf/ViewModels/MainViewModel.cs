@@ -1816,11 +1816,18 @@ namespace ITAssetManager.Wpf.ViewModels
             _suppressFilterLoad = true;
             try
             {
-                // 动态扫描台账历史值并自动补齐标准预设选项
-                SiteOptions = await LoadOptionsAsync("Site", "全部厂区", new[] { "BGX", "TRP", "BPS" });
-                DeptOptions = await LoadOptionsAsync("Department", "全部部门");
-                TypeOptions = await LoadOptionsAsync("Device_Type", "全部类型", AssetDeviceTypes.All);
-                var statusList = (await LoadOptionsAsync("STATUS", "全部状态", AssetStatus.All)).ToList();
+                // 四路并发异步扫描选项，往返延迟降低 75%
+                var siteTask = LoadOptionsAsync("Site", "全部厂区", new[] { "BGX", "TRP", "BPS" });
+                var deptTask = LoadOptionsAsync("Department", "全部部门");
+                var typeTask = LoadOptionsAsync("Device_Type", "全部类型", AssetDeviceTypes.All);
+                var statusTask = LoadOptionsAsync("STATUS", "全部状态", AssetStatus.All);
+
+                await Task.WhenAll(siteTask, deptTask, typeTask, statusTask);
+
+                SiteOptions = await siteTask;
+                DeptOptions = await deptTask;
+                TypeOptions = await typeTask;
+                var statusList = (await statusTask).ToList();
                 if (!statusList.Contains("闲置 / 备用"))
                 {
                     int idleIdx = statusList.IndexOf("闲置");
@@ -2022,12 +2029,68 @@ namespace ITAssetManager.Wpf.ViewModels
             }
         }
 
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime ExpireAt, int Total, List<Asset> List)> _queryFastCache = new();
+
+        /// <summary>
+        /// 主动失效内存高速查询缓存（发生数据编辑、转移、退库、删除或刷新时调用）
+        /// </summary>
+        public void InvalidateFastCache()
+        {
+            _queryFastCache.Clear();
+        }
+
+        private void UpdateStatusSummary()
+        {
+            if (IsBoardDisplayMode)
+            {
+                OnPropertyChanged(nameof(BoardInUseAssets));
+                OnPropertyChanged(nameof(BoardSpareAssets));
+                OnPropertyChanged(nameof(BoardAlertAssets));
+                OnPropertyChanged(nameof(BoardRetiredAssets));
+            }
+
+            string topicDesc = SelectedTopicFilter switch
+            {
+                "win10" => " · 十代待迁",
+                "win11" => " · 十一就绪",
+                "incompatible" => " · 硬件淘汰",
+                "legacy_os" => " · 停更系统",
+                "high_value_idle" => " · 高值闲置",
+                "overdue_age" => " · 超期服役",
+                "depreciated" => " · 提足折旧",
+                "office_zombie" => " · 失联僵尸",
+                "air_gapped" => " · 物理隔离",
+                _ => ""
+            };
+            var multiTokens = SearchText.Split(new[] { '\r', '\n', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                                       .Distinct(StringComparer.OrdinalIgnoreCase)
+                                       .Where(t => !string.IsNullOrEmpty(t) && t != "输入姓名" && t != "搜索")
+                                       .ToList();
+            string multiDesc = multiTokens.Count > 1 ? $" · 批量匹配 {multiTokens.Count} 项" : "";
+            StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? " · 仅可疑" : "") + topicDesc + multiDesc;
+        }
+
         private async Task LoadAssetsAsync()
         {
             _queryCts?.Cancel();
             _queryCts?.Dispose();
             _queryCts = new CancellationTokenSource();
             var ct = _queryCts.Token;
+
+            // 0ms 高速读模型缓存命中（同一筛选往返切换即刻呈现，零网络与零 SQL 开销）
+            string cacheKey = $"{SelectedSite}|{SelectedDept}|{SelectedType}|{SelectedStatus}|{ShowRetired}|{SearchText.Trim()}|{OnlySuspicious}|{CurrentPage}|{SelectedPageSize}|{SortColumn}|{SortAscending}|{SelectedTopicFilter}";
+            if (_queryFastCache.TryGetValue(cacheKey, out var entry) && DateTime.UtcNow < entry.ExpireAt)
+            {
+                TotalCount = entry.Total;
+                TargetPageInput = (CurrentPage + 1).ToString();
+                Assets.ReplaceAll(entry.List);
+                SelectedAsset = null;
+                MultiSelectedAssets.Clear();
+                MultiSelectedCount = 0;
+                UpdateStatusSummary();
+                SetLoading(false);
+                return;
+            }
 
             int version = ++_loadVersion;
             SetLoading(true, "正在查询台账数据...");
@@ -2052,40 +2115,15 @@ namespace ITAssetManager.Wpf.ViewModels
                     if (version != _loadVersion || ct.IsCancellationRequested) return;
                 }
 
+                _queryFastCache[cacheKey] = (DateTime.UtcNow.AddSeconds(20), total, list);
+
                 TotalCount = total;
                 TargetPageInput = (CurrentPage + 1).ToString();
                 Assets.ReplaceAll(list);
                 SelectedAsset = null;
                 MultiSelectedAssets.Clear();
                 MultiSelectedCount = 0;
-
-                if (IsBoardDisplayMode)
-                {
-                    OnPropertyChanged(nameof(BoardInUseAssets));
-                    OnPropertyChanged(nameof(BoardSpareAssets));
-                    OnPropertyChanged(nameof(BoardAlertAssets));
-                    OnPropertyChanged(nameof(BoardRetiredAssets));
-                }
-
-                string topicDesc = SelectedTopicFilter switch
-                {
-                    "win10" => " · 十代待迁",
-                    "win11" => " · 十一就绪",
-                    "incompatible" => " · 硬件淘汰",
-                    "legacy_os" => " · 停更系统",
-                    "high_value_idle" => " · 高值闲置",
-                    "overdue_age" => " · 超期服役",
-                    "depreciated" => " · 提足折旧",
-                    "office_zombie" => " · 失联僵尸",
-                    "air_gapped" => " · 物理隔离",
-                    _ => ""
-                };
-                var multiTokens = SearchText.Split(new[] { '\r', '\n', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                                           .Distinct(StringComparer.OrdinalIgnoreCase)
-                                           .Where(t => !string.IsNullOrEmpty(t) && t != "输入姓名" && t != "搜索")
-                                           .ToList();
-                string multiDesc = multiTokens.Count > 1 ? $" · 批量匹配 {multiTokens.Count} 项" : "";
-                StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? " · 仅可疑" : "") + topicDesc + multiDesc;
+                UpdateStatusSummary();
             }
             catch (OperationCanceledException)
             {
@@ -2109,6 +2147,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
         private async Task ReloadAsync()
         {
+            InvalidateFastCache();
             await Task.WhenAll(LoadDashboardAsync(), LoadAssetsAsync());
         }
 

@@ -84,41 +84,62 @@ namespace ITAssetManager
             if (pageSize > 0)
             {
                 combinedSql = $@"
-SELECT COUNT(1) FROM dbo.Assets_Master {whereSql};
-SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy} OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;";
+SELECT {selectColumns}, COUNT(1) OVER() AS __TotalCount 
+FROM dbo.Assets_Master WITH (NOLOCK) 
+{whereSql} 
+ORDER BY {orderBy} 
+OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY 
+OPTION (RECOMPILE);";
                 sqlParams.Add(new SqlParameter("@offset", offset));
                 sqlParams.Add(new SqlParameter("@pageSize", pageSize));
             }
             else
             {
                 combinedSql = $@"
-SELECT COUNT(1) FROM dbo.Assets_Master {whereSql};
-SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
+SELECT {selectColumns}, COUNT(1) OVER() AS __TotalCount 
+FROM dbo.Assets_Master WITH (NOLOCK) 
+{whereSql} 
+ORDER BY {orderBy} 
+OPTION (RECOMPILE);";
             }
 
-            return await SqlHelper.ExecuteMultiReaderAsync(combinedSql, async reader =>
+            return await SqlHelper.ExecuteWithResilienceAsync(combinedSql, async conn =>
             {
+                using SqlCommand cmd = new SqlCommand(combinedSql, conn);
+                cmd.Parameters.AddRange(SqlHelper.CloneParameters(sqlParams.ToArray()));
+                using SqlDataReader reader = await cmd.ExecuteReaderAsync(cancellationToken);
+
+                var ordinals = FastAssetOrdinals.FromReader(reader);
+                List<Asset> list = new List<Asset>(pageSize > 0 ? pageSize : 64);
                 int total = 0;
-                if (await reader.ReadAsync(cancellationToken))
+                while (await reader.ReadAsync(cancellationToken))
                 {
-                    total = reader.GetInt32(0);
+                    if (total == 0)
+                    {
+                        total = ordinals.ReadTotalCount(reader);
+                    }
+                    list.Add(ordinals.ReadAsset(reader));
                 }
 
-                List<Asset> list = new List<Asset>(pageSize > 0 ? Math.Min(pageSize, total) : total);
-                if (await reader.NextResultAsync(cancellationToken))
+                if (list.Count > 0 || offset == 0)
                 {
-                    var ordinals = FastAssetOrdinals.FromReader(reader);
-                    while (await reader.ReadAsync(cancellationToken))
-                    {
-                        list.Add(ordinals.ReadAsset(reader));
-                    }
+                    return (total, list);
                 }
+
+                // 仅当 offset > 0 且无数据时（即筛选条件收窄导致当前页越界），回退查一次精确 COUNT
+                await reader.CloseAsync();
+                string fallbackCountSql = $"SELECT COUNT(1) FROM dbo.Assets_Master WITH (NOLOCK) {whereSql} OPTION (RECOMPILE);";
+                using SqlCommand countCmd = new SqlCommand(fallbackCountSql, conn);
+                countCmd.Parameters.AddRange(SqlHelper.CloneParameters(whereParams));
+                var scalar = await countCmd.ExecuteScalarAsync(cancellationToken);
+                total = Convert.ToInt32(scalar);
                 return (total, list);
-            }, cancellationToken, sqlParams.ToArray());
+            }, cancellationToken: cancellationToken);
         }
 
         private sealed class FastAssetOrdinals
         {
+            private readonly int _totalCount;
             private readonly int _swNo;
             private readonly int _ownerName;
             private readonly int _dept;
@@ -169,6 +190,7 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
 
             private FastAssetOrdinals(SqlDataReader r)
             {
+                _totalCount = GetColOrdinal(r, "__TotalCount");
                 _swNo = GetColOrdinal(r, "资产编号");
                 _ownerName = GetColOrdinal(r, "姓名");
                 _dept = GetColOrdinal(r, "使用部门");
@@ -224,6 +246,8 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
             }
 
             public static FastAssetOrdinals FromReader(SqlDataReader r) => new FastAssetOrdinals(r);
+
+            public int ReadTotalCount(SqlDataReader r) => _totalCount >= 0 && !r.IsDBNull(_totalCount) ? Convert.ToInt32(r.GetValue(_totalCount)) : 0;
 
             public Asset ReadAsset(SqlDataReader r)
             {
@@ -308,7 +332,7 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
                 ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('Borrowed', '借出') THEN 1 ELSE 0 END), 0) AS BorrowedCount,
                 ISNULL(SUM(CASE WHEN LTRIM(RTRIM(STATUS)) IN ('Retired', '报废') THEN 1 ELSE 0 END), 0) AS RetiredCount,
                 ISNULL(SUM(CASE WHEN Discovery_Compare LIKE '%疑似换机%' OR Discovery_Compare LIKE '%新机%' OR Discovery_Compare LIKE '%新资产%' OR Discovery_Compare LIKE '%配置变化%' OR Discovery_Compare LIKE '%比对失败%' THEN 1 ELSE 0 END), 0) AS SuspiciousCount
-            FROM Assets_Master
+            FROM Assets_Master WITH (NOLOCK)
             WHERE IsDeleted IS NULL OR IsDeleted = 0";
 
         /// <summary>
@@ -851,6 +875,20 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
                     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_Owner')
                     BEGIN
                         CREATE NONCLUSTERED INDEX IX_Assets_Master_Owner ON dbo.Assets_Master(Owner_Chinese_Name);
+                    END
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_ActiveFilters')
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX IX_Assets_Master_ActiveFilters 
+                        ON dbo.Assets_Master(Site, Department, Device_Type, Status)
+                        WHERE (IsDeleted = 0)
+                        INCLUDE (SW_No, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name);
+                    END
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_SWNoActive')
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX IX_Assets_Master_SWNoActive
+                        ON dbo.Assets_Master(SW_No)
+                        WHERE (IsDeleted = 0)
+                        INCLUDE (Status, Department, Site, Host_Name);
                     END");
             }
             catch (Exception ex)
@@ -2001,7 +2039,7 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
 
             string sql = $@"
                 SELECT DISTINCT {safeColumn} AS OptionValue
-                FROM Assets_Master
+                FROM Assets_Master WITH (NOLOCK)
                 WHERE (IsDeleted IS NULL OR IsDeleted = 0)
                   AND {safeColumn} IS NOT NULL
                   AND LTRIM(RTRIM(CONVERT(NVARCHAR(200), {safeColumn}))) <> ''
@@ -3692,21 +3730,57 @@ WHERE SW_No = @swNo
                 else if (tokens.Count == 1)
                 {
                     string cleanKey = tokens[0];
-                    whereSql += @" AND (
-                        SW_No = @searchKey OR Host_SN = @searchKey OR IP_Address = @searchKey OR Host_Name = @searchKey
-                        OR SW_No LIKE @searchPrefix
-                        OR Host_SN LIKE @searchPrefix
-                        OR Host_Name LIKE @searchPrefix
-                        OR IP_Address LIKE @searchPrefix
-                        OR Owner_Chinese_Name LIKE @search 
-                        OR Asset_Name LIKE @search
-                        OR Department LIKE @search
-                        OR Brand LIKE @search 
-                        OR Model LIKE @search
-                    )";
-                    paramList.Add(new SqlParameter("@searchKey", cleanKey));
-                    paramList.Add(new SqlParameter("@searchPrefix", cleanKey + "%"));
-                    paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
+                    // 智能查询分流 (Smart Query Classification)：根据字符特征精准命中对应 B+ 树索引，杜绝无谓的多列全表扫描
+                    bool isChinese = cleanKey.Any(c => c >= 0x4e00 && c <= 0x9fa5);
+                    bool isIpLike = !isChinese && cleanKey.Contains('.') && cleanKey.All(c => char.IsDigit(c) || c == '.');
+                    bool isCodeLike = !isChinese && !isIpLike && cleanKey.All(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_' || c == '/');
+
+                    if (isIpLike)
+                    {
+                        // 专精 IP 地址前缀与全等 Seek
+                        whereSql += " AND (IP_Address = @searchKey OR IP_Address LIKE @searchPrefix)";
+                        paramList.Add(new SqlParameter("@searchKey", cleanKey));
+                        paramList.Add(new SqlParameter("@searchPrefix", cleanKey + "%"));
+                    }
+                    else if (isChinese)
+                    {
+                        // 专精责任人、使用部门、资产名称匹配
+                        whereSql += " AND (Owner_Chinese_Name LIKE @search OR Department LIKE @search OR Asset_Name LIKE @search OR Brand LIKE @search OR Model LIKE @search)";
+                        paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
+                    }
+                    else if (isCodeLike)
+                    {
+                        // 专精资产编号、序列号、主机名 B-Tree 索引 Seek
+                        whereSql += @" AND (
+                            SW_No = @searchKey OR Host_SN = @searchKey OR Host_Name = @searchKey
+                            OR SW_No LIKE @searchPrefix
+                            OR Host_SN LIKE @searchPrefix
+                            OR Host_Name LIKE @searchPrefix
+                            OR Model LIKE @searchPrefix
+                            OR Asset_Name LIKE @search
+                        )";
+                        paramList.Add(new SqlParameter("@searchKey", cleanKey));
+                        paramList.Add(new SqlParameter("@searchPrefix", cleanKey + "%"));
+                        paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
+                    }
+                    else
+                    {
+                        whereSql += @" AND (
+                            SW_No = @searchKey OR Host_SN = @searchKey OR IP_Address = @searchKey OR Host_Name = @searchKey
+                            OR SW_No LIKE @searchPrefix
+                            OR Host_SN LIKE @searchPrefix
+                            OR Host_Name LIKE @searchPrefix
+                            OR IP_Address LIKE @searchPrefix
+                            OR Owner_Chinese_Name LIKE @search 
+                            OR Asset_Name LIKE @search
+                            OR Department LIKE @search
+                            OR Brand LIKE @search 
+                            OR Model LIKE @search
+                        )";
+                        paramList.Add(new SqlParameter("@searchKey", cleanKey));
+                        paramList.Add(new SqlParameter("@searchPrefix", cleanKey + "%"));
+                        paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
+                    }
                 }
             }
 
@@ -3885,7 +3959,7 @@ WHERE SW_No = @swNo
                 Network_Mode AS '网络维护模式',
                 Last_Audit_Date AS '最后核验日期',
                 Audit_Operator AS '核验人'
-            FROM Assets_Master {whereSql}";
+            FROM Assets_Master WITH (NOLOCK) {whereSql}";
 
             // 解析出白名单内的物理排序列（非法/空值回退为 SW_No）
             string resolvedSort = ResolveSortColumn(sortColumn);
@@ -4079,7 +4153,7 @@ SELECT
                     AND (STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%') 
                     AND (UpdatedAt IS NULL OR UpdatedAt < DATEADD(day, -90, GETDATE())) THEN 1 ELSE 0 END), 0) AS OfficeZombie,
     ISNULL(SUM(CASE WHEN ISNULL(Network_Mode, '') = '生产网隔离' THEN 1 ELSE 0 END), 0) AS AirGapped
-FROM Assets_Master {whereBase}";
+FROM Assets_Master WITH (NOLOCK) {whereBase}";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, pList.ToArray());
                 if (dt.Rows.Count > 0)

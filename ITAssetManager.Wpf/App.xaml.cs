@@ -96,6 +96,9 @@ namespace ITAssetManager.Wpf
             }
             catch { /* 静默回退 */ }
 
+            // 数据库连接池后台提前预热（消除首次查询的 TCP 握手与 TLS 协商冷启动延迟）
+            _ = Task.Run(SqlHelper.WarmupPoolAsync);
+
             // 极速秒启：直接展现登录窗口（数据库探活在 LoginWindow 后台异步并行执行，彻底消除启动白屏与等待）
             LoginWindow login = new LoginWindow();
             if (login.ShowDialog() == true)
