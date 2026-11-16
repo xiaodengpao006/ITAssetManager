@@ -880,15 +880,15 @@ OPTION (RECOMPILE);";
                     BEGIN
                         CREATE NONCLUSTERED INDEX IX_Assets_Master_ActiveFilters 
                         ON dbo.Assets_Master(Site, Department, Device_Type, Status)
-                        WHERE (IsDeleted = 0)
-                        INCLUDE (SW_No, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name);
+                        INCLUDE (SW_No, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name)
+                        WHERE (IsDeleted = 0);
                     END
                     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_SWNoActive')
                     BEGIN
                         CREATE NONCLUSTERED INDEX IX_Assets_Master_SWNoActive
                         ON dbo.Assets_Master(SW_No)
-                        WHERE (IsDeleted = 0)
-                        INCLUDE (Status, Department, Site, Host_Name);
+                        INCLUDE (Status, Department, Site, Host_Name)
+                        WHERE (IsDeleted = 0);
                     END");
             }
             catch (Exception ex)
@@ -1657,12 +1657,11 @@ OPTION (RECOMPILE);";
             string relSql = @"
                 IF OBJECT_ID('dbo.Asset_Relations') IS NOT NULL
                 BEGIN
-                    INSERT INTO Asset_Relations (Relation_ID, SW_No, Related_SW_No, Relation_Type, Remark, Operator, Created_At)
-                    VALUES (@relId, @mSw, @dSw, N'重复合并', @relRemark, @op, GETDATE())
+                    INSERT INTO Asset_Relations (SW_No, Related_SW_No, Relation_Type, Remark, Operator, Created_At)
+                    VALUES (@mSw, @dSw, N'重复合并', @relRemark, @op, GETDATE())
                 END";
             commands.Add((relSql, new SqlParameter[]
             {
-                new SqlParameter("@relId", Guid.NewGuid().ToString("N")),
                 new SqlParameter("@mSw", master.SwNo),
                 new SqlParameter("@dSw", duplicate.SwNo),
                 new SqlParameter("@relRemark", $"主设备已合并吸收 [{duplicate.SwNo}] 的历史采购及档案"),

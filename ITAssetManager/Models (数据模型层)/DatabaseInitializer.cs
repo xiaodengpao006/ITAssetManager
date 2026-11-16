@@ -50,22 +50,19 @@ namespace ITAssetManager
                 }
 
                 // 极速冷启动优化（Fast Probe）：若核心表 Users / Assets_Master 已就绪，直接跳过 40+ 批次 SQL 脚本重放
-                if (string.Equals(dbName, DefaultDatabaseName, StringComparison.OrdinalIgnoreCase))
+                try
                 {
-                    try
+                    using (var probeConn = new SqlConnection(connStr))
                     {
-                        using (var probeConn = new SqlConnection(connStr))
-                        {
-                            probeConn.Open();
-                            using var cmd = new SqlCommand("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('Users', 'Assets_Master', 'Dictionary_Entries')", probeConn);
-                            int tblCount = Convert.ToInt32(cmd.ExecuteScalar());
-                            if (tblCount >= 3) return true; // 数据库与核心表已全部就绪，无需重复跑脚本
-                        }
+                        probeConn.Open();
+                        using var cmd = new SqlCommand("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('Users', 'Assets_Master', 'Asset_Dict')", probeConn);
+                        int tblCount = Convert.ToInt32(cmd.ExecuteScalar());
+                        if (tblCount >= 2) return true; // 核心数据表已就绪，秒级直接通过
                     }
-                    catch
-                    {
-                        // 首次运行或库不存在时，静默回退到全量脚本执行
-                    }
+                }
+                catch
+                {
+                    // 首次运行或库不存在时，静默回退到全量脚本执行
                 }
 
                 string sql = ReadEmbeddedScript();

@@ -135,12 +135,12 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_Assets_Master_Owner ON dbo.Assets_Master(Owner_Chinese_Name);
     CREATE NONCLUSTERED INDEX IX_Assets_Master_ActiveFilters 
         ON dbo.Assets_Master(Site, Department, Device_Type, Status)
-        WHERE (IsDeleted = 0)
-        INCLUDE (SW_No, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name);
+        INCLUDE (SW_No, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name)
+        WHERE (IsDeleted = 0);
     CREATE NONCLUSTERED INDEX IX_Assets_Master_SWNoActive
         ON dbo.Assets_Master(SW_No)
-        WHERE (IsDeleted = 0)
-        INCLUDE (Status, Department, Site, Host_Name);
+        INCLUDE (Status, Department, Site, Host_Name)
+        WHERE (IsDeleted = 0);
 END
 GO
 
