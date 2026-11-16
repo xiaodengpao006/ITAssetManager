@@ -1896,6 +1896,7 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             if (_suppressFilterLoad) return;
             _searchDebounceCts?.Cancel();
+            _searchDebounceCts?.Dispose();
             _searchDebounceCts = new CancellationTokenSource();
             var token = _searchDebounceCts.Token;
 
@@ -1903,7 +1904,7 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 try
                 {
-                    await Task.Delay(260, token);
+                    await Task.Delay(320, token);
                     if (!token.IsCancellationRequested)
                     {
                         var dispatcher = System.Windows.Application.Current?.Dispatcher;
@@ -1915,7 +1916,7 @@ namespace ITAssetManager.Wpf.ViewModels
                                 {
                                     OnFilterChanged();
                                 }
-                            });
+                            }, System.Windows.Threading.DispatcherPriority.Background);
                         }
                     }
                 }
@@ -1951,7 +1952,15 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             if (_suppressFilterLoad) return;
             CurrentPage = 0;
-            _ = LoadAssetsAsync();
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null)
+            {
+                dispatcher.InvokeAsync(() => LoadAssetsAsync(), System.Windows.Threading.DispatcherPriority.Background);
+            }
+            else
+            {
+                _ = LoadAssetsAsync();
+            }
         }
 
         private async Task LoadDashboardAsync()

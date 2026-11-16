@@ -843,6 +843,14 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
                     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_IPAddress')
                     BEGIN
                         CREATE NONCLUSTERED INDEX IX_Assets_Master_IPAddress ON dbo.Assets_Master(IP_Address);
+                    END
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_HostSN')
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX IX_Assets_Master_HostSN ON dbo.Assets_Master(Host_SN);
+                    END
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_Owner')
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX IX_Assets_Master_Owner ON dbo.Assets_Master(Owner_Chinese_Name);
                     END");
             }
             catch (Exception ex)
@@ -3686,19 +3694,18 @@ WHERE SW_No = @swNo
                     string cleanKey = tokens[0];
                     whereSql += @" AND (
                         SW_No = @searchKey OR Host_SN = @searchKey OR IP_Address = @searchKey OR Host_Name = @searchKey
+                        OR SW_No LIKE @searchPrefix
+                        OR Host_SN LIKE @searchPrefix
+                        OR Host_Name LIKE @searchPrefix
+                        OR IP_Address LIKE @searchPrefix
                         OR Owner_Chinese_Name LIKE @search 
-                        OR SW_No LIKE @search 
                         OR Asset_Name LIKE @search
-                        OR Host_Name LIKE @search 
-                        OR Host_SN LIKE @search 
-                        OR IP_Address LIKE @search
+                        OR Department LIKE @search
                         OR Brand LIKE @search 
                         OR Model LIKE @search
-                        OR Disk_Model LIKE @search
-                        OR RAM LIKE @search
-                        OR Hard_disk LIKE @search
                     )";
                     paramList.Add(new SqlParameter("@searchKey", cleanKey));
+                    paramList.Add(new SqlParameter("@searchPrefix", cleanKey + "%"));
                     paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
                 }
             }

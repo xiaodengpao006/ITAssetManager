@@ -131,6 +131,7 @@ BEGIN
         INCLUDE (Department, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name);
     CREATE NONCLUSTERED INDEX IX_Assets_Master_HostName ON dbo.Assets_Master(Host_Name);
     CREATE NONCLUSTERED INDEX IX_Assets_Master_IPAddress ON dbo.Assets_Master(IP_Address);
+    CREATE NONCLUSTERED INDEX IX_Assets_Master_HostSN ON dbo.Assets_Master(Host_SN);
 END
 GO
 
