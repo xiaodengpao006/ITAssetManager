@@ -508,7 +508,7 @@ namespace ITAssetManager.Wpf
 
 
 
-            string payload = BuildPayload();
+            string payload = BuildPayload(_current);
 
             txtPayload.Text = payload;
 
@@ -526,19 +526,19 @@ namespace ITAssetManager.Wpf
 
 
 
-            BitmapSource? qrBmp = null;
+            ImageSource? qrBmp = null;
 
             if (showQr && !string.IsNullOrWhiteSpace(payload))
 
             {
 
-                qrBmp = GenerateQrBitmap(payload);
+                qrBmp = GenerateQrImage(payload);
 
             }
 
 
 
-            BitmapSource? barBmp = null;
+            ImageSource? barBmp = null;
 
             if (showBar && !string.IsNullOrWhiteSpace(_current.SwNo))
 
@@ -566,50 +566,82 @@ namespace ITAssetManager.Wpf
 
 
 
-        private BitmapSource? GenerateQrBitmap(string payload)
-
+                private ImageSource? GenerateQrImage(string payload)
         {
+            if (string.IsNullOrWhiteSpace(payload)) return null;
 
             QRCodeGenerator.ECCLevel level = cbEcc.SelectedIndex switch
-
             {
-
                 1 => QRCodeGenerator.ECCLevel.H,
-
                 2 => QRCodeGenerator.ECCLevel.M,
-
                 3 => QRCodeGenerator.ECCLevel.L,
-
                 _ => QRCodeGenerator.ECCLevel.Q
-
             };
 
+            using var qr = new QRCodeGenerator();
+            using var data = qr.CreateQrCode(payload, level);
+            var matrix = data.ModuleMatrix;
+            int count = matrix.Count;
+            if (count == 0) return null;
 
+            // 矢量化几何构建：将所有黑色模块合并为一个纯矢量 GeometryDrawing
+            // 使用纯矢量 DrawingImage，彻底根除缩放抗锯齿失真与模糊
+            var group = new DrawingGroup();
+            using (var dc = group.Open())
+            {
+                // 纯白背景
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, count, count));
+
+                var geom = new StreamGeometry();
+                using (var ctx = geom.Open())
+                {
+                    for (int y = 0; y < count; y++)
+                    {
+                        var row = matrix[y];
+                        for (int x = 0; x < count; x++)
+                        {
+                            if (row[x])
+                            {
+                                ctx.BeginFigure(new Point(x, y), isFilled: true, isClosed: true);
+                                ctx.LineTo(new Point(x + 1, y), false, false);
+                                ctx.LineTo(new Point(x + 1, y + 1), false, false);
+                                ctx.LineTo(new Point(x, y + 1), false, false);
+                            }
+                        }
+                    }
+                }
+                geom.Freeze();
+                dc.DrawGeometry(Brushes.Black, null, geom);
+            }
+            group.Freeze();
+
+            var drawingImage = new DrawingImage(group);
+            drawingImage.Freeze();
+            return drawingImage;
+        }
+
+        private BitmapSource? GenerateQrBitmap(string payload)
+        {
+            QRCodeGenerator.ECCLevel level = cbEcc.SelectedIndex switch
+            {
+                1 => QRCodeGenerator.ECCLevel.H,
+                2 => QRCodeGenerator.ECCLevel.M,
+                3 => QRCodeGenerator.ECCLevel.L,
+                _ => QRCodeGenerator.ECCLevel.Q
+            };
 
             using var qr = new QRCodeGenerator();
-
             using var data = qr.CreateQrCode(payload, level);
-
             using var png = new PngByteQRCode(data);
-
-            byte[] bytes = png.GetGraphic(16);
-
-
+            byte[] bytes = png.GetGraphic(20);
 
             var bmp = new BitmapImage();
-
             bmp.BeginInit();
-
             bmp.CacheOption = BitmapCacheOption.OnLoad;
-
             bmp.StreamSource = new MemoryStream(bytes);
-
             bmp.EndInit();
-
             bmp.Freeze();
-
             return bmp;
-
         }
 
 
@@ -654,7 +686,7 @@ namespace ITAssetManager.Wpf
 
         /// </summary>
 
-        private FrameworkElement BuildCardVisual(AssetCardData data, int templateIndex, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildCardVisual(AssetCardData data, int templateIndex, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
         {
 
@@ -685,7 +717,7 @@ namespace ITAssetManager.Wpf
 
 
         // ==================== 模板 0: ✨ 2026 工业新美学 · 极简旗舰版 (全新重构 · 绝对网格对齐 · 呼吸感留白 · 旗舰质感) ====================
-        private FrameworkElement BuildSiliconValleyMinimalistTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildSiliconValleyMinimalistTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
         {
             double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.65, 1.5);
 
@@ -699,8 +731,8 @@ namespace ITAssetManager.Wpf
                 CornerRadius = new CornerRadius(4.5 * scale),
                 ClipToBounds = true
             };
-            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
-            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.Auto);
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
             var grid = new Grid();
@@ -833,8 +865,8 @@ namespace ITAssetManager.Wpf
                     Stretch = Stretch.Uniform,
                     Margin = new Thickness(8 * scale, 0, 0, 0)
                 };
-                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
-                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.HighQuality);
+                // RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
                 Grid.SetColumn(barImg, 1);
                 heroGrid.Children.Add(barImg);
             }
@@ -896,8 +928,8 @@ namespace ITAssetManager.Wpf
                     Height = qrColWidth - 8 * scale,
                     Stretch = Stretch.Uniform
                 };
-                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
-                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.HighQuality);
+                // RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
                 qrBox.Child = qrImg;
                 qrStack.Children.Add(qrBox);
 
@@ -1064,7 +1096,7 @@ namespace ITAssetManager.Wpf
 
         // ==================== 模板 1: 🏢 大厂数字化流转版 (字节跳动 / 腾讯 飞书企微风格) ====================
 
-        private FrameworkElement BuildByteDanceDigitalTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildByteDanceDigitalTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
         {
 
@@ -1092,9 +1124,9 @@ namespace ITAssetManager.Wpf
 
             };
 
-            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
 
-            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.Auto);
 
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
@@ -1238,9 +1270,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
 
                 qrBox.Child = qrImg;
 
@@ -1354,9 +1386,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
 
                 rightStack.Children.Add(barImg);
 
@@ -1526,7 +1558,7 @@ namespace ITAssetManager.Wpf
 
         // ==================== 模板 2: 🛡️ 高端哑银工业耐候版 (华为 / 3M / Brady 风格) ====================
 
-        private FrameworkElement BuildHuaweiMatteSilverTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildHuaweiMatteSilverTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
         {
 
@@ -1582,9 +1614,9 @@ namespace ITAssetManager.Wpf
 
             };
 
-            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
 
-            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.Auto);
 
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
@@ -1714,9 +1746,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
 
                 qrBox.Child = qrImg;
 
@@ -1810,9 +1842,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
 
                 rightStack.Children.Add(barImg);
 
@@ -1982,7 +2014,7 @@ namespace ITAssetManager.Wpf
 
         // ------------ 模板 3: 🖨️ 2026 热敏高保真版 (斑马/得力等热敏机 · 纯黑白零毛刺) ------------
 
-        private FrameworkElement BuildThermalProTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildThermalProTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
         {
 
@@ -2008,9 +2040,9 @@ namespace ITAssetManager.Wpf
 
             };
 
-            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
 
-            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.Auto);
 
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
@@ -2137,9 +2169,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
 
                 topPanel.Children.Add(barImg);
 
@@ -2213,9 +2245,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
 
                 qrBox.Child = qrImg;
 
@@ -2403,7 +2435,7 @@ namespace ITAssetManager.Wpf
 
         // ==================== 模板 4: 💎 瑞士国际主义排版 (Helvetica / 纯黑白几何 · 极简几何网格) ====================
 
-        private FrameworkElement BuildSwissGridTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildSwissGridTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
         {
 
@@ -2431,9 +2463,9 @@ namespace ITAssetManager.Wpf
 
             };
 
-            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Display);
+            TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
 
-            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.Auto);
 
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
@@ -2575,9 +2607,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
 
                 qrBox.Child = qrImg;
 
@@ -2671,9 +2703,9 @@ namespace ITAssetManager.Wpf
 
                 };
 
-                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
 
                 rightStack.Children.Add(barImg);
 
@@ -2845,7 +2877,7 @@ namespace ITAssetManager.Wpf
 
         // ------------ 模板 5: 经典商务双线版 ------------
 
-        private FrameworkElement BuildClassicGridTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildClassicGridTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
         {
 
@@ -2867,7 +2899,7 @@ namespace ITAssetManager.Wpf
 
             TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
 
-            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.Auto);
 
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
@@ -2941,9 +2973,9 @@ namespace ITAssetManager.Wpf
 
                     var qrImg = new Image { Source = qrBmp, Width = 64, Height = 64, Stretch = Stretch.Uniform };
 
-                    RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.HighQuality);
 
-                    RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                    // RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
 
                     codeStack.Children.Add(qrImg);
 
@@ -2955,9 +2987,9 @@ namespace ITAssetManager.Wpf
 
                     var barImg = new Image { Source = barBmp, Width = 74, Height = 18, Margin = new Thickness(0, 2, 0, 0), Stretch = Stretch.Uniform };
 
-                    RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                    RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.HighQuality);
 
-                    RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                    // RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
 
                     codeStack.Children.Add(barImg);
 
@@ -3055,7 +3087,7 @@ namespace ITAssetManager.Wpf
 
         // ------------ 模板 3: 机房狭窄条形版 ------------
 
-        private FrameworkElement BuildCompactStripTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, BitmapSource? qrBmp, BitmapSource? barBmp)
+        private FrameworkElement BuildCompactStripTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
         {
 
@@ -3079,7 +3111,7 @@ namespace ITAssetManager.Wpf
 
             TextOptions.SetTextFormattingMode(root, TextFormattingMode.Ideal);
 
-            TextOptions.SetTextRenderingMode(root, TextRenderingMode.ClearType);
+            TextOptions.SetTextRenderingMode(root, TextRenderingMode.Auto);
 
             RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
 
@@ -3105,9 +3137,9 @@ namespace ITAssetManager.Wpf
 
                 var barImg = new Image { Source = barBmp, Height = 24, Stretch = Stretch.Uniform };
 
-                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(barImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(barImg, EdgeMode.Aliased);
 
                 barStack.Children.Add(barImg);
 
@@ -3139,9 +3171,9 @@ namespace ITAssetManager.Wpf
 
                 var qrImg = new Image { Source = qrBmp, Width = 44, Height = 44, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
 
-                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.NearestNeighbor);
+                RenderOptions.SetBitmapScalingMode(qrImg, BitmapScalingMode.HighQuality);
 
-                RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
+                // RenderOptions.SetEdgeMode(qrImg, EdgeMode.Aliased);
 
                 Grid.SetColumn(qrImg, 2);
 
@@ -3163,11 +3195,13 @@ namespace ITAssetManager.Wpf
 
 
 
-        private string BuildPayload()
+        private string BuildPayload(AssetCardData? target = null)
 
         {
 
-            if (_current == null) return "";
+            var cur = target ?? _current;
+
+            if (cur == null) return "";
 
             if (cbQrMode.SelectedIndex == 2) // 移动端 URL
 
@@ -3175,7 +3209,7 @@ namespace ITAssetManager.Wpf
 
                 string baseU = string.IsNullOrWhiteSpace(_mobileBaseUrl) ? DefaultMobileBase : _mobileBaseUrl.Trim().TrimEnd('/');
 
-                return $"{baseU}/m/asset/{_current.SwNo}";
+                return $"{baseU}/m/asset/{cur.SwNo}";
 
             }
 
@@ -3187,17 +3221,17 @@ namespace ITAssetManager.Wpf
 
                 var lines = new List<string>();
 
-                if (chkSwNo.IsChecked == true) lines.Add($"资产编号:{_current.SwNo}");
+                if (chkSwNo.IsChecked == true) lines.Add($"资产编号:{cur.SwNo}");
 
-                if (chkSn.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Sn) && _current.Sn != "未填写") lines.Add($"序列号:{_current.Sn}");
+                if (chkSn.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Sn) && cur.Sn != "未填写") lines.Add($"序列号:{cur.Sn}");
 
-                if (chkOwner.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Owner)) lines.Add($"姓名:{_current.Owner}");
+                if (chkOwner.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Owner)) lines.Add($"姓名:{cur.Owner}");
 
-                if (chkDept.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Dept)) lines.Add($"部门:{_current.Dept}");
+                if (chkDept.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Dept)) lines.Add($"部门:{cur.Dept}");
 
-                if (chkModelPayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Model)) lines.Add($"型号:{_current.Model}");
+                if (chkModelPayload.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Model)) lines.Add($"型号:{cur.Model}");
 
-                if (lines.Count == 0) lines.Add($"资产编号:{_current.SwNo}");
+                if (lines.Count == 0) lines.Add($"资产编号:{cur.SwNo}");
 
                 return string.Join(Environment.NewLine, lines);
 
@@ -3209,47 +3243,47 @@ namespace ITAssetManager.Wpf
 
             var card = new List<string> { "【固定资产设备档案】" };
 
-            if (chkSwNo.IsChecked == true && !string.IsNullOrWhiteSpace(_current.SwNo))
+            if (chkSwNo.IsChecked == true && !string.IsNullOrWhiteSpace(cur.SwNo))
 
-                card.Add($"资产编号：{_current.SwNo}");
+                card.Add($"资产编号：{cur.SwNo}");
 
-            if (!string.IsNullOrWhiteSpace(_current.DeviceType))
+            if (!string.IsNullOrWhiteSpace(cur.DeviceType))
 
-                card.Add($"设备类型：{_current.DeviceType}");
+                card.Add($"设备类型：{cur.DeviceType}");
 
             if (chkModelPayload.IsChecked == true)
 
             {
 
-                string bm = string.Join(" ", new[] { _current.Brand, _current.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                string bm = string.Join(" ", new[] { cur.Brand, cur.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
                 if (!string.IsNullOrWhiteSpace(bm)) card.Add($"品牌型号：{bm}");
 
             }
 
-            if (chkSn.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Sn) && _current.Sn != "未填写")
+            if (chkSn.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Sn) && cur.Sn != "未填写")
 
-                card.Add($"序列号SN：{_current.Sn}");
+                card.Add($"序列号SN：{cur.Sn}");
 
-            if (chkOwner.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Owner))
+            if (chkOwner.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Owner))
 
-                card.Add($"责任人：{_current.Owner}");
+                card.Add($"责任人：{cur.Owner}");
 
-            if (chkDept.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Dept))
+            if (chkDept.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Dept))
 
-                card.Add($"使用部门：{_current.Dept}");
+                card.Add($"使用部门：{cur.Dept}");
 
-            if (chkConfigPayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.HardwareSummary))
+            if (chkConfigPayload.IsChecked == true && !string.IsNullOrWhiteSpace(cur.HardwareSummary))
 
-                card.Add($"硬件配置：{_current.HardwareSummary}");
+                card.Add($"硬件配置：{cur.HardwareSummary}");
 
-            if (chkBuyDatePayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.BuyDate))
+            if (chkBuyDatePayload.IsChecked == true && !string.IsNullOrWhiteSpace(cur.BuyDate))
 
-                card.Add($"启用日期：{_current.BuyDate}");
+                card.Add($"启用日期：{cur.BuyDate}");
 
-            if (chkSitePayload.IsChecked == true && !string.IsNullOrWhiteSpace(_current.Site))
+            if (chkSitePayload.IsChecked == true && !string.IsNullOrWhiteSpace(cur.Site))
 
-                card.Add($"所属厂区：{_current.Site}");
+                card.Add($"所属厂区：{cur.Site}");
 
             if (chkShowHotline.IsChecked == true && !string.IsNullOrWhiteSpace(txtHotline?.Text))
 
@@ -3301,88 +3335,68 @@ namespace ITAssetManager.Wpf
 
 
 
-        private BitmapSource? RenderCode128(string text)
-
+                private ImageSource? RenderCode128(string text)
         {
-
             List<int> vals = Code128Symbols(text);
-
             if (vals.Count == 0) return null;
 
-
-
             var sb = new StringBuilder();
-
-            sb.Append('0', 10);
-
+            sb.Append('0', 10); // 静区
             bool bar = true;
-
             foreach (int v in vals)
-
             {
-
                 string widths = Code128Widths[v];
-
                 foreach (char c in widths)
-
                 {
-
                     int n = c - '0';
-
                     sb.Append(bar ? '1' : '0', n);
-
                     bar = !bar;
-
                 }
-
             }
-
-            sb.Append('0', 10);
-
-
+            sb.Append('0', 10); // 静区
 
             string mods = sb.ToString();
+            double h = 48.0;
 
-            int module = 2;
-
-            int h = 48;
-
-            int wpx = mods.Length * module;
-
-
-
-            var dv = new DrawingVisual();
-
-            using (var dc = dv.RenderOpen())
-
+            var group = new DrawingGroup();
+            using (var dc = group.Open())
             {
+                // 纯白背景
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, mods.Length, h));
 
-                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, wpx, h));
-
-                double x = 0;
-
-                foreach (char c in mods)
-
+                var geom = new StreamGeometry();
+                using (var ctx = geom.Open())
                 {
-
-                    if (c == '1') dc.DrawRectangle(Brushes.Black, null, new Rect(x, 0, module, h));
-
-                    x += module;
-
+                    int runStart = -1;
+                    for (int i = 0; i <= mods.Length; i++)
+                    {
+                        bool isBar = i < mods.Length && mods[i] == '1';
+                        if (isBar)
+                        {
+                            if (runStart < 0) runStart = i;
+                        }
+                        else
+                        {
+                            if (runStart >= 0)
+                            {
+                                double barW = i - runStart;
+                                ctx.BeginFigure(new Point(runStart, 0), isFilled: true, isClosed: true);
+                                ctx.LineTo(new Point(runStart + barW, 0), false, false);
+                                ctx.LineTo(new Point(runStart + barW, h), false, false);
+                                ctx.LineTo(new Point(runStart, h), false, false);
+                                runStart = -1;
+                            }
+                        }
+                    }
                 }
-
+                geom.Freeze();
+                dc.DrawGeometry(Brushes.Black, null, geom);
             }
+            group.Freeze();
 
-
-
-            var rtb = new RenderTargetBitmap(wpx, h, 96, 96, PixelFormats.Pbgra32);
-
-            rtb.Render(dv);
-
-            rtb.Freeze();
-
-            return rtb;
-
+            var drawingImage = new DrawingImage(group);
+            drawingImage.Freeze();
+            return drawingImage;
         }
 
 
@@ -3405,13 +3419,11 @@ namespace ITAssetManager.Wpf
 
             bool showBar = mode != 1;
 
+            string payload = BuildPayload(data);
 
+            ImageSource? qrBmp = showQr ? GenerateQrImage(payload) : null;
 
-            string payload = BuildPayload();
-
-            BitmapSource? qrBmp = showQr ? GenerateQrBitmap(payload) : null;
-
-            BitmapSource? barBmp = showBar ? RenderCode128(data.SwNo) : null;
+            ImageSource? barBmp = showBar ? RenderCode128(data.SwNo) : null;
 
 
 

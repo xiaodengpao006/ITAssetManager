@@ -463,6 +463,30 @@ namespace ITAssetManager.Wpf.ViewModels
                 bool success;
                 if (_editSwNo == null)
                 {
+                    // 查重防撞保护：检查 Host_SN, HostName/AssetName, MAC 是否已存在，防止产生“一机双账”
+                    var conflict = await _assetRepository.FindConflictingAssetAsync(null, newAsset.HostName, newAsset.AssetName, newAsset.HostSN, null);
+                    if (conflict != null)
+                    {
+                        string idType = !string.IsNullOrEmpty(newAsset.HostSN) && string.Equals(newAsset.HostSN, conflict.HostSN, StringComparison.OrdinalIgnoreCase) ? "序列号" : "设备/主机名";
+
+                        var warnResult = MessageBox.Show(
+                            $"系统检测到已有资产具有相同的【{idType}】，继续保存将产生【一机双账】冲突：\n\n" +
+                            $"• 现有资产编号：[{conflict.SwNo}]\n" +
+                            $"• 设备名称：{conflict.DeviceTag}\n" +
+                            $"• 负责人/部门：{conflict.OwnerName} / {conflict.Department}\n" +
+                            $"• 当前状态/IP：{conflict.Status} / {conflict.IPAddressDisplay}\n\n" +
+                            $"建议：如实物为同一台设备，请前往【序列查重】工具核验合并，或直接编辑现有资产。\n\n" +
+                            $"是否仍要强制新增？",
+                            "发现重复资产冲突",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Warning);
+
+                        if (warnResult != MessageBoxResult.Yes)
+                        {
+                            return;
+                        }
+                    }
+
                     success = await _assetRepository.AddAssetAsync(newAsset, CurrentUser.RealName ?? "IT管理员");
                     if (success)
                     {

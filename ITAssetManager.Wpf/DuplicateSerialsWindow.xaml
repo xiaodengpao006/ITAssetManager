@@ -1,7 +1,7 @@
 <Window x:Class="ITAssetManager.Wpf.DuplicateSerialsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="重复序列号检测" Width="1000" Height="600"
+        Title="全网资产查重与冲突治理" Width="1120" Height="650"
         WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
         Background="{DynamicResource WindowBgBrush}">
     <Grid Margin="16">
@@ -13,14 +13,36 @@
 
         <!-- 工具行 -->
         <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="14" Padding="12,10" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="检测台账中「同一序列号对应多条资产」的记录（排除 N/A 等占位序列号）。"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                <Button Style="{StaticResource PrimaryButton}" Padding="10,6"
-                        Margin="20,0,0,0" Click="BtnRefresh_Click" Content="刷新" />
-            </StackPanel>
+                BorderThickness="1" CornerRadius="14" Padding="14,10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="查重维度：" VerticalAlignment="Center" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                    <ComboBox x:Name="cboDimension" Width="150" Height="30" Margin="6,0,14,0"
+                              SelectionChanged="CboDimension_SelectionChanged" SelectedIndex="0" VerticalContentAlignment="Center">
+                        <ComboBoxItem Content="全部冲突 (综合)" />
+                        <ComboBoxItem Content="设备名称重复" />
+                        <ComboBoxItem Content="序列号冲突" />
+                        <ComboBoxItem Content="MAC地址冲突" />
+                    </ComboBox>
+                    <TextBlock Text="排查同一实物被录入不同编号导致的【一机双账】、同名/同序列号冲突"
+                               VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Style="{StaticResource PrimaryButton}" Padding="12,6" Margin="0,0,8,0"
+                            Click="BtnMerge_Click" Content="合并资产" ToolTip="对选中的重复设备执行主副合并与注销归档" />
+                    <Button Style="{StaticResource SecondaryButton}" Padding="12,6" Margin="0,0,8,0"
+                            Click="BtnDetails_Click" Content="查看详情" ToolTip="打开选中资产的详情与编辑窗口" />
+                    <Button Style="{StaticResource SecondaryButton}" Padding="12,6"
+                            Click="BtnRefresh_Click" Content="刷新数据" ToolTip="重新检索全网重复冲突资产" />
+                </StackPanel>
+            </Grid>
         </Border>
 
         <!-- 汇总 -->
@@ -32,26 +54,32 @@
                 BorderThickness="1" CornerRadius="14">
             <Grid>
                 <DataGrid x:Name="dgv" AutoGenerateColumns="False" IsReadOnly="True"
-                          SelectionMode="Single" SelectionUnit="FullRow"
+                          SelectionMode="Extended" SelectionUnit="FullRow"
                           MouseDoubleClick="Dgv_MouseDoubleClick"
-                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                      HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                      BorderThickness="0" Background="{DynamicResource CardBrush}"
-                      CanUserSortColumns="True" EnableRowVirtualization="True">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="120" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
-                    <DataGridTextColumn Header="序列号 (重复)" Binding="{Binding HostSn}" Width="200" FontFamily="{DynamicResource FontFamilyMonospace}" FontWeight="SemiBold" />
-                    <DataGridTextColumn Header="姓名" Binding="{Binding OwnerName}" Width="100" FontWeight="SemiBold" />
-                    <DataGridTextColumn Header="使用部门" Binding="{Binding Department}" Width="140" />
-                    
-                    <!-- 现代状态胶囊 -->
-                    <DataGridTemplateColumn Header="状态" Width="100" SortMemberPath="Status" CellTemplate="{StaticResource StatusBadgeTemplate}" />
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                          BorderThickness="0" Background="{DynamicResource CardBrush}"
+                          CanUserSortColumns="True" EnableRowVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                        <DataGridTextColumn Header="冲突类型" Binding="{Binding ConflictType}" Width="100" FontWeight="SemiBold" Foreground="#D97706" />
+                        <DataGridTextColumn Header="冲突标识" Binding="{Binding ConflictKey}" Width="140" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                        <DataGridTextColumn Header="设备名称" Binding="{Binding DeviceName}" Width="120" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="序列号" Binding="{Binding HostSn}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                        <DataGridTextColumn Header="IP地址" Binding="{Binding IpAddress}" Width="115" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                        <DataGridTextColumn Header="主要配置" Binding="{Binding Specs}" Width="120" />
+                        <DataGridTextColumn Header="负责人" Binding="{Binding OwnerName}" Width="85" />
+                        <DataGridTextColumn Header="使用部门" Binding="{Binding Department}" Width="110" />
 
-                    <DataGridTextColumn Header="厂区" Binding="{Binding Site}" Width="*" MaxWidth="420" />
-                </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Style="{StaticResource EmptyHint}" Text="未发现重复序列号"
-                       Visibility="{Binding Items.Count, ElementName=dgv, Converter={StaticResource CountToVis}}" />
+                        <!-- 现代状态胶囊 -->
+                        <DataGridTemplateColumn Header="状态" Width="90" SortMemberPath="Status" CellTemplate="{StaticResource StatusBadgeTemplate}" />
+
+                        <DataGridTextColumn Header="生命体征" Binding="{Binding NetworkMode}" Width="100" />
+                        <DataGridTextColumn Header="厂区" Binding="{Binding Site}" Width="*" MaxWidth="300" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Style="{StaticResource EmptyHint}" Text="未发现重复冲突资产"
+                           Visibility="{Binding Items.Count, ElementName=dgv, Converter={StaticResource CountToVis}}" />
             </Grid>
         </Border>
     </Grid>

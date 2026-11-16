@@ -1090,29 +1090,363 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 重复序列号检测：列出所有“同一序列号对应多条资产”的记录（排除占位序列号），
-        /// 便于在界面上一键自查。供主界面「重复序列号」按钮使用。
+        /// 重复序列号检测：兼容旧版接口，默认查询序列号维度重复记录
         /// </summary>
         public async Task<DataTable> GetDuplicateSerialsAsync()
         {
-            string sql = @"
-                SELECT SW_No AS '资产编号', Host_SN AS '序列号', Owner_Chinese_Name AS '姓名',
-                       Department AS '使用部门', STATUS AS '状态', Site AS '厂区'
-                FROM Assets_Master
-                WHERE (IsDeleted IS NULL OR IsDeleted = 0)
-                  AND Host_SN IS NOT NULL AND LTRIM(RTRIM(Host_SN)) <> ''
-                  AND LTRIM(RTRIM(Host_SN)) NOT IN ('N/A', 'NA', 'None', 'none')
-                  AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'To Be Filled%'
-                  AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'Default string%'
-                  AND Host_SN IN (
-                      SELECT Host_SN FROM Assets_Master
-                      WHERE Host_SN IS NOT NULL AND LTRIM(RTRIM(Host_SN)) <> ''
-                        AND LTRIM(RTRIM(Host_SN)) NOT IN ('N/A', 'NA', 'None', 'none')
-                        AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'To Be Filled%'
-                        AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'Default string%'
-                      GROUP BY Host_SN HAVING COUNT(*) > 1)
-                ORDER BY Host_SN, SW_No";
+            return await GetDuplicateAssetsAsync("Serial");
+        }
+
+        /// <summary>
+        /// 全网多维资产查重与冲突检测：支持 序列号 (Serial/SN) / 设备名称 (Name/HostName) / MAC地址 (MAC) / 综合全维度 (All)。
+        /// 深度解决工控机、产线 MES 设备及历史旧台账导致的【一机双账】幽灵资产痛点。
+        /// </summary>
+        public async Task<DataTable> GetDuplicateAssetsAsync(string dimension = "All")
+        {
+            string sql;
+            dimension = (dimension ?? "All").Trim().ToLowerInvariant();
+
+            if (dimension is "sn" or "serial")
+            {
+                sql = @"
+                    SELECT a.SW_No AS '资产编号',
+                           N'序列号冲突' AS '冲突类型',
+                           a.Host_SN AS '冲突标识',
+                           COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name)), '') AS '设备名称',
+                           ISNULL(a.Host_SN, '') AS '序列号',
+                           ISNULL(a.IP_Address, '') AS 'IP地址',
+                           ISNULL(a.RAM, '') AS '主要配置',
+                           ISNULL(a.Owner_Chinese_Name, '') AS '姓名',
+                           ISNULL(a.Department, '') AS '使用部门',
+                           ISNULL(a.STATUS, '') AS '状态',
+                           ISNULL(a.Network_Mode, N'办公网在线') AS '生命体征',
+                           ISNULL(a.Site, '') AS '厂区'
+                    FROM Assets_Master a
+                    WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+                      AND a.Host_SN IS NOT NULL AND LTRIM(RTRIM(a.Host_SN)) <> ''
+                      AND LTRIM(RTRIM(a.Host_SN)) NOT IN ('N/A', 'NA', 'None', 'none', 'UNKNOWN', 'NULL')
+                      AND LTRIM(RTRIM(a.Host_SN)) NOT LIKE 'To Be Filled%'
+                      AND LTRIM(RTRIM(a.Host_SN)) NOT LIKE 'Default string%'
+                      AND a.Host_SN IN (
+                          SELECT Host_SN FROM Assets_Master
+                          WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                            AND Host_SN IS NOT NULL AND LTRIM(RTRIM(Host_SN)) <> ''
+                            AND LTRIM(RTRIM(Host_SN)) NOT IN ('N/A', 'NA', 'None', 'none', 'UNKNOWN', 'NULL')
+                            AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'To Be Filled%'
+                            AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'Default string%'
+                          GROUP BY Host_SN HAVING COUNT(*) > 1)
+                    ORDER BY a.Host_SN, a.SW_No";
+            }
+            else if (dimension is "name" or "hostname")
+            {
+                sql = @"
+                    SELECT a.SW_No AS '资产编号',
+                           N'设备名重复' AS '冲突类型',
+                           COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))) AS '冲突标识',
+                           COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name)), '') AS '设备名称',
+                           ISNULL(a.Host_SN, '') AS '序列号',
+                           ISNULL(a.IP_Address, '') AS 'IP地址',
+                           ISNULL(a.RAM, '') AS '主要配置',
+                           ISNULL(a.Owner_Chinese_Name, '') AS '姓名',
+                           ISNULL(a.Department, '') AS '使用部门',
+                           ISNULL(a.STATUS, '') AS '状态',
+                           ISNULL(a.Network_Mode, N'办公网在线') AS '生命体征',
+                           ISNULL(a.Site, '') AS '厂区'
+                    FROM Assets_Master a
+                    WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+                      AND COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))) IS NOT NULL
+                      AND LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))))) <> ''
+                      AND UPPER(COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name)))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL')
+                      AND COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))) IN (
+                          SELECT COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name)))
+                          FROM Assets_Master
+                          WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                            AND COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name))) IS NOT NULL
+                            AND LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name))))) <> ''
+                            AND UPPER(COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name)))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL')
+                          GROUP BY COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name)))
+                          HAVING COUNT(*) > 1)
+                    ORDER BY COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))), a.SW_No";
+            }
+            else if (dimension is "mac")
+            {
+                sql = @"
+                    SELECT a.SW_No AS '资产编号',
+                           N'MAC冲突' AS '冲突类型',
+                           a.MAC_Address AS '冲突标识',
+                           COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name)), '') AS '设备名称',
+                           ISNULL(a.Host_SN, '') AS '序列号',
+                           ISNULL(a.IP_Address, '') AS 'IP地址',
+                           ISNULL(a.RAM, '') AS '主要配置',
+                           ISNULL(a.Owner_Chinese_Name, '') AS '姓名',
+                           ISNULL(a.Department, '') AS '使用部门',
+                           ISNULL(a.STATUS, '') AS '状态',
+                           ISNULL(a.Network_Mode, N'办公网在线') AS '生命体征',
+                           ISNULL(a.Site, '') AS '厂区'
+                    FROM Assets_Master a
+                    WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+                      AND a.MAC_Address IS NOT NULL AND LTRIM(RTRIM(a.MAC_Address)) <> ''
+                      AND UPPER(LTRIM(RTRIM(a.MAC_Address))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL', '00-00-00-00-00-00', '00:00:00:00:00:00')
+                      AND a.MAC_Address IN (
+                          SELECT MAC_Address FROM Assets_Master
+                          WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                            AND MAC_Address IS NOT NULL AND LTRIM(RTRIM(MAC_Address)) <> ''
+                            AND UPPER(LTRIM(RTRIM(MAC_Address))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL', '00-00-00-00-00-00', '00:00:00:00:00:00')
+                          GROUP BY MAC_Address HAVING COUNT(*) > 1)
+                    ORDER BY a.MAC_Address, a.SW_No";
+            }
+            else
+            {
+                sql = @"
+                    WITH CombinedDuplicates AS (
+                        SELECT a.SW_No, N'设备名重复' AS ConflictType,
+                               COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))) AS ConflictKey
+                        FROM Assets_Master a
+                        WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+                          AND COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))) IS NOT NULL
+                          AND LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name))))) <> ''
+                          AND UPPER(COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name)))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL')
+                          AND COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name))) IN (
+                              SELECT COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name)))
+                              FROM Assets_Master
+                              WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                                AND COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name))) IS NOT NULL
+                                AND LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name))))) <> ''
+                                AND UPPER(COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name)))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL')
+                              GROUP BY COALESCE(NULLIF(LTRIM(RTRIM(Host_Name)), ''), LTRIM(RTRIM(Asset_Name)))
+                              HAVING COUNT(*) > 1)
+                        UNION
+                        SELECT a.SW_No, N'序列号冲突' AS ConflictType, a.Host_SN AS ConflictKey
+                        FROM Assets_Master a
+                        WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+                          AND a.Host_SN IS NOT NULL AND LTRIM(RTRIM(a.Host_SN)) <> ''
+                          AND LTRIM(RTRIM(a.Host_SN)) NOT IN ('N/A', 'NA', 'None', 'none', 'UNKNOWN', 'NULL')
+                          AND LTRIM(RTRIM(a.Host_SN)) NOT LIKE 'To Be Filled%'
+                          AND LTRIM(RTRIM(a.Host_SN)) NOT LIKE 'Default string%'
+                          AND a.Host_SN IN (
+                              SELECT Host_SN FROM Assets_Master
+                              WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                                AND Host_SN IS NOT NULL AND LTRIM(RTRIM(Host_SN)) <> ''
+                                AND LTRIM(RTRIM(Host_SN)) NOT IN ('N/A', 'NA', 'None', 'none', 'UNKNOWN', 'NULL')
+                                AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'To Be Filled%'
+                                AND LTRIM(RTRIM(Host_SN)) NOT LIKE 'Default string%'
+                              GROUP BY Host_SN HAVING COUNT(*) > 1)
+                        UNION
+                        SELECT a.SW_No, N'MAC冲突' AS ConflictType, a.MAC_Address AS ConflictKey
+                        FROM Assets_Master a
+                        WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+                          AND a.MAC_Address IS NOT NULL AND LTRIM(RTRIM(a.MAC_Address)) <> ''
+                          AND UPPER(LTRIM(RTRIM(a.MAC_Address))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL', '00-00-00-00-00-00', '00:00:00:00:00:00')
+                          AND a.MAC_Address IN (
+                              SELECT MAC_Address FROM Assets_Master
+                              WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                                AND MAC_Address IS NOT NULL AND LTRIM(RTRIM(MAC_Address)) <> ''
+                                AND UPPER(LTRIM(RTRIM(MAC_Address))) NOT IN ('N/A', 'NA', 'NONE', 'UNKNOWN', 'NULL', '00-00-00-00-00-00', '00:00:00:00:00:00')
+                              GROUP BY MAC_Address HAVING COUNT(*) > 1)
+                    )
+                    SELECT a.SW_No AS '资产编号',
+                           c.ConflictType AS '冲突类型',
+                           c.ConflictKey AS '冲突标识',
+                           COALESCE(NULLIF(LTRIM(RTRIM(a.Host_Name)), ''), LTRIM(RTRIM(a.Asset_Name)), '') AS '设备名称',
+                           ISNULL(a.Host_SN, '') AS '序列号',
+                           ISNULL(a.IP_Address, '') AS 'IP地址',
+                           ISNULL(a.RAM, '') AS '主要配置',
+                           ISNULL(a.Owner_Chinese_Name, '') AS '姓名',
+                           ISNULL(a.Department, '') AS '使用部门',
+                           ISNULL(a.STATUS, '') AS '状态',
+                           ISNULL(a.Network_Mode, N'办公网在线') AS '生命体征',
+                           ISNULL(a.Site, '') AS '厂区'
+                    FROM CombinedDuplicates c
+                    INNER JOIN Assets_Master a ON c.SW_No = a.SW_No
+                    ORDER BY c.ConflictKey, a.SW_No";
+            }
+
             return await SqlHelper.ExecuteTableAsync(sql);
+        }
+
+        /// <summary>
+        /// 资产合并与去重治理：将副资产（如历史静默台账、重复登记记录）合并入主资产（在线/活跃设备）。
+        /// 1) 将副资产的采购日期、原值、合同PO、发票、折旧残值等历史财务属性，在主资产缺失时自动补全（数据丰富化）；
+        /// 2) 在 CMDB 资产关联表 (Asset_Relations) 中建立“重复合并”永久履历关系；
+        /// 3) 将副资产标记为【已报废】并移入回收站软删除 (IsDeleted = 1)，扣减在用总数，彻底消除“一机双账”与资产虚高；
+        /// 4) 双向写入两台设备的资产履历审计日志，确保审计留痕合规。
+        /// </summary>
+        public async Task<(bool Success, string Message)> MergeDuplicateAssetsAsync(string masterSwNo, string duplicateSwNo, string operatorName)
+        {
+            if (string.IsNullOrWhiteSpace(masterSwNo) || string.IsNullOrWhiteSpace(duplicateSwNo))
+                return (false, "主副资产编号不能为空。");
+            if (string.Equals(masterSwNo.Trim(), duplicateSwNo.Trim(), StringComparison.OrdinalIgnoreCase))
+                return (false, "不可自合并同一台资产。");
+
+            Asset? master = await GetAssetBySwNoAsync(masterSwNo.Trim());
+            Asset? duplicate = await GetAssetBySwNoAsync(duplicateSwNo.Trim());
+
+            if (master == null) return (false, $"主资产 [{masterSwNo}] 未找到。");
+            if (duplicate == null) return (false, $"待合并副资产 [{duplicateSwNo}] 未找到。");
+
+            List<(string Sql, SqlParameter[] Parameters)> commands = new();
+
+            // 1. 补齐主资产缺失的历史/财务信息 (Data Enrichment)
+            List<string> updateFields = new();
+            List<SqlParameter> updateParams = new()
+            {
+                new SqlParameter("@masterSwNo", master.SwNo)
+            };
+
+            void EnrichField(string colName, string? masterVal, string? dupVal)
+            {
+                if (string.IsNullOrWhiteSpace(masterVal) && !string.IsNullOrWhiteSpace(dupVal))
+                {
+                    updateFields.Add($"[{colName}] = @{colName}");
+                    updateParams.Add(new SqlParameter($"@{colName}", dupVal.Trim()));
+                }
+            }
+
+            EnrichField("Buy_Date", master.BuyDate, duplicate.BuyDate);
+            EnrichField("PO_Number", master.PoNumber, duplicate.PoNumber);
+            EnrichField("Invoice_No", master.InvoiceNo, duplicate.InvoiceNo);
+            EnrichField("Vendor", master.Vendor, duplicate.Vendor);
+            EnrichField("Warranty", master.Warranty, duplicate.Warranty);
+            EnrichField("Host_SN", master.HostSN, duplicate.HostSN);
+            EnrichField("MAC_Address", master.MacAddress, duplicate.MacAddress);
+
+            if ((master.BuyPrice == null || master.BuyPrice == 0) && duplicate.BuyPrice != null && duplicate.BuyPrice > 0)
+            {
+                updateFields.Add("[Buy_Price] = @buyPrice");
+                updateParams.Add(new SqlParameter("@buyPrice", duplicate.BuyPrice.Value));
+            }
+            if (master.DepreciationYears <= 0 && duplicate.DepreciationYears > 0)
+            {
+                updateFields.Add("[Depreciation_Years] = @depYears");
+                updateParams.Add(new SqlParameter("@depYears", duplicate.DepreciationYears));
+            }
+            if (master.SalvageRate <= 0 && duplicate.SalvageRate > 0)
+            {
+                updateFields.Add("[Salvage_Rate] = @salvageRate");
+                updateParams.Add(new SqlParameter("@salvageRate", duplicate.SalvageRate));
+            }
+
+            if (updateFields.Count > 0)
+            {
+                string updateMasterSql = $"UPDATE Assets_Master SET {string.Join(", ", updateFields)}, UpdatedAt = GETDATE() WHERE SW_No = @masterSwNo";
+                commands.Add((updateMasterSql, updateParams.ToArray()));
+            }
+
+            // 2. 将副资产状态置为已报废并软删除归档 (IsDeleted = 1)
+            string mergeRemark = $"[重复合并至主资产 {master.SwNo} ({master.DeviceTag}), 注销人: {operatorName}]";
+            string updateDupSql = @"
+                UPDATE Assets_Master 
+                SET STATUS = N'已报废',
+                    IsDeleted = 1,
+                    DeletedAt = GETDATE(),
+                    UpdatedAt = GETDATE(),
+                    Remark = CONCAT(ISNULL(Remark, ''), ' ', @mergeRemark)
+                WHERE SW_No = @dupSwNo";
+            commands.Add((updateDupSql, new SqlParameter[]
+            {
+                new SqlParameter("@dupSwNo", duplicate.SwNo),
+                new SqlParameter("@mergeRemark", mergeRemark)
+            }));
+
+            // 3. CMDB 资产关联表 (Asset_Relations)
+            string relSql = @"
+                IF OBJECT_ID('dbo.Asset_Relations') IS NOT NULL
+                BEGIN
+                    INSERT INTO Asset_Relations (Relation_ID, SW_No, Related_SW_No, Relation_Type, Remark, Operator, Created_At)
+                    VALUES (@relId, @mSw, @dSw, N'重复合并', @relRemark, @op, GETDATE())
+                END";
+            commands.Add((relSql, new SqlParameter[]
+            {
+                new SqlParameter("@relId", Guid.NewGuid().ToString("N")),
+                new SqlParameter("@mSw", master.SwNo),
+                new SqlParameter("@dSw", duplicate.SwNo),
+                new SqlParameter("@relRemark", $"主设备已合并吸收 [{duplicate.SwNo}] 的历史采购及档案"),
+                new SqlParameter("@op", operatorName)
+            }));
+
+            // 4. 双向审计履历 (Asset_Logs)
+            commands.Add(SqlHelper.BuildLogCommand(master.SwNo, "合并资产",
+                $"合并吸收重复台账 [{duplicate.SwNo}] (原部门:{duplicate.Department}, 状态:{duplicate.Status})，补齐历史资产信息", operatorName));
+
+            commands.Add(SqlHelper.BuildLogCommand(duplicate.SwNo, "注销合并",
+                $"检测到【一机双账】冲突，作为重复台账合并至主设备 [{master.SwNo}] 并注销归档", operatorName));
+
+            int affected = await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+            if (affected > 0)
+            {
+                return (true, $"资产合并成功！已将 [{duplicate.SwNo}] 的历史数据融合至主资产 [{master.SwNo}]，副资产已注销归档。");
+            }
+            return (false, "数据库执行事务失败。");
+        }
+
+        /// <summary>
+        /// 资产冲突防重校验：在新增或编辑设备保存前，检测是否存在相同 Host_SN、相同 Host_Name/Asset_Name 或相同 MAC_Address。
+        /// 杜绝前端手工录入产生“一机双账”。
+        /// </summary>
+        public async Task<Asset?> FindConflictingAssetAsync(string? excludeSwNo, string? hostName, string? assetName, string? hostSn, string? macAddress)
+        {
+            string sn = (hostSn ?? "").Trim();
+            string hn = (hostName ?? "").Trim();
+            string an = (assetName ?? "").Trim();
+            string mac = NormalizeMac(macAddress);
+
+            bool hasSn = !string.IsNullOrEmpty(sn) && !IsPlaceholderSerial(sn);
+            bool hasHn = !string.IsNullOrEmpty(hn) && !IsPlaceholderName(hn);
+            bool hasAn = !string.IsNullOrEmpty(an) && !IsPlaceholderName(an);
+            bool hasMac = !string.IsNullOrEmpty(mac);
+
+            if (!hasSn && !hasHn && !hasAn && !hasMac) return null;
+
+            string sql = @"
+                SELECT TOP 1 * FROM Assets_Master
+                WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                  AND (@excludeSwNo IS NULL OR SW_No <> @excludeSwNo)
+                  AND (
+                      (@hasSn = 1 AND Host_SN IS NOT NULL AND LTRIM(RTRIM(Host_SN)) = @sn)
+                      OR (@hasHn = 1 AND (LTRIM(RTRIM(Host_Name)) = @hn OR LTRIM(RTRIM(Asset_Name)) = @hn))
+                      OR (@hasAn = 1 AND (LTRIM(RTRIM(Host_Name)) = @an OR LTRIM(RTRIM(Asset_Name)) = @an))
+                      OR (@hasMac = 1 AND MAC_Address IS NOT NULL AND REPLACE(REPLACE(REPLACE(UPPER(MAC_Address), '-', ''), ':', ''), ' ', '') = @mac)
+                  )
+                ORDER BY
+                    CASE
+                        WHEN @hasSn = 1 AND LTRIM(RTRIM(Host_SN)) = @sn THEN 1
+                        WHEN @hasMac = 1 AND REPLACE(REPLACE(REPLACE(UPPER(MAC_Address), '-', ''), ':', ''), ' ', '') = @mac THEN 2
+                        ELSE 3
+                    END";
+
+            var parameters = new SqlParameter[]
+            {
+                new SqlParameter("@excludeSwNo", string.IsNullOrEmpty(excludeSwNo) ? (object)DBNull.Value : excludeSwNo),
+                new SqlParameter("@hasSn", hasSn ? 1 : 0),
+                new SqlParameter("@sn", sn),
+                new SqlParameter("@hasHn", hasHn ? 1 : 0),
+                new SqlParameter("@hn", hn),
+                new SqlParameter("@hasAn", hasAn ? 1 : 0),
+                new SqlParameter("@an", an),
+                new SqlParameter("@hasMac", hasMac ? 1 : 0),
+                new SqlParameter("@mac", mac)
+            };
+
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, parameters);
+            if (dt != null && dt.Rows.Count > 0)
+            {
+                return MapAssetRow(dt.Rows[0]);
+            }
+            return null;
+        }
+
+        private static bool IsPlaceholderSerial(string sn)
+        {
+            string upper = sn.Trim().ToUpperInvariant();
+            return upper is "N/A" or "NA" or "NONE" or "UNKNOWN" or "NULL" ||
+                   upper.StartsWith("TO BE FILLED") ||
+                   upper.StartsWith("DEFAULT STRING");
+        }
+
+        private static bool IsPlaceholderName(string name)
+        {
+            string upper = name.Trim().ToUpperInvariant();
+            return upper is "N/A" or "NA" or "NONE" or "UNKNOWN" or "NULL";
         }
 
         /// <summary>
