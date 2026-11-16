@@ -160,17 +160,19 @@ namespace ITAssetManager
         private static async Task<T> ExecuteWithResilienceAsync<T>(
             string sql,
             Func<SqlConnection, Task<T>> executionFunc,
-            int maxRetries = DefaultMaxRetries)
+            int maxRetries = DefaultMaxRetries,
+            CancellationToken cancellationToken = default)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int attempt = 0;
             while (true)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 attempt++;
                 try
                 {
                     using var conn = new SqlConnection(connStr);
-                    await conn.OpenAsync();
+                    await conn.OpenAsync(cancellationToken);
                     var result = await executionFunc(conn);
                     sw.Stop();
 
@@ -182,16 +184,22 @@ namespace ITAssetManager
                     }
                     return result;
                 }
-                catch (SqlException ex) when (attempt <= maxRetries && IsTransient(ex))
+                catch (OperationCanceledException)
+                {
+                    sw.Stop();
+                    throw;
+                }
+                catch (SqlException ex) when (attempt <= maxRetries && IsTransient(ex) && !cancellationToken.IsCancellationRequested)
                 {
                     int delayMs = (int)(Math.Pow(2, attempt - 1) * 150) + Random.Shared.Next(20, 100);
                     string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
                     AppLogger.Warn($"[SQL 瞬态故障弹性重试 #{attempt}/{maxRetries} (延迟 {delayMs}ms)]{trace} 错误码: {ex.Number}, 信息: {ex.Message}");
-                    await Task.Delay(delayMs);
+                    await Task.Delay(delayMs, cancellationToken);
                 }
                 catch (Exception ex)
                 {
                     sw.Stop();
+                    if (ex is OperationCanceledException) throw;
                     string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
                     AppLogger.Error($"[SQL 执行异常 ({sw.ElapsedMilliseconds}ms)]{trace} {ex.Message}", ex);
                     throw;
@@ -228,6 +236,14 @@ namespace ITAssetManager
         /// </summary>
         public static Task<List<T>> ExecuteReaderAsync<T>(string sql, Func<SqlDataReader, T> rowMapper, params SqlParameter[] parameters)
         {
+            return ExecuteReaderAsync(sql, rowMapper, CancellationToken.None, parameters);
+        }
+
+        /// <summary>
+        /// 异步流式查询（支持传入 CancellationToken 及时取消在途 SQL 命令）
+        /// </summary>
+        public static Task<List<T>> ExecuteReaderAsync<T>(string sql, Func<SqlDataReader, T> rowMapper, CancellationToken cancellationToken, params SqlParameter[] parameters)
+        {
             return ExecuteWithResilienceAsync(sql, async conn =>
             {
                 List<T> results = new List<T>();
@@ -237,13 +253,32 @@ namespace ITAssetManager
                     cmd.Parameters.AddRange(CloneParameters(parameters));
                 }
 
-                using SqlDataReader reader = await cmd.ExecuteReaderAsync();
-                while (await reader.ReadAsync())
+                using SqlDataReader reader = await cmd.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
                 {
                     results.Add(rowMapper(reader));
                 }
                 return results;
-            });
+            }, cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
+        /// 异步多结果集查询（支持在单次数据库往返中获取多个结果集，如 COUNT(*) 与 分页列表）：
+        /// 极致降低往返时延（RTT）与连接占用。
+        /// </summary>
+        public static Task<T> ExecuteMultiReaderAsync<T>(string sql, Func<SqlDataReader, Task<T>> readerHandler, CancellationToken cancellationToken = default, params SqlParameter[] parameters)
+        {
+            return ExecuteWithResilienceAsync(sql, async conn =>
+            {
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                if (parameters != null && parameters.Length > 0)
+                {
+                    cmd.Parameters.AddRange(CloneParameters(parameters));
+                }
+
+                using SqlDataReader reader = await cmd.ExecuteReaderAsync(cancellationToken);
+                return await readerHandler(reader);
+            }, cancellationToken: cancellationToken);
         }
 
         /// <summary>

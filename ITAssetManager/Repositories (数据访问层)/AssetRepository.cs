@@ -14,6 +14,273 @@ namespace ITAssetManager
         /// 1. 获取主界面过滤后的资产台账数据（支持厂区、部门、类型、状态筛选及多字段万能模糊搜索）
         /// </summary>
         /// <summary>
+        /// 高性能合并版：在单次数据库往返中同时获取 COUNT 记录总数与当前页资产实体列表，
+        /// 并使用整数序号直接流式映射，消除多次网络往返、全表双重扫描与字典列名查找开销。
+        /// </summary>
+        public async Task<(int Total, List<Asset> List)> GetFilteredAssetsPageCombinedAsync(
+            string site, string dept, string deviceType, string status, bool? showRetired,
+            string searchKey, bool? onlySuspicious, int offset = 0, int pageSize = 0,
+            string? sortColumn = null, bool sortAscending = true, string? topicFilter = null,
+            CancellationToken cancellationToken = default)
+        {
+            var (whereSql, whereParams) = BuildFilteredAssetsWhere(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, topicFilter);
+
+            string selectColumns = @"
+                SW_No AS '资产编号', 
+                Owner_Chinese_Name AS '姓名', 
+                Department AS '使用部门', 
+                Host_Name AS '主机名', 
+                STATUS AS '状态', 
+                Device_Type AS '设备类型', 
+                Site AS '厂区', 
+                Brand AS '品牌', 
+                Model AS '型号',
+                [Host_SN] AS '序列号', 
+                Processor AS '处理器', 
+                RAM AS '内存', 
+                Hard_disk AS '硬盘', 
+                OS AS '操作系统', 
+                Antivirus AS '防毒软件', 
+                Buy_Date AS '购买日期', 
+                UpdatedAt AS '最后修改时间', 
+                Discovery_Compare AS '采集比对',
+                Asset_Name AS '名称',
+                IP_Address AS 'IP地址',
+                MAC_Address AS 'MAC地址',
+                Disk_Type AS '硬盘类型',
+                Disk_Model AS '硬盘型号',
+                Memory_Type AS '内存类型',
+                Memory_Detail AS '内存明细',
+                Memory_Slots AS '内存插槽',
+                Monitor AS '显示器',
+                Battery AS '电池健康',
+                Last_Boot AS '上次开机',
+                Floor AS '楼层',
+                InTune AS 'InTune',
+                Automox AS 'Automox',
+                Automox_Remark AS 'Automox备注',
+                CanupgradeToWin11 AS 'Win11就绪',
+                UpgradeToWin11_Remark AS 'Win11评估备注',
+                Buy_Price AS '采购原值',
+                PO_Number AS '采购合同/PO号',
+                Invoice_No AS '发票号码',
+                Vendor AS '供应商',
+                Depreciation_Years AS '折旧年限',
+                Salvage_Rate AS '净残值率',
+                Warranty_Level AS '维保服务级别',
+                Support_Contact AS '支持电话/联系人',
+                Warranty AS '保修期',
+                Network_Mode AS '网络维护模式',
+                Last_Audit_Date AS '最后核验日期',
+                Audit_Operator AS '核验人'";
+
+            string resolvedSort = ResolveSortColumn(sortColumn);
+            string tiebreaker = resolvedSort == "SW_No" ? string.Empty : ", SW_No ASC";
+            string orderBy = $"{resolvedSort} {(sortAscending ? "ASC" : "DESC")}{tiebreaker}";
+
+            string combinedSql;
+            List<SqlParameter> sqlParams = new List<SqlParameter>(whereParams);
+
+            if (pageSize > 0)
+            {
+                combinedSql = $@"
+SELECT COUNT(1) FROM dbo.Assets_Master {whereSql};
+SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy} OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY;";
+                sqlParams.Add(new SqlParameter("@offset", offset));
+                sqlParams.Add(new SqlParameter("@pageSize", pageSize));
+            }
+            else
+            {
+                combinedSql = $@"
+SELECT COUNT(1) FROM dbo.Assets_Master {whereSql};
+SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
+            }
+
+            return await SqlHelper.ExecuteMultiReaderAsync(combinedSql, async reader =>
+            {
+                int total = 0;
+                if (await reader.ReadAsync(cancellationToken))
+                {
+                    total = reader.GetInt32(0);
+                }
+
+                List<Asset> list = new List<Asset>(pageSize > 0 ? Math.Min(pageSize, total) : total);
+                if (await reader.NextResultAsync(cancellationToken))
+                {
+                    var ordinals = FastAssetOrdinals.FromReader(reader);
+                    while (await reader.ReadAsync(cancellationToken))
+                    {
+                        list.Add(ordinals.ReadAsset(reader));
+                    }
+                }
+                return (total, list);
+            }, cancellationToken, sqlParams.ToArray());
+        }
+
+        private sealed class FastAssetOrdinals
+        {
+            private readonly int _swNo;
+            private readonly int _ownerName;
+            private readonly int _dept;
+            private readonly int _hostName;
+            private readonly int _status;
+            private readonly int _deviceType;
+            private readonly int _site;
+            private readonly int _brand;
+            private readonly int _model;
+            private readonly int _hostSn;
+            private readonly int _processor;
+            private readonly int _ram;
+            private readonly int _hardDisk;
+            private readonly int _os;
+            private readonly int _antivirus;
+            private readonly int _buyDate;
+            private readonly int _updatedAt;
+            private readonly int _discoveryCompare;
+            private readonly int _assetName;
+            private readonly int _ipAddress;
+            private readonly int _macAddress;
+            private readonly int _diskType;
+            private readonly int _diskModel;
+            private readonly int _memoryType;
+            private readonly int _memoryDetail;
+            private readonly int _memorySlots;
+            private readonly int _monitor;
+            private readonly int _battery;
+            private readonly int _lastBoot;
+            private readonly int _floor;
+            private readonly int _inTune;
+            private readonly int _automox;
+            private readonly int _automoxRemark;
+            private readonly int _canupgradeToWin11;
+            private readonly int _upgradeToWin11Remark;
+            private readonly int _buyPrice;
+            private readonly int _poNumber;
+            private readonly int _invoiceNo;
+            private readonly int _vendor;
+            private readonly int _depreciationYears;
+            private readonly int _salvageRate;
+            private readonly int _warrantyLevel;
+            private readonly int _supportContact;
+            private readonly int _warranty;
+            private readonly int _networkMode;
+            private readonly int _lastAuditDate;
+            private readonly int _auditOperator;
+
+            private FastAssetOrdinals(SqlDataReader r)
+            {
+                _swNo = GetColOrdinal(r, "资产编号");
+                _ownerName = GetColOrdinal(r, "姓名");
+                _dept = GetColOrdinal(r, "使用部门");
+                _hostName = GetColOrdinal(r, "主机名");
+                _status = GetColOrdinal(r, "状态");
+                _deviceType = GetColOrdinal(r, "设备类型");
+                _site = GetColOrdinal(r, "厂区");
+                _brand = GetColOrdinal(r, "品牌");
+                _model = GetColOrdinal(r, "型号");
+                _hostSn = GetColOrdinal(r, "序列号");
+                _processor = GetColOrdinal(r, "处理器");
+                _ram = GetColOrdinal(r, "内存");
+                _hardDisk = GetColOrdinal(r, "硬盘");
+                _os = GetColOrdinal(r, "操作系统");
+                _antivirus = GetColOrdinal(r, "防毒软件");
+                _buyDate = GetColOrdinal(r, "购买日期");
+                _updatedAt = GetColOrdinal(r, "最后修改时间");
+                _discoveryCompare = GetColOrdinal(r, "采集比对");
+                _assetName = GetColOrdinal(r, "名称");
+                _ipAddress = GetColOrdinal(r, "IP地址");
+                _macAddress = GetColOrdinal(r, "MAC地址");
+                _diskType = GetColOrdinal(r, "硬盘类型");
+                _diskModel = GetColOrdinal(r, "硬盘型号");
+                _memoryType = GetColOrdinal(r, "内存类型");
+                _memoryDetail = GetColOrdinal(r, "内存明细");
+                _memorySlots = GetColOrdinal(r, "内存插槽");
+                _monitor = GetColOrdinal(r, "显示器");
+                _battery = GetColOrdinal(r, "电池健康");
+                _lastBoot = GetColOrdinal(r, "上次开机");
+                _floor = GetColOrdinal(r, "楼层");
+                _inTune = GetColOrdinal(r, "InTune");
+                _automox = GetColOrdinal(r, "Automox");
+                _automoxRemark = GetColOrdinal(r, "Automox备注");
+                _canupgradeToWin11 = GetColOrdinal(r, "Win11就绪");
+                _upgradeToWin11Remark = GetColOrdinal(r, "Win11评估备注");
+                _buyPrice = GetColOrdinal(r, "采购原值");
+                _poNumber = GetColOrdinal(r, "采购合同/PO号");
+                _invoiceNo = GetColOrdinal(r, "发票号码");
+                _vendor = GetColOrdinal(r, "供应商");
+                _depreciationYears = GetColOrdinal(r, "折旧年限");
+                _salvageRate = GetColOrdinal(r, "净残值率");
+                _warrantyLevel = GetColOrdinal(r, "维保服务级别");
+                _supportContact = GetColOrdinal(r, "支持电话/联系人");
+                _warranty = GetColOrdinal(r, "保修期");
+                _networkMode = GetColOrdinal(r, "网络维护模式");
+                _lastAuditDate = GetColOrdinal(r, "最后核验日期");
+                _auditOperator = GetColOrdinal(r, "核验人");
+            }
+
+            private static int GetColOrdinal(SqlDataReader r, string name)
+            {
+                try { return r.GetOrdinal(name); } catch { return -1; }
+            }
+
+            public static FastAssetOrdinals FromReader(SqlDataReader r) => new FastAssetOrdinals(r);
+
+            public Asset ReadAsset(SqlDataReader r)
+            {
+                return new Asset
+                {
+                    SwNo = _swNo >= 0 && !r.IsDBNull(_swNo) ? r.GetString(_swNo) : string.Empty,
+                    OwnerName = _ownerName >= 0 && !r.IsDBNull(_ownerName) ? r.GetString(_ownerName) : string.Empty,
+                    Department = _dept >= 0 && !r.IsDBNull(_dept) ? r.GetString(_dept) : string.Empty,
+                    HostName = _hostName >= 0 && !r.IsDBNull(_hostName) ? r.GetString(_hostName) : string.Empty,
+                    Status = _status >= 0 && !r.IsDBNull(_status) ? r.GetString(_status) : string.Empty,
+                    DeviceType = _deviceType >= 0 && !r.IsDBNull(_deviceType) ? r.GetString(_deviceType) : string.Empty,
+                    Site = _site >= 0 && !r.IsDBNull(_site) ? r.GetString(_site) : string.Empty,
+                    Brand = _brand >= 0 && !r.IsDBNull(_brand) ? r.GetString(_brand) : string.Empty,
+                    Model = _model >= 0 && !r.IsDBNull(_model) ? r.GetString(_model) : string.Empty,
+                    HostSN = _hostSn >= 0 && !r.IsDBNull(_hostSn) ? r.GetString(_hostSn) : string.Empty,
+                    Processor = _processor >= 0 && !r.IsDBNull(_processor) ? r.GetString(_processor) : string.Empty,
+                    RAM = _ram >= 0 && !r.IsDBNull(_ram) ? r.GetString(_ram) : string.Empty,
+                    HardDisk = _hardDisk >= 0 && !r.IsDBNull(_hardDisk) ? r.GetString(_hardDisk) : string.Empty,
+                    OS = _os >= 0 && !r.IsDBNull(_os) ? r.GetString(_os) : string.Empty,
+                    Antivirus = _antivirus >= 0 && !r.IsDBNull(_antivirus) ? r.GetString(_antivirus) : string.Empty,
+                    BuyDate = _buyDate >= 0 && !r.IsDBNull(_buyDate) ? Asset.NormalizeDate(r.GetValue(_buyDate)?.ToString()) : string.Empty,
+                    UpdatedAt = _updatedAt >= 0 && !r.IsDBNull(_updatedAt) ? r.GetDateTime(_updatedAt) : null,
+                    DiscoveryCompare = _discoveryCompare >= 0 && !r.IsDBNull(_discoveryCompare) ? r.GetString(_discoveryCompare) : string.Empty,
+                    AssetName = _assetName >= 0 && !r.IsDBNull(_assetName) ? r.GetString(_assetName) : string.Empty,
+                    IPAddress = _ipAddress >= 0 && !r.IsDBNull(_ipAddress) ? r.GetString(_ipAddress) : string.Empty,
+                    MacAddress = _macAddress >= 0 && !r.IsDBNull(_macAddress) ? r.GetString(_macAddress) : string.Empty,
+                    DiskType = _diskType >= 0 && !r.IsDBNull(_diskType) ? r.GetString(_diskType) : string.Empty,
+                    DiskModel = _diskModel >= 0 && !r.IsDBNull(_diskModel) ? r.GetString(_diskModel) : string.Empty,
+                    MemoryType = _memoryType >= 0 && !r.IsDBNull(_memoryType) ? r.GetString(_memoryType) : string.Empty,
+                    MemoryDetail = _memoryDetail >= 0 && !r.IsDBNull(_memoryDetail) ? r.GetString(_memoryDetail) : string.Empty,
+                    MemorySlots = _memorySlots >= 0 && !r.IsDBNull(_memorySlots) ? r.GetString(_memorySlots) : string.Empty,
+                    Monitor = _monitor >= 0 && !r.IsDBNull(_monitor) ? r.GetString(_monitor) : string.Empty,
+                    Battery = _battery >= 0 && !r.IsDBNull(_battery) ? r.GetString(_battery) : string.Empty,
+                    LastBoot = _lastBoot >= 0 && !r.IsDBNull(_lastBoot) ? r.GetString(_lastBoot) : string.Empty,
+                    Floor = _floor >= 0 && !r.IsDBNull(_floor) ? r.GetString(_floor) : string.Empty,
+                    InTune = _inTune >= 0 && !r.IsDBNull(_inTune) ? r.GetString(_inTune) : string.Empty,
+                    Automox = _automox >= 0 && !r.IsDBNull(_automox) ? r.GetString(_automox) : string.Empty,
+                    AutomoxRemark = _automoxRemark >= 0 && !r.IsDBNull(_automoxRemark) ? r.GetString(_automoxRemark) : string.Empty,
+                    CanupgradeToWin11 = _canupgradeToWin11 >= 0 && !r.IsDBNull(_canupgradeToWin11) ? r.GetString(_canupgradeToWin11) : string.Empty,
+                    UpgradeToWin11Remark = _upgradeToWin11Remark >= 0 && !r.IsDBNull(_upgradeToWin11Remark) ? r.GetString(_upgradeToWin11Remark) : string.Empty,
+                    BuyPrice = _buyPrice >= 0 && !r.IsDBNull(_buyPrice) ? Convert.ToDecimal(r.GetValue(_buyPrice)) : null,
+                    PoNumber = _poNumber >= 0 && !r.IsDBNull(_poNumber) ? r.GetString(_poNumber) : string.Empty,
+                    InvoiceNo = _invoiceNo >= 0 && !r.IsDBNull(_invoiceNo) ? r.GetString(_invoiceNo) : string.Empty,
+                    Vendor = _vendor >= 0 && !r.IsDBNull(_vendor) ? r.GetString(_vendor) : string.Empty,
+                    DepreciationYears = _depreciationYears >= 0 && !r.IsDBNull(_depreciationYears) ? Convert.ToInt32(r.GetValue(_depreciationYears)) : 3,
+                    SalvageRate = _salvageRate >= 0 && !r.IsDBNull(_salvageRate) ? Convert.ToDecimal(r.GetValue(_salvageRate)) : 5.0m,
+                    WarrantyLevel = _warrantyLevel >= 0 && !r.IsDBNull(_warrantyLevel) ? r.GetString(_warrantyLevel) : string.Empty,
+                    SupportContact = _supportContact >= 0 && !r.IsDBNull(_supportContact) ? r.GetString(_supportContact) : string.Empty,
+                    Warranty = _warranty >= 0 && !r.IsDBNull(_warranty) ? r.GetString(_warranty) : string.Empty,
+                    NetworkMode = _networkMode >= 0 && !r.IsDBNull(_networkMode) ? r.GetString(_networkMode) : string.Empty,
+                    LastAuditDate = _lastAuditDate >= 0 && !r.IsDBNull(_lastAuditDate) ? Convert.ToDateTime(r.GetValue(_lastAuditDate)) : null,
+                    AuditOperator = _auditOperator >= 0 && !r.IsDBNull(_auditOperator) ? r.GetString(_auditOperator) : string.Empty
+                };
+            }
+        }
+
+        /// <summary>
         /// 获取过滤后的强类型资产对象列表；pageSize &lt;= 0 时不分页返回全量（导出报表用）。
         /// sortColumn 为排序白名单列名（见 SortableColumns），为空时默认按资产编号升序。
         /// </summary>
@@ -470,6 +737,7 @@ namespace ITAssetManager
                     END");
 
                 await EnsureHostSnUniqueIndexAsync();
+                await EnsurePerformanceIndexesAsync();
 
                 // 资产关联表（CMDB，幂等）：记录资产间关系（如 主机-显示器、网络连接、机柜配套），
                 // 双向查询（出向/入向）以支撑“这台设备跟哪些资产有关联”的运维视角。
@@ -590,6 +858,35 @@ namespace ITAssetManager
                 ON Assets_Master(Host_SN)
                 WHERE Host_SN IS NOT NULL AND Host_SN <> '' AND (IsDeleted IS NULL OR IsDeleted = 0)");
             Console.WriteLine("已创建序列号唯一索引 " + indexName + "，从数据库层杜绝同一台机器重复入库。");
+        }
+
+        /// <summary>
+        /// 自动化创建台账核心复合覆盖索引，提速多条件组合筛选、多值批量查询与实时统计
+        /// </summary>
+        private async Task EnsurePerformanceIndexesAsync()
+        {
+            try
+            {
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_PerfLookup')
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX IX_Assets_Master_PerfLookup 
+                        ON dbo.Assets_Master(IsDeleted, STATUS, Site, Device_Type)
+                        INCLUDE (Department, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name);
+                    END
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_HostName')
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX IX_Assets_Master_HostName ON dbo.Assets_Master(Host_Name);
+                    END
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Assets_Master') AND name = 'IX_Assets_Master_IPAddress')
+                    BEGIN
+                        CREATE NONCLUSTERED INDEX IX_Assets_Master_IPAddress ON dbo.Assets_Master(IP_Address);
+                    END");
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn($"创建台账检索优化索引警告（已忽略）: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -3426,7 +3723,8 @@ WHERE SW_No = @swNo
                 {
                     string cleanKey = tokens[0];
                     whereSql += @" AND (
-                        Owner_Chinese_Name LIKE @search 
+                        SW_No = @searchKey OR Host_SN = @searchKey OR IP_Address = @searchKey OR Host_Name = @searchKey
+                        OR Owner_Chinese_Name LIKE @search 
                         OR SW_No LIKE @search 
                         OR Asset_Name LIKE @search
                         OR Host_Name LIKE @search 
@@ -3438,6 +3736,7 @@ WHERE SW_No = @swNo
                         OR RAM LIKE @search
                         OR Hard_disk LIKE @search
                     )";
+                    paramList.Add(new SqlParameter("@searchKey", cleanKey));
                     paramList.Add(new SqlParameter("@search", "%" + cleanKey + "%"));
                 }
             }

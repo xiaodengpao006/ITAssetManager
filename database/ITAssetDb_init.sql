@@ -126,6 +126,11 @@ BEGIN
     CREATE INDEX IX_Assets_Dept   ON dbo.Assets_Master(Department);
     CREATE INDEX IX_Assets_Owner  ON dbo.Assets_Master(Owner_Chinese_Name);
     CREATE INDEX IX_Assets_Status ON dbo.Assets_Master(Status);
+    CREATE NONCLUSTERED INDEX IX_Assets_Master_PerfLookup 
+        ON dbo.Assets_Master(IsDeleted, Status, Site, Device_Type)
+        INCLUDE (Department, Owner_Chinese_Name, Host_Name, Host_SN, IP_Address, Asset_Name);
+    CREATE NONCLUSTERED INDEX IX_Assets_Master_HostName ON dbo.Assets_Master(Host_Name);
+    CREATE NONCLUSTERED INDEX IX_Assets_Master_IPAddress ON dbo.Assets_Master(IP_Address);
 END
 GO
 

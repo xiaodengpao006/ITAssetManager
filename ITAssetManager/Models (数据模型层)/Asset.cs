@@ -526,136 +526,151 @@ namespace ITAssetManager
         // 企业级硬件配置微标胶囊徽章与黄金基线审计指标 (Micro Badges & Audit)
         // ====================================================================
 
+        private static readonly System.Text.RegularExpressions.Regex RegexCpuCores = new(@"(\d+)\s*(?:核|cores|Core)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexIntelCore = new(@"(i[3579]-\d{4,5}[A-Z]*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexAmdRyzen = new(@"(Ryzen\s*(?:[3579]|Threadripper)?\s*(?:PRO)?\s*\d{4}[A-Z]*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexAppleM = new(@"(Apple\s*M\d+(?:\s*(?:Pro|Max|Ultra))?)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexIntelUltra = new(@"(Ultra\s*[579]\s*\d{3}[A-Z]*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexXeon = new(@"(Xeon(?:\s*[A-Z0-9\-])*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static readonly System.Text.RegularExpressions.Regex RegexRamGb = new(@"(\d+)\s*(?:GB|G)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexRamType = new(@"(DDR\d|LPDDR\d)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexRamSlot = new(@"已用\s*(\d+)/(\d+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static readonly System.Text.RegularExpressions.Regex RegexDiskParen = new(@"\([^)]*\)", System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexWhitespace = new(@"\s+", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private string? _cpuBadge;
+        private string? _ramBadge;
+        private string? _diskBadge;
+        private bool? _hasDedicatedGpu;
+
         /// <summary>CPU 精炼代数与核心微标徽章（如 i5-13500 [14核] 或 M3 Pro [12核]）</summary>
         [Browsable(false)]
-        public string CpuBadge
+        public string CpuBadge => _cpuBadge ??= ComputeCpuBadge();
+
+        private string ComputeCpuBadge()
         {
-            get
+            string raw = Processor ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(raw)) return "未知处理器";
+
+            // 提取核数
+            string cores = string.Empty;
+            var mCore = RegexCpuCores.Match(raw);
+            if (mCore.Success) cores = $" [{mCore.Groups[1].Value}核]";
+
+            // 识别 Intel Core
+            var mIntel = RegexIntelCore.Match(raw);
+            if (mIntel.Success) return $"{mIntel.Groups[1].Value.ToUpperInvariant()}{cores}";
+
+            // 识别 AMD Ryzen
+            var mAmd = RegexAmdRyzen.Match(raw);
+            if (mAmd.Success) return $"{mAmd.Groups[1].Value}{cores}";
+
+            // 识别 Apple Silicon
+            var mApple = RegexAppleM.Match(raw);
+            if (mApple.Success) return $"{mApple.Groups[1].Value}{cores}";
+
+            // 识别 Intel Core Ultra / Xeon
+            if (raw.Contains("Core Ultra", StringComparison.OrdinalIgnoreCase))
             {
-                string raw = Processor ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(raw)) return "未知处理器";
-
-                // 提取核数
-                string cores = string.Empty;
-                var mCore = System.Text.RegularExpressions.Regex.Match(raw, @"(\d+)\s*(?:核|cores|Core)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (mCore.Success) cores = $" [{mCore.Groups[1].Value}核]";
-
-                // 识别 Intel Core
-                var mIntel = System.Text.RegularExpressions.Regex.Match(raw, @"(i[3579]-\d{4,5}[A-Z]*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (mIntel.Success) return $"{mIntel.Groups[1].Value.ToUpperInvariant()}{cores}";
-
-                // 识别 AMD Ryzen
-                var mAmd = System.Text.RegularExpressions.Regex.Match(raw, @"(Ryzen\s*(?:[3579]|Threadripper)?\s*(?:PRO)?\s*\d{4}[A-Z]*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (mAmd.Success) return $"{mAmd.Groups[1].Value}{cores}";
-
-                // 识别 Apple Silicon
-                var mApple = System.Text.RegularExpressions.Regex.Match(raw, @"(Apple\s*M\d+(?:\s*(?:Pro|Max|Ultra))?)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (mApple.Success) return $"{mApple.Groups[1].Value}{cores}";
-
-                // 识别 Intel Core Ultra / Xeon
-                if (raw.Contains("Core Ultra", StringComparison.OrdinalIgnoreCase))
-                {
-                    var mUltra = System.Text.RegularExpressions.Regex.Match(raw, @"(Ultra\s*[579]\s*\d{3}[A-Z]*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (mUltra.Success) return $"{mUltra.Groups[1].Value}{cores}";
-                }
-                if (raw.Contains("Xeon", StringComparison.OrdinalIgnoreCase))
-                {
-                    var mXeon = System.Text.RegularExpressions.Regex.Match(raw, @"(Xeon(?:\s*[A-Z0-9\-])*)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (mXeon.Success) return $"{mXeon.Groups[1].Value.Trim()}{cores}";
-                }
-
-                // 兜底清洗 (移除无意义商标前缀)
-                string cleaned = raw.Replace("11th Gen ", "").Replace("12th Gen ", "").Replace("13th Gen ", "").Replace("14th Gen ", "")
-                                    .Replace("Intel(R) Core(TM) ", "").Replace("Intel(R) ", "").Replace("AMD ", "").Trim();
-                if (cleaned.Length > 20) cleaned = cleaned.Substring(0, 18) + "…";
-                return string.IsNullOrEmpty(cleaned) ? "通用CPU" : cleaned + cores;
+                var mUltra = RegexIntelUltra.Match(raw);
+                if (mUltra.Success) return $"{mUltra.Groups[1].Value}{cores}";
             }
+            if (raw.Contains("Xeon", StringComparison.OrdinalIgnoreCase))
+            {
+                var mXeon = RegexXeon.Match(raw);
+                if (mXeon.Success) return $"{mXeon.Groups[1].Value.Trim()}{cores}";
+            }
+
+            // 兜底清洗 (移除无意义商标前缀)
+            string cleaned = raw.Replace("11th Gen ", "").Replace("12th Gen ", "").Replace("13th Gen ", "").Replace("14th Gen ", "")
+                                .Replace("Intel(R) Core(TM) ", "").Replace("Intel(R) ", "").Replace("AMD ", "").Trim();
+            if (cleaned.Length > 20) cleaned = cleaned.Substring(0, 18) + "…";
+            return string.IsNullOrEmpty(cleaned) ? "通用CPU" : cleaned + cores;
         }
 
         /// <summary>内存精炼容量与规格徽章（如 32G DDR5 [2/4槽]）</summary>
         [Browsable(false)]
-        public string RamBadge
+        public string RamBadge => _ramBadge ??= ComputeRamBadge();
+
+        private string ComputeRamBadge()
         {
-            get
+            string raw = RAM ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(raw)) return "未知内存";
+
+            // 提取 GB 数值
+            var mGb = RegexRamGb.Match(raw);
+            string gbStr = mGb.Success ? $"{mGb.Groups[1].Value}G" : raw.Trim();
+
+            // 内存类型与插槽
+            string type = !string.IsNullOrWhiteSpace(MemoryType) ? $" {MemoryType.Trim()}" : "";
+            if (string.IsNullOrEmpty(type))
             {
-                string raw = RAM ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(raw)) return "未知内存";
-
-                // 提取 GB 数值
-                var mGb = System.Text.RegularExpressions.Regex.Match(raw, @"(\d+)\s*(?:GB|G)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                string gbStr = mGb.Success ? $"{mGb.Groups[1].Value}G" : raw.Trim();
-
-                // 内存类型与插槽
-                string type = !string.IsNullOrWhiteSpace(MemoryType) ? $" {MemoryType.Trim()}" : "";
-                if (string.IsNullOrEmpty(type))
-                {
-                    var mType = System.Text.RegularExpressions.Regex.Match(raw, @"(DDR\d|LPDDR\d)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (mType.Success) type = $" {mType.Groups[1].Value.ToUpperInvariant()}";
-                }
-                string slots = "";
-                if (!string.IsNullOrWhiteSpace(MemorySlots))
-                {
-                    var mSlot = System.Text.RegularExpressions.Regex.Match(MemorySlots, @"已用\s*(\d+)/(\d+)");
-                    if (mSlot.Success) slots = $" [{mSlot.Groups[1].Value}/{mSlot.Groups[2].Value}槽]";
-                }
-
-                return $"{gbStr}{type}{slots}".Trim();
+                var mType = RegexRamType.Match(raw);
+                if (mType.Success) type = $" {mType.Groups[1].Value.ToUpperInvariant()}";
             }
+            string slots = "";
+            if (!string.IsNullOrWhiteSpace(MemorySlots))
+            {
+                var mSlot = RegexRamSlot.Match(MemorySlots);
+                if (mSlot.Success) slots = $" [{mSlot.Groups[1].Value}/{mSlot.Groups[2].Value}槽]";
+            }
+
+            return $"{gbStr}{type}{slots}".Trim();
         }
 
         /// <summary>存储精炼容量与形态徽章（如 512GB NVMe / 500GB HDD）</summary>
         [Browsable(false)]
-        public string DiskBadge
+        public string DiskBadge => _diskBadge ??= ComputeDiskBadge();
+
+        private string ComputeDiskBadge()
         {
-            get
+            string raw = HardDisk ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(raw)) return "未知存储";
+
+            // 移除括号内冗长的详细型号与剩余容量信息，如 (BC711 NVMe SK hynix 512GB) (C: 剩余 38 GB / 205 GB (18%))
+            string cleaned = RegexDiskParen.Replace(raw, "").Trim();
+
+            // 规范化多驱动器连接符与多余空白
+            cleaned = RegexWhitespace.Replace(cleaned, " ").Trim();
+
+            // 进一步精炼：如果是 "500GB SCSI HDD"，简化为 "500GB HDD"
+            cleaned = cleaned.Replace("SCSI HDD", "HDD").Replace("IDE HDD", "HDD").Replace("SATA HDD", "HDD");
+
+            // 如果包含 NVMe，统一确保 NVMe 标识清晰且不重复追加
+            bool hasNvme = cleaned.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ||
+                           (!string.IsNullOrWhiteSpace(DiskType) && DiskType.Contains("NVMe", StringComparison.OrdinalIgnoreCase));
+
+            if (hasNvme && !cleaned.Contains("NVMe", StringComparison.OrdinalIgnoreCase))
             {
-                string raw = HardDisk ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(raw)) return "未知存储";
-
-                // 移除括号内冗长的详细型号与剩余容量信息，如 (BC711 NVMe SK hynix 512GB) (C: 剩余 38 GB / 205 GB (18%))
-                string cleaned = System.Text.RegularExpressions.Regex.Replace(raw, @"\([^)]*\)", "").Trim();
-
-                // 规范化多驱动器连接符与多余空白
-                cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"\s+", " ").Trim();
-
-                // 进一步精炼：如果是 "500GB SCSI HDD"，简化为 "500GB HDD"
-                cleaned = cleaned.Replace("SCSI HDD", "HDD").Replace("IDE HDD", "HDD").Replace("SATA HDD", "HDD");
-
-                // 如果包含 NVMe，统一确保 NVMe 标识清晰且不重复追加
-                bool hasNvme = cleaned.Contains("NVMe", StringComparison.OrdinalIgnoreCase) ||
-                               (!string.IsNullOrWhiteSpace(DiskType) && DiskType.Contains("NVMe", StringComparison.OrdinalIgnoreCase));
-
-                if (hasNvme && !cleaned.Contains("NVMe", StringComparison.OrdinalIgnoreCase))
-                {
-                    cleaned = $"{cleaned} NVMe";
-                }
-
-                if (cleaned.Length > 28)
-                {
-                    cleaned = cleaned.Substring(0, 26) + "…";
-                }
-
-                return string.IsNullOrWhiteSpace(cleaned) ? "存储" : cleaned;
+                cleaned = $"{cleaned} NVMe";
             }
+
+            if (cleaned.Length > 28)
+            {
+                cleaned = cleaned.Substring(0, 26) + "…";
+            }
+
+            return string.IsNullOrWhiteSpace(cleaned) ? "存储" : cleaned;
         }
 
         /// <summary>是否配备高价值独立显卡 (NVIDIA / AMD / Intel Arc)</summary>
         [Browsable(false)]
-        public bool HasDedicatedGpu
+        public bool HasDedicatedGpu => _hasDedicatedGpu ??= ComputeHasDedicatedGpu();
+
+        private bool ComputeHasDedicatedGpu()
         {
-            get
-            {
-                string vc = VideoController ?? string.Empty;
-                if (string.IsNullOrWhiteSpace(vc)) return false;
-                return vc.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
-                       vc.Contains("GeForce", StringComparison.OrdinalIgnoreCase) ||
-                       vc.Contains("RTX", StringComparison.OrdinalIgnoreCase) ||
-                       vc.Contains("GTX", StringComparison.OrdinalIgnoreCase) ||
-                       vc.Contains("Quadro", StringComparison.OrdinalIgnoreCase) ||
-                       vc.Contains("Tesla", StringComparison.OrdinalIgnoreCase) ||
-                       vc.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ||
-                       vc.Contains("Arc", StringComparison.OrdinalIgnoreCase);
-            }
+            string vc = VideoController ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(vc)) return false;
+            return vc.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
+                   vc.Contains("GeForce", StringComparison.OrdinalIgnoreCase) ||
+                   vc.Contains("RTX", StringComparison.OrdinalIgnoreCase) ||
+                   vc.Contains("GTX", StringComparison.OrdinalIgnoreCase) ||
+                   vc.Contains("Quadro", StringComparison.OrdinalIgnoreCase) ||
+                   vc.Contains("Tesla", StringComparison.OrdinalIgnoreCase) ||
+                   vc.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ||
+                   vc.Contains("Arc", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>独立显卡徽章标签（如 RTX 4080 (16G)）</summary>

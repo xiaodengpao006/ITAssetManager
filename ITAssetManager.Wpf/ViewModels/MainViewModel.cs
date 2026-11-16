@@ -27,6 +27,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
         /// <summary>加载版本号：防止快速切换筛选时旧查询结果覆盖新结果</summary>
         private int _loadVersion;
+        private CancellationTokenSource? _queryCts;
 
         /// <summary>筛选项初始化期间抑制重复加载</summary>
         private bool _suppressFilterLoad;
@@ -355,6 +356,13 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             if (string.IsNullOrWhiteSpace(mode)) mode = "table";
             LedgerDisplayMode = mode.ToLowerInvariant();
+            if (IsBoardDisplayMode)
+            {
+                OnPropertyChanged(nameof(BoardInUseAssets));
+                OnPropertyChanged(nameof(BoardSpareAssets));
+                OnPropertyChanged(nameof(BoardAlertAssets));
+                OnPropertyChanged(nameof(BoardRetiredAssets));
+            }
         }
 
         // ==================== 专题快捷筛选 ====================
@@ -428,7 +436,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
         // ==================== 表格 ====================
 
-        public ObservableCollection<Asset> Assets { get; } = new();
+        public ObservableRangeCollection<Asset> Assets { get; } = new();
 
         /// <summary>
         /// 表格当前选中行；变化时刷新所有“需选中设备”入口的可用状态（工具栏/侧边栏/右键菜单置灰或点亮），
@@ -1956,36 +1964,48 @@ namespace ITAssetManager.Wpf.ViewModels
 
         private async Task LoadAssetsAsync()
         {
+            _queryCts?.Cancel();
+            _queryCts?.Dispose();
+            _queryCts = new CancellationTokenSource();
+            var ct = _queryCts.Token;
+
             int version = ++_loadVersion;
             SetLoading(true, "正在查询台账数据...");
             try
             {
-                int total = await _assetRepository.GetFilteredAssetCountAsync(
-                    SelectedSite, SelectedDept, SelectedType, SelectedStatus,
-                    ShowRetired, SearchText.Trim(), OnlySuspicious, SelectedTopicFilter);
-                if (version != _loadVersion) return; // 过期结果丢弃
-
-                // 当前页超出范围（筛选后数据变少）时回退到最后一页
-                int maxPage = Math.Max(0, (total + SelectedPageSize - 1) / SelectedPageSize - 1);
-                if (CurrentPage > maxPage) CurrentPage = maxPage;
-
-                List<Asset> list = await _assetRepository.GetFilteredAssetListAsync(
+                var (total, list) = await _assetRepository.GetFilteredAssetsPageCombinedAsync(
                     SelectedSite, SelectedDept, SelectedType, SelectedStatus,
                     ShowRetired, SearchText.Trim(), OnlySuspicious,
-                    CurrentPage * SelectedPageSize, SelectedPageSize, SortColumn, SortAscending, SelectedTopicFilter);
-                if (version != _loadVersion) return; // 过期结果丢弃
+                    CurrentPage * SelectedPageSize, SelectedPageSize, SortColumn, SortAscending, SelectedTopicFilter, ct);
+
+                if (version != _loadVersion || ct.IsCancellationRequested) return; // 过期结果丢弃
+
+                // 当前页超出范围（筛选后数据变少）时回退到最后一页并二次获取
+                int maxPage = Math.Max(0, (total + SelectedPageSize - 1) / SelectedPageSize - 1);
+                if (CurrentPage > maxPage)
+                {
+                    CurrentPage = maxPage;
+                    (total, list) = await _assetRepository.GetFilteredAssetsPageCombinedAsync(
+                        SelectedSite, SelectedDept, SelectedType, SelectedStatus,
+                        ShowRetired, SearchText.Trim(), OnlySuspicious,
+                        CurrentPage * SelectedPageSize, SelectedPageSize, SortColumn, SortAscending, SelectedTopicFilter, ct);
+                    if (version != _loadVersion || ct.IsCancellationRequested) return;
+                }
 
                 TotalCount = total;
                 TargetPageInput = (CurrentPage + 1).ToString();
-                Assets.Clear();
-                foreach (Asset a in list) Assets.Add(a);
+                Assets.ReplaceAll(list);
                 SelectedAsset = null;
                 MultiSelectedAssets.Clear();
                 MultiSelectedCount = 0;
-                OnPropertyChanged(nameof(BoardInUseAssets));
-                OnPropertyChanged(nameof(BoardSpareAssets));
-                OnPropertyChanged(nameof(BoardAlertAssets));
-                OnPropertyChanged(nameof(BoardRetiredAssets));
+
+                if (IsBoardDisplayMode)
+                {
+                    OnPropertyChanged(nameof(BoardInUseAssets));
+                    OnPropertyChanged(nameof(BoardSpareAssets));
+                    OnPropertyChanged(nameof(BoardAlertAssets));
+                    OnPropertyChanged(nameof(BoardRetiredAssets));
+                }
 
                 string topicDesc = SelectedTopicFilter switch
                 {
@@ -2007,16 +2027,20 @@ namespace ITAssetManager.Wpf.ViewModels
                 string multiDesc = multiTokens.Count > 1 ? $" · 批量匹配 {multiTokens.Count} 项" : "";
                 StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? " · 仅可疑" : "") + topicDesc + multiDesc;
             }
+            catch (OperationCanceledException)
+            {
+                // 查询被新的输入或切换动作主动取消，无需报错
+            }
             catch (Exception ex)
             {
-                if (version == _loadVersion)
+                if (version == _loadVersion && !ct.IsCancellationRequested)
                 {
                     StatusText = "加载失败：" + ex.Message;
                 }
             }
             finally
             {
-                if (version == _loadVersion)
+                if (version == _loadVersion && !ct.IsCancellationRequested)
                 {
                     SetLoading(false);
                 }
