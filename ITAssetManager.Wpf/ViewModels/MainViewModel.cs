@@ -772,6 +772,27 @@ namespace ITAssetManager.Wpf.ViewModels
             TopicOptions.Add(new TopicFilterItem { Key = "office_zombie", Name = "办公网失联 (≥90天)", Icon = "⚠️", AccentColor = "#EF4444", ToolTip = "查看办公网失联超 90 天的在用电脑（已自动剔除生产网隔离设备，精准排查失联与僵尸资产）" });
             TopicOptions.Add(new TopicFilterItem { Key = "air_gapped", Name = "生产网物理隔离", Icon = "🏭", AccentColor = "#2563EB", ToolTip = "查看全厂生产网/物理隔离设备（车间/SMT/测试/工模工控机，免除网络超时告警）" });
 
+            // 加载企业级智能视图 (Smart Views)
+            try
+            {
+                var customViews = SmartViewsStore.LoadViews();
+                foreach (var cv in customViews)
+                {
+                    if (!TopicOptions.Any(t => t.Key == cv.Id))
+                    {
+                        TopicOptions.Add(new TopicFilterItem
+                        {
+                            Key = cv.Id,
+                            Name = cv.Name,
+                            Icon = cv.Icon,
+                            AccentColor = cv.AccentColor,
+                            ToolTip = string.IsNullOrWhiteSpace(cv.ToolTip) ? $"智能视图: {cv.Name}" : cv.ToolTip
+                        });
+                    }
+                }
+            }
+            catch { }
+
             SelectedTopicOption = TopicOptions.FirstOrDefault(t => t.Key == "all");
         }
 

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -289,6 +290,34 @@ namespace ITAssetManager.Wpf
 
         // ==================== 扫码/回车录入 ====================
 
+        
+        /// <summary>
+        /// 智能穿透解析扫码输入内容 (支持二维码 URL、名片文本、原厂序列号反查与标准编号)
+        /// </summary>
+        private string ResolveScannedSwNo(string rawScan)
+        {
+            if (string.IsNullOrWhiteSpace(rawScan)) return "";
+            string clean = rawScan.Trim();
+
+            // 1. 如果包含 URL 路由 /m/asset/{SwNo}
+            var mUrl = Regex.Match(clean, @"/m/asset/([A-Za-z0-9_\-]+)", RegexOptions.IgnoreCase);
+            if (mUrl.Success) return mUrl.Groups[1].Value.Trim();
+
+            // 2. 如果包含中文名片卡标签 "资产编号：{SwNo}"
+            var mLabel = Regex.Match(clean, @"资产编号[：:]\s*([A-Za-z0-9_\-]+)");
+            if (mLabel.Success) return mLabel.Groups[1].Value.Trim();
+
+            // 3. 直接在当前清单中匹配 SwNo
+            if (_fullList.Any(x => string.Equals(x.SwNo, clean, StringComparison.OrdinalIgnoreCase)))
+                return clean;
+
+            // 4. 如果扫到的是原厂出厂序列号，尝试在清单中比对
+            var bySn = _fullList.FirstOrDefault(x => string.Equals(x.Model, clean, StringComparison.OrdinalIgnoreCase));
+            if (bySn != null) return bySn.SwNo;
+
+            return clean;
+        }
+
         private async void TxtScanInput_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter) return;
@@ -302,10 +331,13 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string swNo = txtScanInput.Text.Trim();
+            string rawInput = txtScanInput.Text.Trim();
             txtScanInput.Clear();
 
-            if (string.IsNullOrEmpty(swNo) || _currentTaskId == 0) return;
+            if (string.IsNullOrEmpty(rawInput) || _currentTaskId == 0) return;
+
+            // 智能穿透提取资产编号 (兼容 URL / 中文卡片文本 / 序列号SN反查 / 纯SW_No)
+            string swNo = ResolveScannedSwNo(rawInput);
 
             bool exists = await _inventoryRepository.IsAssetInTaskAsync(_currentTaskId, swNo);
 

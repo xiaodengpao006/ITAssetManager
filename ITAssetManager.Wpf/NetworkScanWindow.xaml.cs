@@ -250,14 +250,27 @@ namespace ITAssetManager.Wpf
 
                             string finalMac = !string.IsNullOrWhiteSpace(fp.Mac) ? fp.Mac : (entry.MacAddress ?? "");
 
+                            string resolvedBrand = fp.Brand;
+                            string resolvedType = fp.DeviceType;
+                            if (string.IsNullOrWhiteSpace(resolvedBrand) || resolvedBrand == "未知" || resolvedBrand == "-")
+                            {
+                                var (vBrand, vCat) = NetworkVendorFingerprintService.IdentifyVendor(finalMac);
+                                if (vBrand != "未知厂商")
+                                {
+                                    resolvedBrand = vBrand;
+                                    if (string.IsNullOrWhiteSpace(resolvedType) || resolvedType == "网络设备" || resolvedType == "通用设备")
+                                        resolvedType = vCat;
+                                }
+                            }
+
                             var item = new ScanResultItem
                             {
                                 Ip = entry.Ip,
                                 RoundTripMs = entry.RoundTripMs,
                                 DeviceName = fp.DeviceName,
                                 MacAddress = finalMac,
-                                DeviceType = fp.DeviceType,
-                                Brand = fp.Brand,
+                                DeviceType = resolvedType,
+                                Brand = resolvedBrand,
                                 Model = fp.Model,
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,
@@ -420,13 +433,26 @@ namespace ITAssetManager.Wpf
 
                             string finalMac = !string.IsNullOrWhiteSpace(fp.Mac) ? fp.Mac : lease.MacAddress;
 
+                            string resolvedBrand2 = fp.Brand;
+                            string resolvedType2 = fp.DeviceType;
+                            if (string.IsNullOrWhiteSpace(resolvedBrand2) || resolvedBrand2 == "未知" || resolvedBrand2 == "-")
+                            {
+                                var (vBrand, vCat) = NetworkVendorFingerprintService.IdentifyVendor(finalMac);
+                                if (vBrand != "未知厂商")
+                                {
+                                    resolvedBrand2 = vBrand;
+                                    if (string.IsNullOrWhiteSpace(resolvedType2) || resolvedType2 == "网络设备" || resolvedType2 == "通用设备")
+                                        resolvedType2 = vCat;
+                                }
+                            }
+
                             var item = new ScanResultItem
                             {
                                 Ip = lease.IpAddress,
                                 DeviceName = !string.IsNullOrWhiteSpace(fp.DeviceName) ? fp.DeviceName : lease.HostName,
                                 MacAddress = finalMac,
-                                DeviceType = fp.DeviceType,
-                                Brand = fp.Brand,
+                                DeviceType = resolvedType2,
+                                Brand = resolvedBrand2,
                                 Model = fp.Model,
                                 WebUrl = fp.WebUrl,
                                 ExtraDetails = fp.ExtraDetails,

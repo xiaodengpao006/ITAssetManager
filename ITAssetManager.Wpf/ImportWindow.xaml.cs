@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -20,6 +21,29 @@ namespace ITAssetManager.Wpf
         private readonly AssetRepository _assetRepository = new();
         private readonly List<ImportDryRunIssue> _dryRunIssues = new();
 
+        
+        private static readonly Dictionary<string, string[]> ColumnSynonyms = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["资产编号"] = new[] { "资产编号", "资产号", "编号", "AssetNo", "Asset_No", "设备编号", "SW_No", "SWNo", "资产编码", "标签号" },
+            ["序列号"] = new[] { "序列号", "SN", "主机SN", "Host_SN", "Serial", "服务编号", "出厂序列号", "ServiceTag", "主机序列号" },
+            ["姓名"] = new[] { "姓名", "使用人", "使用者", "领用人", "责任人", "User", "Owner", "员工姓名", "保管人", "使用人姓名", "操作人" },
+            ["使用部门"] = new[] { "使用部门", "部门", "所属部门", "Department", "Dept", "领用部门", "车间/部门", "科室" },
+            ["厂区"] = new[] { "厂区", "园区", "站点", "Site", "分支", "所属厂区", "工厂" },
+            ["设备类型"] = new[] { "设备类型", "类型", "资产类型", "类别", "Device_Type", "DeviceType", "设备种类", "设备大类" },
+            ["品牌"] = new[] { "品牌", "厂商", "Brand", "Manufacturer", "生产商", "设备品牌" },
+            ["型号"] = new[] { "型号", "规格型号", "Model", "设备型号", "规格" },
+            ["主机名"] = new[] { "主机名", "设备名称", "电脑名", "Host_Name", "HostName", "ComputerName", "计算机名" },
+            ["处理器"] = new[] { "处理器", "CPU", "Processor", "处理器型号", "CPU型号" },
+            ["内存"] = new[] { "内存", "RAM", "Memory", "内存容量", "运行内存" },
+            ["硬盘"] = new[] { "硬盘", "存储", "HardDisk", "Disk", "硬盘容量", "SSD", "主硬盘" },
+            ["操作系统"] = new[] { "操作系统", "系统", "OS", "Operating_System", "OS版本", "系统版本" },
+            ["防毒软件"] = new[] { "防毒软件", "杀毒软件", "Antivirus", "安全卫士", "EDR" },
+            ["状态"] = new[] { "状态", "资产状态", "使用状态", "Status", "设备状态", "当前状态" },
+            ["名称"] = new[] { "名称", "备注名称", "Asset_Name", "资产名", "资产描述" },
+            ["IP地址"] = new[] { "IP地址", "IP", "IP_Address", "网络地址", "IPAddress", "内网IP" },
+            ["楼层"] = new[] { "楼层", "存放位置", "办公室", "Floor", "房间", "位置", "工位" }
+        };
+
         private static readonly string[] RequiredColumns =
         {
             "资产编号", "厂区", "使用部门", "设备类型", "品牌", "型号", "序列号", "主机名",
@@ -34,28 +58,52 @@ namespace ITAssetManager.Wpf
 
         // ==================== 1. 下载模板 ====================
 
-        private void BtnDownloadTemplate_Click(object sender, RoutedEventArgs e)
+                private void BtnDownloadTemplate_Click(object sender, RoutedEventArgs e)
         {
             SaveFileDialog sfd = new SaveFileDialog
             {
-                Filter = "CSV 文件 (*.csv)|*.csv",
-                FileName = "IT资产批量导入模板.csv"
+                Filter = "Excel 工作簿 (*.xlsx)|*.xlsx|CSV 逗号分隔文件 (*.csv)|*.csv",
+                FileName = "IT资产批量导入模板.xlsx"
             };
             if (sfd.ShowDialog() != true) return;
 
             try
             {
-                StringBuilder sb = new StringBuilder();
-                sb.AppendLine("资产编号,厂区,使用部门,设备类型,品牌,型号,序列号,主机名,处理器,内存,硬盘,操作系统,防毒软件,姓名,状态,名称,IP地址,楼层");
-                sb.AppendLine("BGX-TEST-001,BGX,ICT,台式电脑,DELL,OptiPlex 7090,SN12345678,PC-ICT-001,i7-11700,16GB,512GB SSD,Windows 11,Kaspersky,张三,闲置,,,");
-                File.WriteAllText(sfd.FileName, sb.ToString(), CsvUtils.Utf8Bom);
-                MessageBox.Show("模板下载成功！可直接在 Excel 中打开填写，支持各种保存格式导入。", "提示",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                if (sfd.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+                {
+                    using var wb = new XLWorkbook();
+                    var ws = wb.Worksheets.Add("资产导入模板");
+                    for (int c = 0; c < RequiredColumns.Length; c++)
+                    {
+                        var cell = ws.Cell(1, c + 1);
+                        cell.Value = RequiredColumns[c];
+                        cell.Style.Font.Bold = true;
+                        cell.Style.Font.FontColor = XLColor.White;
+                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#2563EB");
+                        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    }
+
+                    // 填充示例行
+                    object[] sample = { "BGX-TEST-001", "BGX", "ICT", "台式电脑", "DELL", "OptiPlex 7090", "SN12345678", "PC-ICT-001", "i7-11700", "16GB", "512GB SSD", "Windows 11", "Kaspersky", "张三", "在用", "研发工作站", "192.168.1.100", "3F" };
+                    for (int c = 0; c < sample.Length; c++)
+                    {
+                        ws.Cell(2, c + 1).Value = sample[c]?.ToString() ?? "";
+                    }
+                    ws.Columns().AdjustToContents();
+                    wb.SaveAs(sfd.FileName);
+                }
+                else
+                {
+                    StringBuilder sb = new StringBuilder();
+                    sb.AppendLine(string.Join(",", RequiredColumns));
+                    sb.AppendLine("BGX-TEST-001,BGX,ICT,台式电脑,DELL,OptiPlex 7090,SN12345678,PC-ICT-001,i7-11700,16GB,512GB SSD,Windows 11,Kaspersky,张三,在用,研发工作站,192.168.1.100,3F");
+                    File.WriteAllText(sfd.FileName, sb.ToString(), CsvUtils.Utf8Bom);
+                }
+                MessageBox.Show("模板下载成功！支持在 Excel 中直接编辑并回传导入。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("模板保存失败：" + ex.Message, "错误",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("模板保存失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -63,11 +111,14 @@ namespace ITAssetManager.Wpf
 
         private async void BtnSelectFile_Click(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog ofd = new OpenFileDialog { Filter = "CSV 文件 (*.csv)|*.csv" };
+            OpenFileDialog ofd = new OpenFileDialog
+            {
+                Filter = "支持的数据文件 (*.xlsx;*.csv)|*.xlsx;*.csv|Excel 工作簿 (*.xlsx)|*.xlsx|CSV 逗号分隔文件 (*.csv)|*.csv"
+            };
             if (ofd.ShowDialog() != true) return;
 
             lblFilePath.Text = ofd.FileName;
-            await ParseCsvFileAsync(ofd.FileName);
+            await ParseDataFileAsync(ofd.FileName);
         }
 
         private void UpdateImportProgress(int percent, string message, bool isIndeterminate = false)
@@ -83,11 +134,10 @@ namespace ITAssetManager.Wpf
             lblImportStep.Text = message;
         }
 
-        private async Task ParseCsvFileAsync(string filePath)
+        private async Task ParseDataFileAsync(string filePath)
         {
             try
             {
-                // 超大文件防护：全量读入内存 + 预览 DataTable，超限直接拒绝并提示拆分（避免 OOM / UI 卡死）
                 long fileSize = new FileInfo(filePath).Length;
                 if (fileSize > MaxImportFileBytes)
                 {
@@ -96,58 +146,31 @@ namespace ITAssetManager.Wpf
                     return;
                 }
 
-                UpdateImportProgress(10, "正在读取并解析 CSV 文件...", isIndeterminate: true);
+                UpdateImportProgress(10, "正在读取并智能解析数据文件...", isIndeterminate: true);
 
-                var (records, dt) = await Task.Run(() =>
+                DataTable? dt = await Task.Run(() =>
                 {
-                    List<string[]> recs = ParseCsv(CsvUtils.ReadAllTextSmart(filePath));
-                    if (recs.Count <= 1) return (recs, (DataTable?)null);
-
-                    DataTable table = new DataTable();
-                    string[] headers = recs[0];
-                    foreach (string header in headers)
+                    if (filePath.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) || filePath.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
                     {
-                        string columnName = header.Trim();
-                        if (string.IsNullOrEmpty(columnName) || table.Columns.Contains(columnName))
-                        {
-                            throw new InvalidDataException("CSV 表头包含空列名或重复列名。");
-                        }
-                        table.Columns.Add(columnName);
+                        return ParseExcelFile(filePath);
                     }
-
-                    string[] missingColumns = RequiredColumns.Where(c => !table.Columns.Contains(c)).ToArray();
-                    if (missingColumns.Length > 0)
+                    else
                     {
-                        throw new InvalidDataException("CSV 缺少必需列：" + string.Join("、", missingColumns));
+                        return ParseCsvFile(filePath);
                     }
-
-                    for (int i = 1; i < recs.Count; i++)
-                    {
-                        string[] fields = recs[i];
-                        if (fields.All(string.IsNullOrWhiteSpace)) continue;
-
-                        string[] rowData = new string[table.Columns.Count];
-                        for (int j = 0; j < table.Columns.Count; j++)
-                        {
-                            rowData[j] = j < fields.Length ? fields[j].Trim() : "";
-                        }
-                        table.Rows.Add(rowData);
-                    }
-                    return (recs, (DataTable?)table);
                 });
 
-                if (records.Count <= 1 || dt == null)
+                if (dt == null || dt.Rows.Count == 0)
                 {
-                    UpdateImportProgress(0, "选中的 CSV 文件没有数据记录！");
-                    MessageBox.Show("选中的 CSV 文件没有数据记录！", "提示",
-                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    UpdateImportProgress(0, "选中的文件没有数据记录！");
+                    MessageBox.Show("选中的文件没有数据记录！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
-                if (records.Count - 1 > MaxImportRows)
+                if (dt.Rows.Count > MaxImportRows)
                 {
                     UpdateImportProgress(0, "数据量过大");
-                    MessageBox.Show($"数据行数（{records.Count - 1} 条）超过单次导入上限 {MaxImportRows:N0} 条。\n请拆分后分批导入。",
+                    MessageBox.Show($"数据行数（{dt.Rows.Count} 条）超过单次导入上限 {MaxImportRows:N0} 条。\n请拆分后分批导入。",
                         "数据量过大", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -157,20 +180,137 @@ namespace ITAssetManager.Wpf
                 btnDryRun.IsEnabled = _importTable.Rows.Count > 0;
                 UpdateImportProgress(100, $"成功读取 {_importTable.Rows.Count} 条记录，正在自动执行沙箱预检校验...");
 
-                // 自动执行内存沙箱预检
                 await RunDryRunValidationAsync();
             }
             catch (Exception ex)
             {
                 UpdateImportProgress(0, "解析失败：" + ex.Message);
-                MessageBox.Show("解析 CSV 文件失败，请检查文件是否被 Excel 打开占用了。\n错误信息：" + ex.Message, "错误",
+                MessageBox.Show("解析文件失败，请检查文件是否被 Excel 打开占用。\n错误信息：" + ex.Message, "错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        // ==================== 2.5 导入沙箱预检校验 (Pre-flight Dry-Run) ====================
+        private static DataTable ParseExcelFile(string filePath)
+        {
+            using var wb = new XLWorkbook(filePath);
+            var ws = wb.Worksheets.FirstOrDefault();
+            if (ws == null) throw new InvalidDataException("工作簿中未包含任何工作表。");
 
-        private async void BtnDryRun_Click(object sender, RoutedEventArgs e)
+            var firstRow = ws.FirstRowUsed();
+            var lastRow = ws.LastRowUsed();
+            if (firstRow == null || lastRow == null) return new DataTable();
+
+            var rawHeaders = new List<string>();
+            int colCount = lastRow.LastCellUsed()?.Address.ColumnNumber ?? 1;
+
+            for (int col = 1; col <= colCount; col++)
+            {
+                string header = ws.Cell(firstRow.RowNumber(), col).GetString().Trim();
+                rawHeaders.Add(header);
+            }
+
+            var table = BuildStandardizedTable(rawHeaders);
+
+            for (int row = firstRow.RowNumber() + 1; row <= lastRow.RowNumber(); row++)
+            {
+                var rowData = new string[table.Columns.Count];
+                bool allEmpty = true;
+
+                for (int col = 1; col <= colCount; col++)
+                {
+                    string rawVal = ws.Cell(row, col).GetString().Trim();
+                    if (!string.IsNullOrEmpty(rawVal)) allEmpty = false;
+
+                    string rawHeader = col - 1 < rawHeaders.Count ? rawHeaders[col - 1] : "";
+                    string stdCol = MapToStandardColumn(rawHeader);
+                    if (!string.IsNullOrEmpty(stdCol) && table.Columns.Contains(stdCol))
+                    {
+                        int targetIdx = table.Columns.IndexOf(stdCol);
+                        if (targetIdx >= 0 && string.IsNullOrEmpty(rowData[targetIdx]))
+                            rowData[targetIdx] = rawVal;
+                    }
+                }
+
+                if (!allEmpty)
+                {
+                    for (int k = 0; k < rowData.Length; k++) rowData[k] ??= "";
+                    table.Rows.Add(rowData);
+                }
+            }
+
+            return table;
+        }
+
+        private static DataTable ParseCsvFile(string filePath)
+        {
+            List<string[]> recs = ParseCsv(CsvUtils.ReadAllTextSmart(filePath));
+            if (recs.Count <= 1) return new DataTable();
+
+            string[] rawHeaders = recs[0];
+            var table = BuildStandardizedTable(rawHeaders);
+
+            for (int i = 1; i < recs.Count; i++)
+            {
+                string[] fields = recs[i];
+                if (fields.All(string.IsNullOrWhiteSpace)) continue;
+
+                string[] rowData = new string[table.Columns.Count];
+                for (int j = 0; j < fields.Length; j++)
+                {
+                    string rawHeader = j < rawHeaders.Length ? rawHeaders[j].Trim() : "";
+                    string stdCol = MapToStandardColumn(rawHeader);
+                    if (!string.IsNullOrEmpty(stdCol) && table.Columns.Contains(stdCol))
+                    {
+                        int targetIdx = table.Columns.IndexOf(stdCol);
+                        if (targetIdx >= 0 && string.IsNullOrEmpty(rowData[targetIdx]))
+                            rowData[targetIdx] = fields[j].Trim();
+                    }
+                }
+                for (int k = 0; k < rowData.Length; k++) rowData[k] ??= "";
+                table.Rows.Add(rowData);
+            }
+
+            return table;
+        }
+
+        private static string MapToStandardColumn(string rawHeader)
+        {
+            if (string.IsNullOrWhiteSpace(rawHeader)) return "";
+            string trimmed = rawHeader.Trim();
+
+            if (RequiredColumns.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+                return RequiredColumns.First(c => c.Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+
+            foreach (var kvp in ColumnSynonyms)
+            {
+                if (kvp.Value.Any(syn => syn.Equals(trimmed, StringComparison.OrdinalIgnoreCase) || trimmed.Contains(syn, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return kvp.Key;
+                }
+            }
+            return "";
+        }
+
+        private static DataTable BuildStandardizedTable(IEnumerable<string> rawHeaders)
+        {
+            var table = new DataTable();
+            foreach (var col in RequiredColumns)
+            {
+                table.Columns.Add(col, typeof(string));
+            }
+
+            var mapped = rawHeaders.Select(MapToStandardColumn).Where(s => !string.IsNullOrEmpty(s)).ToHashSet();
+            if (!mapped.Contains("资产编号") && !mapped.Contains("序列号"))
+            {
+                throw new InvalidDataException("导入文件必须至少包含【资产编号】或【序列号】主键列！已解析表头：" + string.Join("、", rawHeaders.Where(h => !string.IsNullOrWhiteSpace(h))));
+            }
+
+            return table;
+        }
+
+        // ==================== 2.5 导入沙箱预检校验 ====================
+
+                private async void BtnDryRun_Click(object sender, RoutedEventArgs e)
         {
             await RunDryRunValidationAsync();
         }
