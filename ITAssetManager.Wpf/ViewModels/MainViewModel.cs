@@ -786,16 +786,16 @@ namespace ITAssetManager.Wpf.ViewModels
                 private void InitTopicOptions()
         {
             TopicOptions.Clear();
-            TopicOptions.Add(new TopicFilterItem { Key = "all", Name = "全部预设 (全量资产)", Icon = "📋", ToolTip = "查看全量资产台账，无任何附加切片" });
-            TopicOptions.Add(new TopicFilterItem { Key = "win10", Name = "Win10 待升级", Icon = "⚡", AccentColor = "#7C3AED", ToolTip = "查看运行 Windows 10 的终端（建议排查升级计划）" });
-            TopicOptions.Add(new TopicFilterItem { Key = "win11", Name = "Win11 已合规", Icon = "✓", AccentColor = "#059669", ToolTip = "查看已完成升级至 Windows 11 的合规终端" });
-            TopicOptions.Add(new TopicFilterItem { Key = "incompatible", Name = "硬件受限 (换新)", Icon = "⚠️", AccentColor = "#D97706", ToolTip = "查看因硬件配置过旧无法直接运行 Win 11、建议列入换新预算的设备" });
-            TopicOptions.Add(new TopicFilterItem { Key = "legacy_os", Name = "停更旧系统 (XP/7)", Icon = "🛑", AccentColor = "#DC2626", ToolTip = "查看运行 Win7 / Win8 / XP 等停更超期系统的设备（高危漏洞风险）" });
-            TopicOptions.Add(new TopicFilterItem { Key = "high_value_idle", Name = "高价值闲置 (≥3000)", Icon = "💎", AccentColor = "#B45309", ToolTip = "查看处于闲置/备用状态且原值 >= 3000 元的高价值设备（优先盘活调拨）" });
-            TopicOptions.Add(new TopicFilterItem { Key = "overdue_age", Name = "超期服役 (≥5年)", Icon = "⏳", ToolTip = "查看服役年限大于等于 5 年的超期设备（建议评估淘汰或置换）" });
-            TopicOptions.Add(new TopicFilterItem { Key = "depreciated", Name = "已提足折旧", Icon = "📉", ToolTip = "查看已提足折旧、账面净值已降至残值的设备" });
-            TopicOptions.Add(new TopicFilterItem { Key = "office_zombie", Name = "办公网失联 (≥90天)", Icon = "⚠️", AccentColor = "#EF4444", ToolTip = "查看办公网失联超 90 天的在用电脑（已自动剔除生产网隔离设备，精准排查失联与僵尸资产）" });
-            TopicOptions.Add(new TopicFilterItem { Key = "air_gapped", Name = "生产网物理隔离", Icon = "🏭", AccentColor = "#2563EB", ToolTip = "查看全厂生产网/物理隔离设备（车间/SMT/测试/工模工控机，免除网络超时告警）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "all", Name = "全量资产", Icon = "", ToolTip = "查看全量资产台账，无任何附加切片" });
+            TopicOptions.Add(new TopicFilterItem { Key = "win10", Name = "十代待迁", Icon = "", AccentColor = "#7C3AED", ToolTip = "查看运行 Windows 10 的终端（建议排查升级计划）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "win11", Name = "十一就绪", Icon = "", AccentColor = "#059669", ToolTip = "查看已完成升级至 Windows 11 的合规终端" });
+            TopicOptions.Add(new TopicFilterItem { Key = "incompatible", Name = "硬件淘汰", Icon = "", AccentColor = "#D97706", ToolTip = "查看因硬件配置过旧无法直接运行 Win 11、建议列入换新预算的设备" });
+            TopicOptions.Add(new TopicFilterItem { Key = "legacy_os", Name = "停更系统", Icon = "", AccentColor = "#DC2626", ToolTip = "查看运行 Win7 / Win8 / XP 等停更超期系统的设备（高危漏洞风险）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "high_value_idle", Name = "高值闲置", Icon = "", AccentColor = "#B45309", ToolTip = "查看处于闲置/备用状态且原值 >= 3000 元的高价值设备（优先盘活调拨）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "overdue_age", Name = "超期服役", Icon = "", ToolTip = "查看服役年限大于等于 5 年的超期设备（建议评估淘汰或置换）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "depreciated", Name = "提足折旧", Icon = "", ToolTip = "查看已提足折旧、账面净值已降至残值的设备" });
+            TopicOptions.Add(new TopicFilterItem { Key = "office_zombie", Name = "失联僵尸", Icon = "", AccentColor = "#EF4444", ToolTip = "查看办公网失联超 90 天的在用电脑（已自动剔除生产网隔离设备，精准排查失联与僵尸资产）" });
+            TopicOptions.Add(new TopicFilterItem { Key = "air_gapped", Name = "物理隔离", Icon = "", AccentColor = "#2563EB", ToolTip = "查看全厂生产网/物理隔离设备（车间/SMT/测试/工模工控机，免除网络超时告警）" });
 
             // 加载企业级智能视图 (Smart Views)
             try
@@ -1989,23 +1989,23 @@ namespace ITAssetManager.Wpf.ViewModels
 
                 string topicDesc = SelectedTopicFilter switch
                 {
-                    "win10" => "（Win10 待升级专题）",
-                    "win11" => "（Win11 已合规专题）",
-                    "incompatible" => "（硬件不兼容需换新专题）",
-                    "legacy_os" => "（旧版停更系统专题）",
-                    "high_value_idle" => "（高价值闲置专题）",
-                    "overdue_age" => "（超期服役 ≥5年专题）",
-                    "depreciated" => "（已提足折旧专题）",
-                    "office_zombie" => "（🚨 办公网失联 ≥90天专题）",
-                    "air_gapped" => "（🏭 生产网物理隔离专题）",
+                    "win10" => " · 十代待迁",
+                    "win11" => " · 十一就绪",
+                    "incompatible" => " · 硬件淘汰",
+                    "legacy_os" => " · 停更系统",
+                    "high_value_idle" => " · 高值闲置",
+                    "overdue_age" => " · 超期服役",
+                    "depreciated" => " · 提足折旧",
+                    "office_zombie" => " · 失联僵尸",
+                    "air_gapped" => " · 物理隔离",
                     _ => ""
                 };
                 var multiTokens = SearchText.Split(new[] { '\r', '\n', ',', ';', '\t' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                                            .Distinct(StringComparer.OrdinalIgnoreCase)
                                            .Where(t => !string.IsNullOrEmpty(t) && t != "输入姓名" && t != "搜索")
                                            .ToList();
-                string multiDesc = multiTokens.Count > 1 ? $"（📋 已应用多值批量匹配: {multiTokens.Count} 项）" : "";
-                StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? "（仅可疑资产）" : "") + topicDesc + multiDesc;
+                string multiDesc = multiTokens.Count > 1 ? $" · 批量匹配 {multiTokens.Count} 项" : "";
+                StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? " · 仅可疑" : "") + topicDesc + multiDesc;
             }
             catch (Exception ex)
             {

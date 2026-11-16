@@ -1,7 +1,7 @@
 <Window x:Class="ITAssetManager.Wpf.ImportWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="批量资产数据导入与预检沙箱" Width="1120" Height="720"
+        Title="批量导入" Width="1120" Height="720"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}">
     <Grid Margin="16">
