@@ -1188,6 +1188,18 @@ namespace ITAssetManager.Wpf
             win.ShowDialog();
         }
 
+        private void MenuItemCiTopology_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new CiTopologyGraphWindow { Owner = this };
+            win.ShowDialog();
+        }
+
+        private void MenuItemEdgeProbes_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new EdgeProbeConsoleWindow { Owner = this };
+            win.ShowDialog();
+        }
+
         #region 全局极速命令面板 (Command Palette) 与键盘流交互
 
         private readonly List<PaletteCommandItem> _allPaletteCommands = new();
@@ -1213,6 +1225,8 @@ namespace ITAssetManager.Wpf
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔀", Title = "跳转至：透视 (Pivot Report)", Description = "资产二维交叉透视分析", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("pivot"), Synonyms = new[] { "交叉表", "透视表", "多维分析", "透视" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📅", Title = "跳转至：趋势 (Trends)", Description = "资产月度趋势与历史快照", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("trends"), Synonyms = new[] { "趋势", "快照", "历史对比", "月度变化" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "⚙️", Title = "跳转至：分类 (Classification)", Description = "自动化分类引擎与网段安全区域映射", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("classification"), Synonyms = new[] { "分类", "规则库", "子网划分", "ipam", "自动识别" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🕸️", Title = "跳转至：图谱 (CMDB Topology Graph)", Description = "CMDB 资产多跳拓扑关联与故障停机影响面推演", Category = "治理", Action = () => new CiTopologyGraphWindow { Owner = this }.ShowDialog(), Synonyms = new[] { "图谱", "拓扑", "影响面", "故障推演", "宿主", "关联", "依赖", "cmdb" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📡", Title = "跳转至：探针 (Edge Probe Network)", Description = "分布式轻量边缘探针网络与跨网段防火墙嗅探控制台", Category = "探测", Action = () => new EdgeProbeConsoleWindow { Owner = this }.ShowDialog(), Synonyms = new[] { "边缘探针", "探针网络", "跨网段", "防火墙", "分布式探针", "嗅探", "集群" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔄", Title = "跳转至：状态 (Lifecycle FSM)", Description = "有限状态机状态自愈与流转治理中心", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("statusGovernance"), Synonyms = new[] { "僵尸机", "失联", "沉睡", "自愈", "报废", "闲置", "状态机", "流转", "生命周期", "建议池", "状态" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💻", Title = "跳转至：迁移 (OS Migration)", Description = "Windows 11 升级与硬件兼容评估", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("osMigration"), Synonyms = new[] { "win11", "升级", "操作系统", "兼容", "tpm", "换系统", "重装", "迁移" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💡", Title = "跳转至：盘活 (Reutilization)", Description = "高价值闲置资产盘活与调拨建议", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("assetReutilization"), Synonyms = new[] { "盘活", "利旧", "调拨", "闲置", "二次利用", "转交", "借用", "二手" } });

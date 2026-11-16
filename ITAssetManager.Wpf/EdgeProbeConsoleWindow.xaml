@@ -1,0 +1,208 @@
+<Window x:Class="ITAssetManager.Wpf.EdgeProbeConsoleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="探针" Width="1360" Height="780" MinWidth="1050" MinHeight="580"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="18,14,18,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- 顶部标头 -->
+            <RowDefinition Height="Auto" /> <!-- 5 象限 KPI 指标 -->
+            <RowDefinition Height="Auto" /> <!-- 操作栏 (四字动作) -->
+            <RowDefinition Height="*" />    <!-- 探针节点表格 -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部标头 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                        <TextBlock Text="📡" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="探针 · 分布式边缘网络集群控制台" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="常驻各异地厂区与 VPC 隔离内网 · 绕过下一代防火墙跨网段阻断 · 7×24 小时全天候影子资产捕获"
+                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 5 象限探针 KPI -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 1. 探针总数 -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="📡 探针节点总数" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiTotalNodes" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 2. 在线探针 -->
+            <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🟢 在线心跳正常" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiOnlineNodes" Text="0" FontSize="22" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 3. 离线告警 -->
+            <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🔴 失联离线节点" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiOfflineNodes" Text="0" FontSize="22" FontWeight="Bold" Foreground="#EF4444" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 4. 覆盖网段 -->
+            <Border Grid.Column="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🌐 纳管覆盖网段" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiSubnets" Text="0 段" FontSize="22" FontWeight="Bold" Foreground="#3B82F6" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 5. 捕获资产数 -->
+            <Border Grid.Column="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🎯 边缘捕获设备" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiCaptured" Text="0 台" FontSize="22" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 工具栏 (严格遵循 GEMINI.md 四字动作) -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,10"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- 新增探针 -->
+                    <Button x:Name="btnAddProbe" Content="新增探针" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource PrimaryButton}" Click="BtnAddProbe_Click"
+                            ToolTip="登记并授权一台新的边缘探针守护程序 (获取配对密钥与部署命令)" />
+
+                    <!-- 下发任务 -->
+                    <Button x:Name="btnDispatchTask" Content="下发任务" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource SuccessButton}" Click="BtnDispatchTask_Click"
+                            ToolTip="向选定的边缘探针分发局域网嗅探或深度扫描指令" />
+
+                    <!-- 同步状态 -->
+                    <Button x:Name="btnRefreshStatus" Content="同步状态" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefreshStatus_Click"
+                            ToolTip="从中心服务端同步探针心跳与最新遥测指标" />
+
+                    <!-- 导出清单 -->
+                    <Button x:Name="btnExportList" Content="导出清单" Width="96" Height="32" Margin="0,0,16,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExportList_Click"
+                            ToolTip="将探针集群与覆盖子网配置导出为 Excel 报表" />
+                </StackPanel>
+
+                <!-- 搜索框 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBox x:Name="txtSearch" Width="220" Height="32" VerticalContentAlignment="Center"
+                             Padding="8,0" Margin="0,0,6,0" TextChanged="TxtSearch_TextChanged" />
+                    <Button Content="清空搜索" Width="80" Height="32" Style="{StaticResource SecondaryButton}"
+                            Click="BtnClearSearch_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 探针节点表格 -->
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Margin="0,0,0,10"
+                Effect="{StaticResource ElevationSoft1}">
+            <DataGrid x:Name="dgvProbes" AutoGenerateColumns="False" CanUserAddRows="False"
+                      CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single"
+                      GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                      BorderThickness="0" Background="Transparent">
+                <DataGrid.Columns>
+                    <!-- 状态 -->
+                    <DataGridTemplateColumn Header="心跳状态" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Left"
+                                        Background="{Binding StatusBadgeBg}">
+                                    <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBadgeFg}"
+                                               FontWeight="Bold" FontSize="11" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 探针标识 -->
+                    <DataGridTextColumn Header="探针标识 (Probe ID)" Binding="{Binding ProbeId}" Width="160" FontWeight="SemiBold" />
+
+                    <!-- 节点名称 -->
+                    <DataGridTextColumn Header="探针名称" Binding="{Binding Name}" Width="180" FontWeight="Medium" />
+
+                    <!-- 所属厂区 -->
+                    <DataGridTextColumn Header="部署厂区/区域" Binding="{Binding Site}" Width="120" />
+
+                    <!-- 探针 IP -->
+                    <DataGridTextColumn Header="内网 IP" Binding="{Binding IpAddress}" Width="120" />
+
+                    <!-- 负责网段 -->
+                    <DataGridTextColumn Header="覆盖探测网段" Binding="{Binding CoveredSubnets}" Width="220" />
+
+                    <!-- 捕获设备数 -->
+                    <DataGridTemplateColumn Header="捕获在网资产" Width="110">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding DiscoveredEndpointsCount, StringFormat='{}{0} 台'}"
+                                           FontWeight="Bold" Foreground="#3B82F6" VerticalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 最近心跳 -->
+                    <DataGridTextColumn Header="最近心跳时间" Binding="{Binding LastHeartbeatDisplay}" Width="150" />
+
+                    <!-- 引擎版本 -->
+                    <DataGridTextColumn Header="探针版本" Binding="{Binding Version}" Width="90" />
+
+                    <!-- 备注 -->
+                    <DataGridTextColumn Header="备注说明" Binding="{Binding Notes}" Width="*" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,8"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblStatus" Text="边缘网络集群就绪：探针常驻内网就近嗅探，天然规避跨网段防火墙拦截。"
+                               FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="关闭窗口" Width="80" Height="28" Style="{StaticResource SecondaryButton}"
+                            Click="BtnClose_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

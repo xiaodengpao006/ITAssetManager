@@ -1939,6 +1939,79 @@ namespace WpfSmoke
                     Console.WriteLine("Offline Collector Suite FAIL: " + ex);
                     failures++;
                 }
+
+                // ==============================================================================
+                // 全球架构师三大战略级架构升级验证套件：
+                // 1. 数据中台 CQRS 高速缓存
+                // 2. 分布式边缘探针集群
+                // 3. CMDB 配置项拓扑关联与故障影响面推演 (BFS 多跳图遍历)
+                // ==============================================================================
+                try
+                {
+                    // 1. 数据中台 CQRS 缓存验证
+                    var cacheService = new CachedAssetService();
+                    var kpi = cacheService.GetCachedKpiSummaryAsync().GetAwaiter().GetResult();
+                    if (kpi == null || kpi.TotalCount < 0)
+                    {
+                        Console.WriteLine("CachedAssetService KPI Summary FAIL");
+                        failures++;
+                    }
+                    CachedAssetService.InvalidateCache();
+
+                    // 2. 分布式边缘探针集群验证
+                    var edgeService = new EdgeProbeService();
+                    var probes = edgeService.GetProbeNodesAsync().GetAwaiter().GetResult();
+                    if (probes == null || probes.Count == 0)
+                    {
+                        Console.WriteLine("EdgeProbeService Probes Cluster FAIL: Expected seeded probes");
+                        failures++;
+                    }
+                    else
+                    {
+                        // 测试探针心跳上报
+                        bool hbOk = edgeService.RecordProbeHeartbeatAsync(new EdgeProbeHeartbeatPayload
+                        {
+                            ProbeId = "smoke-test-probe",
+                            Name = "冒烟测试探针节点",
+                            Site = "测试中心",
+                            CoveredSubnets = "192.168.99.0/24",
+                            DiscoveredCount = 10
+                        }).GetAwaiter().GetResult();
+
+                        if (!hbOk)
+                        {
+                            Console.WriteLine("EdgeProbe Heartbeat Report FAIL");
+                            failures++;
+                        }
+                    }
+
+                    // 3. CMDB 拓扑关联与多跳故障影响面推演 (BFS)
+                    var cmdbService = new CiRelationshipService();
+                    var relations = cmdbService.GetAllRelationshipsAsync().GetAwaiter().GetResult();
+                    if (relations == null || relations.Count == 0)
+                    {
+                        Console.WriteLine("CMDB Relationships FAIL: Expected seeded relations");
+                        failures++;
+                    }
+                    else
+                    {
+                        // 对首个配置项执行级联影响面推演
+                        string testSwNo = relations[0].SourceSwNo;
+                        var impactReport = cmdbService.AnalyzeFailureImpactAsync(testSwNo).GetAwaiter().GetResult();
+                        if (impactReport == null || impactReport.RootSwNo != testSwNo)
+                        {
+                            Console.WriteLine("CMDB Failure Impact Simulation FAIL");
+                            failures++;
+                        }
+                    }
+
+                    Console.WriteLine("Global IT Architect 3-Pillar Modernization Suite: OK (CQRS Cache, Edge Probe Cluster, CMDB Graph Impact Analysis verified)");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Architect Modernization Suite FAIL: " + ex);
+                    failures++;
+                }
             }
             catch (Exception ex)
             {

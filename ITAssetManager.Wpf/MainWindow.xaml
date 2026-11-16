@@ -928,6 +928,8 @@
                                         <MenuItem Header="🔄 状态治理" Click="MenuItemStatusGovernance_Click" ToolTip="有限状态机 FSM：自愈激活、僵尸机审核、工单闭环与报废拦截" />
                                         <MenuItem Header="🔍 序列查重" Command="{Binding ShowDuplicateSerialsCommand}" ToolTip="全网主机序列号与唯一性重复冲突检测" />
                                         <MenuItem Header="💾 离线采集" Click="MenuItemOfflineCollector_Click" ToolTip="制作 U盘绿色离线采集包 / 导入生产隔离车间清点包" />
+                                        <MenuItem Header="🕸️ 拓扑图谱" Click="MenuItemCiTopology_Click" ToolTip="CMDB 资产多跳拓扑关联与故障停机影响面推演" />
+                                        <MenuItem Header="📡 边缘探针" Click="MenuItemEdgeProbes_Click" ToolTip="分布式轻量边缘探针网络与跨网段防火墙嗅探控制台" />
                                         <Separator Background="{DynamicResource BrushBorder}" />
                                         <MenuItem Header="📋 定制列序" Click="MenuItemColumnConfig_Click" ToolTip="自定义与保存数据表格显示列及排序布局" />
                                     </ContextMenu>

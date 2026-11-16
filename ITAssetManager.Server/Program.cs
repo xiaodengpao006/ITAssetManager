@@ -28,6 +28,11 @@ builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(port));
 builder.Services.AddSingleton<AgentReportService>();
 builder.Services.AddSingleton<AssetRepository>();
 builder.Services.AddSingleton<InventoryRepository>();
+builder.Services.AddSingleton<CachedAssetService>();
+builder.Services.AddSingleton<EdgeProbeRepository>();
+builder.Services.AddSingleton<EdgeProbeService>();
+builder.Services.AddSingleton<CiRelationshipRepository>();
+builder.Services.AddSingleton<CiRelationshipService>();
 builder.Services.AddSingleton<ScheduledDiscoveryHostedService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ScheduledDiscoveryHostedService>());
 
@@ -437,6 +442,69 @@ app.MapGet("/mobile/inventory", () =>
     </html>
     """;
     return Results.Content(html, "text/html; charset=utf-8");
+});
+
+// ============================================================================
+// 1. 服务化数据中台 API (CQRS 读写分离高速缓存)
+// ============================================================================
+app.MapGet("/api/assets/summary", async (CachedAssetService cacheService) =>
+{
+    var summary = await cacheService.GetCachedKpiSummaryAsync();
+    return Results.Ok(summary);
+});
+
+app.MapGet("/api/assets", async (AssetRepository assetRepo, string? site, string? dept, string? search, int offset = 0, int pageSize = 50) =>
+{
+    var list = await assetRepo.GetFilteredAssetListAsync(site ?? "", dept ?? "", "", "", true, search ?? "", false, offset, pageSize);
+    return Results.Ok(list);
+});
+
+// ============================================================================
+// 2. 分布式边缘探针网络 API (Edge Probe Telemetry & Central Orchestration)
+// ============================================================================
+app.MapGet("/api/probes", async (EdgeProbeService probeService) =>
+{
+    var probes = await probeService.GetProbeNodesAsync();
+    return Results.Ok(probes);
+});
+
+app.MapPost("/api/probes/heartbeat", async (EdgeProbeHeartbeatPayload payload, EdgeProbeService probeService) =>
+{
+    bool ok = await probeService.RecordProbeHeartbeatAsync(payload);
+    return ok ? Results.Ok(new { success = true }) : Results.BadRequest(new { error = "心跳记录失败" });
+});
+
+app.MapPost("/api/probes/telemetry", async (EdgeProbeTelemetryPayload telemetry, EdgeProbeService probeService) =>
+{
+    var res = await probeService.IngestProbeTelemetryAsync(telemetry);
+    return Results.Ok(new { total = res.Total, added = res.NewCount, updated = res.UpdatedCount });
+});
+
+// ============================================================================
+// 3. 企业级 CMDB 配置项拓扑关联与故障影响面推演 API
+// ============================================================================
+app.MapGet("/api/cmdb/relations", async (CiRelationshipService cmdbService) =>
+{
+    var list = await cmdbService.GetAllRelationshipsAsync();
+    return Results.Ok(list);
+});
+
+app.MapGet("/api/cmdb/impact/{swNo}", async (string swNo, CiRelationshipService cmdbService) =>
+{
+    var report = await cmdbService.AnalyzeFailureImpactAsync(swNo);
+    return Results.Ok(report);
+});
+
+app.MapPost("/api/cmdb/relations", async (CiRelationship rel, CiRelationshipService cmdbService) =>
+{
+    bool ok = await cmdbService.CreateRelationshipAsync(rel);
+    return ok ? Results.Ok(new { success = true }) : Results.BadRequest(new { error = "创建关联失败" });
+});
+
+app.MapDelete("/api/cmdb/relations/{relationId:int}", async (int relationId, CiRelationshipService cmdbService) =>
+{
+    bool ok = await cmdbService.DeleteRelationshipAsync(relationId);
+    return ok ? Results.Ok(new { success = true }) : Results.BadRequest(new { error = "删除关联失败" });
 });
 
 app.Logger.LogInformation("Agent 上报接收服务已启动，监听端口 {Port}", port);
