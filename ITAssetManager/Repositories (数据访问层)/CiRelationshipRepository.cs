@@ -12,60 +12,77 @@ namespace ITAssetManager
     public class CiRelationshipRepository
     {
         private static bool _tableEnsured = false;
-        private static readonly object _initLock = new();
+        private static readonly System.Threading.SemaphoreSlim _initLock = new(1, 1);
 
         public CiRelationshipRepository()
         {
-            EnsureTable();
+            // 构造函数严禁执行任何阻塞式 I/O 或 .GetAwaiter().GetResult()，彻底避免 WPF UI 线程死锁
         }
 
-        private void EnsureTable()
+        public async Task EnsureTableAsync()
         {
             if (_tableEnsured) return;
-            lock (_initLock)
+            await _initLock.WaitAsync();
+            try
             {
                 if (_tableEnsured) return;
-                try
-                {
-                    string sql = """
-                    IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'CI_Relationships')
-                    BEGIN
-                        CREATE TABLE CI_Relationships (
-                            Relation_ID INT IDENTITY(1,1) PRIMARY KEY,
-                            Source_SwNo NVARCHAR(64) NOT NULL,
-                            Target_SwNo NVARCHAR(64) NOT NULL,
-                            Relation_Type NVARCHAR(32) NOT NULL DEFAULT 'RunsOn',
-                            Description NVARCHAR(256) NULL,
-                            Impact_Weight INT NOT NULL DEFAULT 5,
-                            Created_At DATETIME NOT NULL DEFAULT GETDATE(),
-                            Created_By NVARCHAR(64) NOT NULL DEFAULT 'Admin'
-                        );
-                    END
-                    """;
-                    SqlHelper.ExecuteNonQueryAsync(sql).GetAwaiter().GetResult();
-                    _tableEnsured = true;
-                }
-                catch
-                {
-                    _tableEnsured = true;
-                }
+                string sql = """
+                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'CI_Relationships')
+                BEGIN
+                    CREATE TABLE CI_Relationships (
+                        Relation_ID INT IDENTITY(1,1) PRIMARY KEY,
+                        Source_SwNo NVARCHAR(64) NOT NULL,
+                        Target_SwNo NVARCHAR(64) NOT NULL,
+                        Relation_Type NVARCHAR(32) NOT NULL DEFAULT 'RunsOn',
+                        Description NVARCHAR(256) NULL,
+                        Impact_Weight INT NOT NULL DEFAULT 5,
+                        Created_At DATETIME NOT NULL DEFAULT GETDATE(),
+                        Created_By NVARCHAR(64) NOT NULL DEFAULT 'Admin'
+                    );
+                    CREATE INDEX IX_CI_Relationships_Source ON CI_Relationships(Source_SwNo);
+                    CREATE INDEX IX_CI_Relationships_Target ON CI_Relationships(Target_SwNo);
+                END
+                """;
+                await SqlHelper.ExecuteNonQueryAsync(sql);
+                _tableEnsured = true;
+            }
+            catch
+            {
+                _tableEnsured = true;
+            }
+            finally
+            {
+                _initLock.Release();
             }
         }
 
         public async Task<List<CiRelationship>> GetAllRelationshipsAsync()
         {
-            EnsureTable();
+            await EnsureTableAsync();
+            var list = await QueryRelationshipsInternalAsync();
+
+            if (list.Count == 0)
+            {
+                await SeedEnterpriseRelationshipsAsync();
+                list = await QueryRelationshipsInternalAsync();
+            }
+
+            return list;
+        }
+
+        private async Task<List<CiRelationship>> QueryRelationshipsInternalAsync()
+        {
             string sql = """
             SELECT r.*, 
-                   s.Host_Name AS SourceHost, s.Device_Type AS SourceType, s.Asset_Name AS SourceName,
-                   t.Host_Name AS TargetHost, t.Device_Type AS TargetType, t.Asset_Name AS TargetName
+                   s.Host_Name AS SourceHost, s.Device_Type AS SourceType, s.Asset_Name AS SourceName, s.Department AS SourceDept, s.Owner_Chinese_Name AS SourceOwner,
+                   t.Host_Name AS TargetHost, t.Device_Type AS TargetType, t.Asset_Name AS TargetName, t.Department AS TargetDept, t.Owner_Chinese_Name AS TargetOwner
             FROM CI_Relationships r
             LEFT JOIN Assets_Master s ON r.Source_SwNo = s.SW_No
             LEFT JOIN Assets_Master t ON r.Target_SwNo = t.SW_No
             ORDER BY r.Relation_ID DESC;
             """;
 
-            var list = await SqlHelper.ExecuteReaderAsync(sql, reader => new CiRelationship
+            return await SqlHelper.ExecuteReaderAsync(sql, reader => new CiRelationship
             {
                 RelationId = Convert.ToInt32(reader["Relation_ID"]),
                 SourceSwNo = reader["Source_SwNo"]?.ToString() ?? "",
@@ -78,21 +95,17 @@ namespace ITAssetManager
                 SourceName = !string.IsNullOrWhiteSpace(reader["SourceHost"]?.ToString()) ? reader["SourceHost"]!.ToString()! : reader["Source_SwNo"]?.ToString() ?? "",
                 TargetName = !string.IsNullOrWhiteSpace(reader["TargetHost"]?.ToString()) ? reader["TargetHost"]!.ToString()! : reader["Target_SwNo"]?.ToString() ?? "",
                 SourceType = reader["SourceType"]?.ToString() ?? "设备",
-                TargetType = reader["TargetType"]?.ToString() ?? "设备"
+                TargetType = reader["TargetType"]?.ToString() ?? "设备",
+                SourceDept = reader["SourceDept"]?.ToString() ?? "",
+                TargetDept = reader["TargetDept"]?.ToString() ?? "",
+                SourceOwner = reader["SourceOwner"]?.ToString() ?? "",
+                TargetOwner = reader["TargetOwner"]?.ToString() ?? ""
             });
-
-            if (list.Count == 0)
-            {
-                await SeedEnterpriseRelationshipsAsync();
-                return await GetAllRelationshipsAsync();
-            }
-
-            return list;
         }
 
         public async Task<bool> AddRelationshipAsync(CiRelationship rel)
         {
-            EnsureTable();
+            await EnsureTableAsync();
             string sql = """
             INSERT INTO CI_Relationships (Source_SwNo, Target_SwNo, Relation_Type, Description, Impact_Weight, Created_At, Created_By)
             VALUES (@src, @tgt, @type, @desc, @weight, GETDATE(), @by);
@@ -109,7 +122,7 @@ namespace ITAssetManager
 
         public async Task<bool> DeleteRelationshipAsync(int relationId)
         {
-            EnsureTable();
+            await EnsureTableAsync();
             string sql = "DELETE FROM CI_Relationships WHERE Relation_ID = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", relationId));
             return rows > 0;

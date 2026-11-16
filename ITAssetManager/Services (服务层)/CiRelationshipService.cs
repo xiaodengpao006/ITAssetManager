@@ -51,10 +51,20 @@ namespace ITAssetManager
                 GeneratedAt = DateTime.Now
             };
 
-            var rootAsset = await _assetRepo.GetAssetBySwNoAsync(rootSwNo);
-            report.RootAssetName = rootAsset != null ? $"{rootAsset.HostName} ({rootAsset.Model})" : rootSwNo;
-
             var allRelations = await _repo.GetAllRelationshipsAsync();
+
+            var rootEdge = allRelations.FirstOrDefault(r => r.SourceSwNo.Equals(rootSwNo, StringComparison.OrdinalIgnoreCase) || r.TargetSwNo.Equals(rootSwNo, StringComparison.OrdinalIgnoreCase));
+            if (rootEdge != null)
+            {
+                report.RootAssetName = rootEdge.SourceSwNo.Equals(rootSwNo, StringComparison.OrdinalIgnoreCase)
+                    ? (!string.IsNullOrWhiteSpace(rootEdge.SourceName) ? rootEdge.SourceName : rootSwNo)
+                    : (!string.IsNullOrWhiteSpace(rootEdge.TargetName) ? rootEdge.TargetName : rootSwNo);
+            }
+            else
+            {
+                var rootAsset = await _assetRepo.GetAssetBySwNoAsync(rootSwNo);
+                report.RootAssetName = rootAsset != null ? $"{rootAsset.HostName} ({rootAsset.Model})" : rootSwNo;
+            }
 
             // BFS 宽度优先遍历
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { rootSwNo };
@@ -69,7 +79,7 @@ namespace ITAssetManager
                 var current = queue.Dequeue();
                 if (current.Depth >= maxDepth) continue;
 
-                // 查找以当前节点为 Source 或 Target 的关联边（双向影响分析）
+                // 查找以当前节点为 Source 的关联边（下游影响分析）
                 var downstreamEdges = allRelations.Where(r => r.SourceSwNo.Equals(current.SwNo, StringComparison.OrdinalIgnoreCase)).ToList();
 
                 foreach (var edge in downstreamEdges)
@@ -81,8 +91,7 @@ namespace ITAssetManager
                         int nextDepth = current.Depth + 1;
                         string nextPath = $"{current.Path} ──[{edge.RelationType}]──> {target}";
 
-                        var targetAsset = await _assetRepo.GetAssetBySwNoAsync(target);
-                        string dept = targetAsset?.Department ?? "未知部门";
+                        string dept = !string.IsNullOrWhiteSpace(edge.TargetDept) ? edge.TargetDept : "未知部门";
                         if (!string.IsNullOrWhiteSpace(dept)) affectedDepts.Add(dept);
 
                         string severity = nextDepth switch
@@ -95,10 +104,10 @@ namespace ITAssetManager
                         impactedNodes.Add(new CiImpactedNode
                         {
                             SwNo = target,
-                            AssetName = targetAsset != null ? $"{targetAsset.HostName} ({targetAsset.DeviceType})" : target,
-                            DeviceType = targetAsset?.DeviceType ?? "设备",
+                            AssetName = !string.IsNullOrWhiteSpace(edge.TargetName) ? edge.TargetName : target,
+                            DeviceType = !string.IsNullOrWhiteSpace(edge.TargetType) ? edge.TargetType : "设备",
                             Department = dept,
-                            OwnerName = targetAsset?.OwnerName ?? "未指定",
+                            OwnerName = !string.IsNullOrWhiteSpace(edge.TargetOwner) ? edge.TargetOwner : "未指定",
                             Depth = nextDepth,
                             RelationPath = nextPath,
                             SeverityLevel = severity

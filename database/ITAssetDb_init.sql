@@ -623,5 +623,57 @@ BEGIN
 END
 GO
 
+/* ==================== 17. CMDB 配置项多维拓扑关系表 ==================== */
+IF OBJECT_ID(N'dbo.CI_Relationships') IS NULL
+BEGIN
+    CREATE TABLE dbo.CI_Relationships (
+        Relation_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_CI_Relationships PRIMARY KEY,
+        Source_SwNo NVARCHAR(64) NOT NULL,
+        Target_SwNo NVARCHAR(64) NOT NULL,
+        Relation_Type NVARCHAR(32) NOT NULL CONSTRAINT DF_CI_Rel_Type DEFAULT('RunsOn'),
+        Description NVARCHAR(256) NULL,
+        Impact_Weight INT NOT NULL CONSTRAINT DF_CI_Rel_Weight DEFAULT(5),
+        Created_At DATETIME NOT NULL CONSTRAINT DF_CI_Rel_Time DEFAULT(GETDATE()),
+        Created_By NVARCHAR(64) NOT NULL CONSTRAINT DF_CI_Rel_By DEFAULT('Admin')
+    );
+    CREATE INDEX IX_CI_Relationships_Source ON dbo.CI_Relationships(Source_SwNo);
+    CREATE INDEX IX_CI_Relationships_Target ON dbo.CI_Relationships(Target_SwNo);
+END
+GO
+
+/* ==================== 18. 分布式边缘探针网络与巡检任务表 ==================== */
+IF OBJECT_ID(N'dbo.Edge_Probes') IS NULL
+BEGIN
+    CREATE TABLE dbo.Edge_Probes (
+        Probe_ID NVARCHAR(64) NOT NULL CONSTRAINT PK_Edge_Probes PRIMARY KEY,
+        Name NVARCHAR(128) NOT NULL,
+        Site NVARCHAR(64) NOT NULL,
+        IP_Address NVARCHAR(64) NULL,
+        Covered_Subnets NVARCHAR(512) NULL,
+        Status NVARCHAR(32) NOT NULL CONSTRAINT DF_Edge_Probes_Status DEFAULT(N'在线'),
+        Last_Heartbeat DATETIME NOT NULL CONSTRAINT DF_Edge_Probes_Heartbeat DEFAULT(GETDATE()),
+        Discovered_Count INT NOT NULL CONSTRAINT DF_Edge_Probes_Discovered DEFAULT(0),
+        Version NVARCHAR(32) NOT NULL CONSTRAINT DF_Edge_Probes_Version DEFAULT(N'3.0-Edge'),
+        Is_Active BIT NOT NULL CONSTRAINT DF_Edge_Probes_IsActive DEFAULT(1),
+        Notes NVARCHAR(256) NULL
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.Edge_Probe_Tasks') IS NULL
+BEGIN
+    CREATE TABLE dbo.Edge_Probe_Tasks (
+        Task_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Edge_Probe_Tasks PRIMARY KEY,
+        Probe_ID NVARCHAR(64) NOT NULL,
+        Target_Subnet NVARCHAR(128) NOT NULL,
+        Scan_Mode NVARCHAR(64) NOT NULL CONSTRAINT DF_Edge_Probe_Tasks_Mode DEFAULT(N'ARP+ICMP快速发现'),
+        Status NVARCHAR(32) NOT NULL CONSTRAINT DF_Edge_Probe_Tasks_Status DEFAULT(N'待执行'),
+        Created_At DATETIME NOT NULL CONSTRAINT DF_Edge_Probe_Tasks_Time DEFAULT(GETDATE()),
+        Executed_At DATETIME NULL,
+        Result_Summary NVARCHAR(512) NULL
+    );
+END
+GO
+
 PRINT 'ITAssetDb 初始化脚本执行完成（幂等，重复执行安全）。';
 GO

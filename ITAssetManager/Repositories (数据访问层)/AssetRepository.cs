@@ -757,6 +757,10 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
                         CREATE INDEX IX_Asset_Relations_Related_SW_No ON dbo.Asset_Relations(Related_SW_No);
                     END");
 
+                // CMDB 多维拓扑关系表与边缘探针集群表统一异步初始化
+                await new CiRelationshipRepository().EnsureTableAsync();
+                await new EdgeProbeRepository().EnsureTablesAsync();
+
                 // 设备类型历史值统一：英文 → 规范中文（幂等，二次启动无匹配不生效）
                 foreach (var (oldValue, newValue) in AssetDeviceTypes.LegacyMappings)
                 {

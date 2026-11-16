@@ -23,6 +23,10 @@ namespace ITAssetManager
         public string TargetName { get; set; } = string.Empty;
         public string SourceType { get; set; } = string.Empty;
         public string TargetType { get; set; } = string.Empty;
+        public string SourceDept { get; set; } = string.Empty;
+        public string TargetDept { get; set; } = string.Empty;
+        public string SourceOwner { get; set; } = string.Empty;
+        public string TargetOwner { get; set; } = string.Empty;
 
         public string RelationTypeDisplay => RelationType switch
         {

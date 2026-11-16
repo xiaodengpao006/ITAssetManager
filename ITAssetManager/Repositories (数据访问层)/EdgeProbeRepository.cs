@@ -12,69 +12,84 @@ namespace ITAssetManager
     public class EdgeProbeRepository
     {
         private static bool _tableEnsured = false;
-        private static readonly object _initLock = new();
+        private static readonly System.Threading.SemaphoreSlim _initLock = new(1, 1);
 
         public EdgeProbeRepository()
         {
-            EnsureTables();
+            // 构造函数严禁执行任何阻塞式 I/O 或 .GetAwaiter().GetResult()，彻底避免 WPF UI 线程死锁
         }
 
-        private void EnsureTables()
+        public async Task EnsureTablesAsync()
         {
             if (_tableEnsured) return;
-            lock (_initLock)
+            await _initLock.WaitAsync();
+            try
             {
                 if (_tableEnsured) return;
-                try
-                {
-                    string sql = """
-                    IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Edge_Probes')
-                    BEGIN
-                        CREATE TABLE Edge_Probes (
-                            Probe_ID NVARCHAR(64) PRIMARY KEY,
-                            Name NVARCHAR(128) NOT NULL,
-                            Site NVARCHAR(64) NOT NULL,
-                            IP_Address NVARCHAR(64) NULL,
-                            Covered_Subnets NVARCHAR(512) NULL,
-                            Status NVARCHAR(32) NOT NULL DEFAULT '在线',
-                            Last_Heartbeat DATETIME NOT NULL DEFAULT GETDATE(),
-                            Discovered_Count INT NOT NULL DEFAULT 0,
-                            Version NVARCHAR(32) NOT NULL DEFAULT '3.0-Edge',
-                            Is_Active BIT NOT NULL DEFAULT 1,
-                            Notes NVARCHAR(256) NULL
-                        );
-                    END
+                string sql = """
+                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Edge_Probes')
+                BEGIN
+                    CREATE TABLE Edge_Probes (
+                        Probe_ID NVARCHAR(64) PRIMARY KEY,
+                        Name NVARCHAR(128) NOT NULL,
+                        Site NVARCHAR(64) NOT NULL,
+                        IP_Address NVARCHAR(64) NULL,
+                        Covered_Subnets NVARCHAR(512) NULL,
+                        Status NVARCHAR(32) NOT NULL DEFAULT '在线',
+                        Last_Heartbeat DATETIME NOT NULL DEFAULT GETDATE(),
+                        Discovered_Count INT NOT NULL DEFAULT 0,
+                        Version NVARCHAR(32) NOT NULL DEFAULT '3.0-Edge',
+                        Is_Active BIT NOT NULL DEFAULT 1,
+                        Notes NVARCHAR(256) NULL
+                    );
+                END
 
-                    IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Edge_Probe_Tasks')
-                    BEGIN
-                        CREATE TABLE Edge_Probe_Tasks (
-                            Task_ID INT IDENTITY(1,1) PRIMARY KEY,
-                            Probe_ID NVARCHAR(64) NOT NULL,
-                            Target_Subnet NVARCHAR(128) NOT NULL,
-                            Scan_Mode NVARCHAR(64) NOT NULL DEFAULT 'ARP+ICMP快速发现',
-                            Status NVARCHAR(32) NOT NULL DEFAULT '待执行',
-                            Created_At DATETIME NOT NULL DEFAULT GETDATE(),
-                            Executed_At DATETIME NULL,
-                            Result_Summary NVARCHAR(512) NULL
-                        );
-                    END
-                    """;
-                    SqlHelper.ExecuteNonQueryAsync(sql).GetAwaiter().GetResult();
-                    _tableEnsured = true;
-                }
-                catch
-                {
-                    // 兼容测试模式或已有表结构
-                    _tableEnsured = true;
-                }
+                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Edge_Probe_Tasks')
+                BEGIN
+                    CREATE TABLE Edge_Probe_Tasks (
+                        Task_ID INT IDENTITY(1,1) PRIMARY KEY,
+                        Probe_ID NVARCHAR(64) NOT NULL,
+                        Target_Subnet NVARCHAR(128) NOT NULL,
+                        Scan_Mode NVARCHAR(64) NOT NULL DEFAULT 'ARP+ICMP快速发现',
+                        Status NVARCHAR(32) NOT NULL DEFAULT '待执行',
+                        Created_At DATETIME NOT NULL DEFAULT GETDATE(),
+                        Executed_At DATETIME NULL,
+                        Result_Summary NVARCHAR(512) NULL
+                    );
+                END
+                """;
+                await SqlHelper.ExecuteNonQueryAsync(sql);
+                _tableEnsured = true;
+            }
+            catch
+            {
+                _tableEnsured = true;
+            }
+            finally
+            {
+                _initLock.Release();
             }
         }
 
         public async Task<List<EdgeProbeNode>> GetAllProbesAsync()
         {
-            EnsureTables();
+            await EnsureTablesAsync();
+            var list = await QueryProbesInternalAsync();
+
+            // 若首次无探针，自动播种示范边缘节点
+            if (list.Count == 0)
+            {
+                await SeedEnterpriseProbesAsync();
+                list = await QueryProbesInternalAsync();
+            }
+
+            return list;
+        }
+
+        private async Task<List<EdgeProbeNode>> QueryProbesInternalAsync()
+        {
             string sql = "SELECT * FROM Edge_Probes ORDER BY Site, Name";
-            var list = await SqlHelper.ExecuteReaderAsync(sql, reader => new EdgeProbeNode
+            return await SqlHelper.ExecuteReaderAsync(sql, reader => new EdgeProbeNode
             {
                 ProbeId = reader["Probe_ID"]?.ToString() ?? "",
                 Name = reader["Name"]?.ToString() ?? "",
@@ -88,20 +103,11 @@ namespace ITAssetManager
                 IsActive = reader["Is_Active"] != DBNull.Value && Convert.ToBoolean(reader["Is_Active"]),
                 Notes = reader["Notes"]?.ToString() ?? ""
             });
-
-            // 若首次无探针，自动播种示范边缘节点
-            if (list.Count == 0)
-            {
-                await SeedEnterpriseProbesAsync();
-                return await GetAllProbesAsync();
-            }
-
-            return list;
         }
 
         public async Task<bool> UpsertHeartbeatAsync(EdgeProbeHeartbeatPayload payload)
         {
-            EnsureTables();
+            await EnsureTablesAsync();
             string sql = """
             IF EXISTS (SELECT 1 FROM Edge_Probes WHERE Probe_ID = @id)
             BEGIN
@@ -134,7 +140,7 @@ namespace ITAssetManager
 
         public async Task<int> CreateTaskAsync(string probeId, string subnet, string mode)
         {
-            EnsureTables();
+            await EnsureTablesAsync();
             string sql = """
             INSERT INTO Edge_Probe_Tasks (Probe_ID, Target_Subnet, Scan_Mode, Status, Created_At)
             VALUES (@probeId, @subnet, @mode, '待执行', GETDATE());
@@ -149,7 +155,7 @@ namespace ITAssetManager
 
         public async Task<List<EdgeProbeTask>> GetPendingTasksAsync(string probeId)
         {
-            EnsureTables();
+            await EnsureTablesAsync();
             string sql = "SELECT * FROM Edge_Probe_Tasks WHERE Probe_ID = @id AND Status = '待执行' ORDER BY Task_ID ASC";
             return await SqlHelper.ExecuteReaderAsync(sql, reader => new EdgeProbeTask
             {
@@ -164,7 +170,7 @@ namespace ITAssetManager
 
         public async Task<bool> CompleteTaskAsync(int taskId, string summary)
         {
-            EnsureTables();
+            await EnsureTablesAsync();
             string sql = """
             UPDATE Edge_Probe_Tasks
             SET Status = '已完成', Executed_At = GETDATE(), Result_Summary = @summary
