@@ -132,6 +132,15 @@ namespace WpfSmoke
                 vm.KpiFilterCommand.Execute("all");
                 if (vm.SelectedStatus != "全部状态" || vm.OnlySuspicious) failures++;
 
+                // 验证 2026 多模态展现切换 (table, board, card)
+                vm.SwitchDisplayModeCommand.Execute("board");
+                if (!vm.IsBoardDisplayMode || vm.LedgerDisplayMode != "board") failures++;
+                vm.SwitchDisplayModeCommand.Execute("card");
+                if (!vm.IsCardDisplayMode || vm.LedgerDisplayMode != "card") failures++;
+                vm.SwitchDisplayModeCommand.Execute("table");
+                if (!vm.IsTableDisplayMode || vm.LedgerDisplayMode != "table") failures++;
+                Console.WriteLine("2026 Multimodal View Switcher (Table, Board, Card): OK");
+
                 // 验证中文字体回退链首选西文 Segoe UI，确保数字/英文端正
                 if (CjkFontResolver.FallbackChain[0] != "Segoe UI") failures++;
 

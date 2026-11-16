@@ -902,35 +902,56 @@
 
                         <!-- 右侧主要操作组 -->
                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- 2026 多模态视图切换器 (Table / Board / Card) -->
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                    CornerRadius="6" Padding="2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource ContextBarButton}" Content="▦ 表格" Tag="table" Click="BtnSwitchDisplayMode_Click"
+                                            ToolTip="切换为密集数据表格 (Table View)" Height="24" Padding="6,0" Margin="1,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Content="📋 看板" Tag="board" Click="BtnSwitchDisplayMode_Click"
+                                            ToolTip="切换为状态流转看板 (Kanban Board)" Height="24" Padding="6,0" Margin="1,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Content="🎴 卡片" Tag="card" Click="BtnSwitchDisplayMode_Click"
+                                            ToolTip="切换为设备画册网格 (Card Gallery)" Height="24" Padding="6,0" Margin="1,0" />
+                                </StackPanel>
+                            </Border>
+
                             <Button Style="{StaticResource PrimaryButton}" Height="28" Padding="12,0"
                                     Command="{Binding AddAssetCommand}" Content="新增设备"
                                     Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                             <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="6,0,0,0"
                                     Command="{Binding RefreshCommand}" ToolTip="刷新数据 (F5)" Content="刷新数据" />
                             <Button x:Name="btnDataTools" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="6,0,0,0"
-                                    Click="BtnDataTools_Click" ToolTip="数据导入导出、查重、扩展工具与表格列配置">
+                                    Click="BtnDataTools_Click" ToolTip="数据流转、单据打标、边缘感知与规则治理工具箱">
                                 <TextBlock Text="⚡ 数据工具 ▾" FontSize="{StaticResource FontSizeSmall}" VerticalAlignment="Center" />
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="menuDataTools">
+                                        <!-- 1. 数据流转与报表 -->
                                         <MenuItem Header="数据流转与报表" IsEnabled="False" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
                                         <MenuItem Header="📥 批量导入" Command="{Binding ImportCommand}" ToolTip="从 Excel 模板批量导入资产台账"
                                                   Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                                         <MenuItem Header="📤 导出台账" Command="{Binding ExportReportCommand}" ToolTip="导出当前筛选台账为 Excel / CSV 文件" />
                                         <MenuItem Header="📊 生成月报" Click="MenuItemAssetReport_Click" ToolTip="生成 IT 资产综合分析月报 (HTML / A4打印)" />
                                         <Separator Background="{DynamicResource BrushBorder}" />
+
+                                        <!-- 2. 单据与物理标识 -->
                                         <MenuItem Header="单据与物理标识" IsEnabled="False" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
                                         <MenuItem Header="🖨️ 打印交接" Click="MenuItemPrintHandover_Click" ToolTip="生成符合法务规范的 A4 资产领用/交接单，支持打印与签字" />
                                         <MenuItem Header="🏷️ 批量打标" Click="MenuItemLabelPrint_Click" ToolTip="工业级 Code128 条码与高密二维码资产标签批量连续打印" />
                                         <MenuItem Header="🛠️ 硬件扩容" Click="MenuItemHardwareUpgrade_Click" ToolTip="电脑内存/硬盘等配件加装升级与硬件基线联动" />
                                         <Separator Background="{DynamicResource BrushBorder}" />
-                                        <MenuItem Header="规则治理与检测" IsEnabled="False" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
-                                        <MenuItem Header="⚙️ 分类规则" Click="MenuItemClassificationWorkbench_Click" ToolTip="CMDB 自动化分类引擎与 IPAM 网段安全区域映射" />
-                                        <MenuItem Header="🔄 状态治理" Click="MenuItemStatusGovernance_Click" ToolTip="有限状态机 FSM：自愈激活、僵尸机审核、工单闭环与报废拦截" />
-                                        <MenuItem Header="🔍 序列查重" Command="{Binding ShowDuplicateSerialsCommand}" ToolTip="全网主机序列号与唯一性重复冲突检测" />
+
+                                        <!-- 3. 感知与边缘网络 -->
+                                        <MenuItem Header="感知与边缘网络" IsEnabled="False" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
                                         <MenuItem Header="💾 离线采集" Click="MenuItemOfflineCollector_Click" ToolTip="制作 U盘绿色离线采集包 / 导入生产隔离车间清点包" />
                                         <MenuItem Header="🕸️ 拓扑图谱" Click="MenuItemCiTopology_Click" ToolTip="CMDB 资产多跳拓扑关联与故障停机影响面推演" />
                                         <MenuItem Header="📡 边缘探针" Click="MenuItemEdgeProbes_Click" ToolTip="分布式轻量边缘探针网络与跨网段防火墙嗅探控制台" />
                                         <Separator Background="{DynamicResource BrushBorder}" />
+
+                                        <!-- 4. 规则治理与定制 -->
+                                        <MenuItem Header="规则治理与定制" IsEnabled="False" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
+                                        <MenuItem Header="⚙️ 分类规则" Click="MenuItemClassificationWorkbench_Click" ToolTip="CMDB 自动化分类引擎与 IPAM 网段安全区域映射" />
+                                        <MenuItem Header="🔄 状态治理" Click="MenuItemStatusGovernance_Click" ToolTip="有限状态机 FSM：自愈激活、僵尸机审核、工单闭环与报废拦截" />
+                                        <MenuItem Header="🔍 序列查重" Command="{Binding ShowDuplicateSerialsCommand}" ToolTip="全网主机序列号与唯一性重复冲突检测" />
                                         <MenuItem Header="📋 定制列序" Click="MenuItemColumnConfig_Click" ToolTip="自定义与保存数据表格显示列及排序布局" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
@@ -1017,6 +1038,10 @@
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding TransferAssetCommand}"
                                             CommandParameter="{Binding SelectedAsset}"
                                             ToolTip="办理设备转移" Content="办理转移" Height="25" Padding="8,1" Margin="4,0,0,0" />
+                                    <Button Style="{StaticResource ContextBarButton}" Command="{Binding QuickDeprovisionCommand}"
+                                            CommandParameter="{Binding SelectedAsset}"
+                                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
+                                            ToolTip="一键办理归还入库 (置为闲置并解绑责任人)" Content="归还退库" Height="25" Padding="8,1" Margin="4,0,0,0" />
                                     <Button Style="{StaticResource ContextBarButton}" Command="{Binding ReportWorkOrderCommand}"
                                             CommandParameter="{Binding SelectedAsset}"
                                             ToolTip="登记设备报修" Content="登记报修" Height="25" Padding="8,1" Margin="4,0,0,0" />
@@ -1135,7 +1160,10 @@
                         <ColumnDefinition x:Name="ColDrawer" Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <DataGrid x:Name="DgvAssets" Grid.Column="0"
+                    <Grid Grid.Column="0">
+                        <!-- 模式 1：密集数据表格 (Table View) -->
+                        <Grid Visibility="{Binding IsTableDisplayMode, Converter={StaticResource BoolToVis}}">
+                            <DataGrid x:Name="DgvAssets"
                               RowHeight="{Binding GridRowHeight}"
                               AutoGenerateColumns="False" IsReadOnly="True"
                               FrozenColumnCount="2"
@@ -1166,6 +1194,9 @@
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <MenuItem Header="办理转移" Command="{Binding TransferAssetCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                <MenuItem Header="归还退库" Command="{Binding QuickDeprovisionCommand}"
+                                          CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                          Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}" />
                                 <MenuItem Header="打印标签" Command="{Binding ShowQrCodeCommand}"
                                           CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                 <MenuItem Header="资产关联" Command="{Binding OpenRelationCommand}"
@@ -1429,8 +1460,330 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <TextBlock Grid.Column="0" Style="{StaticResource EmptyHint}" Text="暂无资产数据"
-                               Visibility="{Binding Assets.Count, Converter={StaticResource CountToVis}}" />
+                            <TextBlock Style="{StaticResource EmptyHint}" Text="暂无资产数据"
+                                       Visibility="{Binding Assets.Count, Converter={StaticResource CountToVis}}" />
+                        </Grid>
+
+                        <!-- 模式 2：看板流转视图 (Board View) -->
+                        <Grid Visibility="{Binding IsBoardDisplayMode, Converter={StaticResource BoolToVis}}"
+                              Background="{DynamicResource BrushSurfaceSubtle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 列 1：在用服役 (In-Use) -->
+                            <Border Grid.Column="0" Margin="4" Background="{DynamicResource BrushSurfaceCard}"
+                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" CornerRadius="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="0" Background="#1010B981" BorderBrush="#2010B981" BorderThickness="0,0,0,1"
+                                            CornerRadius="10,10,0,0" Padding="12,10">
+                                        <DockPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="8" Height="8" Fill="#10B981" Margin="0,0,8,0" />
+                                                <TextBlock Text="在用服役" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushTextHigh}" />
+                                            </StackPanel>
+                                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#2010B981" CornerRadius="10" Padding="8,1">
+                                                <TextBlock Text="{Binding InUseCount}" FontSize="11" FontWeight="Bold" Foreground="#10B981" />
+                                            </Border>
+                                        </DockPanel>
+                                    </Border>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,8,8,0">
+                                        <ItemsControl ItemsSource="{Binding BoardInUseAssets}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                                                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8" Cursor="Hand"
+                                                            MouseDown="BoardCard_MouseDown" Tag="{Binding}">
+                                                        <Grid>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+                                                            <DockPanel Grid.Row="0">
+                                                                <TextBlock Text="{Binding SwNo}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushPrimary}" />
+                                                                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="4" Padding="5,1">
+                                                                    <TextBlock Text="{Binding DeviceType}" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
+                                                                </Border>
+                                                            </DockPanel>
+                                                            <TextBlock Grid.Row="1" Text="{Binding Converter={StaticResource AssetNameFallback}}" FontSize="12" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrushTextHigh}" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
+                                                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,6">
+                                                                <TextBlock Text="👤 " FontSize="10" />
+                                                                <TextBlock Text="{Binding OwnerName, TargetNullValue='未指定'}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
+                                                                <TextBlock Text=" · " FontSize="11" Foreground="{DynamicResource BrushTextLow}" />
+                                                                <TextBlock Text="{Binding Department}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
+                                                            </StackPanel>
+                                                            <DockPanel Grid.Row="3">
+                                                                <TextBlock Text="{Binding IPAddress}" FontSize="10.5" Foreground="{DynamicResource BrushTextLow}" FontFamily="Consolas" VerticalAlignment="Center" />
+                                                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource ContextBarButton}"
+                                                                        Padding="6,1" Content="查看详情" Click="BoardCardDetail_Click" Tag="{Binding}" />
+                                                            </DockPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+
+                            <!-- 列 2：闲置备用 (Spare / In Stock) -->
+                            <Border Grid.Column="1" Margin="4" Background="{DynamicResource BrushSurfaceCard}"
+                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" CornerRadius="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="0" Background="#100284C7" BorderBrush="#200284C7" BorderThickness="0,0,0,1"
+                                            CornerRadius="10,10,0,0" Padding="12,10">
+                                        <DockPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="8" Height="8" Fill="#0284C7" Margin="0,0,8,0" />
+                                                <TextBlock Text="闲置备用" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushTextHigh}" />
+                                            </StackPanel>
+                                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#200284C7" CornerRadius="10" Padding="8,1">
+                                                <TextBlock Text="{Binding InStockSpareCount}" FontSize="11" FontWeight="Bold" Foreground="#0284C7" />
+                                            </Border>
+                                        </DockPanel>
+                                    </Border>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,8,8,0">
+                                        <ItemsControl ItemsSource="{Binding BoardSpareAssets}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                                                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8" Cursor="Hand"
+                                                            MouseDown="BoardCard_MouseDown" Tag="{Binding}">
+                                                        <Grid>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+                                                            <DockPanel Grid.Row="0">
+                                                                <TextBlock Text="{Binding SwNo}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushPrimary}" />
+                                                                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="4" Padding="5,1">
+                                                                    <TextBlock Text="{Binding DeviceType}" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
+                                                                </Border>
+                                                            </DockPanel>
+                                                            <TextBlock Grid.Row="1" Text="{Binding Converter={StaticResource AssetNameFallback}}" FontSize="12" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrushTextHigh}" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
+                                                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,6">
+                                                                <TextBlock Text="📍 " FontSize="10" />
+                                                                <TextBlock Text="{Binding Site}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
+                                                                <TextBlock Text=" · " FontSize="11" Foreground="{DynamicResource BrushTextLow}" />
+                                                                <TextBlock Text="{Binding Floor, TargetNullValue='库房'}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
+                                                            </StackPanel>
+                                                            <DockPanel Grid.Row="3">
+                                                                <TextBlock Text="{Binding HardDisk}" FontSize="10.5" Foreground="{DynamicResource BrushTextLow}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource ContextBarButton}"
+                                                                        Padding="6,1" Content="查看详情" Click="BoardCardDetail_Click" Tag="{Binding}" />
+                                                            </DockPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+
+                            <!-- 列 3：巡检异常 (Alert / Drift) -->
+                            <Border Grid.Column="2" Margin="4" Background="{DynamicResource BrushSurfaceCard}"
+                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" CornerRadius="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="0" Background="#10F59E0B" BorderBrush="#20F59E0B" BorderThickness="0,0,0,1"
+                                            CornerRadius="10,10,0,0" Padding="12,10">
+                                        <DockPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="8" Height="8" Fill="#F59E0B" Margin="0,0,8,0" />
+                                                <TextBlock Text="巡检异常" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushTextHigh}" />
+                                            </StackPanel>
+                                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#20F59E0B" CornerRadius="10" Padding="8,1">
+                                                <TextBlock Text="{Binding SuspiciousCount}" FontSize="11" FontWeight="Bold" Foreground="#F59E0B" />
+                                            </Border>
+                                        </DockPanel>
+                                    </Border>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,8,8,0">
+                                        <ItemsControl ItemsSource="{Binding BoardAlertAssets}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                                                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8" Cursor="Hand"
+                                                            MouseDown="BoardCard_MouseDown" Tag="{Binding}">
+                                                        <Grid>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+                                                            <DockPanel Grid.Row="0">
+                                                                <TextBlock Text="{Binding SwNo}" FontWeight="Bold" FontSize="13" Foreground="#F59E0B" />
+                                                                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#20F59E0B" CornerRadius="4" Padding="5,1">
+                                                                    <TextBlock Text="{Binding DiscoveryCompare, TargetNullValue='需排查'}" FontSize="10" Foreground="#F59E0B" FontWeight="SemiBold" />
+                                                                </Border>
+                                                            </DockPanel>
+                                                            <TextBlock Grid.Row="1" Text="{Binding Converter={StaticResource AssetNameFallback}}" FontSize="12" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrushTextHigh}" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
+                                                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,6">
+                                                                <TextBlock Text="👤 " FontSize="10" />
+                                                                <TextBlock Text="{Binding OwnerName, TargetNullValue='未指定'}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
+                                                                <TextBlock Text=" · " FontSize="11" Foreground="{DynamicResource BrushTextLow}" />
+                                                                <TextBlock Text="{Binding IPAddress}" FontSize="11" Foreground="{DynamicResource BrushTextLow}" FontFamily="Consolas" />
+                                                            </StackPanel>
+                                                            <DockPanel Grid.Row="3">
+                                                                <TextBlock Text="{Binding Status}" FontSize="10.5" Foreground="{DynamicResource BrushTextLow}" VerticalAlignment="Center" />
+                                                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource ContextBarButton}"
+                                                                        Padding="6,1" Content="查看详情" Click="BoardCardDetail_Click" Tag="{Binding}" />
+                                                            </DockPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+
+                            <!-- 列 4：报废归档 (Retired) -->
+                            <Border Grid.Column="3" Margin="4" Background="{DynamicResource BrushSurfaceCard}"
+                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" CornerRadius="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="0" Background="#1064748B" BorderBrush="#2064748B" BorderThickness="0,0,0,1"
+                                            CornerRadius="10,10,0,0" Padding="12,10">
+                                        <DockPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="8" Height="8" Fill="#64748B" Margin="0,0,8,0" />
+                                                <TextBlock Text="报废归档" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushTextHigh}" />
+                                            </StackPanel>
+                                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#2064748B" CornerRadius="10" Padding="8,1">
+                                                <TextBlock Text="{Binding RetiredCount}" FontSize="11" FontWeight="Bold" Foreground="#64748B" />
+                                            </Border>
+                                        </DockPanel>
+                                    </Border>
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,8,8,0">
+                                        <ItemsControl ItemsSource="{Binding BoardRetiredAssets}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                                                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8" Cursor="Hand"
+                                                            MouseDown="BoardCard_MouseDown" Tag="{Binding}">
+                                                        <Grid>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+                                                            <DockPanel Grid.Row="0">
+                                                                <TextBlock Text="{Binding SwNo}" FontWeight="Bold" FontSize="13" Foreground="#64748B" />
+                                                                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="4" Padding="5,1">
+                                                                    <TextBlock Text="已报废" FontSize="10" Foreground="#64748B" />
+                                                                </Border>
+                                                            </DockPanel>
+                                                            <TextBlock Grid.Row="1" Text="{Binding Converter={StaticResource AssetNameFallback}}" FontSize="12"
+                                                                       Foreground="{DynamicResource BrushTextMedium}" Margin="0,4,0,2" TextTrimming="CharacterEllipsis" />
+                                                            <DockPanel Grid.Row="2" Margin="0,4,0,0">
+                                                                <TextBlock Text="{Binding Department}" FontSize="11" Foreground="{DynamicResource BrushTextLow}" VerticalAlignment="Center" />
+                                                                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource ContextBarButton}"
+                                                                        Padding="6,1" Content="查看详情" Click="BoardCardDetail_Click" Tag="{Binding}" />
+                                                            </DockPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- 模式 3：画册卡片网格 (Card Gallery View) -->
+                        <ScrollViewer Visibility="{Binding IsCardDisplayMode, Converter={StaticResource BoolToVis}}"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Background="{DynamicResource BrushSurfaceSubtle}" Padding="16,12">
+                            <ItemsControl ItemsSource="{Binding Assets}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Width="290" Background="{DynamicResource CardBrush}"
+                                                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                                CornerRadius="10" Padding="14,12" Margin="0,0,12,12" Cursor="Hand"
+                                                MouseDown="BoardCard_MouseDown" Tag="{Binding}">
+                                            <Border.Effect>
+                                                <DropShadowEffect BlurRadius="8" Direction="270" ShadowDepth="1" Opacity="0.05" Color="#000000" />
+                                            </Border.Effect>
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <!-- Top Bar -->
+                                                <DockPanel Grid.Row="0">
+                                                    <TextBlock Text="{Binding SwNo}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushPrimary}" />
+                                                    <Border DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                                            Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="4" Padding="6,2">
+                                                        <TextBlock Text="{Binding Status}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextHigh}" />
+                                                    </Border>
+                                                </DockPanel>
+                                                <!-- Model & Name -->
+                                                <TextBlock Grid.Row="1" Text="{Binding Converter={StaticResource AssetNameFallback}}" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BrushTextHigh}" Margin="0,6,0,2" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Row="2" Text="{Binding DeviceType}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,0,6" />
+                                                <!-- Specs & Owner Info -->
+                                                <StackPanel Grid.Row="3" Margin="0,0,0,10">
+                                                    <Border Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="4" Padding="6,4" Margin="0,0,0,6">
+                                                        <TextBlock Text="{Binding RAM, StringFormat='内存: {0}'}" FontSize="10.5" Foreground="{DynamicResource BrushTextMedium}" TextTrimming="CharacterEllipsis" />
+                                                    </Border>
+                                                    <DockPanel Margin="0,2">
+                                                        <TextBlock Text="👤 责任人:" FontSize="11" Foreground="{DynamicResource BrushTextLow}" />
+                                                        <TextBlock Text="{Binding OwnerName, TargetNullValue='未指定'}" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource BrushTextHigh}" Margin="4,0,0,0" />
+                                                        <TextBlock Text="{Binding Department, StringFormat=' ({0})'}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
+                                                    </DockPanel>
+                                                    <DockPanel Margin="0,2">
+                                                        <TextBlock Text="🌐 IP地址:" FontSize="11" Foreground="{DynamicResource BrushTextLow}" />
+                                                        <TextBlock Text="{Binding IPAddress, TargetNullValue='无IP'}" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource BrushTextHigh}" Margin="4,0,0,0" />
+                                                    </DockPanel>
+                                                </StackPanel>
+                                                <!-- Actions -->
+                                                <DockPanel Grid.Row="4" Margin="0,2,0,0">
+                                                    <Button DockPanel.Dock="Left" Style="{StaticResource ContextBarButton}"
+                                                            Padding="8,2" Content="查看详情" Click="BoardCardDetail_Click" Tag="{Binding}" />
+                                                    <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource ContextBarButton}"
+                                                            Padding="8,2" Content="办理转移" Click="CardTransfer_Click" Tag="{Binding}" />
+                                                </DockPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
 
                     <!-- 表格与详情抽屉分割条（支持自由拖拽调整抽屉宽度） -->
                     <GridSplitter x:Name="DrawerSplitter" Grid.Column="1"

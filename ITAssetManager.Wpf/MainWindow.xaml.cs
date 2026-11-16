@@ -1141,6 +1141,44 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private void BtnSwitchDisplayMode_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string mode)
+            {
+                _viewModel.SwitchDisplayMode(mode);
+            }
+        }
+
+        private void BoardCard_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.Tag is Asset asset)
+            {
+                _viewModel.SelectedAsset = asset;
+                if (e.ClickCount == 2)
+                {
+                    _viewModel.OpenDrawerCommand.Execute(null);
+                }
+            }
+        }
+
+        private void BoardCardDetail_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.Tag is Asset asset)
+            {
+                _viewModel.SelectedAsset = asset;
+                _viewModel.OpenDrawerCommand.Execute(null);
+            }
+        }
+
+        private void CardTransfer_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.Tag is Asset asset)
+            {
+                _viewModel.SelectedAsset = asset;
+                _viewModel.TransferAssetCommand.Execute(asset);
+            }
+        }
+
         private void BtnSetUsbReadOnly_Click(object sender, RoutedEventArgs e)
         {
             var res = UsbPolicyService.SetPolicyMode(UsbPolicyMode.ReadOnly);

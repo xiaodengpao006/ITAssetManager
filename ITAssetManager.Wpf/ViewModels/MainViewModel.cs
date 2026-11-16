@@ -333,6 +333,30 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private LedgerViewMode currentViewMode = LedgerViewMode.All;
 
+        // ==================== 2026 多模态展现模式 (Table / Board / Card) ====================
+        /// <summary>多模态视图模式：table (密集表格), board (状态流转看板), card (画册卡片网格)</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsTableDisplayMode))]
+        [NotifyPropertyChangedFor(nameof(IsBoardDisplayMode))]
+        [NotifyPropertyChangedFor(nameof(IsCardDisplayMode))]
+        private string ledgerDisplayMode = "table";
+
+        public bool IsTableDisplayMode => LedgerDisplayMode == "table";
+        public bool IsBoardDisplayMode => LedgerDisplayMode == "board";
+        public bool IsCardDisplayMode => LedgerDisplayMode == "card";
+
+        public IEnumerable<Asset> BoardInUseAssets => Assets.Where(a => a.Status == "在用" || a.Status == "在使用" || a.Status == "In Use");
+        public IEnumerable<Asset> BoardSpareAssets => Assets.Where(a => a.Status == "闲置" || a.Status == "备用" || a.Status == "In Stock" || a.Status == "Spare");
+        public IEnumerable<Asset> BoardAlertAssets => Assets.Where(a => a.Status == "维修中" || a.Status == "借出" || !string.IsNullOrEmpty(a.DiscoveryCompare));
+        public IEnumerable<Asset> BoardRetiredAssets => Assets.Where(a => a.Status == "报废" || a.Status == "Retired");
+
+        [RelayCommand]
+        public void SwitchDisplayMode(string? mode)
+        {
+            if (string.IsNullOrWhiteSpace(mode)) mode = "table";
+            LedgerDisplayMode = mode.ToLowerInvariant();
+        }
+
         // ==================== 专题快捷筛选 ====================
         /// <summary>终端台账专题切片选项列表（驱动下拉菜单）</summary>
         public ObservableCollection<TopicFilterItem> TopicOptions { get; } = new();
@@ -431,6 +455,7 @@ namespace ITAssetManager.Wpf.ViewModels
         [NotifyCanExecuteChangedFor(nameof(BatchSetAirGappedCommand))]
         [NotifyCanExecuteChangedFor(nameof(BatchSetOfficeOnlineCommand))]
         [NotifyCanExecuteChangedFor(nameof(BatchMarkAuditedCommand))]
+        [NotifyCanExecuteChangedFor(nameof(QuickDeprovisionCommand))]
         private Asset? selectedAsset;
 
         /// <summary>是否已选中资产：true 时筛选栏下方出现选中项操作栏</summary>
@@ -1957,6 +1982,10 @@ namespace ITAssetManager.Wpf.ViewModels
                 SelectedAsset = null;
                 MultiSelectedAssets.Clear();
                 MultiSelectedCount = 0;
+                OnPropertyChanged(nameof(BoardInUseAssets));
+                OnPropertyChanged(nameof(BoardSpareAssets));
+                OnPropertyChanged(nameof(BoardAlertAssets));
+                OnPropertyChanged(nameof(BoardRetiredAssets));
 
                 string topicDesc = SelectedTopicFilter switch
                 {
@@ -2332,6 +2361,45 @@ namespace ITAssetManager.Wpf.ViewModels
             if (transferWin.ShowDialogCentered() == true)
             {
                 await ReloadAsync();
+            }
+        }
+
+        [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
+        private async Task QuickDeprovisionAsync(Asset? asset)
+        {
+            asset ??= SelectedAsset;
+            if (asset == null) return;
+
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("资产退库为管理员功能，当前账号无权操作！", "无权限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string oldOwner = string.IsNullOrWhiteSpace(asset.OwnerName) ? "无使用人" : asset.OwnerName;
+            var confirm = MessageBox.Show(
+                $"确定要为【{oldOwner}】办理设备【{asset.SwNo}】的归还退库吗？\n\n" +
+                $"• 资产状态将流转为：【闲置】\n" +
+                $"• 原负责人【{oldOwner}】将自动解绑\n" +
+                $"• 系统将自动记录交接审计履历",
+                "归还退库确认", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                // 1. 更新责任人为空
+                await _assetRepository.UpdateOwnerAsync(asset.SwNo, "", CurrentUser.RealName ?? "IT管理员");
+                // 2. 状态变更为闲置并记录日志
+                await _assetRepository.BatchUpdateStatusAsync(new[] { asset.SwNo }, "闲置", CurrentUser.RealName ?? "IT管理员");
+
+                // 3. 重新加载
+                await ReloadAsync();
+                MessageBox.Show($"设备【{asset.SwNo}】已成功办理归还退库，状态已更新为【闲置】！", "退库成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("办理退库异常：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
