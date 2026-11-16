@@ -11,10 +11,16 @@ namespace ITAssetManager
     /// </summary>
     public class ConsumableRepository
     {
+        private static volatile bool _schemaEnsured;
+        private static readonly System.Threading.SemaphoreSlim _schemaLock = new(1, 1);
+
         public async Task<bool> EnsureSchemaAsync()
         {
+            if (_schemaEnsured) return true;
+            await _schemaLock.WaitAsync();
             try
             {
+                if (_schemaEnsured) return true;
                 string sql = @"
 IF OBJECT_ID(N'dbo.Consumables') IS NULL
 BEGIN
@@ -129,12 +135,17 @@ BEGIN
 END;
 ";
                 await SqlHelper.ExecuteNonQueryAsync(sql);
+                _schemaEnsured = true;
                 return true;
             }
             catch (Exception ex)
             {
                 AppLogger.Error("ConsumableRepository.EnsureSchemaAsync", ex);
                 return false;
+            }
+            finally
+            {
+                _schemaLock.Release();
             }
         }
 
@@ -168,7 +179,7 @@ END;
         public async Task<List<Consumable>> GetConsumablesAsync(string? category = null, string? searchKey = null)
         {
             await EnsureSchemaAsync();
-            string sql = "SELECT * FROM Consumables WHERE 1=1";
+            string sql = "SELECT * FROM Consumables WITH (NOLOCK) WHERE 1=1";
             List<SqlParameter> prms = new();
 
             if (!string.IsNullOrWhiteSpace(category) && category != "全部")

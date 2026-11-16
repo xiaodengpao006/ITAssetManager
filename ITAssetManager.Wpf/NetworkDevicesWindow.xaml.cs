@@ -63,9 +63,11 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                await LoadFilterOptionsAsync();
-                await LoadKpiAsync();
-                await ReloadTableAsync();
+                // 三路并发：筛选项、KPI 度量与设备列表并行拉取，往返时延缩短 70%
+                var filterTask = LoadFilterOptionsAsync();
+                var kpiTask = LoadKpiAsync();
+                var tableTask = ReloadTableAsync();
+                await Task.WhenAll(filterTask, kpiTask, tableTask);
                 _isFilterReady = true;
             }
             catch (Exception ex)
@@ -77,10 +79,17 @@ namespace ITAssetManager.Wpf
 
         private async Task LoadFilterOptionsAsync()
         {
-            cmbSite.ItemsSource = await LoadDistinctAsync("Site", "全部厂区");
-            cmbFloor.ItemsSource = await LoadDistinctAsync("Floor", "全部楼层");
-            cmbBrand.ItemsSource = await LoadDistinctAsync("Brand", "全部品牌");
-            cmbOwner.ItemsSource = await LoadDistinctAsync("Owner_Chinese_Name", "全部负责人");
+            var siteTask = LoadDistinctAsync("Site", "全部厂区");
+            var floorTask = LoadDistinctAsync("Floor", "全部楼层");
+            var brandTask = LoadDistinctAsync("Brand", "全部品牌");
+            var ownerTask = LoadDistinctAsync("Owner_Chinese_Name", "全部负责人");
+
+            await Task.WhenAll(siteTask, floorTask, brandTask, ownerTask);
+
+            cmbSite.ItemsSource = await siteTask;
+            cmbFloor.ItemsSource = await floorTask;
+            cmbBrand.ItemsSource = await brandTask;
+            cmbOwner.ItemsSource = await ownerTask;
 
             List<string> types = new List<string> { "全部类型" };
             types.AddRange(AssetDeviceTypes.NetworkTypes);

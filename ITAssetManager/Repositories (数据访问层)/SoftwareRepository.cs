@@ -23,14 +23,19 @@ namespace ITAssetManager
         // 内存缓存归一化规则，避免每次同步重复查库
         private static List<SoftwareCatalogRule>? _cachedRules = null;
         private static DateTime _rulesCacheTime = DateTime.MinValue;
+        private static volatile bool _policyTableEnsured;
+        private static readonly System.Threading.SemaphoreSlim _schemaLock = new(1, 1);
 
         /// <summary>
         /// 自动确保策略表、扩展列、补丁表、安全健康度表、变更履历表、规则库与许可证席位表完整存在
         /// </summary>
         public async Task<bool> EnsureSoftwarePolicyTableAsync()
         {
+            if (_policyTableEnsured) return true;
+            await _schemaLock.WaitAsync();
             try
             {
+                if (_policyTableEnsured) return true;
                 // 1) 软件合规策略表 (Software_Policies)
                 await SqlHelper.ExecuteNonQueryAsync(@"
                     IF OBJECT_ID('Software_Policies') IS NULL
@@ -210,12 +215,17 @@ namespace ITAssetManager
                 await UpgradeSangfor2026PoliciesAsync();
                 await UpgradeSangfor2026CatalogRulesAsync();
 
+                _policyTableEnsured = true;
                 return true;
             }
             catch (Exception ex)
             {
                 Console.WriteLine("初始化软件策略与扩展数据架构失败：" + ex.Message);
                 return false;
+            }
+            finally
+            {
+                _schemaLock.Release();
             }
         }
 

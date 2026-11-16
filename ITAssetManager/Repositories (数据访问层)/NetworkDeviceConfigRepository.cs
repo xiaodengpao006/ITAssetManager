@@ -12,10 +12,16 @@ namespace ITAssetManager
     /// </summary>
     public class NetworkDeviceConfigRepository
     {
+        private static volatile bool _schemaEnsured;
+        private static readonly System.Threading.SemaphoreSlim _schemaLock = new(1, 1);
+
         public async Task<bool> EnsureSchemaAsync()
         {
+            if (_schemaEnsured) return true;
+            await _schemaLock.WaitAsync();
             try
             {
+                if (_schemaEnsured) return true;
                 string sql = @"
 IF OBJECT_ID(N'dbo.Network_Device_Configs') IS NULL
 BEGIN
@@ -63,12 +69,17 @@ BEGIN
     END;
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(sql);
+                _schemaEnsured = true;
                 return true;
             }
             catch (Exception ex)
             {
                 AppLogger.Error("NetworkDeviceConfigRepository.EnsureSchemaAsync", ex);
                 return false;
+            }
+            finally
+            {
+                _schemaLock.Release();
             }
         }
 

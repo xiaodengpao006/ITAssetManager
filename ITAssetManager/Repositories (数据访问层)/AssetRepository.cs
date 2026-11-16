@@ -1386,7 +1386,7 @@ OPTION (RECOMPILE);";
 
             string sql = $@"
                 SELECT {groupExpr} AS Label, COUNT(*) AS Cnt 
-                FROM Assets_Master 
+                FROM Assets_Master WITH (NOLOCK)
                 WHERE (IsDeleted IS NULL OR IsDeleted = 0){siteFilter}
                 GROUP BY {groupExpr}
                 ORDER BY Cnt DESC";
@@ -3277,7 +3277,7 @@ WHERE SW_No = @swNo
                     ISNULL(SUM(CASE WHEN Net_Status = N'离线' THEN 1 ELSE 0 END), 0) AS Offline,
                     ISNULL(SUM(CASE WHEN Net_Status = N'异常' THEN 1 ELSE 0 END), 0) AS Abnormal,
                     ISNULL(SUM(CASE WHEN Net_Status = N'维护中' THEN 1 ELSE 0 END), 0) AS Maintenance
-                FROM Assets_Master
+                FROM Assets_Master WITH (NOLOCK)
                 WHERE Device_Type IN (N'路由器', N'交换机', N'打印机', N'防火墙', N'无线AP', N'网络存储')
                   AND (IsDeleted IS NULL OR IsDeleted = 0)";
 
@@ -3301,7 +3301,7 @@ WHERE SW_No = @swNo
                     Dns_Servers AS 'DNS', Cabinet AS '机房',
                     Net_Status AS '网络状态', Last_Check_Time AS '最后检测', Ping_Latency AS 'Ping延迟',
                     Buy_Date AS '购买日期'
-                FROM Assets_Master
+                FROM Assets_Master WITH (NOLOCK)
                 WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
 
             return await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@swNo", swNo));
@@ -3331,8 +3331,20 @@ WHERE SW_No = @swNo
             if (!string.IsNullOrEmpty(owner)) { where += " AND Owner_Chinese_Name = @owner"; ps.Add(new SqlParameter("@owner", owner)); }
             if (!string.IsNullOrEmpty(searchKey))
             {
-                where += " AND (Asset_Name LIKE @k OR SW_No LIKE @k OR IP_Address LIKE @k OR MAC_Address LIKE @k OR Host_SN LIKE @k)";
-                ps.Add(new SqlParameter("@k", "%" + searchKey + "%"));
+                bool isIp = searchKey.Contains('.') && searchKey.All(c => char.IsDigit(c) || c == '.');
+                if (isIp)
+                {
+                    where += " AND (IP_Address = @kExact OR IP_Address LIKE @kPrefix)";
+                    ps.Add(new SqlParameter("@kExact", searchKey));
+                    ps.Add(new SqlParameter("@kPrefix", searchKey + "%"));
+                }
+                else
+                {
+                    where += " AND (Asset_Name LIKE @k OR SW_No LIKE @kPrefix OR SW_No = @kExact OR Host_SN LIKE @kPrefix OR Host_SN = @kExact OR IP_Address LIKE @kPrefix)";
+                    ps.Add(new SqlParameter("@k", "%" + searchKey + "%"));
+                    ps.Add(new SqlParameter("@kPrefix", searchKey + "%"));
+                    ps.Add(new SqlParameter("@kExact", searchKey));
+                }
             }
 
             string sql = $@"
@@ -3343,7 +3355,7 @@ WHERE SW_No = @swNo
                     Owner_Chinese_Name AS '负责人', Department AS '部门', Brand AS '品牌',
                     SW_No AS '资产编号', [Host_SN] AS '序列号', STATUS AS '资产状态',
                     Net_Status AS '网络状态', Last_Check_Time AS '最后检测', Ping_Latency AS 'Ping延迟'
-                FROM Assets_Master
+                FROM Assets_Master WITH (NOLOCK)
                 WHERE {where}
                 ORDER BY Floor, Device_Type, Asset_Name";
 
@@ -4182,7 +4194,7 @@ FROM Assets_Master WITH (NOLOCK) {whereBase}";
         /// </summary>
         public async Task<List<Asset>> GetAllAssetsForReportAsync()
         {
-            string sql = "SELECT * FROM Assets_Master WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
+            string sql = "SELECT * FROM Assets_Master WITH (NOLOCK) WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
             if (!string.IsNullOrEmpty(CurrentUser.ScopedSite))
             {
                 sql += " AND Site = @scopedSite";

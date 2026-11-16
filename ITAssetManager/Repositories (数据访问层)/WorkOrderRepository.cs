@@ -7,10 +7,16 @@ namespace ITAssetManager
 {
     public class WorkOrderRepository
     {
+        private static volatile bool _schemaEnsured;
+        private static readonly System.Threading.SemaphoreSlim _schemaLock = new(1, 1);
+
         public async Task<bool> EnsureSchemaAsync()
         {
+            if (_schemaEnsured) return true;
+            await _schemaLock.WaitAsync();
             try
             {
+                if (_schemaEnsured) return true;
                 string sql = @"
 IF OBJECT_ID(N'dbo.IT_Troubleshooting_Logs') IS NULL
 BEGIN
@@ -28,14 +34,24 @@ BEGIN
     );
     CREATE INDEX IX_Trouble_SWNo ON dbo.IT_Troubleshooting_Logs(SW_No);
     CREATE INDEX IX_Trouble_Keywords ON dbo.IT_Troubleshooting_Logs(Keywords);
+END;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.IT_Troubleshooting_Logs') AND name = 'IX_Trouble_Lookup')
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_Trouble_Lookup ON dbo.IT_Troubleshooting_Logs(Is_Resolved, Issue_Category)
+    INCLUDE (SW_No, Requester, Handler, Repair_Date);
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(sql);
+                _schemaEnsured = true;
                 return true;
             }
             catch (Exception ex)
             {
                 AppLogger.Error("WorkOrderRepository.EnsureSchemaAsync", ex);
                 return false;
+            }
+            finally
+            {
+                _schemaLock.Release();
             }
         }
 
@@ -179,7 +195,7 @@ END;";
                     Is_Resolved AS 'IsResolved',
                     ISNULL(Solution, '') AS 'Solution',
                     ISNULL(Handler, '') AS 'Handler'
-                FROM IT_Troubleshooting_Logs
+                FROM IT_Troubleshooting_Logs WITH (NOLOCK)
                 WHERE 1=1";
 
             var paramList = new System.Collections.Generic.List<SqlParameter>

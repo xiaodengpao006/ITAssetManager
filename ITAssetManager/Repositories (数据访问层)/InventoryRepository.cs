@@ -7,10 +7,16 @@ namespace ITAssetManager
 {
     public class InventoryRepository
     {
+        private static volatile bool _schemaEnsured;
+        private static readonly System.Threading.SemaphoreSlim _schemaLock = new(1, 1);
+
         public async Task<bool> EnsureSchemaAsync()
         {
+            if (_schemaEnsured) return true;
+            await _schemaLock.WaitAsync();
             try
             {
+                if (_schemaEnsured) return true;
                 string sql = @"
 IF OBJECT_ID(N'dbo.Inventory_Tasks') IS NULL
 BEGIN
@@ -42,6 +48,7 @@ BEGIN
     CREATE INDEX IX_InvDetails_SWNo ON dbo.Inventory_Details(SW_No);
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(sql);
+                _schemaEnsured = true;
                 return true;
             }
             catch (Exception ex)
@@ -49,12 +56,16 @@ END;";
                 AppLogger.Error("InventoryRepository.EnsureSchemaAsync", ex);
                 return false;
             }
+            finally
+            {
+                _schemaLock.Release();
+            }
         }
 
         public async Task<DataTable> GetTasksAsync()
         {
             await EnsureSchemaAsync();
-            string sql = "SELECT Task_ID, Task_Name, STATUS FROM Inventory_Tasks ORDER BY Task_ID DESC";
+            string sql = "SELECT Task_ID, Task_Name, STATUS FROM Inventory_Tasks WITH (NOLOCK) ORDER BY Task_ID DESC";
             return await SqlHelper.ExecuteTableAsync(sql);
         }
 

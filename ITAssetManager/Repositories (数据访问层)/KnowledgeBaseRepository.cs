@@ -121,7 +121,7 @@ SELECT
     Author,
     Created_At,
     Updated_At
-FROM dbo.IT_Knowledge_Articles
+FROM dbo.IT_Knowledge_Articles WITH (NOLOCK)
 WHERE 1=1";
 
             var paramList = new List<SqlParameter>();
