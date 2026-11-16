@@ -1,0 +1,288 @@
+<Window x:Class="ITAssetManager.Wpf.OfflineCollectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="采集" Width="1380" Height="820" MinWidth="1050" MinHeight="600"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="18,14,18,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- 顶部标题与说明 -->
+            <RowDefinition Height="Auto" /> <!-- KPI 指标卡片 -->
+            <RowDefinition Height="Auto" /> <!-- 工具栏与操作 (四字动作) -->
+            <RowDefinition Height="*" />    <!-- 数据比对表格 -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部标题与说明 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                        <TextBlock Text="💾" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="离线采集 (Air-Gapped Collector)" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="生产网隔离机台与工控机 U 盘免安装巡检 · 全兼容 Windows XP/7/8/10/11/Linux/工控平板 (32/64位) · 硬件漂移与防盗减配比对"
+                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 5 象限核心 KPI 指标卡片 -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 1. 扫描文件数 -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="📁 扫描报告总数" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiTotal" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 2. 待入库新设备 -->
+            <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="✨ 待建档新设备" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiNew" Text="0" FontSize="22" FontWeight="Bold" Foreground="#3B82F6" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 3. 账实一致已对齐 -->
+            <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="✅ 账实一致在册" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiMatched" Text="0" FontSize="22" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 4. 硬件配置漂移 -->
+            <Border Grid.Column="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="⚠️ 硬件配置漂移" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiDrift" Text="0" FontSize="22" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 5. 减配盗窃预警 -->
+            <Border Grid.Column="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🚨 减配私拆预警" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiDowngrade" Text="0" FontSize="22" FontWeight="Bold" Foreground="#EF4444" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 工具栏与操作 (严格遵守 GEMINI.md 四字动作) -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,10"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- 制作工具 -->
+                    <Button x:Name="btnExportTool" Content="制作工具" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource PrimaryButton}" Click="BtnExportTool_Click"
+                            ToolTip="一键向指定的 U 盘根目录生成全平台免安装离线采集包（支持 WinXP/7/8/10/11 与 Linux）" />
+
+                    <!-- 选择目录 -->
+                    <Button x:Name="btnSelectDir" Content="选择目录" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnSelectDir_Click"
+                            ToolTip="选择 U 盘中的 data 结果目录或整个 U 盘，系统自动深度扫描并解析全部离线 JSON 资产报告" />
+
+                    <!-- 批量入库 -->
+                    <Button x:Name="btnBatchImport" Content="批量入库" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource SuccessButton}" Click="BtnBatchImport_Click"
+                            ToolTip="将勾选的离线采集记录合流写入主台账，自动对账更新硬件配置并刷新现场实物核验打卡" />
+
+                    <!-- 导出报告 -->
+                    <Button x:Name="btnExportReport" Content="导出报告" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExportReport_Click"
+                            ToolTip="将当前离线巡检与硬件比对清单导出为 Excel / CSV 审计报表" />
+
+                    <!-- 清空列表 -->
+                    <Button x:Name="btnClearList" Content="清空列表" Width="96" Height="32" Margin="0,0,16,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnClearList_Click"
+                            ToolTip="清空当前预览列表" />
+
+                    <Separator Width="1" Height="22" Margin="0,0,16,0" Background="{DynamicResource BorderBrush}" />
+
+                    <!-- 状态筛选 -->
+                    <TextBlock Text="状态过滤：" VerticalAlignment="Center" Margin="0,0,6,0"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeBody}" />
+                    <ComboBox x:Name="cmbFilter" Width="130" Height="32" SelectedIndex="0"
+                              SelectionChanged="CmbFilter_SelectionChanged">
+                        <ComboBoxItem Content="全部状态" />
+                        <ComboBoxItem Content="✨ 仅新设备" />
+                        <ComboBoxItem Content="✅ 账实一致" />
+                        <ComboBoxItem Content="⚠️ 配置漂移" />
+                        <ComboBoxItem Content="🚨 减配预警" />
+                    </ComboBox>
+
+                    <!-- 保护使用人与部门 -->
+                    <CheckBox x:Name="chkProtectOwner" Content="保护使用人与部门" IsChecked="True"
+                              VerticalAlignment="Center" Margin="16,0,0,0"
+                              Foreground="{DynamicResource TextBrush}"
+                              ToolTip="勾选后，入库时仅同步硬件配置与实物核验打卡，不覆盖台账原有责任人与使用部门" />
+                </StackPanel>
+
+                <!-- 搜索框 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBox x:Name="txtSearch" Width="220" Height="32" VerticalContentAlignment="Center"
+                             Padding="8,0" Margin="0,0,6,0" TextChanged="TxtSearch_TextChanged" />
+                    <Button Content="清空搜索" Width="80" Height="32" Style="{StaticResource SecondaryButton}"
+                            Click="BtnClearSearch_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 数据比对表格 -->
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Margin="0,0,0,10"
+                Effect="{StaticResource ElevationSoft1}">
+            <DataGrid x:Name="dgvItems" AutoGenerateColumns="False" CanUserAddRows="False"
+                      CanUserDeleteRows="False" IsReadOnly="False" SelectionMode="Single"
+                      GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                      BorderThickness="0" Background="Transparent"
+                      RowHeaderWidth="0">
+                <DataGrid.Columns>
+                    <!-- 勾选框 -->
+                    <DataGridTemplateColumn Width="46">
+                        <DataGridTemplateColumn.Header>
+                            <CheckBox x:Name="chkSelectAll" Click="ChkSelectAll_Click" HorizontalAlignment="Center" />
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 对账状态 -->
+                    <DataGridTemplateColumn Header="对账状态" Width="105">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Center"
+                                        Background="{Binding StatusBg}">
+                                    <TextBlock Text="{Binding Status}" Foreground="{Binding StatusColor}"
+                                               FontWeight="SemiBold" FontSize="11" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 资产编号 -->
+                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="120" IsReadOnly="True" />
+
+                    <!-- 主机名 -->
+                    <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="120" IsReadOnly="True" FontWeight="SemiBold" />
+
+                    <!-- 出厂序列号 -->
+                    <DataGridTextColumn Header="出厂序列号 (S/N)" Binding="{Binding HostSN}" Width="140" IsReadOnly="True" />
+
+                    <!-- 品牌型号 -->
+                    <DataGridTemplateColumn Header="品牌与型号" Width="140">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Brand}" FontWeight="Medium" />
+                                    <TextBlock Text="{Binding Model}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 操作系统 -->
+                    <DataGridTextColumn Header="操作系统" Binding="{Binding OS}" Width="150" IsReadOnly="True" />
+
+                    <!-- 硬件配置漂移 / 减配审计详情 -->
+                    <DataGridTemplateColumn Header="比对明细与审计预警" Width="220">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding DriftDetails}" Foreground="{Binding StatusColor}"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding DriftDetails}" VerticalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 内存 -->
+                    <DataGridTextColumn Header="内存容量" Binding="{Binding RAM}" Width="85" IsReadOnly="True" />
+
+                    <!-- 处理器 -->
+                    <DataGridTextColumn Header="处理器 (CPU)" Binding="{Binding Processor}" Width="160" IsReadOnly="True" />
+
+                    <!-- 硬盘 -->
+                    <DataGridTextColumn Header="硬盘型号与容量" Binding="{Binding HardDisk}" Width="160" IsReadOnly="True" />
+
+                    <!-- 显卡 -->
+                    <DataGridTextColumn Header="显示适配器 (GPU)" Binding="{Binding VideoController}" Width="140" IsReadOnly="True" />
+
+                    <!-- 网络适配器 (IP / MAC) -->
+                    <DataGridTemplateColumn Header="网络配置 (IP / MAC)" Width="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding IPAddress}" FontSize="11" />
+                                    <TextBlock Text="{Binding MacAddress}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 采集平台与时间 -->
+                    <DataGridTemplateColumn Header="采集来源" Width="140">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CollectorPlatform}" FontSize="11" FontWeight="Medium" />
+                                    <TextBlock Text="{Binding CollectedAt}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 源文件路径 -->
+                    <DataGridTextColumn Header="报告路径" Binding="{Binding FilePath}" Width="180" IsReadOnly="True" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,8"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblStatusSummary" Text="就绪：请插入已完成离线巡检的 U 盘并点击【选择目录】，或点击【制作工具】生成全新绿色免安装采集包"
+                               FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblCurrentDir" Text="当前目录：未加载" FontSize="{StaticResource FontSizeTiny}"
+                               Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,16,0" />
+                    <Button Content="关闭窗口" Width="80" Height="28" Style="{StaticResource SecondaryButton}"
+                            Click="BtnClose_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

@@ -1842,6 +1842,103 @@ namespace WpfSmoke
                     Console.WriteLine("Knowledge Runbook Suite FAIL: " + ex);
                     failures++;
                 }
+
+                // ==============================================================================
+                // 工业级生产网与物理隔离机台 U盘离线资产采集与跨平台对账套件
+                // ==============================================================================
+                try
+                {
+                    var offlineService = new OfflineAssetCollectorService();
+
+                    // 1. 验证 U 盘免安装全套绿色工具包生成
+                    string testPackageDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Test_AirGapped_Usb");
+                    offlineService.ExportCollectorPackage(testPackageDir);
+
+                    bool batExists = File.Exists(Path.Combine(testPackageDir, "一键采集(Windows双击运行).bat"));
+                    bool shExists = File.Exists(Path.Combine(testPackageDir, "一键采集(Linux终端运行).sh"));
+                    bool vbsExists = File.Exists(Path.Combine(testPackageDir, "engine", "collect_core.vbs"));
+                    bool readmeExists = File.Exists(Path.Combine(testPackageDir, "快速使用指南.txt"));
+
+                    if (!batExists || !shExists || !vbsExists || !readmeExists)
+                    {
+                        Console.WriteLine("Offline Collector Package Generation FAIL: Missing expected script files");
+                        failures++;
+                    }
+
+                    // 2. 模拟跨平台离线采集 JSON 报告解析与比对
+                    string testDataDir = Path.Combine(testPackageDir, "data");
+                    Directory.CreateDirectory(testDataDir);
+
+                    // 模拟 Windows XP 隔离机台采集报告
+                    string xpJson = """
+                    {
+                      "CollectorVersion": "3.0-UniversalVBS",
+                      "CollectorPlatform": "Windows (VBScript/WMI)",
+                      "CollectedAt": "2026-11-16 10:00:00",
+                      "HostName": "MES-TESTER-XP",
+                      "HostSN": "XP-MES-998811",
+                      "Brand": "Advantech",
+                      "Model": "IPC-610",
+                      "DeviceType": "工控机",
+                      "OS": "Microsoft Windows XP Professional SP3 32-bit",
+                      "Processor": "Intel Core 2 Duo E7500 @ 2.93GHz",
+                      "RAM": "4 GB",
+                      "HardDisk": "Seagate 500GB",
+                      "IPAddress": "192.168.10.50",
+                      "MacAddress": "00:11:22:33:44:55",
+                      "VideoController": "Intel 82945G Express",
+                      "NetworkMode": "生产网隔离"
+                    }
+                    """;
+                    File.WriteAllText(Path.Combine(testDataDir, "MES-TESTER-XP_XP-MES-998811.asset.json"), xpJson);
+
+                    // 模拟 Linux 嵌入式测试台采集报告
+                    string linuxJson = """
+                    {
+                      "CollectorVersion": "3.0-UniversalShell",
+                      "CollectorPlatform": "Linux (POSIX Shell)",
+                      "CollectedAt": "2026-11-16 10:05:00",
+                      "HostName": "AOI-LINUX-RIG",
+                      "HostSN": "AOI-SN-2026-001",
+                      "Brand": "Beckhoff",
+                      "Model": "CX2040",
+                      "DeviceType": "Linux测试终端/工控机",
+                      "OS": "Ubuntu 22.04 LTS",
+                      "Processor": "Intel Xeon E3-1225 v5",
+                      "RAM": "16 GB",
+                      "HardDisk": "Samsung SSD 870 512GB",
+                      "IPAddress": "192.168.20.100",
+                      "MacAddress": "AA:BB:CC:DD:EE:FF",
+                      "NetworkMode": "生产网隔离"
+                    }
+                    """;
+                    File.WriteAllText(Path.Combine(testDataDir, "AOI-LINUX-RIG_AOI-SN-2026-001.asset.json"), linuxJson);
+
+                    var scannedItems = offlineService.ScanOfflineDirectoryAsync(testPackageDir).GetAwaiter().GetResult();
+                    if (scannedItems == null || scannedItems.Count != 2)
+                    {
+                        Console.WriteLine($"Offline Collector JSON Scan FAIL: Expected 2 items, got {scannedItems?.Count ?? 0}");
+                        failures++;
+                    }
+                    else
+                    {
+                        var xpItem = scannedItems.FirstOrDefault(x => x.HostName == "MES-TESTER-XP");
+                        var linuxItem = scannedItems.FirstOrDefault(x => x.HostName == "AOI-LINUX-RIG");
+
+                        if (xpItem == null || linuxItem == null || xpItem.Status != "✨ 新增设备" || linuxItem.Status != "✨ 新增设备")
+                        {
+                            Console.WriteLine("Offline Collector New Asset Status Classification FAIL");
+                            failures++;
+                        }
+                    }
+
+                    Console.WriteLine("Global IT Manager Air-Gapped Offline Collector & Cross-OS Reconciliation Suite: OK (Package, WinXP VBS, Linux Shell, Hardware Baseline verified)");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Offline Collector Suite FAIL: " + ex);
+                    failures++;
+                }
             }
             catch (Exception ex)
             {

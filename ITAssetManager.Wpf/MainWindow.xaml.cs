@@ -1182,63 +1182,10 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private async void MenuItemOfflineCollector_Click(object sender, RoutedEventArgs e)
+        private void MenuItemOfflineCollector_Click(object sender, RoutedEventArgs e)
         {
-            var msg = MessageBox.Show(
-                "【企业 IT 资产离线采集与巡检工具】\n\n" +
-                "• 点击【是 (Yes)】：制作/导出 U 盘免安装离线采集包（可拷贝到 U 盘带往隔离车间运行）\n" +
-                "• 点击【否 (No)】：选择并导入已采集的离线核验数据包（.asset.json），完成批量现场打卡入库\n" +
-                "• 点击【取消】：返回",
-                "离线资产采集与巡检",
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Question);
-
-            if (msg == MessageBoxResult.Yes)
-            {
-                var ofd = new Microsoft.Win32.OpenFolderDialog
-                {
-                    Title = "请选择制作导出 U 盘绿色采集工具包的目标文件夹（建议选择 U 盘根目录）："
-                };
-                if (ofd.ShowDialog() == true)
-                {
-                    try
-                    {
-                        var service = new ITAssetManager.OfflineAssetCollectorService();
-                        service.ExportCollectorPackage(ofd.FolderName);
-                        MessageBox.Show($"离线采集工具包已成功导出至：\n{ofd.FolderName}\n\n将此文件夹或 U 盘带到隔离机台双击运行脚本即可自动采集！",
-                            "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("导出失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
-            }
-            else if (msg == MessageBoxResult.No)
-            {
-                var ofd = new Microsoft.Win32.OpenFileDialog
-                {
-                    Title = "选择离线巡检资产数据包 (.asset.json)",
-                    Filter = "离线资产数据包 (*.asset.json;*.json)|*.asset.json;*.json|所有文件 (*.*)|*.*",
-                    Multiselect = true
-                };
-
-                if (ofd.ShowDialog() == true)
-                {
-                    int successCount = 0;
-                    var service = new ITAssetManager.OfflineAssetCollectorService();
-                    foreach (var file in ofd.FileNames)
-                    {
-                        var res = await service.ImportOfflinePackageAsync(file, CurrentUser.RealName ?? "IT管理员");
-                        if (res.Success) successCount++;
-                    }
-
-                    if (_viewModel != null) await _viewModel.RefreshCommand.ExecuteAsync(null);
-
-                    MessageBox.Show($"离线采集数据包导入完成！共成功对账核验打卡 {successCount} 台设备。",
-                        "导入完成", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-            }
+            var win = new OfflineCollectionWindow { Owner = this };
+            win.ShowDialog();
         }
 
         #region 全局极速命令面板 (Command Palette) 与键盘流交互
@@ -1257,6 +1204,7 @@ namespace ITAssetManager.Wpf
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔍", Title = "跳转至：扫描 (Network Discovery)", Description = "局域网资产发现、扫描与对账归并", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("discovery"), Synonyms = new[] { "扫描", "发现", "对账", "局域网", "wmi", "snmp", "影子资产", "未入库", "查网", "自动发现" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🤖", Title = "跳转至：探针 (Agent Telemetry)", Description = "Agent 客户端自动采集与上报管理", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("agentConsole"), Synonyms = new[] { "探针", "agent", "客户端", "采集", "上报" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📋", Title = "跳转至：盘点 (Stock Audit)", Description = "现场资产账实核对与周期盘点", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("inventory"), Synonyms = new[] { "盘点", "账实相符", "扫码盘点", "周期盘点" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💾", Title = "跳转至：采集 (Offline Asset Collector)", Description = "U盘免安装绿色离线采集包制作与生产隔离机台资产合流", Category = "探测", Action = () => new OfflineCollectionWindow { Owner = this }.ShowDialog(), Synonyms = new[] { "离线", "u盘", "采集", "mes", "车间", "隔离", "工控", "xp", "linux", "机台", "生产网" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🛡️", Title = "跳转至：取证 (USB Forensics)", Description = "全网移动存储、外来硬盘审计与防泄密", Category = "合规", Action = () => _viewModel.NavigateCommand.Execute("usbAudit"), Synonyms = new[] { "u盘", "移动硬盘", "优盘", "usb", "拷数据", "泄密", "插拔", "白名单", "只读", "封堵", "禁用", "取证" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📦", Title = "跳转至：耗材 (Consumables)", Description = "IT 耗材与配件库存中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("consumables"), Synonyms = new[] { "耗材", "墨盒", "碳粉", "内存条", "固态", "转接线", "配件", "领用", "出库", "入库", "库存" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "👥", Title = "跳转至：退库 (Offboarding)", Description = "员工离职资产交接清册与退库中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("offboarding"), Synonyms = new[] { "离职", "退还", "退库", "交接", "辞职", "走人", "退租", "清册", "离职交接" } });
