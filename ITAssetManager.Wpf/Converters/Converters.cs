@@ -247,6 +247,20 @@ namespace ITAssetManager.Wpf.Converters
 
 
     /// <summary>
+    /// 字符串非空且非纯空白时返回 Visible，否则 Collapsed
+    /// </summary>
+    public class StringNotNullOrEmptyToVisibilityConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+            => !string.IsNullOrWhiteSpace(value as string) ? Visibility.Visible : Visibility.Collapsed;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => throw new NotSupportedException();
+    }
+
+
+
+    /// <summary>
 
     /// 字符串非空且不是 "-" 时返回 Visible，否则 Collapsed（用于离线时长等警示条显隐）
 

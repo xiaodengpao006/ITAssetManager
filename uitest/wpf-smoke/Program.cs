@@ -33,7 +33,10 @@ namespace WpfSmoke
             try
             {
                 win = new MainWindow();
-                Console.WriteLine("MainWindow constructed: OK (DataContext=" + win.DataContext?.GetType().Name + ")");
+                win.Measure(new Size(1360, 800));
+                win.Arrange(new Rect(0, 0, 1360, 800));
+                win.UpdateLayout();
+                Console.WriteLine("MainWindow constructed & layout measured: OK (DataContext=" + win.DataContext?.GetType().Name + ")");
                 if (win.DataContext is not MainViewModel) failures++;
             }
             catch (Exception ex)

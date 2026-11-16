@@ -23,6 +23,7 @@
 <conv:CountToVisibilityConverter x:Key="CountToVis" />
 <conv:AssetNameFallbackConverter x:Key="AssetNameFallback" />
             <conv:StringNullOrEmptyToVisibilityConverter x:Key="StringEmptyToVis" />
+            <conv:StringNotNullOrEmptyToVisibilityConverter x:Key="StringNotEmptyToVis" />
             <conv:StringNotDashToVisibilityConverter x:Key="StringToVisNotDash" />
             <conv:RiskLevelBackgroundConverter x:Key="RiskLevelBg" />
             <conv:RiskLevelForegroundConverter x:Key="RiskLevelFg" />
