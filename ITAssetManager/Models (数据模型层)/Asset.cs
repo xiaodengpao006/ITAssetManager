@@ -406,78 +406,83 @@ namespace ITAssetManager
                                          (OS ?? "").Contains("Linux", StringComparison.OrdinalIgnoreCase) ||
                                          AssetDeviceTypes.NetworkTypes.Contains(DeviceType);
 
+        private static readonly System.Text.RegularExpressions.Regex RegexWin11RamGb = new(@"(\d+)\s*GB", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexWin11Intel = new(@"i[3579]-(\d{4,5})", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex RegexWin11Amd = new(@"Ryzen\s*(?:[3579]|Threadripper)?\s*(?:PRO)?\s*(\d{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private bool? _isHardwareWin11Compatible;
+        private string? _win11CompatibilityStatus;
+
         /// <summary>
-        /// 评估硬件配置（CPU 代数、内存）是否达到 Windows 11 官方最低硬件要求
+        /// 评估硬件配置（CPU 代数、内存）是否达到 Windows 11 官方最低硬件要求（带编译缓存加速）
         /// </summary>
         [Browsable(false)]
-        public bool IsHardwareWin11Compatible
+        public bool IsHardwareWin11Compatible => _isHardwareWin11Compatible ??= ComputeIsHardwareWin11Compatible();
+
+        private bool ComputeIsHardwareWin11Compatible()
         {
-            get
+            if (IsWin11) return true;
+            if (IsServerOrNetwork) return true;
+
+            // 内存判断：Win11 官方硬性底线 4GB，企业推荐 8GB
+            int memGb = 0;
+            if (!string.IsNullOrEmpty(RAM))
             {
-                if (IsWin11) return true;
-                if (IsServerOrNetwork) return true;
-
-                // 内存判断：Win11 官方硬性底线 4GB，企业推荐 8GB
-                int memGb = 0;
-                if (!string.IsNullOrEmpty(RAM))
+                var m = RegexWin11RamGb.Match(RAM);
+                if (m.Success && int.TryParse(m.Groups[1].Value, out int gb))
                 {
-                    var m = System.Text.RegularExpressions.Regex.Match(RAM, @"(\d+)\s*GB", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    if (m.Success && int.TryParse(m.Groups[1].Value, out int gb))
-                    {
-                        memGb = gb;
-                    }
+                    memGb = gb;
                 }
-                if (memGb > 0 && memGb < 4) return false;
-
-                // CPU 代数判断：Intel 8代以上 (>=8000) 或 AMD Ryzen 2000+
-                string cpu = Processor ?? "";
-                if (string.IsNullOrWhiteSpace(cpu)) return false;
-
-                if (cpu.Contains("Core Ultra", StringComparison.OrdinalIgnoreCase) ||
-                    cpu.Contains("Xeon E-2", StringComparison.OrdinalIgnoreCase) ||
-                    cpu.Contains("Scalable", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-
-                // Intel Core: i3/i5/i7/i9-XXXX
-                var intelMatch = System.Text.RegularExpressions.Regex.Match(cpu, @"i[3579]-(\d{4,5})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (intelMatch.Success && int.TryParse(intelMatch.Groups[1].Value, out int intelModel))
-                {
-                    return intelModel >= 8000;
-                }
-
-                // AMD Ryzen: Ryzen 3/5/7/9 XXXX
-                var amdMatch = System.Text.RegularExpressions.Regex.Match(cpu, @"Ryzen\s*(?:[3579]|Threadripper)?\s*(?:PRO)?\s*(\d{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                if (amdMatch.Success && int.TryParse(amdMatch.Groups[1].Value, out int ryzenModel))
-                {
-                    return ryzenModel >= 2000;
-                }
-
-                // 如果未匹配到已知型号且服役年限大于等于 5 年，则大概率不兼容
-                if (AgeYears.HasValue && AgeYears.Value >= 5.0) return false;
-
-                return false;
             }
+            if (memGb > 0 && memGb < 4) return false;
+
+            // CPU 代数判断：Intel 8代以上 (>=8000) 或 AMD Ryzen 2000+
+            string cpu = Processor ?? "";
+            if (string.IsNullOrWhiteSpace(cpu)) return false;
+
+            if (cpu.Contains("Core Ultra", StringComparison.OrdinalIgnoreCase) ||
+                cpu.Contains("Xeon E-2", StringComparison.OrdinalIgnoreCase) ||
+                cpu.Contains("Scalable", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            // Intel Core: i3/i5/i7/i9-XXXX
+            var intelMatch = RegexWin11Intel.Match(cpu);
+            if (intelMatch.Success && int.TryParse(intelMatch.Groups[1].Value, out int intelModel))
+            {
+                return intelModel >= 8000;
+            }
+
+            // AMD Ryzen: Ryzen 3/5/7/9 XXXX
+            var amdMatch = RegexWin11Amd.Match(cpu);
+            if (amdMatch.Success && int.TryParse(amdMatch.Groups[1].Value, out int ryzenModel))
+            {
+                return ryzenModel >= 2000;
+            }
+
+            // 如果未匹配到已知型号且服役年限大于等于 5 年，则大概率不兼容
+            if (AgeYears.HasValue && AgeYears.Value >= 5.0) return false;
+
+            return false;
         }
 
-        /// <summary>Windows 11 升级与兼容性状态结论</summary>
+        /// <summary>Windows 11 升级与兼容性状态结论（带记忆化缓存）</summary>
         [Browsable(false)]
-        public string Win11CompatibilityStatus
+        public string Win11CompatibilityStatus => _win11CompatibilityStatus ??= ComputeWin11CompatibilityStatus();
+
+        private string ComputeWin11CompatibilityStatus()
         {
-            get
+            if (IsServerOrNetwork) return "服务器/专用设备";
+            if (IsWin11) return "Windows 11 已合规";
+            if (IsWin10)
             {
-                if (IsServerOrNetwork) return "服务器/专用设备";
-                if (IsWin11) return "Windows 11 已合规";
-                if (IsWin10)
-                {
-                    return IsHardwareWin11Compatible
-                        ? "Win10 (满足要求，可就地升级)"
-                        : "Win10 (硬件不满足，建议置换)";
-                }
-                if (IsLegacyOs) return "旧版系统 (已停更超期)";
-                return "未登记/其它系统";
+                return IsHardwareWin11Compatible
+                    ? "Win10 (满足要求，可就地升级)"
+                    : "Win10 (硬件不满足，建议置换)";
             }
+            if (IsLegacyOs) return "旧版系统 (已停更超期)";
+            return "未登记/其它系统";
         }
 
         [Browsable(false)]

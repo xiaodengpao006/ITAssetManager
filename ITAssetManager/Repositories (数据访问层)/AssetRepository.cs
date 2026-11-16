@@ -287,53 +287,11 @@ SELECT {selectColumns} FROM dbo.Assets_Master {whereSql} ORDER BY {orderBy};";
         public async Task<List<Asset>> GetFilteredAssetListAsync(string site, string dept, string deviceType, string status, bool? showRetired, string searchKey, bool? onlySuspicious, int offset = 0, int pageSize = 0, string? sortColumn = null, bool sortAscending = true, string? topicFilter = null)
         {
             var (sql, parameters) = BuildFilteredAssetsQuery(site, dept, deviceType, status, showRetired, searchKey, onlySuspicious, offset, pageSize, sortColumn, sortAscending, topicFilter);
-            return await SqlHelper.ExecuteReaderAsync(sql, reader => new Asset
+            return await SqlHelper.ExecuteReaderWithFactoryAsync<Asset>(sql, reader =>
             {
-                SwNo = reader["资产编号"]?.ToString() ?? string.Empty,
-                OwnerName = reader["姓名"]?.ToString() ?? string.Empty,
-                Department = reader["使用部门"]?.ToString() ?? string.Empty,
-                HostName = reader["主机名"]?.ToString() ?? string.Empty,
-                Status = reader["状态"]?.ToString() ?? string.Empty,
-                DeviceType = reader["设备类型"]?.ToString() ?? string.Empty,
-                Site = reader["厂区"]?.ToString() ?? string.Empty,
-                Brand = reader["品牌"]?.ToString() ?? string.Empty,
-                Model = reader["型号"]?.ToString() ?? string.Empty,
-                HostSN = reader["序列号"]?.ToString() ?? string.Empty,
-                Processor = reader["处理器"]?.ToString() ?? string.Empty,
-                RAM = reader["内存"]?.ToString() ?? string.Empty,
-                HardDisk = reader["硬盘"]?.ToString() ?? string.Empty,
-                OS = reader["操作系统"]?.ToString() ?? string.Empty,
-                Antivirus = reader["防毒软件"]?.ToString() ?? string.Empty,
-                BuyDate = Asset.NormalizeDate(reader["购买日期"]?.ToString()),
-                UpdatedAt = reader["最后修改时间"] == DBNull.Value ? null : Convert.ToDateTime(reader["最后修改时间"]),
-                DiscoveryCompare = reader["采集比对"]?.ToString() ?? string.Empty,
-                AssetName = reader["名称"]?.ToString() ?? string.Empty,
-                IPAddress = reader["IP地址"]?.ToString() ?? string.Empty,
-                MacAddress = reader["MAC地址"]?.ToString() ?? string.Empty,
-                DiskType = reader["硬盘类型"]?.ToString() ?? string.Empty,
-                DiskModel = reader["硬盘型号"]?.ToString() ?? string.Empty,
-                MemoryType = reader["内存类型"]?.ToString() ?? string.Empty,
-                MemoryDetail = reader["内存明细"]?.ToString() ?? string.Empty,
-                MemorySlots = reader["内存插槽"]?.ToString() ?? string.Empty,
-                Monitor = reader["显示器"]?.ToString() ?? string.Empty,
-                Battery = reader["电池健康"]?.ToString() ?? string.Empty,
-                LastBoot = reader["上次开机"]?.ToString() ?? string.Empty,
-                Floor = reader["楼层"]?.ToString() ?? string.Empty,
-                InTune = reader["InTune"]?.ToString() ?? string.Empty,
-                Automox = reader["Automox"]?.ToString() ?? string.Empty,
-                AutomoxRemark = reader["Automox备注"]?.ToString() ?? string.Empty,
-                CanupgradeToWin11 = reader["Win11就绪"]?.ToString() ?? string.Empty,
-                UpgradeToWin11Remark = reader["Win11评估备注"]?.ToString() ?? string.Empty,
-                BuyPrice = reader["采购原值"] == DBNull.Value ? null : Convert.ToDecimal(reader["采购原值"]),
-                PoNumber = reader["采购合同/PO号"]?.ToString() ?? string.Empty,
-                InvoiceNo = reader["发票号码"]?.ToString() ?? string.Empty,
-                Vendor = reader["供应商"]?.ToString() ?? string.Empty,
-                DepreciationYears = reader["折旧年限"] == DBNull.Value ? 3 : Convert.ToInt32(reader["折旧年限"]),
-                SalvageRate = reader["净残值率"] == DBNull.Value ? 5.0m : Convert.ToDecimal(reader["净残值率"]),
-                WarrantyLevel = reader["维保服务级别"]?.ToString() ?? string.Empty,
-                SupportContact = reader["支持电话/联系人"]?.ToString() ?? string.Empty,
-                Warranty = reader["保修期"]?.ToString() ?? string.Empty
-            }, parameters);
+                var ordinals = FastAssetOrdinals.FromReader(reader);
+                return r => ordinals.ReadAsset(r);
+            }, CancellationToken.None, parameters);
         }
 
         /// <summary>

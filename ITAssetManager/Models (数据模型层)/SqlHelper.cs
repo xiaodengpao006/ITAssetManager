@@ -263,6 +263,30 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 异步流式高性能查询（支持在读取前由工厂委托一次性初始化列序号 Ordinals 等元数据，彻底消除逐行字典查找与字符串比较开销）
+        /// </summary>
+        public static Task<List<T>> ExecuteReaderWithFactoryAsync<T>(string sql, Func<SqlDataReader, Func<SqlDataReader, T>> rowMapperFactory, CancellationToken cancellationToken = default, params SqlParameter[] parameters)
+        {
+            return ExecuteWithResilienceAsync(sql, async conn =>
+            {
+                List<T> results = new List<T>();
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                if (parameters != null && parameters.Length > 0)
+                {
+                    cmd.Parameters.AddRange(CloneParameters(parameters));
+                }
+
+                using SqlDataReader reader = await cmd.ExecuteReaderAsync(cancellationToken);
+                var rowMapper = rowMapperFactory(reader);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    results.Add(rowMapper(reader));
+                }
+                return results;
+            }, cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
         /// 异步多结果集查询（支持在单次数据库往返中获取多个结果集，如 COUNT(*) 与 分页列表）：
         /// 极致降低往返时延（RTT）与连接占用。
         /// </summary>

@@ -76,25 +76,39 @@ namespace ITAssetManager
                 return cachedKpi;
             }
 
-            // 从底层仓储拉取并计算
-            var summary = await Task.Run(async () =>
-            {
-                var assets = await _repository.GetFilteredAssetListAsync(
-                    site: "", dept: "", deviceType: "", status: "", showRetired: true,
-                    searchKey: "", onlySuspicious: false, offset: 0, pageSize: 0);
+            // 基于索引的高速单行 SQL 聚合统计，彻底消除全表万级实体拉取与内存开销
+            const string sql = @"
+SELECT 
+    COUNT(*) AS TotalCount,
+    ISNULL(SUM(CASE WHEN STATUS IN (N'在用', N'在使用', 'In Use') THEN 1 ELSE 0 END), 0) AS InUseCount,
+    ISNULL(SUM(CASE WHEN STATUS IN (N'备用', N'在库', N'闲置', 'In Stock', 'Spare') THEN 1 ELSE 0 END), 0) AS InStockSpareCount,
+    ISNULL(SUM(CASE WHEN STATUS IN (N'报废', N'停用', 'Retired') THEN 1 ELSE 0 END), 0) AS RetiredCount,
+    ISNULL(SUM(CASE WHEN Network_Mode = N'生产网隔离' THEN 1 ELSE 0 END), 0) AS IsolatedNetworkCount,
+    ISNULL(SUM(CASE WHEN Discovery_Compare IN (N'配置不符', N'未上报') OR Discovery_Compare LIKE N'%配置不符%' OR Discovery_Compare LIKE N'%未上报%' THEN 1 ELSE 0 END), 0) AS SuspiciousCount,
+    ISNULL(SUM(Buy_Price), 0) AS TotalAssetValue
+FROM dbo.Assets_Master
+WHERE IsDeleted IS NULL OR IsDeleted = 0";
 
-                var kpi = new AssetKpiSummary
+            var dt = await SqlHelper.ExecuteTableAsync(sql);
+            AssetKpiSummary summary;
+            if (dt.Rows.Count > 0)
+            {
+                var r = dt.Rows[0];
+                summary = new AssetKpiSummary
                 {
-                    TotalCount = assets.Count,
-                    InUseCount = assets.Count(a => a.Status == "在用"),
-                    InStockSpareCount = assets.Count(a => a.Status == "备用" || a.Status == "在库"),
-                    RetiredCount = assets.Count(a => a.Status == "报废" || a.Status == "停用"),
-                    IsolatedNetworkCount = assets.Count(a => a.NetworkMode == "生产网隔离"),
-                    SuspiciousCount = assets.Count(a => a.DiscoveryCompare == "配置不符" || a.DiscoveryCompare == "未上报"),
-                    TotalAssetValue = assets.Sum(a => a.BuyPrice ?? 0m)
+                    TotalCount = r["TotalCount"] != DBNull.Value ? Convert.ToInt32(r["TotalCount"]) : 0,
+                    InUseCount = r["InUseCount"] != DBNull.Value ? Convert.ToInt32(r["InUseCount"]) : 0,
+                    InStockSpareCount = r["InStockSpareCount"] != DBNull.Value ? Convert.ToInt32(r["InStockSpareCount"]) : 0,
+                    RetiredCount = r["RetiredCount"] != DBNull.Value ? Convert.ToInt32(r["RetiredCount"]) : 0,
+                    IsolatedNetworkCount = r["IsolatedNetworkCount"] != DBNull.Value ? Convert.ToInt32(r["IsolatedNetworkCount"]) : 0,
+                    SuspiciousCount = r["SuspiciousCount"] != DBNull.Value ? Convert.ToInt32(r["SuspiciousCount"]) : 0,
+                    TotalAssetValue = r["TotalAssetValue"] != DBNull.Value ? Convert.ToDecimal(r["TotalAssetValue"]) : 0m
                 };
-                return kpi;
-            });
+            }
+            else
+            {
+                summary = new AssetKpiSummary();
+            }
 
             _cache[key] = new CacheEntry(summary, TimeSpan.FromMinutes(2)); // KPI 2 分钟快照
             return summary;
