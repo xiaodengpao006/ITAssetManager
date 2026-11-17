@@ -33,12 +33,36 @@ namespace ITAssetManager.Wpf
                 dgvSnapshots.ItemsSource = _snapshots.OrderByDescending(x => x.SnapshotMonth).ToList();
                 lblStatus.Text = $"已载入 {_snapshots.Count} 个月度封账快照记录";
 
+                UpdateKpiCards();
                 RenderTrendChart();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("加载月度趋势数据失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
                 lblStatus.Text = "加载失败";
+            }
+        }
+
+        private void UpdateKpiCards()
+        {
+            var latest = _snapshots.OrderByDescending(x => x.SnapshotMonth).FirstOrDefault();
+            if (latest != null)
+            {
+                lblLatestTotal.Text = $"{latest.TotalCount:N0} 台";
+                lblLatestInUse.Text = $"{latest.InUseCount:N0} 台";
+                lblLatestIdle.Text = $"{latest.IdleCount:N0} 台";
+                lblLatestWin11.Text = latest.Win11RateDisplay;
+                lblLatestNetValue.Text = latest.TotalNetValue >= 10000m
+                    ? $"¥{(latest.TotalNetValue / 10000m):F1}万"
+                    : $"¥{latest.TotalNetValue:N0}";
+            }
+            else
+            {
+                lblLatestTotal.Text = "-";
+                lblLatestInUse.Text = "-";
+                lblLatestIdle.Text = "-";
+                lblLatestWin11.Text = "-";
+                lblLatestNetValue.Text = "-";
             }
         }
 

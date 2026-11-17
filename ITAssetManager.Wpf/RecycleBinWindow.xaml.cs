@@ -134,6 +134,8 @@ namespace ITAssetManager.Wpf
             {
                 lblSummary.Text = $"总计 {total} 台已删除设备 · 已勾选 {selected} 台";
             }
+            if (TxtKpiDeletedCount != null) TxtKpiDeletedCount.Text = $"{total} 台";
+            if (TxtKpiSelectedCount != null) TxtKpiSelectedCount.Text = $"{selected} 台";
 
             if (btnRestore != null)
             {

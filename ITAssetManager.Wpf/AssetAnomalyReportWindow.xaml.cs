@@ -92,6 +92,23 @@ namespace ITAssetManager.Wpf
             if (IsLoaded) ApplyFilter();
         }
 
+        private void KpiFilter_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.Tag is string cat)
+            {
+                for (int i = 0; i < cboCategoryFilter.Items.Count; i++)
+                {
+                    if (cboCategoryFilter.Items[i] is ComboBoxItem item &&
+                        string.Equals(item.Content?.ToString(), cat, StringComparison.OrdinalIgnoreCase))
+                    {
+                        cboCategoryFilter.SelectedIndex = i;
+                        return;
+                    }
+                }
+                cboCategoryFilter.SelectedIndex = 0;
+            }
+        }
+
         private void CboLevelFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (IsLoaded) ApplyFilter();

@@ -31,63 +31,14 @@
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /> <!-- 顶部标题与主要操作 -->
-            <RowDefinition Height="Auto" /> <!-- KPI 统计卡片 -->
-            <RowDefinition Height="*" />    <!-- Tab 主控面板 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 统一 74px 现代度量 KPI 脉冲卡片组 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 一体化控制台 (操作按钮) -->
+            <RowDefinition Height="*" />    <!-- Tab 主控面板 (12px 悬浮浮岛卡片) -->
             <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
         </Grid.RowDefinitions>
 
-        <!-- 顶部标题与主要操作 (支持 Excel 级全区原生物理拖拽与双击切换) -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}"
-                utils:WindowDragHelper.EnableDrag="True">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
-                                BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
-                            <Path Data="{StaticResource IconSettings}" Style="{StaticResource IconPath}"
-                                  Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="分类"
-                                       FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
-                                       Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="多维动态规则判定 · 物理机 / 虚机 / 工控机分层解耦 · IPAM 网段安全映射 · 全网零风险仿真"
-                                       FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- 顶部快捷操作栏 (严格四字动作) -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
-
-                    <Button x:Name="BtnAddRule" Content="新增规则" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAddRule_Click" />
-
-                    <Button x:Name="BtnAddSubnet" Content="新增网段" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAddSubnet_Click" />
-
-                    <Button x:Name="BtnDryRun" Content="仿真运行" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource PrimaryButton}"
-                            Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
-
-                    <Button x:Name="BtnApplyBatch" Content="批量生效" Height="32" Padding="14,0"
-                            Style="{StaticResource SuccessButton}"
-                            Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- KPI 统计卡片 -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <!-- ============ 核心指标摘要栏：6 维一体化工程状态卡（紧凑 74px 现代度量脉冲卡片） ============ -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -98,53 +49,180 @@
             </Grid.ColumnDefinitions>
 
             <!-- 资产总数 -->
-            <Border Grid.Column="0" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="台账评估总数" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiTotalAssets" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="0" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="参与分类引擎评估的全网资产总数">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="评估资产" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiTotalAssets" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="全网台账 · 规则覆盖基线" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 生效规则 -->
-            <Border Grid.Column="1" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="生效分类规则" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiActiveRules" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="1" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="当前处于启用状态的分类规则数量">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="生效规则" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="RULES" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiActiveRules" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="规则引擎 · 动态判定规则" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- IPAM 网段 -->
-            <Border Grid.Column="2" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="IPAM 规划网段" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiSubnetZones" Text="0" FontSize="22" FontWeight="Bold" Foreground="#3B82F6" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="2" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="已规划的子网安全区域数量">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="IPAM 网段" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#123B82F6" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="SUBNET" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiSubnetZones" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#3B82F6" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="安全分区 · 网段拓扑映射" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 识别虚拟机 -->
-            <Border Grid.Column="3" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="虚拟化/云主机" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiVirtualCount" Text="0" FontSize="22" FontWeight="Bold" Foreground="#8B5CF6" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="3" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="已识别的虚拟化实例与云主机">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#8B5CF6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="虚拟/云机" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#128B5CF6" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="VIRTUAL" FontSize="9" FontWeight="Bold" Foreground="#8B5CF6" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiVirtualCount" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#8B5CF6" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="虚拟计算 · 容器与云节点" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 车间工控机 -->
-            <Border Grid.Column="4" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="车间工业工控机" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiIndustrialCount" Text="0" FontSize="22" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="4" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="车间产线生产环境工业工控机">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="车间工控" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="MES" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiIndustrialCount" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="生产制造 · 工业产线主机" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 变更预警 / 待复核 -->
-            <Border Grid.Column="5" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="仿真拟变更资产" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiChangedCount" Text="0" FontSize="22" FontWeight="Bold" Foreground="#EC4899" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="5" Style="{StaticResource KpiCardCapsule}" Margin="0" Focusable="False" ToolTip="仿真试运行中发现的分类/网段拟变更资产">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#EC4899" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="仿真变更" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EC4899" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="DRIFT" FontSize="9" FontWeight="Bold" Foreground="#EC4899" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiChangedCount" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#EC4899" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="仿真试跑 · 待复核生效项" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
         </Grid>
+
+        <!-- ============ 控制中枢：2026 一体化指令控制台（10px 悬浮标高） ============ -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                CornerRadius="10" Padding="12,8" Margin="0,0,0,10"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="治理引擎：" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="4,0,8,0" />
+                    <Button x:Name="BtnAddRule" Content="新增规则" Height="28" Padding="12,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAddRule_Click" ToolTip="新增一条 CMDB 资产分类规则" />
+                    <Button x:Name="BtnAddSubnet" Content="新增网段" Height="28" Padding="12,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAddSubnet_Click" ToolTip="新增一条 IPAM 网段安全策略" />
+                </StackPanel>
+
+                <!-- 标准 4 字操作动作 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnDryRun" Content="仿真运行" Height="28" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource PrimaryButton}"
+                            Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
+                    <Button x:Name="BtnApplyBatch" Content="批量生效" Height="28" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
+                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="28" Padding="12,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" ToolTip="重新加载分类规则与网段数据" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
         <!-- Tab 主控面板 -->
         <TabControl Grid.Row="2" x:Name="MainTabControl" Background="Transparent" BorderThickness="0">

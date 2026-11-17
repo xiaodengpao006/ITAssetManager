@@ -210,9 +210,9 @@ namespace ITAssetManager.Wpf
             _searchTimer.Start();
         }
 
-        private void KpiCard_Click(object sender, MouseButtonEventArgs e)
+        private void KpiCard_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Border bd && bd.Tag is string tag)
+            if (sender is FrameworkElement fe && fe.Tag is string tag)
             {
                 if (tag == "全部")
                 {

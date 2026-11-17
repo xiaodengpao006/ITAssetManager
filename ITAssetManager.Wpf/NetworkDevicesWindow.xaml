@@ -57,38 +57,129 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- KPI 交互状态卡片（以主界面为模板：圆角胶囊与直观指标） -->
-        <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,12">
-            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="全部" ToolTip="点击查看全部网络与外设设备">
-                <StackPanel>
-                    <TextBlock Text="总数" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblTotal" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="在线" ToolTip="点击快速筛选：仅看正常在线设备">
-                <StackPanel>
-                    <TextBlock Text="在线" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblOnline" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="离线" ToolTip="点击快速筛选：仅看离线失联设备">
-                <StackPanel>
-                    <TextBlock Text="离线" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblOffline" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource KpiCardInteractive}" MouseDown="KpiCard_Click" Tag="异常" ToolTip="点击快速筛选：仅看端口异常设备">
-                <StackPanel>
-                    <TextBlock Text="异常" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblAbnormal" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource KpiCardStaticClean}">
-                <StackPanel>
-                    <TextBlock Text="可用率" FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblOnlineRate" Text="-" FontSize="{StaticResource FontSizeDisplay}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+        <!-- ============================================================
+             1. 顶部 5 大核心 KPI 脉冲指标卡 (2026 统一 74px 胶囊卡片体系)
+             ============================================================ -->
+        <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,10">
+            <!-- 卡片 1：总数 -->
+            <Button Style="{StaticResource KpiCardCapsule}" Click="KpiCard_Click" Tag="全部" ToolTip="点击查看全部网络与外设设备">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="设备总数" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#153B82F6" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        </Border>
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblTotal" Text="-" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="全网在册网络设备总数" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                </Grid>
+            </Button>
+
+            <!-- 卡片 2：在线 -->
+            <Button Style="{StaticResource KpiCardCapsule}" Click="KpiCard_Click" Tag="在线" ToolTip="点击快速筛选：仅看正常在线设备">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="在线正常" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#1510B981" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="ONLINE" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        </Border>
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblOnline" Text="-" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="心跳响应网络畅通状态" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                </Grid>
+            </Button>
+
+            <!-- 卡片 3：离线 -->
+            <Button Style="{StaticResource KpiCardCapsule}" Click="KpiCard_Click" Tag="离线" ToolTip="点击快速筛选：仅看离线失联设备">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="离线失联" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#15EF4444" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="OFFLINE" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        </Border>
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblOffline" Text="-" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="探测超时脱网失联警报" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                </Grid>
+            </Button>
+
+            <!-- 卡片 4：异常 -->
+            <Button Style="{StaticResource KpiCardCapsule}" Click="KpiCard_Click" Tag="异常" ToolTip="点击快速筛选：仅看端口异常设备">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="端口异常" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#15F59E0B" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        </Border>
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblAbnormal" Text="-" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="端口告警或传输丢包告警" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                </Grid>
+            </Button>
+
+            <!-- 卡片 5：可用率 -->
+            <Button Style="{StaticResource KpiCardCapsule}" ToolTip="全网网络设备综合在线可用率指标">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#8B5CF6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="综合可用" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#158B5CF6" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="RATE" FontSize="9" FontWeight="Bold" Foreground="#8B5CF6" />
+                        </Border>
+                    </DockPanel>
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblOnlineRate" Text="-" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="全网设备在线可用率达成" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                </Grid>
+            </Button>
         </UniformGrid>
 
         <!-- 筛选 + 操作工具行（2026 空间标高浮岛卡片，圆角 12px） -->
@@ -266,14 +357,24 @@
 
         <!-- 表格卡片容器（2026 空间标高浮岛卡片，圆角 12px） -->
         <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
-                BorderThickness="1" CornerRadius="12" Padding="1"
-                Effect="{StaticResource ElevationSoft1}">
+                BorderThickness="1" CornerRadius="12" ClipToBounds="True"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <Grid>
                 <DataGrid x:Name="dgv" AutoGenerateColumns="False" IsReadOnly="True"
                           SelectionMode="Single" SelectionUnit="FullRow"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                          BorderThickness="0" Background="{DynamicResource CardBrush}"
+                          BorderThickness="0" Background="Transparent"
+                          RowHeight="36"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
+                          VirtualizingPanel.ScrollUnit="Pixel"
+                          ScrollViewer.CanContentScroll="True"
+                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                           CanUserSortColumns="True" EnableRowVirtualization="True"
                           MouseDoubleClick="Dgv_MouseDoubleClick">
                     <DataGrid.ContextMenu>

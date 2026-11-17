@@ -1,53 +1,21 @@
 <Window x:Class="ITAssetManager.Wpf.OsMigrationWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="迁移" Height="800" Width="1340"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="迁移" Height="820" Width="1340" MinWidth="1080" MinHeight="600"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}">
 
-    <Window.Resources>
-        <Style x:Key="KpiCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
-            <Setter Property="Padding" Value="16,12" />
-            <Setter Property="Margin" Value="4,0" />
-            <Setter Property="Effect" Value="{StaticResource ElevationSoft1}" />
-        </Style>
-    </Window.Resources>
-
-    <Grid Margin="18,14,18,14">
+    <Grid Margin="16,12,16,12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /> <!-- 顶部标题与说明 -->
-            <RowDefinition Height="Auto" /> <!-- 6 象限 KPI 指标卡片 -->
-            <RowDefinition Height="Auto" /> <!-- 过滤与操作栏 -->
-            <RowDefinition Height="*" />    <!-- 数据表格 -->
-            <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 统一 74px 现代度量 KPI 脉冲卡片组 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 一体化控制台 (状态筛选 + 检索 + 标准动作) -->
+            <RowDefinition Height="*" />    <!-- 数据表格 (12px 悬浮浮岛卡片) -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态与统计 -->
         </Grid.RowDefinitions>
 
-        <!-- 顶部标题与说明 -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}">
-            <DockPanel LastChildFill="True">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
-                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
-                        <Path Data="{StaticResource IconSettings}" Style="{StaticResource IconPath}"
-                              Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="迁移" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock Text="Windows 10 / 11 升级与硬件兼容性评估 · 官方支持生命周期 · 就地升级测算 · 设备换新预算"
-                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- KPI 统计卡片 (6 象限) -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <!-- ============ 核心指标摘要栏：6 维一体化工程状态卡（紧凑 74px 现代度量脉冲卡片） ============ -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -57,80 +25,181 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="评估终端总数" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="lblTotalCount" Text="-" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                    <TextBlock Text="PC 与笔记本终端" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 卡片 1：评估终端总数 -->
+            <Button Grid.Column="0" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiFilter_Click" Tag="全部终端"
+                    ToolTip="全网待评估终端总量；点击查看全部" Focusable="False">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="评估终端" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="lblTotalCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="全网台账 · PC与笔记本" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <Border Grid.Column="1" Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="Win 11 已合规" FontSize="{StaticResource FontSizeTiny}" Foreground="#10B981" />
-                    <TextBlock x:Name="lblWin11Count" Text="-" FontSize="24" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
-                    <TextBlock x:Name="lblWin11Rate" Text="占比 -%" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 卡片 2：Win 11 已合规 -->
+            <Button Grid.Column="1" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiFilter_Click" Tag="Windows 11 已合规"
+                    ToolTip="Windows 11 现代化操作系统合规终端；点击快速筛选" Focusable="False">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Win11 合规" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="WIN11" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="lblWin11Count" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock x:Name="lblWin11Rate" Text="达标占比 -%" Grid.Row="2" FontSize="11" Foreground="#10B981" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <Border Grid.Column="2" Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="Win 10 可就地升级" FontSize="{StaticResource FontSizeTiny}" Foreground="#F59E0B" />
-                    <TextBlock x:Name="lblWin10UpgradeCount" Text="-" FontSize="24" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
-                    <TextBlock Text="硬件达标，建议就地升级" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 卡片 3：Win 10 可就地升级 -->
+            <Button Grid.Column="2" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiFilter_Click" Tag="Win10 (满足要求，可就地升级)"
+                    ToolTip="硬件达标，可就地升级 Win11；点击快速筛选" Focusable="False">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="可就地升级" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="UPGRADE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="lblWin10UpgradeCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="硬件达标 · 建议一键就地推送" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <Border Grid.Column="3" Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="硬件不满足 (需换新)" FontSize="{StaticResource FontSizeTiny}" Foreground="#EF4444" />
-                    <TextBlock x:Name="lblIncompatibleCount" Text="-" FontSize="24" FontWeight="Bold" Foreground="#EF4444" Margin="0,4,0,0" />
-                    <TextBlock Text="架构老旧，无法运行 Win11" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 卡片 4：硬件不满足 (需换新) -->
+            <Button Grid.Column="3" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiFilter_Click" Tag="Win10 (硬件不满足，建议置换)"
+                    ToolTip="CPU/TPM 架构不满足 Win11 硬件底线；点击快速筛选" Focusable="False">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="硬件不满足" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="REPLACE" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="lblIncompatibleCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="架构老旧 · 建议纳入置换换新" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <Border Grid.Column="4" Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-                <StackPanel>
-                    <TextBlock Text="旧版停更系统" FontSize="{StaticResource FontSizeTiny}" Foreground="#E11D48" />
-                    <TextBlock x:Name="lblLegacyCount" Text="-" FontSize="24" FontWeight="Bold" Foreground="#E11D48" Margin="0,4,0,0" />
-                    <TextBlock Text="Win7/XP 等高危停更系统" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 卡片 5：旧版停更系统 -->
+            <Button Grid.Column="4" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiFilter_Click" Tag="旧版系统 (已停更超期)"
+                    ToolTip="Win7/XP 等高危超期停更系统；点击快速筛选" Focusable="False">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#E11D48" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="停更旧系统" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12E11D48" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LEGACY" FontSize="9" FontWeight="Bold" Foreground="#E11D48" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="lblLegacyCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="Win7/XP · 存在脱保安全隐患" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <Border Grid.Column="5" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="预计换新采购预算" FontSize="{StaticResource FontSizeTiny}" Foreground="#38BDF8" />
-                    <TextBlock x:Name="lblEstimatedBudget" Text="¥ 0" FontSize="24" FontWeight="Bold" Foreground="#38BDF8" Margin="0,4,0,0" />
-                    <TextBlock Text="按 ¥4,500/台 标准测算" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 卡片 6：换新预算测算 -->
+            <Button Grid.Column="5" Style="{StaticResource KpiCardCapsule}" Margin="0" Focusable="False" ToolTip="根据不兼容台数动态测算的换新预算 (按 ¥4,500/台 标准)">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#06B6D4" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="置换预算" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1206B6D4" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="BUDGET" FontSize="9" FontWeight="Bold" Foreground="#06B6D4" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="lblEstimatedBudget" Grid.Row="1" Text="¥ 0" FontSize="20" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="按 ¥4,500/台 标准动态测算" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
         </Grid>
 
-        <!-- 过滤与操作栏 -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,10"
-                Effect="{StaticResource ElevationSoft1}">
+        <!-- ============ 控制中枢：2026 一体化指令控制台（10px 悬浮标高） ============ -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                CornerRadius="10" Padding="12,8" Margin="0,0,0,10"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="状态筛选：" VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,6,0" />
-                    <ComboBox x:Name="cboStatusFilter" Width="220" Height="32" VerticalAlignment="Center" SelectionChanged="CboStatusFilter_SelectionChanged">
-                        <ComboBoxItem Content="全部终端" IsSelected="True" />
-                        <ComboBoxItem Content="Win10 (硬件不满足，建议置换)" />
-                        <ComboBoxItem Content="Win10 (满足要求，可就地升级)" />
-                        <ComboBoxItem Content="旧版系统 (已停更超期)" />
-                        <ComboBoxItem Content="Windows 11 已合规" />
-                    </ComboBox>
-
-                    <!-- 现代胶囊搜索框 -->
-                    <Border Width="240" Height="32" CornerRadius="16" Background="{DynamicResource InputBgBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,0" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <!-- 胶囊搜索框 -->
+                    <Border Width="240" Height="28" CornerRadius="6" Background="{DynamicResource InputBgBrush}"
+                            BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" Padding="8,0" Margin="0,0,10,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Path Grid.Column="0" Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}"
-                                  Width="13" Height="13" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                  Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBox Grid.Column="1" x:Name="txtSearch" BorderThickness="0" Background="Transparent"
                                      VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
                                      KeyDown="TxtSearch_KeyDown" TextChanged="TxtSearch_TextChanged" />
@@ -140,57 +209,76 @@
                                        Visibility="{Binding Text, ElementName=txtSearch, Converter={StaticResource StringEmptyToVis}}" />
                         </Grid>
                     </Border>
+
+                    <TextBlock Text="状态筛选：" VerticalAlignment="Center" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,6,0" />
+                    <ComboBox x:Name="cboStatusFilter" Width="240" Height="28" VerticalAlignment="Center"
+                              SelectionChanged="CboStatusFilter_SelectionChanged">
+                        <ComboBoxItem Content="全部终端" IsSelected="True" />
+                        <ComboBoxItem Content="Win10 (硬件不满足，建议置换)" />
+                        <ComboBoxItem Content="Win10 (满足要求，可就地升级)" />
+                        <ComboBoxItem Content="旧版系统 (已停更超期)" />
+                        <ComboBoxItem Content="Windows 11 已合规" />
+                    </ComboBox>
                 </StackPanel>
 
-                <!-- 严格四字动作按钮 -->
+                <!-- 标准 4 字操作动作 -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="导出测算" Style="{StaticResource PrimaryButton}" Height="32" Padding="16,0" Margin="0,0,8,0"
-                            Click="BtnExport_Click" />
-                    <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Click="BtnRefresh_Click" />
-                    <Button Content="关闭窗口" Style="{StaticResource SecondaryButton}" Height="32" Padding="14,0"
-                            Click="BtnClose_Click" />
+                    <Button Content="导出测算" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0" Margin="0,0,8,0"
+                            Click="BtnExport_Click" ToolTip="导出迁移就绪度评估与置换预算测算报表" />
+                    <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
+                            Click="BtnRefresh_Click" ToolTip="重新加载终端硬件并执行合规测算" />
+                    <Button Content="关闭窗口" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"
+                            Click="BtnClose_Click" ToolTip="关闭当前窗口" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <!-- 数据表格 -->
-        <Border Grid.Row="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="0"
-                Effect="{StaticResource ElevationSoft1}">
+        <!-- ============ 数据表格 (2026 现代 12px 空间标高浮岛卡片) ============ -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" CornerRadius="12"
+                ClipToBounds="True" SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <DataGrid x:Name="dgvReport" AutoGenerateColumns="False" IsReadOnly="True"
                       SelectionMode="Extended" CanUserSortColumns="True"
                       Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                      ScrollViewer.CanContentScroll="True"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel"
                       EnableRowVirtualization="True">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                     <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
-                    <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="110" />
+                    <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="105" />
                     <DataGridTextColumn Header="厂区" Binding="{Binding Site}" Width="75" />
                     <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" />
-                    <DataGridTextColumn Header="操作系统" Binding="{Binding OS}" Width="160" />
+                    <DataGridTextColumn Header="操作系统" Binding="{Binding OS}" Width="150" />
                     <DataGridTextColumn Header="处理器" Binding="{Binding Processor}" Width="190" />
-                    <DataGridTextColumn Header="内存" Binding="{Binding RAM}" Width="100" />
+                    <DataGridTextColumn Header="内存" Binding="{Binding RAM}" Width="95" />
                     <DataGridTextColumn Header="役龄" Binding="{Binding AgeBadgeText}" Width="75" />
 
                     <!-- 2026 微透胶囊状态列 -->
-                    <DataGridTemplateColumn Header="评估结论" Width="190">
+                    <DataGridTemplateColumn Header="评估结论" Width="185">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border Background="{Binding Win11StatusBadgeBg}" CornerRadius="999" Padding="8,3" HorizontalAlignment="Left">
-                                    <TextBlock Text="{Binding Win11CompatibilityStatus}" Foreground="{Binding Win11StatusBadgeFg}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" />
+                                <Border Background="{Binding Win11StatusBadgeBg}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding Win11CompatibilityStatus}" Foreground="{Binding Win11StatusBadgeFg}" FontSize="11" FontWeight="SemiBold" />
                                 </Border>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="处置建议" Binding="{Binding Win11UpgradeAdvice}" Width="*" />
+                    <DataGridTextColumn Header="处置建议" Binding="{Binding Win11UpgradeAdvice}" Width="*" Foreground="{DynamicResource BrushTextMedium}" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
 
-        <!-- 底部状态栏 -->
-        <TextBlock x:Name="lblStatus" Grid.Row="4" Margin="4,8,0,0" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Text="共 0 条评估记录" />
+        <!-- ============ 底部状态栏 ============ -->
+        <DockPanel Grid.Row="3" Margin="4,8,4,0" LastChildFill="False">
+            <TextBlock x:Name="lblStatus" DockPanel.Dock="Left" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Text="共 0 条评估记录" VerticalAlignment="Center" />
+        </DockPanel>
     </Grid>
 </Window>

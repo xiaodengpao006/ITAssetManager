@@ -27,156 +27,132 @@
 
     <Grid Margin="18,14,18,16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />  <!-- 顶部控制台与操作栏 -->
-            <RowDefinition Height="Auto" />  <!-- 四大 KPI 核心指标卡 (4 象限浮岛) -->
-            <RowDefinition Height="Auto" />  <!-- 现代筛选控制条 -->
-            <RowDefinition Height="*" />     <!-- 现代耗材库存表格主卡片 -->
+            <RowDefinition Height="Auto" />  <!-- 2026 统一 74px KPI 脉冲胶囊卡片栏 -->
+            <RowDefinition Height="Auto" />  <!-- 2026 统一 10px 控制台操作条 -->
+            <RowDefinition Height="*" />     <!-- 2026 统一 12px 空间标高浮岛卡片表格 -->
             <RowDefinition Height="Auto" />  <!-- 底部说明与操作栏 -->
         </Grid.RowDefinitions>
 
         <!-- ============================================================
-             1. 顶部控制台与操作栏 (2026 空间标高浮岛，支持 Excel 级全区原生物理拖拽与双击切换)
+             1. 顶部 4 大核心 KPI 脉冲指标卡 (2026 统一 74px 胶囊卡片体系)
              ============================================================ -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}"
-                utils:WindowDragHelper.EnableDrag="True">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="260" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <!-- 左侧：模块标题与副标 -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
-                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="8" Padding="7,5" Margin="0,0,12,0" VerticalAlignment="Center">
-                        <Path Data="{StaticResource IconBox}" Style="{StaticResource IconPath}" Width="16" Height="16"
-                              Stroke="{DynamicResource BrushPrimary}" StrokeThickness="1.8" />
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="IT 耗材与配件库存中心" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock Text="全网耗材全生命周期出入库流转、安全库存动态预警与资金占用盘点" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- 右侧：严格四字动作按钮群 (采购入库高亮 + 5 大次级操作，自适应流式排布) -->
-                <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button x:Name="btnInbound" Content="采购入库" Height="32" Padding="14,0" Margin="0,2,8,2"
-                            Style="{StaticResource PrimaryButton}" Click="BtnInbound_Click" ToolTip="为现有耗材增加库存件数" />
-                    <Button x:Name="btnOutbound" Content="领用出库" Height="32" Padding="12,0" Margin="0,2,8,2"
-                            Style="{StaticResource SecondaryButton}" Click="BtnOutbound_Click" ToolTip="登记员工领用耗材出库" />
-                    <Button x:Name="btnAddConsumable" Content="新增品类" Height="32" Padding="12,0" Margin="0,2,8,2"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAddConsumable_Click" ToolTip="创建新耗材配件型号档案" />
-                    <Button x:Name="btnAuthorizedUsb" Content="白名单库" Height="32" Padding="12,0" Margin="0,2,8,2"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAuthorizedUsb_Click" ToolTip="管理企业官方受控移动存储介质白名单" />
-                    <Button x:Name="btnLogs" Content="流水日志" Height="32" Padding="12,0" Margin="0,2,8,2"
-                            Style="{StaticResource SecondaryButton}" Click="BtnLogs_Click" ToolTip="查看耗材出入库历史流水审计记录" />
-                    <Button x:Name="btnExport" Content="导出台账" Height="32" Padding="12,0" Margin="0,2,0,2"
-                            Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" ToolTip="导出当前筛选耗材台账为 CSV" />
-                </WrapPanel>
-            </Grid>
-        </Border>
-
-        <!-- ============================================================
-             2. 四大核心 KPI 指标卡 (2026 现代 4 象限浮岛)
-             ============================================================ -->
-        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,12">
-            <!-- 象限 1：品类总数 -->
-            <Border Style="{StaticResource KpiCardStatic}" Margin="0,0,6,0">
+        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,10">
+            <!-- 卡片 1：耗材品类总数 -->
+            <Button Style="{StaticResource KpiCardCapsule}" ToolTip="当前在册管理的 IT 耗材与配件品类规格数">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📦" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock Text="耗材品类总数" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="品类总数" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#153B82F6" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="SPECS" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        </Border>
                     </DockPanel>
-                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
-                        <TextBlock x:Name="lblTotalItems" Text="0 种" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblTotalItems" Text="0 种" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                     </StackPanel>
-                    <TextBlock Grid.Row="2" Text="当前在册配件品类规格" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Grid.Row="2" Text="在册配件品类规格" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
                 </Grid>
-            </Border>
+            </Button>
 
-            <!-- 象限 2：库存总件数 -->
-            <Border Style="{StaticResource KpiCardStatic}" Margin="6,0,6,0">
+            <!-- 卡片 2：库存累计总数 -->
+            <Button Style="{StaticResource KpiCardCapsule}" ToolTip="各库房与备件柜在库实物件数总计">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🔢" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock Text="库存累计总数" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="累计库存" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#1510B981" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        </Border>
                     </DockPanel>
-                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
-                        <TextBlock x:Name="lblTotalQty" Text="0 件" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblTotalQty" Text="0 件" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                     </StackPanel>
-                    <TextBlock Grid.Row="2" Text="各库房在库实物件数合计" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Grid.Row="2" Text="各库房在库实物合计" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
                 </Grid>
-            </Border>
+            </Button>
 
-            <!-- 象限 3：库存总价值 -->
-            <Border Style="{StaticResource KpiCardStatic}" Margin="6,0,6,0">
+            <!-- 卡片 3：耗材库存总值 -->
+            <Button Style="{StaticResource KpiCardCapsule}" ToolTip="当前在库沉淀资产采购成本金额">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="💰" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock Text="耗材库存总值" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#0EA5E9" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="库存总值" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#150EA5E9" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="VALUE" FontSize="9" FontWeight="Bold" Foreground="#0EA5E9" />
+                        </Border>
                     </DockPanel>
-                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
-                        <TextBlock x:Name="lblTotalVal" Text="¥ 0.00" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblTotalVal" Text="¥ 0.00" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                     </StackPanel>
-                    <TextBlock Grid.Row="2" Text="当前在库沉淀资产采购成本" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Grid.Row="2" Text="沉淀资产采购总成本" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
                 </Grid>
-            </Border>
+            </Button>
 
-            <!-- 象限 4：安全库存预警 -->
-            <Border Style="{StaticResource KpiCardStatic}" Margin="6,0,0,0">
+            <!-- 卡片 4：安全库存预警 -->
+            <Button Style="{StaticResource KpiCardCapsule}" ToolTip="当前低于安全库存底线建议补库的配件规格数">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⚠️" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock Text="安全库存预警" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="安全预警" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
+                        <Border DockPanel.Dock="Right" Background="#15EF4444" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        </Border>
                     </DockPanel>
-                    <StackPanel Grid.Row="1" Margin="0,6,0,4">
-                        <TextBlock x:Name="lblLowStock" Text="0 种预警" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
+                        <TextBlock x:Name="lblLowStock" Text="0 种预警" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                     </StackPanel>
-                    <TextBlock Grid.Row="2" Text="低于安全底线建议采购补库" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock Grid.Row="2" Text="低于安全底线建议采购补库" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
                 </Grid>
-            </Border>
+            </Button>
         </UniformGrid>
 
         <!-- ============================================================
-             3. 现代筛选与搜索控制条
+             2. 现代综合控制台操作条 (2026 统一 10px 控制台，整合筛选与严格四字动作按钮群)
              ============================================================ -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
                 BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusSubCard}" Padding="14,8" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationControl}">
-            <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                CornerRadius="10" Padding="14,9" Margin="0,0,0,10">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="360" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 左侧：品类筛选与搜索胶囊 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="品类过滤：" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" />
-                    <ComboBox x:Name="cboCategoryFilter" Width="140" Height="28" Margin="6,0,16,0" VerticalAlignment="Center"
+                    <ComboBox x:Name="cboCategoryFilter" Width="130" Height="28" Margin="6,0,14,0" VerticalAlignment="Center"
                               SelectionChanged="CboFilter_SelectionChanged">
                         <ComboBoxItem Content="全部品类" IsSelected="True" />
                         <ComboBoxItem Content="线缆/转接头" />
@@ -186,10 +162,8 @@
                         <ComboBoxItem Content="打印耗材" />
                         <ComboBoxItem Content="其它耗材" />
                     </ComboBox>
-                </StackPanel>
 
-                <!-- 右侧：现代胶囊搜索框（带放大镜图标与占位提示） -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- 搜索输入框 -->
                     <Border Width="240" Height="28" Background="{DynamicResource InputBgBrush}"
                             BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
                             CornerRadius="6" Padding="8,0" VerticalAlignment="Center">
@@ -212,43 +186,70 @@
                     <Button x:Name="btnSearch" Content="检索耗材" Height="28" Padding="12,0" Margin="6,0,0,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnSearch_Click" />
                 </StackPanel>
-            </DockPanel>
+
+                <!-- 右侧：严格四字动作按钮群 (采购入库高亮 + 5 大次级操作) -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="btnInbound" Content="采购入库" Height="28" Padding="14,0" Margin="0,0,6,0"
+                            Style="{StaticResource PrimaryButton}" Click="BtnInbound_Click" ToolTip="为现有耗材增加库存件数" />
+                    <Button x:Name="btnOutbound" Content="领用出库" Height="28" Padding="12,0" Margin="0,0,6,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnOutbound_Click" ToolTip="登记员工领用耗材出库" />
+                    <Button x:Name="btnAddConsumable" Content="新增品类" Height="28" Padding="12,0" Margin="0,0,6,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAddConsumable_Click" ToolTip="创建新耗材配件型号档案" />
+                    <Button x:Name="btnAuthorizedUsb" Content="白名单库" Height="28" Padding="12,0" Margin="0,0,6,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAuthorizedUsb_Click" ToolTip="管理企业官方受控移动存储介质白名单" />
+                    <Button x:Name="btnLogs" Content="流水日志" Height="28" Padding="12,0" Margin="0,0,6,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnLogs_Click" ToolTip="查看耗材出入库历史流水审计记录" />
+                    <Button x:Name="btnExport" Content="导出台账" Height="28" Padding="12,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" ToolTip="导出当前筛选耗材台账为 CSV" />
+                </StackPanel>
+            </Grid>
         </Border>
 
         <!-- ============================================================
-             4. 耗材库存表格主卡片 (2026 空间标高浮岛卡片，自适应分屏与全宽响应)
+             3. 耗材库存表格主卡片 (2026 统一 12px 空间标高浮岛卡片，平滑像素滚动与自适应列宽)
              ============================================================ -->
-        <Border Grid.Row="3" Background="{DynamicResource CardBrush}"
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
                 BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCard}" ClipToBounds="False"
-                SnapsToDevicePixels="True" Effect="{StaticResource ElevationSoft1}">
+                CornerRadius="12" ClipToBounds="True"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <DataGrid x:Name="dgvConsumables" AutoGenerateColumns="False" CanUserAddRows="False"
                       HeadersVisibility="Column" SelectionMode="Single"
-                      Background="Transparent" RowHeight="38"
+                      Background="Transparent" RowHeight="36"
                       BorderThickness="0" RowHeaderWidth="0"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel"
+                      ScrollViewer.CanContentScroll="True"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <DataGrid.Columns>
-                    <!-- 1. 耗材名称 (加粗品牌主色，一眼醒目，预留充足宽度消除文字截断) -->
-                    <DataGridTextColumn Header="耗材名称" Binding="{Binding Name}" Width="220" MinWidth="170" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
+                    <!-- 1. 耗材名称 -->
+                    <DataGridTextColumn Header="耗材名称" Binding="{Binding Name}" Width="210" MinWidth="160" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
 
                     <!-- 2. 分类 -->
-                    <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="120" MinWidth="95" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
+                    <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="110" MinWidth="90" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
 
                     <!-- 3. 规格型号 (独立预留充裕空间，杜绝与单位粘连) -->
-                    <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="220" MinWidth="160" IsReadOnly="True" />
+                    <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="240" MinWidth="180" IsReadOnly="True" />
 
-                    <!-- 4. 单位 (居中独立对齐，彻底消除文字误视) -->
-                    <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="70" MinWidth="60" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True">
-                        <DataGridTextColumn.HeaderStyle>
+                    <!-- 4. 单位 (独立胶囊徽章对齐，彻底消除文字误视粘连) -->
+                    <DataGridTemplateColumn Header="单位" Width="70" MinWidth="60" CanUserSort="True" SortMemberPath="Unit">
+                        <DataGridTemplateColumn.HeaderStyle>
                             <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
                                 <Setter Property="HorizontalContentAlignment" Value="Center" />
                             </Style>
-                        </DataGridTextColumn.HeaderStyle>
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextCenter}" />
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                        </DataGridTemplateColumn.HeaderStyle>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource BrushSurfaceHover}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Unit}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
 
                     <!-- 5. 当前库存 (居中重点) -->
                     <DataGridTextColumn Header="当前库存" Binding="{Binding Quantity}" Width="95" MinWidth="80" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True">
@@ -350,9 +351,9 @@
         </Border>
 
         <!-- ============================================================
-             5. 底部业务提示与闭环操作
+             4. 底部业务提示与闭环操作
              ============================================================ -->
-        <Grid Grid.Row="4" Margin="0,10,0,0">
+        <Grid Grid.Row="3" Margin="0,10,0,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="💡 操作指南：" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                 <TextBlock Text="双击耗材行可直接调出【入库/出库登记】；当前库存低于安全底线时自动标记红标预警并列入采购建议。"

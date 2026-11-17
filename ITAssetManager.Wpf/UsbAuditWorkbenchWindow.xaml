@@ -6,235 +6,284 @@
         WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
         Background="{DynamicResource WindowBgBrush}">
 
-    <Grid Margin="18,14,18,16">
+    <Grid Margin="16,12,16,12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /> <!-- 1. 顶部控制台与操作栏 -->
-            <RowDefinition Height="Auto" /> <!-- 2. 5 象限核心 KPI 指标卡片 -->
-            <RowDefinition Height="Auto" /> <!-- 3. 过滤与搜索控制条 -->
-            <RowDefinition Height="*" />    <!-- 4. 数据表格主卡片 -->
-            <RowDefinition Height="Auto" /> <!-- 5. 底部操作与处置栏 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 统一 74px 现代度量 KPI 脉冲卡片组 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 一体化控制台 (单选筛选项 + 胶囊检索 + 标准动作) -->
+            <RowDefinition Height="*" />    <!-- 数据表格主卡片 (12px 悬浮浮岛卡片) -->
+            <RowDefinition Height="Auto" /> <!-- 底部操作与联动处置栏 -->
         </Grid.RowDefinitions>
 
-        <!-- ============================================================
-             1. 顶部控制台与主要操作 (2026 空间标高浮岛，支持 Excel 级全区原生物理拖拽与双击切换)
-             ============================================================ -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}"
-                utils:WindowDragHelper.EnableDrag="True">
-            <DockPanel LastChildFill="True">
-                <!-- 右侧：严格四字动作按钮群 -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="34" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click"
-                            ToolTip="从数据库重新拉取全网最新的移动介质插拔痕迹与审计记录" />
-                    <Button x:Name="BtnWhitelist" Content="白名清单" Height="34" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnWhitelist_Click"
-                            ToolTip="查看与维护企业官方受控移动硬盘/U盘物理序列号白名单" />
-                    <Button x:Name="BtnExport" Content="导出审计" Height="34" Padding="16,0"
-                            Style="{StaticResource PrimaryButton}" Click="BtnExport_Click"
-                            ToolTip="导出当前全网移动介质插拔痕迹与安全合规审计表 (CSV)" />
-                </StackPanel>
+        <!-- ============ 核心指标摘要栏：5 维一体化工程状态卡（紧凑 74px 现代度量脉冲卡片） ============ -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-                <!-- 左侧：模块标题与规范化副标题 -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
-                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
-                        <Path Data="{StaticResource IconBox}" Style="{StaticResource IconPath}"
-                              Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="取证" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock Text="全网移动存储合规与取证审计大盘 · 法医级接入痕迹取证 · 私人外来介质识别 · 硬件S/N对账 · 强制防泄密"
-                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- ============================================================
-             2. 5 象限核心 KPI 态势大盘卡片 (统一圆角与标高)
-             ============================================================ -->
-        <UniformGrid Grid.Row="1" Columns="5" Margin="0,0,0,12">
             <!-- 象限 1：在线活跃 / 近期挂载 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,8,0"
-                    Effect="{StaticResource ElevationSoft1}">
-                <StackPanel>
-                    <TextBlock Text="在线活跃介质" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="TxtKpiActive" Text="0" FontSize="24" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
-                    <TextBlock Text="24小时内有接入记录" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="0" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiActive_Click" Focusable="False" ToolTip="24小时内有插拔挂载活跃记录的移动存储；点击筛选">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="活跃介质" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiActive" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="在线挂载 · 24小时内接入" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 象限 2：未受控外来黑盘 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,8,0"
-                    Effect="{StaticResource ElevationSoft1}">
-                <StackPanel>
-                    <TextBlock Text="未授权外来盘" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="TxtKpiUnauthorized" Text="0" FontSize="24" FontWeight="Bold" Foreground="#EF4444" Margin="0,4,0,0" />
-                    <TextBlock Text="未在白名单登记黑盘" FontSize="{StaticResource FontSizeTiny}" Foreground="#EF4444" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="1" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiUnauthorized_Click" Focusable="False" ToolTip="未在企业白名单登记的私人外来介质；点击筛选">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="未受控盘" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiUnauthorized" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#EF4444" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="高危外来 · 未在白名单登记" Grid.Row="2" FontSize="11" Foreground="#EF4444" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 象限 3：大容量移动硬盘 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,8,0"
-                    Effect="{StaticResource ElevationSoft1}">
-                <StackPanel>
-                    <TextBlock Text="大容量移动盘" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="TxtKpiLargeDrive" Text="0" FontSize="24" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
-                    <TextBlock Text="大于64G重点防泄密" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="2" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiLargeDrive_Click" Focusable="False" ToolTip="大于64GB移动介质，重点防泄密；点击筛选">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="大容量盘" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LARGE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiLargeDrive" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="大盘合规 · 大于64G重点防泄密" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <!-- 象限 4：涉及终端主机 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,8,0"
-                    Effect="{StaticResource ElevationSoft1}">
-                <StackPanel>
-                    <TextBlock Text="涉及终端电脑" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="TxtKpiHosts" Text="0" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                    <TextBlock Text="存在外接存储行为PC" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 象限 4：涉及终端电脑 -->
+            <Button Grid.Column="3" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiHosts_Click" Focusable="False" ToolTip="全网存在移动介质接入行为的终端 PC 总数">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="涉及电脑" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="HOSTS" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiHosts" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="终端节点 · 存在外部存储接入" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <!-- 象限 5：企业白名单介质 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12"
-                    Effect="{StaticResource ElevationSoft1}">
-                <StackPanel>
-                    <TextBlock Text="企业受控介质" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                    <TextBlock x:Name="TxtKpiWhitelist" Text="0" FontSize="24" FontWeight="Bold" Foreground="#38BDF8" Margin="0,4,0,0" />
-                    <TextBlock Text="已备案物理序列号资产" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-            </Border>
-        </UniformGrid>
+            <!-- 象限 5：企业受控白名单介质 -->
+            <Button Grid.Column="4" Style="{StaticResource KpiCardCapsule}" Margin="0"
+                    Click="KpiWhitelist_Click" Focusable="False" ToolTip="已在企业系统登记备案的官方物理序列号白名单资产">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="受控白单" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#120284C7" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="CONTROL" FontSize="9" FontWeight="Bold" Foreground="#0284C7" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiWhitelist" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#0284C7" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="官方受控 · 已备案硬件序列号" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
+        </Grid>
 
-        <!-- ============================================================
-             3. 现代筛选与搜索控制条 (2026 胶囊设计)
-             ============================================================ -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,10"
-                Effect="{StaticResource ElevationSoft1}">
+        <!-- ============ 控制中枢：2026 一体化指令控制台（10px 悬浮标高） ============ -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                CornerRadius="10" Padding="12,8" Margin="0,0,0,10"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <DockPanel LastChildFill="True">
                 <!-- 左侧：多维单选筛选项 + 噪声过滤 -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                    <RadioButton x:Name="RbFilterAll" Content="全部介质" IsChecked="True" Margin="0,0,14,0"
+                    <RadioButton x:Name="RbFilterAll" Content="全部介质" IsChecked="True" Margin="4,0,12,0"
                                  VerticalAlignment="Center" Checked="FilterRadio_Checked" />
-                    <RadioButton x:Name="RbFilterUnauthorized" Content="外来黑盘" Margin="0,0,14,0"
+                    <RadioButton x:Name="RbFilterUnauthorized" Content="外来黑盘" Margin="0,0,12,0"
                                  Foreground="#EF4444" FontWeight="SemiBold" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
-                    <RadioButton x:Name="RbFilterLargeDrive" Content="大容量盘" Margin="0,0,14,0"
+                    <RadioButton x:Name="RbFilterLargeDrive" Content="大容量盘" Margin="0,0,12,0"
                                  Foreground="#F59E0B" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
-                    <RadioButton x:Name="RbFilterRecentActive" Content="近期活跃" Margin="0,0,14,0"
+                    <RadioButton x:Name="RbFilterRecentActive" Content="近期活跃" Margin="0,0,12,0"
                                  Foreground="#10B981" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
-                    <RadioButton x:Name="RbFilterAuthorized" Content="受控白单" Margin="0,0,14,0"
-                                 Foreground="#38BDF8" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
-                    <Border Width="1" Height="16" Background="{DynamicResource BorderBrush}" Margin="4,0,12,0" VerticalAlignment="Center" />
+                    <RadioButton x:Name="RbFilterAuthorized" Content="受控白单" Margin="0,0,12,0"
+                                 Foreground="#0284C7" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                    <Border Width="1" Height="14" Background="{DynamicResource BrushBorderModern}" Margin="4,0,10,0" VerticalAlignment="Center" />
                     <CheckBox x:Name="ChkSuppressNoise" Content="屏蔽外设白噪声" IsChecked="True"
                               VerticalAlignment="Center" Checked="ChkSuppressNoise_CheckedChanged" Unchecked="ChkSuppressNoise_CheckedChanged"
-                              ToolTip="自动过滤无物理盘符的 USB Hub 集线器、无线外设接收器等白噪声，直切真正具有文件读写风险的物理块存储介质" />
+                              ToolTip="自动过滤无物理盘符的 USB Hub 集线器、无线外设接收器等白噪声，直切真正具有文件读写风险的物理存储介质" />
                 </StackPanel>
 
-                <!-- 右侧：现代搜索输入胶囊 + 四字执行按钮 -->
+                <!-- 右侧：现代搜索输入胶囊 + 标准四字按钮 -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border Width="270" Height="32" CornerRadius="{StaticResource RadiusPill}" Background="{DynamicResource InputBgBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,0" Margin="0,0,8,0">
+                    <Border Width="260" Height="28" CornerRadius="6" Background="{DynamicResource InputBgBrush}"
+                            BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" Padding="8,0" Margin="0,0,8,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Path Grid.Column="0" Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}"
-                                  Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                  Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBox Grid.Column="1" x:Name="TxtSearch" BorderThickness="0" Background="Transparent"
-                                     VerticalAlignment="Center" FontSize="{StaticResource FontSizeBody}"
+                                     VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
                                      KeyDown="TxtSearch_KeyDown" />
-                            <TextBlock Grid.Column="1" Text="输入资产号/使用人/计算机名/序列号..."
+                            <TextBlock Grid.Column="1" Text="资产号/使用人/电脑名/SN..."
                                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
                                        VerticalAlignment="Center" Margin="2,0,0,0" IsHitTestVisible="False"
                                        Visibility="{Binding Text, ElementName=TxtSearch, Converter={StaticResource StringEmptyToVis}}" />
                         </Grid>
                     </Border>
-                    <Button Content="执行检索" Height="32" Padding="14,0"
+                    <Button Content="执行检索" Height="28" Padding="12,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnSearch_Click" />
+                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="28" Padding="12,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click"
+                            ToolTip="从数据库重新拉取全网最新的移动介质插拔痕迹与审计记录" />
+                    <Button x:Name="BtnWhitelist" Content="白名清单" Height="28" Padding="12,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnWhitelist_Click"
+                            ToolTip="查看与维护企业官方受控移动硬盘/U盘物理序列号白名单" />
+                    <Button x:Name="BtnExport" Content="导出审计" Height="28" Padding="14,0"
+                            Style="{StaticResource PrimaryButton}" Click="BtnExport_Click"
+                            ToolTip="导出当前全网移动介质插拔痕迹与安全合规审计表 (CSV)" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <!-- ============================================================
-             4. 移动介质取证数据表格 (主控面板)
-             ============================================================ -->
-        <Border Grid.Row="3" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCard}" Padding="8"
-                Effect="{StaticResource ElevationSoft1}">
+        <!-- ============ 移动介质取证数据表格 (2026 现代 12px 空间标高浮岛卡片) ============ -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                CornerRadius="12" ClipToBounds="True" SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <DataGrid x:Name="DgvUsbLogs" AutoGenerateColumns="False" IsReadOnly="True"
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                       HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                      Background="Transparent" BorderThickness="0"
+                      Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
                       RowHeight="36"
-                      VirtualizingStackPanel.IsVirtualizing="True"
-                      VirtualizingStackPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel"
                       ScrollViewer.CanContentScroll="True"
-                      SelectionMode="Single" SelectionChanged="DgvUsbLogs_SelectionChanged">
+                      SelectionMode="Single" SelectionChanged="DgvUsbLogs_SelectionChanged"
+                      CanUserSortColumns="True" EnableRowVirtualization="True">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="95" />
+                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                     <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
                     <DataGridTextColumn Header="所属部门" Binding="{Binding Department}" Width="95" />
-                    <DataGridTextColumn Header="计算机名" Binding="{Binding HostName}" Width="120" />
+                    <DataGridTextColumn Header="计算机名" Binding="{Binding HostName}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" />
                     <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="110" />
                     <DataGridTextColumn Header="介质形态" Binding="{Binding StorageTypeCategory}" Width="100" />
                     <DataGridTextColumn Header="设备型号 / 商业名称" Binding="{Binding DeviceName}" Width="190" />
                     <DataGridTextColumn Header="盘符 / 卷标" Binding="{Binding VolumeLabel}" Width="100" />
-                    <DataGridTextColumn Header="硬件序列号 (S/N 取证)" Binding="{Binding DeviceSerial}" Width="160" />
+                    <DataGridTextColumn Header="硬件序列号 (S/N 取证)" Binding="{Binding DeviceSerial}" Width="160" FontFamily="{DynamicResource FontFamilyMonospace}" />
                     <DataGridTextColumn Header="合规判定" Binding="{Binding StatusBadge}" Width="95" />
-                    <DataGridTextColumn Header="读写/挂载倾向" Binding="{Binding ActivityTendency}" Width="160" />
+                    <DataGridTextColumn Header="读写/挂载倾向" Binding="{Binding ActivityTendency}" Width="150" />
                     <DataGridTextColumn Header="活跃状态" Binding="{Binding MountStateBadge}" Width="115" />
-                    <DataGridTextColumn Header="首次接入时间" Binding="{Binding FirstConnectedDisplay}" Width="125" />
-                    <DataGridTextColumn Header="最近插拔时间" Binding="{Binding LastConnectedDisplay}" Width="125" />
-                    <DataGridTextColumn Header="最后操作账号" Binding="{Binding LastUser}" Width="110" />
+                    <DataGridTextColumn Header="首次接入时间" Binding="{Binding FirstConnectedDisplay}" Width="130" Foreground="{DynamicResource MutedTextBrush}" />
+                    <DataGridTextColumn Header="最近插拔时间" Binding="{Binding LastConnectedDisplay}" Width="130" Foreground="{DynamicResource MutedTextBrush}" />
+                    <DataGridTextColumn Header="最后操作账号" Binding="{Binding LastUser}" Width="*" Foreground="{DynamicResource BrushTextMedium}" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
 
-        <!-- ============================================================
-             5. 底部操作与联动处置栏 (严格对齐“四字动作”)
-             ============================================================ -->
-        <Border Grid.Row="4" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,10,0,0"
-                Effect="{StaticResource ElevationSoft1}">
+        <!-- ============ 底部操作与联动处置栏 (严格对齐“四字动作”) ============ -->
+        <Border Grid.Row="3" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                CornerRadius="10" Padding="12,8" Margin="0,10,0,0"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <DockPanel LastChildFill="True">
                 <!-- 左侧：选中设备明细胶囊 -->
-                <Border DockPanel.Dock="Left" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="{StaticResource RadiusPill}" Padding="12,5" VerticalAlignment="Center">
+                <Border DockPanel.Dock="Left" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                        BorderThickness="1" CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Path Data="{StaticResource IconCircle}" Style="{StaticResource IconPath}" Width="8" Height="8"
-                              Fill="{DynamicResource BrushPrimary}" StrokeThickness="0" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                         <TextBlock x:Name="TxtSelectedSummary" Text="请在上方表格选中一条移动存储记录执行处置"
-                                   FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
+                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
 
                 <!-- 右侧：严格四字动作按钮群 (加白名单 / 登记工单 / 设为只读 / 禁用存储 / 恢复放行) -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button x:Name="BtnAddWhitelist" Content="加白名单" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnAddWhitelist" Content="加白名单" Height="28" Padding="12,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnAddWhitelist_Click"
                             ToolTip="将当前选中的介质物理序列号纳入公司白名单，避免合规报警" />
-                    <Button x:Name="BtnCreateWorkOrder" Content="登记工单" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnCreateWorkOrder" Content="登记工单" Height="28" Padding="12,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnCreateWorkOrder_Click"
                             ToolTip="针对此违规外来移动介质，自动向运维组提报排查工单" />
-                    <Button x:Name="BtnSetReadOnly" Content="设为只读" Height="32" Padding="14,0" Margin="0,0,8,0"
+                    <Button x:Name="BtnSetReadOnly" Content="设为只读" Height="28" Padding="12,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}" Click="BtnSetReadOnly_Click"
                             ToolTip="锁定该机器移动存储为只读模式：允许查阅资料，严禁向外拷出任何数据" />
-                    <Button x:Name="BtnSetBlocked" Content="禁用存储" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnSetBlocked_Click"
+                    <Button x:Name="BtnSetBlocked" Content="禁用存储" Height="28" Padding="12,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Foreground="#DC2626" Click="BtnSetBlocked_Click"
                             ToolTip="禁用该机器的 USBSTOR 服务，插上任何移动硬盘/U盘均不响应" />
-                    <Button x:Name="BtnSetNormal" Content="恢复放行" Height="32" Padding="14,0"
+                    <Button x:Name="BtnSetNormal" Content="恢复放行" Height="28" Padding="14,0"
                             Style="{StaticResource PrimaryButton}" Click="BtnSetNormal_Click"
                             ToolTip="解除只读或禁用策略，恢复正常全权限读写" />
                 </StackPanel>

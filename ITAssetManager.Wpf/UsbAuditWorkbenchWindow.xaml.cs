@@ -85,6 +85,31 @@ namespace ITAssetManager.Wpf
             await LoadDataAsync();
         }
 
+        private void KpiActive_Click(object sender, RoutedEventArgs e)
+        {
+            RbFilterRecentActive.IsChecked = true;
+        }
+
+        private void KpiUnauthorized_Click(object sender, RoutedEventArgs e)
+        {
+            RbFilterUnauthorized.IsChecked = true;
+        }
+
+        private void KpiLargeDrive_Click(object sender, RoutedEventArgs e)
+        {
+            RbFilterLargeDrive.IsChecked = true;
+        }
+
+        private void KpiHosts_Click(object sender, RoutedEventArgs e)
+        {
+            RbFilterAll.IsChecked = true;
+        }
+
+        private void KpiWhitelist_Click(object sender, RoutedEventArgs e)
+        {
+            RbFilterAuthorized.IsChecked = true;
+        }
+
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
         {
             await LoadDataAsync();

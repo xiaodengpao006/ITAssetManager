@@ -46,36 +46,43 @@
             <RowDefinition Height="Auto" />  <!-- 底部状态栏 -->
         </Grid.RowDefinitions>
 
-        <!-- 1. 顶部标题栏 (支持 Excel 级全区原生物理拖拽与双击切换) -->
-        <Grid Grid.Row="0" Margin="0,0,0,12" utils:WindowDragHelper.EnableDrag="True">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <!-- 1. 顶部现代化控制台操作条 (2026 统一 10px 控制台，整合快捷操作与视图切换) -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                CornerRadius="10" Padding="14,9" Margin="0,0,0,10"
+                utils:WindowDragHelper.EnableDrag="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
-                        BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
-                    <Path Data="{StaticResource IconSoftware}" Style="{StaticResource IconPath}"
-                          Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                </Border>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="授权" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
-                               Foreground="{DynamicResource TextBrush}" />
-                    <TextBlock Text="全网软件台账 · 商业授权许可 · 终端合规审计 · 盗版黑产阻断" FontSize="{StaticResource FontSizeTiny}"
-                               Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                <!-- 左侧：状态与提示信息 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="8,4" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="全网软件合规与商业授权审计" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="全网软件指纹聚合 · 商业许可授信盘点 · 终端黑产木马查杀 · 基线变更审计"
+                               FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                 </StackPanel>
-            </StackPanel>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btnViewModeToggle" Content="极简视图" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
-                        Click="BtnViewModeToggle_Click" ToolTip="切换极简视图（核心高频列）与完整视图（全量技术列）" />
-                <Button Content="导出报表" Style="{StaticResource PrimaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
-                        Click="BtnExportCurrentTab_Click" ToolTip="根据当前激活的 Tab 导出高质量 .xlsx 报表" />
-                <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0"
-                        Click="BtnRefresh_Click" ToolTip="重新从数据库拉取全网最新软件聚合与审计数据" />
-            </StackPanel>
-        </Grid>
+                <!-- 右侧：严格四字动作按钮群 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="btnViewModeToggle" Content="极简视图" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
+                            Click="BtnViewModeToggle_Click" ToolTip="切换极简视图（核心高频列）与完整视图（全量技术列）" />
+                    <Button Content="导出报表" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0" Margin="0,0,6,0"
+                            Click="BtnExportCurrentTab_Click" ToolTip="根据当前激活的 Tab 导出高质量 .xlsx 报表" />
+                    <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"
+                            Click="BtnRefresh_Click" ToolTip="重新从数据库拉取全网最新软件聚合与审计数据" />
+                </StackPanel>
+            </Grid>
+        </Border>
 
         <!-- 2. 六大专业工作区 TabControl -->
         <TabControl x:Name="mainTabControl" Grid.Row="1" Background="Transparent" BorderThickness="0"

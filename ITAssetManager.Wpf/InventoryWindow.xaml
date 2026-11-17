@@ -166,10 +166,13 @@
             </Grid>
         </Border>
 
-        <!-- Row 2：全尺寸资产盘点明细表格 -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="0" Margin="0,0,0,8"
-                Effect="{StaticResource ElevationSoft1}">
+        <!-- Row 2：全尺寸资产盘点明细表格 (2026 统一 12px 空间标高浮岛卡片) -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                BorderThickness="1" CornerRadius="12" ClipToBounds="True" Margin="0,0,0,8"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
             <Grid>
                 <DataGrid x:Name="dgvInventory" AutoGenerateColumns="False" IsReadOnly="True"
                           SelectionMode="Extended" SelectionUnit="FullRow"
@@ -177,6 +180,13 @@
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                           BorderThickness="0" Background="Transparent"
+                          RowHeight="36"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
+                          VirtualizingPanel.ScrollUnit="Pixel"
+                          ScrollViewer.CanContentScroll="True"
+                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                           CanUserSortColumns="True" EnableRowVirtualization="True">
                     <DataGrid.ContextMenu>
                         <ContextMenu>

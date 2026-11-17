@@ -31,60 +31,14 @@
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /> <!-- 顶部标题与主要操作 -->
-            <RowDefinition Height="Auto" /> <!-- KPI 统计卡片 -->
-            <RowDefinition Height="*" />    <!-- Tab 主控面板 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 统一 74px 现代度量 KPI 脉冲卡片组 -->
+            <RowDefinition Height="Auto" /> <!-- 2026 一体化控制台 (操作按钮) -->
+            <RowDefinition Height="*" />    <!-- Tab 主控面板 (12px 悬浮浮岛卡片) -->
             <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
         </Grid.RowDefinitions>
 
-        <!-- 顶部标题与主要操作 (支持 Excel 级全区原生物理拖拽与双击切换) -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}"
-                utils:WindowDragHelper.EnableDrag="True">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
-                                BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
-                            <Path Data="{StaticResource IconCheckCircle}" Style="{StaticResource IconPath}"
-                                  Stroke="{DynamicResource BrushPrimary}" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="状态"
-                                       FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
-                                       Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="双轨制解耦架构 · 闲置自愈激活 · 失联僵尸审核 · 报修闭环回滚 · 报废防复活拦截"
-                                       FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource SubTextBrush}" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- 顶部快捷操作栏 (严格四字动作) -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" />
-
-                    <Button x:Name="BtnRunAudit" Content="全网体检" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource PrimaryButton}"
-                            Click="BtnRunAudit_Click" ToolTip="全网扫描评估疑似僵尸机与失联设备，生成智能建议审核池" />
-
-                    <Button x:Name="BtnApproveBatch" Content="批量批准" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SuccessButton}"
-                            Click="BtnApproveBatch_Click" ToolTip="将选中的建议项批量落库（如将长期失联设备变更为闲置，释放责任人）" />
-
-                    <Button x:Name="BtnExportAuditLogs" Content="导出流水" Height="32" Padding="14,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnExportAuditLogs_Click" />
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- KPI 统计卡片 (6 维度) -->
-        <Grid Grid.Row="1" Margin="0,0,0,12">
+        <!-- ============ 核心指标摘要栏：6 维一体化工程状态卡（紧凑 74px 现代度量脉冲卡片） ============ -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -95,53 +49,178 @@
             </Grid.ColumnDefinitions>
 
             <!-- 资产总数 / 在用 -->
-            <Border Grid.Column="0" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="资产总台账 / 在用" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiTotalInUse" Text="0 / 0" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="0" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="全网台账总数与一线在用终端">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="台账 / 在用" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LEDGER" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiTotalInUse" Grid.Row="1" Text="0 / 0" FontSize="20" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="全网台账 · 在线生产服役" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
-            <!-- 待审核僵尸建议 (中风险) -->
-            <Border Grid.Column="1" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="待审核失联建议 (僵尸机)" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiPendingZombies" Text="0" FontSize="22" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- 待审核失联建议 (僵尸机) -->
+            <Button Grid.Column="1" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="失联僵尸机自动识别待复核建议">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="失联待审核" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ZOMBIE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiPendingZombies" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="疑似僵尸机 · 建议退库处置" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 今日自愈激活 -->
-            <Border Grid.Column="2" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="今日自动跃迁 / 自愈激活" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiTodayAuto" Text="0" FontSize="22" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="2" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="今日由探针主动上报自愈激活设备">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="自愈激活" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="HEALED" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiTodayAuto" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="状态自愈 · 自动跃迁生效" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 维修中资产 -->
-            <Border Grid.Column="3" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="维修中资产 (闭环联动)" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiInRepair" Text="0" FontSize="22" FontWeight="Bold" Foreground="#3B82F6" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="3" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="ITSM 工单联动维修中设备">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="维修工单" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#123B82F6" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="REPAIR" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiInRepair" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#3B82F6" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="工单锁定 · 闭环维修联动" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 库房闲置与备用 -->
-            <Border Grid.Column="4" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="闲置 / 备用机库房存量" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiInStockSpare" Text="0 / 0" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="4" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="库房可用闲置与备用设备储备">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="闲置 / 备用" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#120284C7" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="SPARE" FontSize="9" FontWeight="Bold" Foreground="#0284C7" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiInStockSpare" Grid.Row="1" Text="0 / 0" FontSize="20" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="库房储备 · 随时可调拨" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
 
             <!-- 报废非法复活警报 (红线防御) -->
-            <Border Grid.Column="5" Style="{StaticResource KpiCard}">
-                <StackPanel>
-                    <TextBlock Text="🚨 报废非法连网拦截告警" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                    <TextBlock x:Name="TxtKpiRogueAlerts" Text="0" FontSize="22" FontWeight="Bold" Foreground="#EF4444" Margin="0,4,0,0" />
-                </StackPanel>
-            </Border>
+            <Button Grid.Column="5" Style="{StaticResource KpiCardCapsule}" Margin="0" Focusable="False" ToolTip="报废资产重新连网非法活动告警">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="报废连网告警" FontSize="12" FontWeight="Medium" Foreground="#EF4444" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ROGUE" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiRogueAlerts" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#EF4444" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="红线拦截 · 非法复活检测" Grid.Row="2" FontSize="11" Foreground="#EF4444" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
         </Grid>
+
+        <!-- ============ 控制中枢：2026 一体化指令控制台（10px 悬浮标高） ============ -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                CornerRadius="10" Padding="12,8" Margin="0,0,0,10"
+                SnapsToDevicePixels="True" UseLayoutRounding="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
+            </Border.Effect>
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="状态治理：" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="4,0,8,0" />
+                    <Button x:Name="BtnRunAudit" Content="全网体检" Height="28" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource PrimaryButton}"
+                            Click="BtnRunAudit_Click" ToolTip="全网扫描评估疑似僵尸机与失联设备，生成智能建议审核池" />
+                    <Button x:Name="BtnApproveBatch" Content="批量批准" Height="28" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="BtnApproveBatch_Click" ToolTip="将选中的建议项批量落库（如将长期失联设备变更为闲置，释放责任人）" />
+                </StackPanel>
+
+                <!-- 标准 4 字操作动作 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnExportAuditLogs" Content="导出流水" Height="28" Padding="12,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExportAuditLogs_Click" ToolTip="导出状态跃迁流水日志" />
+                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="28" Padding="12,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" ToolTip="刷新状态数据与建议池" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
         <!-- Tab 主控面板 -->
         <TabControl x:Name="TabControlMain" Grid.Row="2">

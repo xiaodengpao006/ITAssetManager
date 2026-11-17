@@ -47,11 +47,65 @@ namespace ITAssetManager.Wpf
                 _currentPivotTable = await _repo.GeneratePivotDataAsync(rowDim, colDim, metricTag);
                 dgvPivot.ItemsSource = _currentPivotTable.DefaultView;
                 lblStatus.Text = $"交叉透视生成完成！行维度：{rowDim}（{_currentPivotTable.Rows.Count - 1} 项） | 列维度：{colDim}（{_currentPivotTable.Columns.Count - 2} 类） | 统计指标：{metricName}";
+                UpdateKpis(metricTag, metricName);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("生成透视矩阵失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
                 lblStatus.Text = "透视表生成失败";
+            }
+        }
+
+        private void UpdateKpis(string metricTag, string metricName)
+        {
+            if (_currentPivotTable != null && _currentPivotTable.Rows.Count > 0 && _currentPivotTable.Columns.Count > 1)
+            {
+                int rowCount = Math.Max(0, _currentPivotTable.Rows.Count - 1);
+                int colCount = Math.Max(0, _currentPivotTable.Columns.Count - 2);
+                int cellCount = rowCount * colCount;
+
+                var lastRow = _currentPivotTable.Rows[_currentPivotTable.Rows.Count - 1];
+                string totalValStr = lastRow[_currentPivotTable.Columns.Count - 1]?.ToString()?.Trim() ?? "-";
+
+                lblPivotTotal.Text = metricTag == "count" ? $"{totalValStr} 台" : $"{totalValStr}";
+                lblPivotRows.Text = $"{rowCount} 组";
+                lblPivotCols.Text = $"{colCount} 类";
+                lblPivotCells.Text = $"{cellCount} 格";
+                lblPivotMetricTotal.Text = totalValStr;
+            }
+            else
+            {
+                lblPivotTotal.Text = "-";
+                lblPivotRows.Text = "-";
+                lblPivotCols.Text = "-";
+                lblPivotCells.Text = "-";
+                lblPivotMetricTotal.Text = "-";
+            }
+        }
+
+        private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            await GeneratePivotAsync();
+        }
+
+        private void DgvPivot_AutoGeneratingColumn(object sender, DataGridAutoGeneratingColumnEventArgs e)
+        {
+            if (e.Column is DataGridTextColumn textCol)
+            {
+                if (e.PropertyName == _currentPivotTable?.Columns[0].ColumnName)
+                {
+                    textCol.FontWeight = FontWeights.SemiBold;
+                    textCol.Width = new DataGridLength(140, DataGridLengthUnitType.Auto);
+                }
+                else if (e.PropertyName == "小计" || e.PropertyName.Contains("总计") || e.PropertyName.Contains("合计"))
+                {
+                    textCol.FontWeight = FontWeights.Bold;
+                    textCol.Width = new DataGridLength(95, DataGridLengthUnitType.Pixel);
+                }
+                else
+                {
+                    textCol.Width = new DataGridLength(85, DataGridLengthUnitType.Pixel);
+                }
             }
         }
 

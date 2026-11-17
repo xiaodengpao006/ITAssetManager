@@ -96,6 +96,23 @@ namespace ITAssetManager.Wpf
             if (IsLoaded) ApplyFilter();
         }
 
+        private void KpiFilter_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.Tag is string filterVal)
+            {
+                for (int i = 0; i < cboStatusFilter.Items.Count; i++)
+                {
+                    if (cboStatusFilter.Items[i] is ComboBoxItem item &&
+                        string.Equals(item.Content?.ToString(), filterVal, StringComparison.OrdinalIgnoreCase))
+                    {
+                        cboStatusFilter.SelectedIndex = i;
+                        return;
+                    }
+                }
+                cboStatusFilter.SelectedIndex = 0;
+            }
+        }
+
         private void BtnSearch_Click(object sender, RoutedEventArgs e)
         {
             ApplyFilter();
