@@ -168,6 +168,32 @@ namespace ITAssetManager
                     summary.ZombieRecommendationsCount = addedCount;
                 }
 
+                // 1b. 借出超期催还（基于真实心跳 + 宽限天数）
+                var overdueLoans = await Repository.FindOverdueLoanCandidatesAsync(policy.OverdueLoanGraceDays);
+                int overdueAdded = 0;
+                foreach (var loan in overdueLoans)
+                {
+                    if (await Repository.AddRecommendationAsync(loan))
+                    {
+                        overdueAdded++;
+                        summary.GeneratedRecommendations.Add(loan);
+                    }
+                }
+                summary.OverdueLoanRecommendationsCount = overdueAdded;
+
+                // 1c. 疑似离职未退库（有领用人的在用机长期无真实心跳）
+                var offboarding = await Repository.FindSuspectedOffboardingCandidatesAsync(policy.ZombieDaysThreshold);
+                int offboardingAdded = 0;
+                foreach (var offb in offboarding)
+                {
+                    if (await Repository.AddRecommendationAsync(offb))
+                    {
+                        offboardingAdded++;
+                        summary.GeneratedRecommendations.Add(offb);
+                    }
+                }
+                summary.SuspectedOffboardingCount = offboardingAdded;
+
                 // 2. 统计今日指标
                 var kpi = await Repository.GetStatusGovernanceKpiAsync();
                 summary.AutoActivatedCount = kpi.TodayAutoTransitions;
@@ -175,7 +201,9 @@ namespace ITAssetManager
 
                 sw.Stop();
                 summary.ExecutionTime = sw.Elapsed;
-                summary.Message = $"全网状态自动化体检完成！耗时 {sw.ElapsedMilliseconds} ms，发现并新增 {summary.ZombieRecommendationsCount} 台失联超期建议项，今日累计自愈跃迁 {summary.AutoActivatedCount} 次。";
+                summary.Message = $"全网状态自动化体检完成！耗时 {sw.ElapsedMilliseconds} ms，" +
+                    $"新增失联建议 {summary.ZombieRecommendationsCount} 台、借出超期 {summary.OverdueLoanRecommendationsCount} 台、疑似离职未退库 {summary.SuspectedOffboardingCount} 台，" +
+                    $"今日累计自愈跃迁 {summary.AutoActivatedCount} 次。";
             }
             catch (Exception ex)
             {
@@ -237,6 +265,33 @@ namespace ITAssetManager
         {
             var woRepo = new WorkOrderRepository();
             return await woRepo.CreateVerificationWorkOrdersAsync(items, operatorName);
+        }
+
+        /// <summary>
+        /// 为硬件私拆/减配漂移建议批量派发高危【资产流失核查】工单。
+        /// 仅处理 HardwareDrift 触发源的高风险建议；这些建议的 RecommendedStatus 保持当前状态，
+        /// 即使被批准也不会改变资产状态（即“状态冻结”），须现场核查后人工解除。
+        /// </summary>
+        public async Task<int> DispatchHighRiskDriftWorkOrdersAsync(List<StatusRecommendationItem> items, string operatorName)
+        {
+            if (items == null || items.Count == 0) return 0;
+            var highRiskDrift = items
+                .Where(i => i.TriggerType == StatusTransitionTrigger.HardwareDrift)
+                .ToList();
+            if (highRiskDrift.Count == 0) return 0;
+
+            var woRepo = new WorkOrderRepository();
+            int count = await woRepo.CreateHighRiskDriftWorkOrdersAsync(highRiskDrift, operatorName);
+
+            // 为已派单的建议补记审计留痕
+            foreach (var item in highRiskDrift)
+            {
+                await Repository.RecordStatusAuditLogAsync(item.SwNo, item.CurrentStatus, item.CurrentStatus,
+                    StatusTransitionTrigger.HardwareDrift,
+                    $"已派发高危资产流失核查工单（状态冻结）：{item.Reason}",
+                    item.Confidence, operatorName, $"SwNo={item.SwNo}");
+            }
+            return count;
         }
     }
 }

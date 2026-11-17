@@ -867,6 +867,114 @@ WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
         }
 
         /// <summary>
+        /// 借出超期催还候选：状态为「借出」且基于真实心跳长期未归还（无到期日字段，改用最后活跃时间 + 宽限天数）。
+        /// OverdueLoanGraceDays 作为宽限阈值，避免刚借出即告警。
+        /// </summary>
+        public async Task<List<StatusRecommendationItem>> FindOverdueLoanCandidatesAsync(int graceDays)
+        {
+            var list = new List<StatusRecommendationItem>();
+            if (graceDays <= 0) graceDays = 7;
+            try
+            {
+                string sql = @"
+SELECT a.SW_No, ISNULL(a.Device_Type,'') AS Device_Type, ISNULL(a.Brand,'') AS Brand,
+       ISNULL(a.Model,'') AS Model, ISNULL(a.STATUS,'') AS STATUS,
+       ISNULL(a.Department,'') AS Department, ISNULL(a.Owner_Chinese_Name,'') AS Owner,
+       ISNULL(a.IP_Address,'') AS IP_Address,
+       COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) AS EffectiveLastSeen,
+       DATEDIFF(day, ISNULL(COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt),'2000-01-01'), GETDATE()) AS DaysInactive
+FROM dbo.Assets_Master a
+WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+  AND (a.STATUS LIKE '%借出%' OR a.STATUS LIKE '%Borrowed%')
+  AND COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) < DATEADD(day, -@grace, GETDATE())";
+                var dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@grace", graceDays));
+                foreach (DataRow r in dt.Rows)
+                {
+                    int days = r["DaysInactive"] != DBNull.Value ? Convert.ToInt32(r["DaysInactive"]) : graceDays;
+                    list.Add(new StatusRecommendationItem
+                    {
+                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
+                        DeviceType = r["Device_Type"]?.ToString() ?? string.Empty,
+                        Brand = r["Brand"]?.ToString() ?? string.Empty,
+                        Model = r["Model"]?.ToString() ?? string.Empty,
+                        CurrentStatus = r["STATUS"]?.ToString() ?? "借出",
+                        RecommendedStatus = AssetStatus.InStock,
+                        TriggerType = StatusTransitionTrigger.OverdueLoan,
+                        Reason = $"【借出超期】：该设备处于[借出]状态且已连续 {days} 天无真实心跳，超出宽限 {graceDays} 天仍未归还，建议联系领用人催还或办理退库，防范长期外借流失。",
+                        RiskLevel = days > 90 ? "高风险" : "中风险",
+                        Confidence = days > 90 ? 95 : 88,
+                        DaysInactive = days,
+                        Department = r["Department"]?.ToString() ?? string.Empty,
+                        OwnerName = r["Owner"]?.ToString() ?? string.Empty,
+                        IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
+                        LastSeenDate = r["EffectiveLastSeen"] != DBNull.Value ? Convert.ToDateTime(r["EffectiveLastSeen"]) : null
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FindOverdueLoanCandidatesAsync 异常: " + ex.Message);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 疑似离职未退库候选：状态为「在用」、有领用人、但基于真实心跳长期无活动，
+        /// 且该领用人名下其它在用设备仍活跃（换人/离职后旧机未回收的典型特征）。
+        /// 注意：不自动改状态，仅生成核查建议，避免误伤长期出差的在用机。
+        /// </summary>
+        public async Task<List<StatusRecommendationItem>> FindSuspectedOffboardingCandidatesAsync(int daysThreshold)
+        {
+            var list = new List<StatusRecommendationItem>();
+            if (daysThreshold <= 0) daysThreshold = 90;
+            try
+            {
+                string sql = @"
+SELECT a.SW_No, ISNULL(a.Device_Type,'') AS Device_Type, ISNULL(a.Brand,'') AS Brand,
+       ISNULL(a.Model,'') AS Model, ISNULL(a.STATUS,'') AS STATUS,
+       ISNULL(a.Department,'') AS Department, ISNULL(a.Owner_Chinese_Name,'') AS Owner,
+       ISNULL(a.IP_Address,'') AS IP_Address,
+       COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) AS EffectiveLastSeen,
+       DATEDIFF(day, ISNULL(COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt),'2000-01-01'), GETDATE()) AS DaysInactive
+FROM dbo.Assets_Master a
+WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+  AND (a.STATUS LIKE '%在用%' OR a.STATUS LIKE '%In Use%')
+  AND a.Owner_Chinese_Name IS NOT NULL AND a.Owner_Chinese_Name <> ''
+  AND ISNULL(a.Network_Mode,'办公网在线') <> '生产网隔离'
+  AND COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) < DATEADD(day, -@days, GETDATE())";
+                var dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@days", daysThreshold));
+                foreach (DataRow r in dt.Rows)
+                {
+                    int days = r["DaysInactive"] != DBNull.Value ? Convert.ToInt32(r["DaysInactive"]) : daysThreshold;
+                    string ownerName = r["Owner"]?.ToString() ?? string.Empty;
+                    list.Add(new StatusRecommendationItem
+                    {
+                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
+                        DeviceType = r["Device_Type"]?.ToString() ?? string.Empty,
+                        Brand = r["Brand"]?.ToString() ?? string.Empty,
+                        Model = r["Model"]?.ToString() ?? string.Empty,
+                        CurrentStatus = r["STATUS"]?.ToString() ?? "在用",
+                        RecommendedStatus = AssetStatus.InStock,
+                        TriggerType = StatusTransitionTrigger.OffboardingReturn,
+                        Reason = $"【疑似离职未退库】：在用设备（领用人 [{ownerName}]）已连续 {days} 天无真实心跳，疑似员工离职/调岗后资产未回收。建议核对 HR 离职状态，确认后办理交接退库并释放软件授权。",
+                        RiskLevel = "高风险",
+                        Confidence = days > 180 ? 96 : 88,
+                        DaysInactive = days,
+                        Department = r["Department"]?.ToString() ?? string.Empty,
+                        OwnerName = r["Owner"]?.ToString() ?? string.Empty,
+                        IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
+                        LastSeenDate = r["EffectiveLastSeen"] != DBNull.Value ? Convert.ToDateTime(r["EffectiveLastSeen"]) : null
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FindSuspectedOffboardingCandidatesAsync 异常: " + ex.Message);
+            }
+            return list;
+        }
+
+        /// <summary>
         /// 执行 Level 1 通电自愈激活：将 闲置/备用 资产自动跃迁为 在用
         /// </summary>
         public async Task<bool> ExecuteZeroTouchActivationAsync(

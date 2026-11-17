@@ -5,6 +5,7 @@
 // 4) 回归验证转换器与工具
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using ITAssetManager;
@@ -1291,6 +1292,36 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine($"Heartbeat/Offline test FAIL: {ex.Message}");
+                failures++;
+            }
+
+            // 3.9c) 第二批升级：借出超期/离职候选查询 + 高危漂移派单（空列表安全）验证
+            try
+            {
+                var fsmB2 = ITAssetManager.AssetStatusAutomationEngine.Instance;
+                var overdue = fsmB2.Repository.FindOverdueLoanCandidatesAsync(7).GetAwaiter().GetResult();
+                var offboarding = fsmB2.Repository.FindSuspectedOffboardingCandidatesAsync(90).GetAwaiter().GetResult();
+                bool candidatesOk = overdue != null && offboarding != null &&
+                                    overdue.All(x => x.TriggerType == ITAssetManager.StatusTransitionTrigger.OverdueLoan) &&
+                                    offboarding.All(x => x.TriggerType == ITAssetManager.StatusTransitionTrigger.OffboardingReturn);
+
+                // 空列表派单应安全返回 0，不产生工单
+                int driftDispatched = fsmB2.DispatchHighRiskDriftWorkOrdersAsync(new(), "SmokeTest").GetAwaiter().GetResult();
+                bool dispatchSafe = driftDispatched == 0;
+
+                if (candidatesOk && dispatchSafe)
+                {
+                    Console.WriteLine("OverdueLoan/Offboarding候选 & 高危漂移派单: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Batch2 FAIL: candidatesOk={candidatesOk}, dispatchSafe={dispatchSafe}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Batch2 test FAIL: {ex.Message}");
                 failures++;
             }
 

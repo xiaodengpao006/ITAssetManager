@@ -127,6 +127,8 @@ namespace ITAssetManager.Wpf
                     $"【全网状态自动化体检完成】\n\n" +
                     $"• 评估资产范围: {summary.EvaluatedTotal} 台\n" +
                     $"• 新增失联/僵尸机审核建议: {summary.ZombieRecommendationsCount} 台\n" +
+                    $"• 借出超期催还建议: {summary.OverdueLoanRecommendationsCount} 台\n" +
+                    $"• 疑似离职未退库建议: {summary.SuspectedOffboardingCount} 台\n" +
                     $"• 今日累计自动跃迁: {summary.AutoActivatedCount} 台\n" +
                     $"• 报废非法连网拦截: {summary.RogueAlertCount} 次\n" +
                     $"• 耗时: {summary.ExecutionTime.TotalMilliseconds:N0} ms\n\n" +
@@ -319,13 +321,21 @@ namespace ITAssetManager.Wpf
             try
             {
                 string op = CurrentUser.RealName ?? "系统管理员";
-                int ticketCount = await _engine.DispatchVerificationWorkOrdersAsync(selected, op);
+
+                // 高危硬件私拆漂移 → 自动路由到【资产流失核查】高优先级工单（状态冻结）；
+                // 其余失联/超期/离职类 → 常规【现场资产核查】工单。
+                var driftItems = selected.Where(x => x.TriggerType == StatusTransitionTrigger.HardwareDrift).ToList();
+                var normalItems = selected.Where(x => x.TriggerType != StatusTransitionTrigger.HardwareDrift).ToList();
+
+                int driftTicketCount = await _engine.DispatchHighRiskDriftWorkOrdersAsync(driftItems, op);
+                int ticketCount = await _engine.DispatchVerificationWorkOrdersAsync(normalItems, op);
 
                 MessageBox.Show(
-                    $"已成功生成并派发 {ticketCount} 张【现场资产核查】ITSM 工单！\n\n" +
+                    $"已成功生成并派发 {ticketCount} 张【现场资产核查】工单" +
+                    (driftTicketCount > 0 ? $"、{driftTicketCount} 张【高危-资产流失核查】工单" : "") + "！\n\n" +
                     "• 现场工程师可在【工单】工作台查看明细工单；\n" +
-                    "• 经现场扫码核实后，可在工单直接确认在用或办理入库退库；\n" +
-                    "• 资产状态机与台账履历已同步归档记账。",
+                    "• 硬件私拆/减配类已自动冻结状态并指派资产管理员/安全组优先核查；\n" +
+                    "• 经现场核实后，可在工单直接确认在用或办理入库退库。",
                     "派单成功",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);

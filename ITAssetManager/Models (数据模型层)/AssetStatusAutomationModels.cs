@@ -153,6 +153,8 @@ namespace ITAssetManager
         public int EvaluatedTotal { get; set; }
         public int AutoActivatedCount { get; set; }
         public int ZombieRecommendationsCount { get; set; }
+        public int OverdueLoanRecommendationsCount { get; set; }
+        public int SuspectedOffboardingCount { get; set; }
         public int RepairClosedCount { get; set; }
         public int RogueAlertCount { get; set; }
         public TimeSpan ExecutionTime { get; set; }
