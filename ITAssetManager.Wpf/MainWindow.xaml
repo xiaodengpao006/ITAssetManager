@@ -1,6 +1,7 @@
 <Window x:Class="ITAssetManager.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
         Title="{Binding CurrentModuleTitle, StringFormat='AssetOS · {0} (全生命周期 IT 资产管理系统)'}"
         Icon="app.ico"
         Width="1360" Height="800"
@@ -506,8 +507,9 @@
                 <RowDefinition Height="*" />     <!-- 工作区内容（电脑台账 或 嵌入式工作台） -->
             </Grid.RowDefinitions>
 
-            <!-- ============ 页面统一标头（主标题 + 一键返回台账 + 主题切换器 + 一体化视窗控制） ============ -->
-            <DockPanel Grid.Row="0" Margin="2,0,0,12" LastChildFill="False">
+            <!-- ============ 页面统一标头（主标题 + 一键返回台账 + 主题切换器，支持 Excel 级全区原生物理拖拽与双击切换） ============ -->
+            <DockPanel Grid.Row="0" Margin="2,0,0,12" LastChildFill="False"
+                       utils:WindowDragHelper.EnableDrag="True" Background="Transparent">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{Binding CurrentModuleTitle}" FontSize="{DynamicResource FontSizeTitle}" FontFamily="{DynamicResource FontFamilyDocumentTitle}" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" />

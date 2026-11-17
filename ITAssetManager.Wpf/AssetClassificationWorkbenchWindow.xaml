@@ -1,7 +1,8 @@
 <Window x:Class="ITAssetManager.Wpf.AssetClassificationWorkbenchWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="分类" Height="780" Width="1320"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="分类" Height="780" Width="1320" MinWidth="1080" MinHeight="600"
         WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
         Background="{DynamicResource WindowBgBrush}">
 
@@ -36,10 +37,11 @@
             <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
         </Grid.RowDefinitions>
 
-        <!-- 顶部标题与主要操作 -->
+        <!-- 顶部标题与主要操作 (支持 Excel 级全区原生物理拖拽与双击切换) -->
         <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
-                Effect="{StaticResource ElevationSoft1}">
+                Effect="{StaticResource ElevationSoft1}"
+                utils:WindowDragHelper.EnableDrag="True">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
