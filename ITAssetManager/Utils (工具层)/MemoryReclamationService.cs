@@ -19,7 +19,9 @@ namespace ITAssetManager
         private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
 
         private static CancellationTokenSource? _cts;
-        private static DateTime _lastUserActivity = DateTime.Now;
+        // 以 long Ticks 存储并通过 Interlocked 读写，消除 UI 线程写 / 后台任务读之间的
+        // 跨线程撕裂风险（DateTime 为 8 字节结构，在 32 位进程读取可能非原子）。
+        private static long _lastUserActivityTicks = DateTime.Now.Ticks;
         private static readonly object _syncLock = new();
 
         /// <summary>
@@ -27,7 +29,7 @@ namespace ITAssetManager
         /// </summary>
         public static void RecordUserActivity()
         {
-            _lastUserActivity = DateTime.Now;
+            Interlocked.Exchange(ref _lastUserActivityTicks, DateTime.Now.Ticks);
         }
 
         /// <summary>
@@ -50,7 +52,8 @@ namespace ITAssetManager
                             await Task.Delay(TimeSpan.FromMinutes(checkIntervalMinutes), token);
                             if (token.IsCancellationRequested) break;
 
-                            var idleTime = DateTime.Now - _lastUserActivity;
+                            long lastTicks = Interlocked.Read(ref _lastUserActivityTicks);
+                            var idleTime = DateTime.Now - new DateTime(lastTicks);
                             var currentWorkingSet = Process.GetCurrentProcess().WorkingSet64;
 
                             // 当满足空闲阈值且工作集较高，或工作集超限时，静默触发物理内存深度整理

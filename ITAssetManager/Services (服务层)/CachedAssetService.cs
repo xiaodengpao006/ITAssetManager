@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace ITAssetManager
@@ -19,6 +20,9 @@ namespace ITAssetManager
 
         // 内存缓存字典（数据项 + 过期时间）
         private static readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
+
+        // Single-flight：同一 key 的并发未命中共享同一个加载任务，避免击穿数据库。
+        private static readonly ConcurrentDictionary<string, Lazy<Task<Asset?>>> _inflight = new(StringComparer.OrdinalIgnoreCase);
 
         // 默认缓存存活时间：5 分钟
         private static readonly TimeSpan DefaultTtl = TimeSpan.FromMinutes(5);
@@ -45,24 +49,58 @@ namespace ITAssetManager
         #region 高速读模型（CQRS Query）
 
         /// <summary>
-        /// 获取单台资产详情（优先读取缓存）
+        /// 获取单台资产详情（优先读取缓存；并发未命中单飞；过期项惰性淘汰）
         /// </summary>
         public async Task<Asset?> GetAssetBySwNoCachedAsync(string swNo)
         {
             if (string.IsNullOrWhiteSpace(swNo)) return null;
             string key = $"asset:{swNo.Trim()}";
 
-            if (_cache.TryGetValue(key, out var entry) && !entry.IsExpired && entry.Value is Asset cachedAsset)
+            if (_cache.TryGetValue(key, out var hit) && !hit.IsExpired)
             {
-                return cachedAsset;
+                // 空结果哨兵：命中且未过期，直接返回 null，避免反复查询不存在的资产
+                if (ReferenceEquals(hit.Value, NullAsset.Value)) return null;
+                if (hit.Value is Asset cachedAsset) return cachedAsset;
+            }
+            else if (hit != null)
+            {
+                // 过期：惰性淘汰
+                _cache.TryRemove(key, out _);
             }
 
-            var asset = await _repository.GetAssetBySwNoAsync(swNo);
-            if (asset != null)
+            // Single-flight：同一 key 的并发请求共享一次数据库加载
+            var lazy = _inflight.GetOrAdd(key, _ => new Lazy<Task<Asset?>>(
+                () => LoadAssetAsync(swNo),
+                LazyThreadSafetyMode.ExecutionAndPublication));
+
+            Asset? asset;
+            try
             {
-                _cache[key] = new CacheEntry(asset, DefaultTtl);
+                asset = await lazy.Value.ConfigureAwait(false);
+            }
+            finally
+            {
+                // 加载完成即撤离单飞表，后续读取走正常缓存（含未命中缓存的空结果由下方处理）
+                _inflight.TryRemove(key, out _);
             }
             return asset;
+        }
+
+        private async Task<Asset?> LoadAssetAsync(string swNo)
+        {
+            string key = $"asset:{swNo.Trim()}";
+            var asset = await _repository.GetAssetBySwNoAsync(swNo).ConfigureAwait(false);
+            // 空结果也缓存一个短 TTL，避免反复击穿数据库查询不存在的资产
+            _cache[key] = asset != null
+                ? new CacheEntry(asset, DefaultTtl)
+                : new CacheEntry(NullAsset.Value, TimeSpan.FromMinutes(1));
+            return asset;
+        }
+
+        /// <summary>空结果哨兵对象（避免 null 无法存入 object 缓存）</summary>
+        private sealed class NullAsset
+        {
+            public static readonly NullAsset Value = new();
         }
 
         /// <summary>
@@ -75,6 +113,7 @@ namespace ITAssetManager
             {
                 return cachedKpi;
             }
+            if (entry != null) _cache.TryRemove(key, out _); // 过期项淘汰
 
             // 基于索引的高速单行 SQL 聚合统计，彻底消除全表万级实体拉取与内存开销
             const string sql = @"
@@ -125,6 +164,7 @@ WHERE IsDeleted IS NULL OR IsDeleted = 0";
             {
                 return cachedOptions;
             }
+            if (entry != null) _cache.TryRemove(key, out _); // 过期项淘汰
 
             var sites = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT 厂区 FROM Assets_Master WHERE 厂区 IS NOT NULL AND 厂区 <> '' ORDER BY 厂区", r => r[0].ToString()!);
             var depts = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT 使用部门 FROM Assets_Master WHERE 使用部门 IS NOT NULL AND 使用部门 <> '' ORDER BY 使用部门", r => r[0].ToString()!);
@@ -148,7 +188,9 @@ WHERE IsDeleted IS NULL OR IsDeleted = 0";
             // 精准清除特定资产
             if (!string.IsNullOrWhiteSpace(swNo))
             {
-                _cache.TryRemove($"asset:{swNo.Trim()}", out _);
+                string key = $"asset:{swNo.Trim()}";
+                _cache.TryRemove(key, out _);
+                _inflight.TryRemove(key, out _); // 同时撤离单飞项，防止旧加载任务回填脏数据
             }
 
             // KPI 与大盘聚合缓存总是失效
@@ -162,6 +204,7 @@ WHERE IsDeleted IS NULL OR IsDeleted = 0";
         public static void ClearAllCache()
         {
             _cache.Clear();
+            _inflight.Clear();
         }
 
         #endregion

@@ -20,6 +20,12 @@ namespace ITAssetManager
         private static readonly object Sync = new();
         private static readonly AsyncLocal<string?> s_traceId = new();
 
+        // 缓冲写入：长生命周期 StreamWriter 替代逐条 File.AppendAllText，
+        // 避免高频采集（逐台上千条日志）时每次 open/close 文件的系统调用开销。
+        private static StreamWriter? s_writer;
+        private static int s_writesSinceFlush;
+        private const int FlushEveryNWrites = 32; // 每 32 条落盘一次，兼顾性能与崩溃时日志完整性
+
         /// <summary>日志目录（exe 同目录 Logs，与数据库备份目录约定一致）</summary>
         public static string LogDirectory { get; } = Path.Combine(AppContext.BaseDirectory, "Logs");
 
@@ -190,12 +196,46 @@ namespace ITAssetManager
             {
                 lock (Sync)
                 {
-                    File.AppendAllText(LogFilePath, line, new UTF8Encoding(false));
+                    // 惰性创建追加写 StreamWriter（UTF-8 无 BOM，长生命周期复用）。
+                    if (s_writer == null)
+                    {
+                        Directory.CreateDirectory(LogDirectory);
+                        var fs = new FileStream(LogFilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                        s_writer = new StreamWriter(fs, new UTF8Encoding(false)) { AutoFlush = false };
+                    }
+
+                    s_writer.Write(line);
+                    s_writesSinceFlush++;
+                    if (s_writesSinceFlush >= FlushEveryNWrites)
+                    {
+                        s_writer.Flush();
+                        s_writesSinceFlush = 0;
+                    }
                 }
             }
             catch
             {
                 // 日志失败不影响主流程（磁盘只读/权限不足等场景静默降级）
+            }
+        }
+
+        /// <summary>
+        /// 强制将缓冲日志落盘。应在应用退出（App.OnExit）时调用，
+        /// 确保最后不足 FlushEveryNWrites 条的日志不丢失。多次调用安全。
+        /// </summary>
+        public static void Flush()
+        {
+            try
+            {
+                lock (Sync)
+                {
+                    s_writer?.Flush();
+                    s_writesSinceFlush = 0;
+                }
+            }
+            catch
+            {
+                // 刷新失败静默降级，不阻断退出流程
             }
         }
     }
