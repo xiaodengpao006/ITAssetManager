@@ -295,6 +295,35 @@ VALUES
         }
 
         /// <summary>
+        /// 统计最近 N 次采集任务中，目标主机（按主机名或 IP）出现在失败列表中的连续次数。
+        /// 用于“连续离线失联预警”判定——连续多次扫描失败远比单次 90 天超时更能说明设备可能丢失/停机。
+        /// </summary>
+        public async Task<int> CountRecentOfflineStreakAsync(string hostOrIp, int lookbackTasks = 5)
+        {
+            if (string.IsNullOrWhiteSpace(hostOrIp)) return 0;
+            try
+            {
+                string sql = @"
+SELECT COUNT(1) FROM (
+    SELECT TOP (@lookback) Hosts_Failed
+    FROM dbo.Discovery_Tasks
+    WHERE Status <> N'进行中' AND Hosts_Failed IS NOT NULL
+    ORDER BY Started_At DESC
+) t
+WHERE t.Hosts_Failed LIKE N'%' + @kw + N'%'";
+                object? val = await SqlHelper.ExecuteScalarAsync(sql,
+                    new SqlParameter("@lookback", lookbackTasks),
+                    new SqlParameter("@kw", hostOrIp.Trim()));
+                return val == null || val == DBNull.Value ? 0 : Convert.ToInt32(val);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("CountRecentOfflineStreakAsync 异常: " + ex.Message);
+                return 0;
+            }
+        }
+
+        /// <summary>
         /// 获取待审核建议池列表
         /// </summary>
         public async Task<List<StatusRecommendationItem>> GetPendingRecommendationsAsync(string? triggerType = null)
@@ -679,7 +708,10 @@ SELECT
     ISNULL(a.Owner_Chinese_Name, '') AS Owner_Chinese_Name,
     ISNULL(a.IP_Address, '') AS IP_Address,
     a.UpdatedAt,
-    DATEDIFF(day, ISNULL(a.UpdatedAt, '2000-01-01'), GETDATE()) AS DaysInactive,
+    -- 【真实心跳口径】优先取 Agent 上报心跳，其次网络扫描心跳，再次最近现场盘点；
+    -- 只有当三者都不存在时才回退到 UpdatedAt（老数据兼容），彻底避免“字段刷新 = 伪活跃”。
+    COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, inv.Last_Scan_Time, a.UpdatedAt) AS EffectiveLastSeen,
+    DATEDIFF(day, ISNULL(COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, inv.Last_Scan_Time, a.UpdatedAt), '2000-01-01'), GETDATE()) AS DaysInactive,
     inv.Last_Scan_Time,
     DATEDIFF(day, ISNULL(inv.Last_Scan_Time, '2000-01-01'), GETDATE()) AS DaysSinceScan,
     ISNULL(ad.ActiveCount, 0) AS OwnerActiveDeviceCount
@@ -689,7 +721,7 @@ LEFT JOIN ActiveDevicePerOwner ad ON a.Owner_Chinese_Name = ad.Owner_Chinese_Nam
 WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
   AND ISNULL(a.Network_Mode, '办公网在线') <> '生产网隔离'
   AND (a.STATUS LIKE '%在用%' OR a.STATUS LIKE '%In Use%')
-  AND (a.UpdatedAt IS NULL OR a.UpdatedAt < DATEADD(day, -@days, GETDATE()))";
+  AND COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, inv.Last_Scan_Time, a.UpdatedAt) < DATEADD(day, -@days, GETDATE())";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@days", daysThreshold));
                 foreach (DataRow r in dt.Rows)
@@ -703,7 +735,8 @@ WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
                     string dept = r["Department"]?.ToString() ?? string.Empty;
                     string owner = r["Owner_Chinese_Name"]?.ToString() ?? string.Empty;
                     string ip = r["IP_Address"]?.ToString() ?? string.Empty;
-                    DateTime? lastSeen = r["UpdatedAt"] != DBNull.Value ? Convert.ToDateTime(r["UpdatedAt"]) : null;
+                    // 失联判定依据真实心跳（Agent/网络扫描/盘点），而非资料修改时间
+                    DateTime? lastSeen = r["EffectiveLastSeen"] != DBNull.Value ? Convert.ToDateTime(r["EffectiveLastSeen"]) : null;
 
                     DateTime? lastScanTime = r["Last_Scan_Time"] != DBNull.Value ? Convert.ToDateTime(r["Last_Scan_Time"]) : null;
                     int daysSinceScan = r["DaysSinceScan"] != DBNull.Value ? Convert.ToInt32(r["DaysSinceScan"]) : 9999;

@@ -60,8 +60,22 @@ namespace ITAssetManager.Server.Services
                     $"使用人变化 [{existing.OwnerName}] → [{result.OwnerName}]（IP:{result.IPAddress}）", "Agent");
             }
 
-            // 4) Agent 心跳：台账“最近上报时间”
+            // 4) Agent 心跳：台账“最近上报时间” + 网络心跳（Agent 上报即证明设备真实在线，纳入状态机失联判定权威口径）
             await _reportRepository.TouchAssetAgentSeenAsync(existing.SwNo);
+            await _assetRepository.TouchAssetNetworkSeenAsync(existing.SwNo);
+
+            // 4.1) 状态机联动（与手动采集入库路径对齐）：通电自愈激活 / 报废非法复活拦截
+            try
+            {
+                await AssetStatusAutomationEngine.Instance.OnDeviceOnlineDiscoveredAsync(
+                    existing.SwNo, existing.Status, result.IPAddress,
+                    result.OwnerName ?? existing.OwnerName, "Agent");
+            }
+            catch (Exception ex)
+            {
+                // 状态联动失败不阻断 Agent 上报主流程
+                Console.WriteLine("Agent 上报状态机联动异常: " + ex.Message);
+            }
 
             // 5) 同步已安装软件与生成变更流水（新装/卸载履历）
             SoftwareRepository softRepo = new SoftwareRepository();

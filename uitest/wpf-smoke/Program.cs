@@ -1254,6 +1254,46 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.9b) 真实心跳口径 + 连续离线预警（第一批升级）验证
+            try
+            {
+                var fsmHb = ITAssetManager.AssetStatusAutomationEngine.Instance;
+                // 迁移应已补齐 Last_Network_Seen / Agent_LastSeen 两列（不存在时查询会抛异常）
+                bool schemaOk = fsmHb.Repository.EnsureStatusAutomationSchemaAsync().GetAwaiter().GetResult();
+                System.Data.DataTable hbCols = ITAssetManager.SqlHelper.ExecuteTableAsync(@"
+                    SELECT
+                        ISNULL(SUM(CASE WHEN name='Last_Network_Seen' THEN 1 ELSE 0 END),0) AS HNetwork,
+                        ISNULL(SUM(CASE WHEN name='Agent_LastSeen' THEN 1 ELSE 0 END),0) AS HAgent
+                    FROM sys.columns WHERE object_id=OBJECT_ID('Assets_Master') AND name IN ('Last_Network_Seen','Agent_LastSeen')").GetAwaiter().GetResult();
+                bool colsOk = hbCols.Rows.Count > 0 &&
+                              Convert.ToInt32(hbCols.Rows[0]["HNetwork"]) > 0 &&
+                              Convert.ToInt32(hbCols.Rows[0]["HAgent"]) > 0;
+
+                // 连续离线 streak 统计在空/伪造关键字下应安全返回 >=0，不抛异常
+                int streak = fsmHb.Repository.CountRecentOfflineStreakAsync("SMOKE-NONEXIST-HOST-9F3A").GetAwaiter().GetResult();
+                bool streakOk = streak >= 0;
+
+                // 不存在的资产调用离线预警应安全返回 false，不污染建议池
+                bool offlineAdded = fsmHb.OnDeviceOfflineDetectedAsync(
+                    "SMOKE-NONEXIST-SW-9F3A", "SMOKE-NONEXIST-HOST-9F3A", "在用", "", "").GetAwaiter().GetResult();
+                bool offlineSafe = !offlineAdded;
+
+                if (schemaOk && colsOk && streakOk && offlineSafe)
+                {
+                    Console.WriteLine("Heartbeat口径 & 连续离线预警 Schema: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Heartbeat/Offline FAIL: schemaOk={schemaOk}, colsOk={colsOk}, streakOk={streakOk}, offlineSafe={offlineSafe}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Heartbeat/Offline test FAIL: {ex.Message}");
+                failures++;
+            }
+
             // 3.10) NetworkFingerprintService PC Shared Printer Dual-Inspection Verification
             try
             {

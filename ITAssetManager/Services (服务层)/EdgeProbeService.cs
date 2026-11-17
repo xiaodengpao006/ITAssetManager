@@ -62,6 +62,19 @@ namespace ITAssetManager
                         if (!string.IsNullOrWhiteSpace(host.IPAddress)) existing.IPAddress = host.IPAddress;
                         if (!string.IsNullOrWhiteSpace(host.OS)) existing.OS = host.OS;
                         await _assetRepo.UpdateAssetAsync(existing, $"【边缘探针】来自探针[{telemetry.ProbeId}]的周期巡检自动更新", "EdgeProbeDaemon");
+
+                        // 探针遥测证明设备在线：刷新网络心跳并触发状态机联动（与手动采集/Agent 路径对齐）
+                        await _assetRepo.TouchAssetNetworkSeenAsync(existing.SwNo);
+                        try
+                        {
+                            await AssetStatusAutomationEngine.Instance.OnDeviceOnlineDiscoveredAsync(
+                                existing.SwNo, existing.Status, host.IPAddress,
+                                existing.OwnerName, "EdgeProbeDaemon");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine("边缘探针状态机联动异常: " + ex.Message);
+                        }
                         updatedCount++;
                     }
                     else

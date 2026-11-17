@@ -19,6 +19,8 @@ namespace ITAssetManager
         public const string RepairCompleted = "维修办结闭环";
         public const string OffboardingReturn = "离职交接退库";
         public const string RogueRetiredAlert = "报废非法连网拦截";
+        public const string OfflineDetected = "连续离线失联预警";
+        public const string HardwareDrift = "硬件私拆漂移预警";
         public const string RecommendationApproved = "管理审核生效";
         public const string ManualOverride = "人工调整";
     }

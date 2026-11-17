@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -116,6 +117,16 @@ namespace ITAssetManager.Server.Services
                 int successCount = 0;
                 int driftCount = 0;
                 int mergedCount = 0;
+                int offlineCount = 0;
+                int offlineWarnCount = 0;
+                int driftWarnCount = 0;
+                var statusEngine = AssetStatusAutomationEngine.Instance;
+                var failedHosts = new ConcurrentBag<string>();
+
+                // 落一条采集任务记录，供“连续离线 streak”统计与历史追溯使用
+                int taskId = await _assetRepository.CreateDiscoveryTaskAsync(
+                    $"无头巡检-{DateTime.Now:yyyy-MM-dd HH:mm}", candidateHosts.Count,
+                    string.Join(";", candidateHosts), "无头巡检");
 
                 // 4. 并发多协议无头探测（并发度 8）
                 using var semaphore = new SemaphoreSlim(8);
@@ -135,6 +146,15 @@ namespace ITAssetManager.Server.Services
                         {
                             Interlocked.Increment(ref successCount);
 
+                            // 探测成功 = 真实在线：刷新网络心跳（状态机失联判定权威口径）
+                            var matchedByIp = existingAssets.FirstOrDefault(a =>
+                                !string.IsNullOrWhiteSpace(a.IPAddress) &&
+                                a.IPAddress.Split(';').Any(x => string.Equals(x.Trim(), host, StringComparison.OrdinalIgnoreCase)));
+                            if (matchedByIp != null)
+                            {
+                                await _assetRepository.TouchAssetNetworkSeenAsync(matchedByIp.SwNo);
+                            }
+
                             // 5. 对账引擎审计
                             var rec = AssetReconciliationEngine.Reconcile(result, existingAssets);
                             if (rec.Status == AssetReconciliationEngine.ReconciliationStatus.HardwareDrift)
@@ -142,10 +162,70 @@ namespace ITAssetManager.Server.Services
                                 Interlocked.Increment(ref driftCount);
                                 _logger.LogWarning("【无头巡检 告警】发现硬件漂移：主机 {Host} ({SwNo}) -> {Summary}",
                                     host, rec.MatchedSwNo, rec.DriftSummary);
+
+                                // 硬件私拆/减配 → 写入状态建议池（高危），不再只记日志
+                                if (!string.IsNullOrWhiteSpace(rec.MatchedSwNo))
+                                {
+                                    var driftItem = new StatusRecommendationItem
+                                    {
+                                        SwNo = rec.MatchedSwNo,
+                                        AssetName = host,
+                                        CurrentStatus = rec.MatchedAsset?.Status ?? string.Empty,
+                                        RecommendedStatus = rec.MatchedAsset?.Status ?? string.Empty,
+                                        TriggerType = StatusTransitionTrigger.HardwareDrift,
+                                        Reason = $"【无头巡检-硬件漂移】：{rec.DriftSummary}" +
+                                                 (rec.IsUnauthorizedDowngrade ? "（检测到未经授权的减配/私拆嫌疑，请立即现场核查！）" : ""),
+                                        RiskLevel = rec.IsUnauthorizedDowngrade ? "高风险" : "中风险",
+                                        Confidence = rec.IsUnauthorizedDowngrade ? 98 : 90,
+                                        Department = rec.MatchedAsset?.Department ?? string.Empty,
+                                        OwnerName = rec.MatchedAsset?.OwnerName ?? string.Empty,
+                                        IpAddress = host
+                                    };
+                                    if (await statusEngine.Repository.AddRecommendationAsync(driftItem))
+                                    {
+                                        Interlocked.Increment(ref driftWarnCount);
+                                        await statusEngine.Repository.RecordStatusAuditLogAsync(
+                                            rec.MatchedSwNo, driftItem.CurrentStatus, driftItem.CurrentStatus,
+                                            StatusTransitionTrigger.HardwareDrift, driftItem.Reason, driftItem.Confidence,
+                                            "无头巡检", rec.DriftSummary);
+                                    }
+                                }
                             }
                             else if (rec.Status == AssetReconciliationEngine.ReconciliationStatus.MatchAndMerged)
                             {
                                 Interlocked.Increment(ref mergedCount);
+                            }
+
+                            // 探测在线 → 状态机通电自愈激活 / 报废非法复活拦截
+                            if (matchedByIp != null)
+                            {
+                                try
+                                {
+                                    await statusEngine.OnDeviceOnlineDiscoveredAsync(
+                                        matchedByIp.SwNo, matchedByIp.Status, host,
+                                        matchedByIp.OwnerName, "无头巡检");
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.LogDebug(ex, "【无头巡检】状态机在线联动失败 {Host}", host);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            // 探测失败：连续离线失联预警（基于最近采集任务失败 streak 判定）
+                            Interlocked.Increment(ref offlineCount);
+                            failedHosts.Add(host);
+                            var failedAsset = existingAssets.FirstOrDefault(a =>
+                                !string.IsNullOrWhiteSpace(a.IPAddress) &&
+                                a.IPAddress.Split(';').Any(x => string.Equals(x.Trim(), host, StringComparison.OrdinalIgnoreCase)));
+                            if (failedAsset != null)
+                            {
+                                bool warned = await statusEngine.OnDeviceOfflineDetectedAsync(
+                                    failedAsset.SwNo, host, failedAsset.Status,
+                                    failedAsset.OwnerName, failedAsset.Department,
+                                    offlineStreakThreshold: 2, operatorName: "无头巡检");
+                                if (warned) Interlocked.Increment(ref offlineWarnCount);
                             }
                         }
                     }
@@ -161,7 +241,16 @@ namespace ITAssetManager.Server.Services
 
                 await Task.WhenAll(tasks);
 
-                _lastSummary = $"巡检完成：探测 {candidateHosts.Count} 台，成功 {successCount} 台，归并 {mergedCount} 台，硬件漂移预警 {driftCount} 台";
+                // 回填本次巡检任务（含失败主机列表），作为后续“连续离线”判定的历史依据
+                if (taskId > 0)
+                {
+                    await _assetRepository.CompleteDiscoveryTaskAsync(
+                        taskId, successCount, offlineCount, "已完成",
+                        $"成功 {successCount} / 离线 {offlineCount} / 漂移 {driftCount}",
+                        string.Join(";", failedHosts));
+                }
+
+                _lastSummary = $"巡检完成：探测 {candidateHosts.Count} 台，成功 {successCount} 台，离线 {offlineCount} 台(新增预警 {offlineWarnCount})，归并 {mergedCount} 台，硬件漂移 {driftCount} 台(新增预警 {driftWarnCount})";
                 _logger.LogInformation("【无头巡检】{Summary}", _lastSummary);
                 return _lastSummary;
             }

@@ -78,6 +78,53 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 当网络扫描/WMI/定时巡检连续多次探测到设备离线（RPC不可达/离线）时调用。
+        /// 基于最近 N 次采集任务的失败 streak 生成「连续离线失联预警」建议，早于 90 天超时即可介入核查。
+        /// </summary>
+        public async Task<bool> OnDeviceOfflineDetectedAsync(
+            string swNo, string hostOrIp, string currentStatus, string ownerName,
+            string department, int offlineStreakThreshold = 2, string operatorName = "网络发现探针")
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return false;
+
+            await EnsureInitializedAsync();
+
+            int streak = await Repository.CountRecentOfflineStreakAsync(hostOrIp);
+            if (streak < offlineStreakThreshold) return false;
+
+            // 报废资产不生成回收建议（其状态已锁定，交由非法复活拦截逻辑处理）
+            if (!string.IsNullOrWhiteSpace(currentStatus) &&
+                (currentStatus.Contains("报废") || currentStatus.Equals("Retired", StringComparison.OrdinalIgnoreCase)))
+                return false;
+
+            var item = new StatusRecommendationItem
+            {
+                SwNo = swNo,
+                AssetName = hostOrIp,
+                CurrentStatus = currentStatus,
+                RecommendedStatus = AssetStatus.InStock,
+                TriggerType = StatusTransitionTrigger.OfflineDetected,
+                Reason = $"【连续离线预警】：设备 {hostOrIp} 在最近 {streak} 次网络采集任务中连续探测为离线/不可达，高度疑似停机、丢失或长期外借未归还，建议现场核查后确认是否收回入库。",
+                RiskLevel = streak >= 4 ? "高风险" : "中风险",
+                Confidence = streak >= 4 ? 95 : 85,
+                DaysInactive = streak, // 此处借该字段承载“连续离线次数”，审核池列表仍可读
+                Department = department ?? string.Empty,
+                OwnerName = ownerName ?? string.Empty,
+                IpAddress = hostOrIp,
+                LastSeenDate = null
+            };
+
+            bool added = await Repository.AddRecommendationAsync(item);
+            if (added)
+            {
+                await Repository.RecordStatusAuditLogAsync(swNo, currentStatus, currentStatus,
+                    StatusTransitionTrigger.OfflineDetected, item.Reason, item.Confidence, operatorName,
+                    $"Host/IP: {hostOrIp}, 连续离线次数: {streak}");
+            }
+            return added;
+        }
+
+        /// <summary>
         /// 服务台工单办结时联动恢复维修状态
         /// </summary>
         public async Task<bool> OnWorkOrderResolvedAsync(string swNo, string operatorName)
