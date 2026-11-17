@@ -147,6 +147,39 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        /// <summary>试跑评估：按当前策略预演影响面，只统计不写入建议池。</summary>
+        private async void BtnDryRun_Click(object sender, RoutedEventArgs e)
+        {
+            BtnDryRun.IsEnabled = false;
+            TxtStatusBar.Text = "正在按当前策略试跑评估（不会写入建议池）...";
+            try
+            {
+                string op = CurrentUser.RealName ?? "系统管理员";
+                var summary = await _engine.RunFullEvaluationAsync(op, dryRun: true);
+
+                MessageBox.Show(
+                    $"【试跑评估 · 不会写入建议池】\n\n" +
+                    $"• 失联/僵尸机: {summary.ZombieRecommendationsCount} 台\n" +
+                    $"• 借出超期: {summary.OverdueLoanRecommendationsCount} 台\n" +
+                    $"• 疑似离职未退库: {summary.SuspectedOffboardingCount} 台\n" +
+                    $"• 合计影响面: {summary.GeneratedRecommendations.Count} 台\n" +
+                    $"• 耗时: {summary.ExecutionTime.TotalMilliseconds:N0} ms\n\n" +
+                    "以上为按当前策略的预演结果。确认影响面合理后，请点击【全网体检】正式写入审核池。",
+                    "试跑评估报告",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("试跑评估失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnDryRun.IsEnabled = true;
+                TxtStatusBar.Text = "就绪";
+            }
+        }
+
         private async void BtnApproveBatch_Click(object sender, RoutedEventArgs e)
         {
             var selected = _recommendations.Where(x => x.IsSelected).ToList();
@@ -397,7 +430,8 @@ namespace ITAssetManager.Wpf
             _currentPolicy.MultiDeviceRetentionDays = multiDays;
             _currentPolicy.EnableMultiDeviceAudit = ChkEnableMultiDeviceAudit.IsChecked == true;
 
-            bool ok = await _engine.Repository.SavePolicyAsync(_currentPolicy);
+            bool ok = await _engine.Repository.SavePolicyAsync(
+                _currentPolicy, CurrentUser.RealName ?? CurrentUser.Username ?? "系统");
             if (ok)
             {
                 MessageBox.Show("有限状态机自动化治理策略已成功保存并立即生效！", "策略保存成功", MessageBoxButton.OK, MessageBoxImage.Information);

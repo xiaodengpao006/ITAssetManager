@@ -248,15 +248,29 @@ END;";
                 new SqlParameter("@handler", handler),
                 new SqlParameter("@id", ticketId));
 
-            if (rows > 0 && !string.IsNullOrWhiteSpace(swNo))
+            if (rows > 0)
             {
                 try
                 {
-                    await AssetStatusAutomationEngine.Instance.OnWorkOrderResolvedAsync(swNo, handler);
+                    // 现场核查工单办结 → 自动决断关联的状态治理建议（证据链闭环）
+                    await AssetStatusAutomationEngine.Instance.Repository
+                        .ResolveRecommendationsByTicketAsync(ticketId, resolved: true, handler);
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("联动状态机关闭维修中异常: " + ex.Message);
+                    Console.WriteLine("工单回写状态建议异常: " + ex.Message);
+                }
+
+                if (!string.IsNullOrWhiteSpace(swNo))
+                {
+                    try
+                    {
+                        await AssetStatusAutomationEngine.Instance.OnWorkOrderResolvedAsync(swNo, handler);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine("联动状态机关闭维修中异常: " + ex.Message);
+                    }
                 }
             }
 
@@ -282,7 +296,8 @@ END;";
                     INSERT INTO IT_Troubleshooting_Logs 
                     (SW_No, Repair_Date, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
                     VALUES 
-                    (@swNo, GETDATE(), @requester, N'现场资产核查', @symptom, 0, @solution, @keywords, @handler)";
+                    (@swNo, GETDATE(), @requester, N'现场资产核查', @symptom, 0, @solution, @keywords, @handler);
+                    SELECT SCOPE_IDENTITY();";
 
                 SqlParameter[] ps = new SqlParameter[]
                 {
@@ -294,19 +309,22 @@ END;";
                     new SqlParameter("@handler", "现场运维组")
                 };
 
-                int r = await SqlHelper.ExecuteNonQueryAsync(insertSql, ps);
-                if (r > 0)
+                object? ticketObj = await SqlHelper.ExecuteScalarAsync(insertSql, ps);
+                int ticketId = ticketObj == null || ticketObj == DBNull.Value ? 0 : Convert.ToInt32(ticketObj);
+                if (ticketId > 0)
                 {
                     count++;
-                    // 更新建议表说明已派单
+                    // 回写建议表：已派单 + 关联工单 ID（供工单办结时自动决断）
                     string updateRecSql = @"
 UPDATE dbo.Asset_Status_Recommendations
-SET Review_Remark = N'已派发现场资产核查工单'
+SET Review_Remark = N'已派发现场资产核查工单', Linked_Ticket_ID = @ticketId
 WHERE Recommendation_Id = @id";
-                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql, new SqlParameter("@id", item.RecommendationId));
+                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                        new SqlParameter("@id", item.RecommendationId),
+                        new SqlParameter("@ticketId", ticketId));
 
                     // 写入资产履历
-                    await SqlHelper.WriteLogAsync(item.SwNo, "状态治理", $"已派发现场资产核查工单至服务台：{symptom}", operatorName);
+                    await SqlHelper.WriteLogAsync(item.SwNo, "状态治理", $"已派发现场资产核查工单#{ticketId}至服务台：{symptom}", operatorName);
                 }
             }
             return count;
@@ -335,7 +353,8 @@ WHERE Recommendation_Id = @id";
                     INSERT INTO IT_Troubleshooting_Logs
                     (SW_No, Repair_Date, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
                     VALUES
-                    (@swNo, GETDATE(), @requester, N'资产流失核查', @symptom, 0, @solution, @keywords, @handler)";
+                    (@swNo, GETDATE(), @requester, N'资产流失核查', @symptom, 0, @solution, @keywords, @handler);
+                    SELECT SCOPE_IDENTITY();";
 
                 SqlParameter[] ps = new SqlParameter[]
                 {
@@ -347,17 +366,20 @@ WHERE Recommendation_Id = @id";
                     new SqlParameter("@handler", "资产管理员/安全组")
                 };
 
-                int r = await SqlHelper.ExecuteNonQueryAsync(insertSql, ps);
-                if (r > 0)
+                object? ticketObj = await SqlHelper.ExecuteScalarAsync(insertSql, ps);
+                int ticketId = ticketObj == null || ticketObj == DBNull.Value ? 0 : Convert.ToInt32(ticketObj);
+                if (ticketId > 0)
                 {
                     count++;
                     string updateRecSql = @"
 UPDATE dbo.Asset_Status_Recommendations
-SET Review_Remark = N'已派发高危资产流失核查工单（状态冻结中）'
+SET Review_Remark = N'已派发高危资产流失核查工单（状态冻结中）', Linked_Ticket_ID = @ticketId
 WHERE Recommendation_Id = @id";
-                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql, new SqlParameter("@id", item.RecommendationId));
+                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                        new SqlParameter("@id", item.RecommendationId),
+                        new SqlParameter("@ticketId", ticketId));
                     await SqlHelper.WriteLogAsync(item.SwNo, "状态治理",
-                        $"已派发高危资产流失核查工单：{symptom}", operatorName);
+                        $"已派发高危资产流失核查工单#{ticketId}：{symptom}", operatorName);
                 }
             }
             return count;

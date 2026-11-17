@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -19,24 +20,57 @@ namespace ITAssetManager.Server.Services
     {
         private readonly ILogger<ScheduledDiscoveryHostedService> _logger;
         private readonly AssetRepository _assetRepository;
+        private readonly CronSchedule? _cron;
+        private readonly int _batchSize;
+        private readonly int _concurrency;
+        private readonly List<string> _extraSubnets = new();
         private DateTime _lastRunTime = DateTime.MinValue;
         private bool _isRunning = false;
         private string _lastSummary = "就绪 (等待首次触发或计划调度)";
+        private string _scheduleDisplay = "每 6 小时（默认）";
 
         public ScheduledDiscoveryHostedService(
             ILogger<ScheduledDiscoveryHostedService> logger,
-            AssetRepository assetRepository)
+            AssetRepository assetRepository,
+            IConfiguration configuration)
         {
             _logger = logger;
             _assetRepository = assetRepository;
+
+            // 从 appsettings.json 读取调度计划；Cron 非法时回退为每 6 小时，保证服务不因配置错误而停摆。
+            string cronExpr = configuration["DiscoverySchedule:Cron"] ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(cronExpr))
+            {
+                try
+                {
+                    _cron = CronSchedule.Parse(cronExpr);
+                    _scheduleDisplay = $"Cron [{cronExpr}]";
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "【无头巡检】Cron 表达式非法，回退为每 6 小时: {Cron}", cronExpr);
+                }
+            }
+
+            _batchSize = configuration.GetValue("DiscoverySchedule:BatchSize", 128);
+            if (_batchSize <= 0) _batchSize = 128;
+            _concurrency = configuration.GetValue("DiscoverySchedule:Concurrency", 8);
+            if (_concurrency <= 0 || _concurrency > 64) _concurrency = 8;
+
+            string subnets = configuration["DiscoverySchedule:Subnets"] ?? string.Empty;
+            _extraSubnets.AddRange(subnets.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim()).Where(s => s.Length > 0));
         }
 
         public (bool IsRunning, DateTime LastRun, string Summary) GetStatus()
             => (_isRunning, _lastRunTime, _lastSummary);
 
+        /// <summary>当前生效的调度计划描述（供 WPF/API 展示，避免 UI 上配置与实际脱节）</summary>
+        public string ScheduleDisplay => _scheduleDisplay;
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("企业级资产定时巡检后台守护进程已启动。");
+            _logger.LogInformation("企业级资产定时巡检后台守护进程已启动，调度计划：{Schedule}", _scheduleDisplay);
 
             // 启动后先等待 30 秒，确保数据库与网络基础设施初始化就绪
             try { await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken); }
@@ -46,7 +80,6 @@ namespace ITAssetManager.Server.Services
             {
                 try
                 {
-                    // 默认每 6 小时自动巡检一次（夜间 02:00~06:00 尤佳）
                     await RunDiscoveryCycleAsync(stoppingToken);
                 }
                 catch (Exception ex)
@@ -56,7 +89,19 @@ namespace ITAssetManager.Server.Services
 
                 try
                 {
-                    await Task.Delay(TimeSpan.FromHours(6), stoppingToken);
+                    TimeSpan delay;
+                    if (_cron != null)
+                    {
+                        DateTime next = _cron.GetNextOccurrence(DateTime.Now);
+                        delay = next - DateTime.Now;
+                        _logger.LogInformation("【无头巡检】下一次计划执行时间：{Next:yyyy-MM-dd HH:mm}", next);
+                    }
+                    else
+                    {
+                        delay = TimeSpan.FromHours(6); // 缺省回退：每 6 小时
+                    }
+                    if (delay < TimeSpan.Zero) delay = TimeSpan.FromMinutes(1);
+                    await Task.Delay(delay, stoppingToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -65,6 +110,33 @@ namespace ITAssetManager.Server.Services
             }
 
             _logger.LogInformation("企业级资产定时巡检守护进程已退出。");
+        }
+
+        /// <summary>
+        /// 将 CIDR（如 10.190.48.0/24）展开为具体 IPv4 列表。使用 32 位无符号整数按位计算，
+        /// 跳过网络号与广播号，最多展开 /16（65534 个）以防配置失误造成超大扫描。
+        /// </summary>
+        private static IEnumerable<string> ExpandCidr(string cidr)
+        {
+            if (string.IsNullOrWhiteSpace(cidr)) yield break;
+            string[] parts = cidr.Trim().Split('/');
+            if (parts.Length != 2 || !System.Net.IPAddress.TryParse(parts[0], out var ip) ||
+                ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+                !int.TryParse(parts[1], out int prefix) || prefix < 16 || prefix > 32)
+                throw new ArgumentException($"非法 CIDR: {cidr}");
+
+            uint baseAddr = 0;
+            foreach (var b in ip.GetAddressBytes()) baseAddr = (baseAddr << 8) | b;
+            uint mask = prefix == 32 ? uint.MaxValue : (uint.MaxValue << (32 - prefix));
+            uint network = baseAddr & mask;
+            uint hostCount = (uint.MaxValue >> prefix) + 1; // 2^(32-prefix)
+            if (hostCount > 65536) throw new ArgumentException($"CIDR 范围过大（最多 /16）: {cidr}");
+
+            for (uint i = 1; i < hostCount - 1; i++) // 跳过网络号与广播号
+            {
+                uint addr = network + i;
+                yield return $"{(addr >> 24) & 0xFF}.{(addr >> 16) & 0xFF}.{(addr >> 8) & 0xFF}.{addr & 0xFF}";
+            }
         }
 
         /// <summary>
@@ -95,8 +167,26 @@ namespace ITAssetManager.Server.Services
                     .Where(a => !string.IsNullOrWhiteSpace(a.IPAddress))
                     .Select(a => a.IPAddress.Split(';').First().Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Take(128) // 单批合理上限防洪
+                    .Take(_batchSize) // 单批上限（appsettings 可配）
                     .ToList();
+
+                // 2b. 若配置了额外网段，展开为待探测 IP（发现存量库之外的影子资产）
+                foreach (var cidr in _extraSubnets)
+                {
+                    try
+                    {
+                        foreach (var ip in ExpandCidr(cidr))
+                        {
+                            if (candidateHosts.Count >= _batchSize) break;
+                            if (!candidateHosts.Contains(ip, StringComparer.OrdinalIgnoreCase))
+                                candidateHosts.Add(ip);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "【无头巡检】网段展开失败: {Cidr}", cidr);
+                    }
+                }
 
                 if (candidateHosts.Count == 0)
                 {
@@ -128,8 +218,8 @@ namespace ITAssetManager.Server.Services
                     $"无头巡检-{DateTime.Now:yyyy-MM-dd HH:mm}", candidateHosts.Count,
                     string.Join(";", candidateHosts), "无头巡检");
 
-                // 4. 并发多协议无头探测（并发度 8）
-                using var semaphore = new SemaphoreSlim(8);
+                // 4. 并发多协议无头探测（并发度 appsettings 可配）
+                using var semaphore = new SemaphoreSlim(_concurrency);
                 var tasks = candidateHosts.Select(async host =>
                 {
                     await semaphore.WaitAsync(ct);

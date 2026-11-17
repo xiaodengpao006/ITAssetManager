@@ -111,7 +111,9 @@ namespace ITAssetManager
                 Department = department ?? string.Empty,
                 OwnerName = ownerName ?? string.Empty,
                 IpAddress = hostOrIp,
-                LastSeenDate = null
+                LastSeenDate = null,
+                EvidenceSource = "最近5次采集任务失败列表(streak)",
+                EvidenceCount = streak
             };
 
             bool added = await Repository.AddRecommendationAsync(item);
@@ -139,13 +141,14 @@ namespace ITAssetManager
         /// <summary>
         /// 全网执行状态自动化体检评估（生成僵尸机建议、执行闭环统计）
         /// </summary>
-        public async Task<StatusEvaluationSummary> RunFullEvaluationAsync(string operatorName = "系统自动化引擎")
+        public async Task<StatusEvaluationSummary> RunFullEvaluationAsync(
+            string operatorName = "系统自动化引擎", bool dryRun = false)
         {
             var sw = Stopwatch.StartNew();
             await EnsureInitializedAsync();
 
             var policy = await Repository.GetPoliciesAsync();
-            var summary = new StatusEvaluationSummary();
+            var summary = new StatusEvaluationSummary { IsDryRun = dryRun };
 
             try
             {
@@ -158,7 +161,7 @@ namespace ITAssetManager
 
                     foreach (var cand in candidates)
                     {
-                        bool added = await Repository.AddRecommendationAsync(cand);
+                        bool added = dryRun || await Repository.AddRecommendationAsync(cand);
                         if (added)
                         {
                             addedCount++;
@@ -173,7 +176,7 @@ namespace ITAssetManager
                 int overdueAdded = 0;
                 foreach (var loan in overdueLoans)
                 {
-                    if (await Repository.AddRecommendationAsync(loan))
+                    if (dryRun || await Repository.AddRecommendationAsync(loan))
                     {
                         overdueAdded++;
                         summary.GeneratedRecommendations.Add(loan);
@@ -186,7 +189,7 @@ namespace ITAssetManager
                 int offboardingAdded = 0;
                 foreach (var offb in offboarding)
                 {
-                    if (await Repository.AddRecommendationAsync(offb))
+                    if (dryRun || await Repository.AddRecommendationAsync(offb))
                     {
                         offboardingAdded++;
                         summary.GeneratedRecommendations.Add(offb);
@@ -201,8 +204,9 @@ namespace ITAssetManager
 
                 sw.Stop();
                 summary.ExecutionTime = sw.Elapsed;
-                summary.Message = $"全网状态自动化体检完成！耗时 {sw.ElapsedMilliseconds} ms，" +
-                    $"新增失联建议 {summary.ZombieRecommendationsCount} 台、借出超期 {summary.OverdueLoanRecommendationsCount} 台、疑似离职未退库 {summary.SuspectedOffboardingCount} 台，" +
+                string runMode = dryRun ? "【试运行】" : string.Empty;
+                summary.Message = $"{runMode}全网状态自动化体检完成！耗时 {sw.ElapsedMilliseconds} ms，" +
+                    $"{(dryRun ? "预计影响" : "新增")}失联建议 {summary.ZombieRecommendationsCount} 台、借出超期 {summary.OverdueLoanRecommendationsCount} 台、疑似离职未退库 {summary.SuspectedOffboardingCount} 台，" +
                     $"今日累计自愈跃迁 {summary.AutoActivatedCount} 次。";
             }
             catch (Exception ex)

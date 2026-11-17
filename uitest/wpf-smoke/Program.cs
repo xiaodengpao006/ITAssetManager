@@ -1325,6 +1325,37 @@ namespace WpfSmoke
                 failures++;
             }
 
+            // 3.9d) 第三批：Cron 解析 + DryRun 试运行 + 策略审计表 验证
+            try
+            {
+                var cron = ITAssetManager.CronSchedule.Parse("0 2 * * *");
+                var from = new DateTime(2026, 1, 1, 3, 0, 0);
+                DateTime next = cron.GetNextOccurrence(from);
+                bool cronOk = next == new DateTime(2026, 1, 2, 2, 0, 0);
+
+                var fsmB3 = ITAssetManager.AssetStatusAutomationEngine.Instance;
+                var drySummary = fsmB3.RunFullEvaluationAsync("SmokeTest", dryRun: true).GetAwaiter().GetResult();
+                bool dryOk = drySummary.IsDryRun && drySummary.GeneratedRecommendations.Count >= 0;
+
+                bool policyAuditOk = ITAssetManager.SqlHelper.ExecuteTableAsync(@"
+SELECT 1 WHERE OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NOT NULL").GetAwaiter().GetResult().Rows.Count > 0;
+
+                if (cronOk && dryOk && policyAuditOk)
+                {
+                    Console.WriteLine("Cron解析 & DryRun试运行 & 策略审计表: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Batch3 FAIL: cronOk={cronOk}, dryOk={dryOk}, policyAuditOk={policyAuditOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Batch3 test FAIL: {ex.Message}");
+                failures++;
+            }
+
             // 3.10) NetworkFingerprintService PC Shared Printer Dual-Inspection Verification
             try
             {

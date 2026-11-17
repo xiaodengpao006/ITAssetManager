@@ -207,6 +207,9 @@
                     <Button x:Name="BtnRunAudit" Content="全网体检" Height="28" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource PrimaryButton}"
                             Click="BtnRunAudit_Click" ToolTip="全网扫描评估疑似僵尸机与失联设备，生成智能建议审核池" />
+                    <Button x:Name="BtnDryRun" Content="试跑评估" Height="28" Padding="14,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="BtnDryRun_Click" ToolTip="按当前策略预演影响面，只统计不写入建议池，用于策略调整前评估" />
                     <Button x:Name="BtnApproveBatch" Content="批量批准" Height="28" Padding="14,0" Margin="0,0,8,0"
                             Style="{StaticResource SecondaryButton}"
                             Click="BtnApproveBatch_Click" ToolTip="将选中的建议项批量落库（如将长期失联设备变更为闲置，释放责任人）" />
@@ -315,7 +318,30 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <DataGridTextColumn Header="触发原因与判定依据" Binding="{Binding Reason}" Width="*" IsReadOnly="True" />
+                            <DataGridTemplateColumn Header="触发原因与判定依据" Width="*" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Reason}" TextTrimming="CharacterEllipsis" ToolTipService.ShowDuration="12000">
+                                            <TextBlock.ToolTip>
+                                                <ToolTip>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Reason}" TextWrapping="Wrap" MaxWidth="420" FontWeight="SemiBold" />
+                                                        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" MaxWidth="420" Foreground="#475569">
+                                                            <TextBlock.Text>
+                                                                <MultiBinding StringFormat="证据口径：{0}&#x0a;量化证据：{1}&#x0a;最近活跃：{2:yyyy-MM-dd HH:mm}">
+                                                                    <Binding Path="EvidenceSource" />
+                                                                    <Binding Path="EvidenceCount" />
+                                                                    <Binding Path="LastSeenDate" />
+                                                                </MultiBinding>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </ToolTip>
+                                            </TextBlock.ToolTip>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="失联天数" Binding="{Binding DaysInactive, StringFormat='{}{0} 天'}" Width="80" IsReadOnly="True" />
                             <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" IsReadOnly="True" />
                             <DataGridTextColumn Header="所属部门" Binding="{Binding Department}" Width="100" IsReadOnly="True" />
