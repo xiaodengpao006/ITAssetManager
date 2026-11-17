@@ -40,9 +40,9 @@
         </Border>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Name="btnMarkExecuted" Content="标记选中记录已执行" Style="{StaticResource SecondaryButton}"
-                    Padding="12,6" Margin="0,0,10,0" Click="BtnMarkExecuted_Click" />
-            <Button Content="关闭" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
+            <Button x:Name="btnMarkExecuted" Content="标记执行" Style="{StaticResource SecondaryButton}"
+                    Padding="12,6" Margin="0,0,10,0" Click="BtnMarkExecuted_Click" ToolTip="标记选中记录为已在目标计算机执行完毕" />
+            <Button Content="关闭窗口" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
                     Click="BtnClose_Click" />
         </StackPanel>
     </Grid>

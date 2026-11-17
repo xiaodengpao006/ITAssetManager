@@ -57,14 +57,14 @@
             <TextBox x:Name="txtExePath" Grid.Row="5" Grid.Column="1" Height="32"
                      VerticalContentAlignment="Center"
                      ToolTip="已发布的 ITAssetAgent.exe 路径（不存在时仅生成脚本与说明）" />
-            <Button Grid.Row="5" Grid.Column="2" Content="浏览…" Padding="10,4" Margin="8,0,0,0"
+            <Button Grid.Row="5" Grid.Column="2" Content="选择文件" Padding="10,4" Margin="8,0,0,0"
                     Style="{StaticResource SecondaryButton}" Click="BtnBrowse_Click" />
         </Grid>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button Content="取消" Width="80" Height="32" Margin="0,0,10,0"
+            <Button Content="取消操作" Width="90" Height="32" Margin="0,0,10,0"
                     Style="{StaticResource SecondaryButton}" IsCancel="True" Click="BtnCancel_Click" />
-            <Button Content="生成" Width="80" Height="32" IsDefault="True"
+            <Button Content="生成脚本" Width="90" Height="32" IsDefault="True"
                     Style="{StaticResource PrimaryButton}" Click="BtnOk_Click" />
         </StackPanel>
     </StackPanel>

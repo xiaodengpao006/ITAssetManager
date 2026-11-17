@@ -218,13 +218,13 @@
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
                                 Click="BtnShowOutageHistory_Click" Content="故障履历" ToolTip="查看全网网站与设备的掉线时间、修复时长与历史复盘记录" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                                Click="BtnExportSlaReport_Click" Content="导出 SLA 报表" ToolTip="导出运维可用率与故障统计考核报表" />
+                                Click="BtnExportSlaReport_Click" Content="导出报表" ToolTip="导出运维可用率与故障统计考核报表" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Margin="0,0,6,0"
-                                Click="BtnAdd_Click" Content="+ 新增直达项" />
+                                Click="BtnAdd_Click" Content="新增直达" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,6,0"
-                                Click="BtnImportLedger_Click" Content="从设备台账生成卡片" ToolTip="自动将已入库的网络设备与打印机同步生成导航卡片" />
+                                Click="BtnImportLedger_Click" Content="同步台账" ToolTip="自动将已入库的网络设备与打印机同步生成导航卡片" />
                         <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0"
-                                Click="BtnRefresh_Click" Content="刷新" />
+                                Click="BtnRefresh_Click" Content="刷新数据" />
                     </StackPanel>
 
                     <!-- 搜索与巡检控制组（左侧） -->
@@ -759,8 +759,8 @@
                                         <!-- 列 5: 快捷操作按钮 -->
                                         <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <Button Content="Ping" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnPingRow_Click" Tag="{Binding}" ToolTip="立即检测该目标连通性" />
-                                            <Button Content="履历" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnCardHistory_Click" Tag="{Binding}" ToolTip="查看该节点历史故障履历" />
-                                            <Button Content="打开 ↗" Style="{StaticResource PrimaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" ToolTip="在浏览器中打开该管理后台" />
+                                            <Button Content="查看履历" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnCardHistory_Click" Tag="{Binding}" ToolTip="查看该节点历史故障履历" />
+                                            <Button Content="打开链接" Style="{StaticResource PrimaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" ToolTip="在浏览器中打开该管理后台" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>
@@ -820,8 +820,8 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="打开" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource PrimaryButton}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" />
-                                        <Button Content="履历" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnCardHistory_Click" Tag="{Binding}" />
+                                        <Button Content="打开链接" Padding="6,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource PrimaryButton}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" />
+                                        <Button Content="查看履历" Padding="6,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Click="BtnCardHistory_Click" Tag="{Binding}" />
                                         <Button Content="Ping" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Style="{StaticResource SecondaryButton}" Click="BtnPingRow_Click" Tag="{Binding}" />
                                     </StackPanel>
                                 </DataTemplate>

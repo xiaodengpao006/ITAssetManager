@@ -147,9 +147,9 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                    <Button x:Name="btnConfirm" Content="✅ 确认加装出库 (联动更新台账)" Style="{StaticResource PrimaryButton}"
+                    <Button x:Name="btnConfirm" Content="确认加装" Style="{StaticResource PrimaryButton}"
                             Height="32" Padding="16,0" Margin="0,0,10,0" Click="BtnConfirm_Click" />
-                    <Button Content="取消" Style="{StaticResource SecondaryButton}" Height="32" Width="80" Click="BtnCancel_Click" />
+                    <Button Content="取消操作" Style="{StaticResource SecondaryButton}" Height="32" Width="90" Click="BtnCancel_Click" />
                 </StackPanel>
             </DockPanel>
         </Border>

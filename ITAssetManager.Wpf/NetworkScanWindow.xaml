@@ -132,8 +132,8 @@
                                 Content="🔄 仅选待归并" Click="BtnBatchMerge_Click" ToolTip="快速仅勾选所有与手工台账同名的待归并设备，执行自动实体对账合并" />
                         <Button x:Name="btnBatchShadow" Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0"
                                 Content="🔥 仅选影子IT" Click="BtnBatchShadow_Click" ToolTip="快速仅勾选所有未建档的影子IT设备，便于一键纳管入库" />
-                        <Button Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0" Content="全选" Click="BtnSelectAll_Click" />
-                        <Button Style="{StaticResource SecondaryButton}" Padding="8,3" Content="反选" Click="BtnInvertSelect_Click" />
+                        <Button Style="{StaticResource SecondaryButton}" Padding="8,3" Margin="0,0,6,0" Content="全选目标" Click="BtnSelectAll_Click" />
+                        <Button Style="{StaticResource SecondaryButton}" Padding="8,3" Content="反选目标" Click="BtnInvertSelect_Click" />
                     </StackPanel>
                 </DockPanel>
 
@@ -174,10 +174,10 @@
         <DockPanel Grid.Row="3" Margin="0,10,0,0">
             <TextBlock x:Name="lblBottomSummary" Text="" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="btnAddToLedger" Content="入库 / 归并至台账" Padding="16,7" Margin="0,0,10,0"
+                <Button x:Name="btnAddToLedger" Content="归并入库" Padding="16,7" Margin="0,0,10,0"
                         Style="{StaticResource PrimaryButton}" Click="BtnAddToLedger_Click"
                         ToolTip="将勾选的未知设备新建入库，并将同名设备自动归并补全至存量资产" />
-                <Button Content="关闭" Width="85" Height="34" Style="{StaticResource SecondaryButton}"
+                <Button Content="关闭窗口" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
                         Click="BtnClose_Click" />
             </StackPanel>
         </DockPanel>

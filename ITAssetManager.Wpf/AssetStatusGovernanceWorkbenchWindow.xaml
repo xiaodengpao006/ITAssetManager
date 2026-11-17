@@ -160,9 +160,9 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnSelectAllRecs" Content="全选" Height="28" Padding="12,0" Margin="0,0,6,0"
+                                <Button x:Name="BtnSelectAllRecs" Content="全选建议" Height="28" Padding="12,0" Margin="0,0,6,0"
                                         Style="{StaticResource SecondaryButton}" Click="BtnSelectAllRecs_Click" />
-                                <Button x:Name="BtnUnselectAllRecs" Content="全不选" Height="28" Padding="12,0" Margin="0,0,12,0"
+                                <Button x:Name="BtnUnselectAllRecs" Content="清空选择" Height="28" Padding="12,0" Margin="0,0,12,0"
                                         Style="{StaticResource SecondaryButton}" Click="BtnUnselectAllRecs_Click" />
 
                                 <TextBlock Text="过滤触发源:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource SubTextBrush}" />
@@ -245,10 +245,10 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Button Content="批准" Height="24" Padding="10,0" Margin="0,0,6,0"
+                                            <Button Content="批准跃迁" Height="24" Padding="10,0" Margin="0,0,6,0"
                                                     Style="{StaticResource SuccessButton}"
                                                     Click="BtnSingleApprove_Click" Tag="{Binding RecommendationId}" />
-                                            <Button Content="驳回" Height="24" Padding="10,0"
+                                            <Button Content="驳回建议" Height="24" Padding="10,0"
                                                     Style="{StaticResource DangerButton}"
                                                     Click="BtnSingleDismiss_Click" Tag="{Binding RecommendationId}" />
                                         </StackPanel>

@@ -218,9 +218,9 @@
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
                                         <Button Content="重置密码" Style="{StaticResource SecondaryButton}" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,6,0"
                                                 Click="BtnRowResetPwd_Click" Tag="{Binding}" />
-                                        <Button Content="编辑" Style="{StaticResource SecondaryButton}" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,6,0"
+                                        <Button Content="编辑用户" Style="{StaticResource SecondaryButton}" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,6,0"
                                                 Click="BtnRowEdit_Click" Tag="{Binding}" />
-                                        <Button Content="删除" Style="{StaticResource SecondaryButton}" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}"
+                                        <Button Content="删除用户" Style="{StaticResource SecondaryButton}" Padding="7,2" FontSize="{DynamicResource FontSizeTiny}"
                                                 Click="BtnRowDelete_Click" Tag="{Binding}" />
                                     </StackPanel>
                                 </DataTemplate>

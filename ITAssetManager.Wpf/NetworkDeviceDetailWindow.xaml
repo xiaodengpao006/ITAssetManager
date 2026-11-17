@@ -116,7 +116,7 @@
                                     Style="{StaticResource PrimaryButton}" Click="BtnCheckNow_Click" />
                             <Button Content="编辑资产" Padding="12,6" Margin="0,0,10,0"
                                     Style="{StaticResource SecondaryButton}" Click="BtnEdit_Click" />
-                            <Button Content="报修" Padding="12,6"
+                            <Button Content="登记报修" Padding="12,6"
                                     Style="{StaticResource SecondaryButton}" Click="BtnWorkOrder_Click" />
                         </StackPanel>
 
@@ -527,7 +527,7 @@
 
             <!-- 底部 -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
-                <Button Content="关闭" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
+                <Button Content="关闭窗口" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
                         Click="BtnClose_Click" />
             </StackPanel>
         </StackPanel>

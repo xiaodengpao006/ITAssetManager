@@ -16,7 +16,7 @@
     <Color x:Key="ColorSurfaceCard">#FFFFFF</Color>       <!-- 卡片 / 表面：纯白 -->
     <Color x:Key="ColorSurfaceHover">#F1F5F9</Color>      <!-- 悬停浅灰 -->
     <Color x:Key="ColorSurfaceActive">#E2E8F0</Color>     <!-- 按压加强灰 -->
-    <Color x:Key="ColorBorder">#E2E8F0</Color>            <!-- 1px 结构细分线 -->
+    <Color x:Key="ColorBorder">#EAEFF5</Color>            <!-- 2026 柔和轻透微边框 (取代死板灰线) -->
     <Color x:Key="ColorBorderStrong">#CBD5E1</Color>      <!-- 强调轮廓边框 -->
     <Color x:Key="ColorInputBg">#FFFFFF</Color>           <!-- 输入框底色 -->
     <Color x:Key="ColorRowAlt">#F8FAFC</Color>            <!-- 表格隔行微底色 -->

@@ -19,9 +19,9 @@
             <DockPanel>
                 <!-- 右侧操作 -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button x:Name="btnRefresh" Content="🔄 重新扫描链路" Style="{StaticResource SecondaryButton}"
-                            Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnRefresh_Click" />
-                    <Button Content="关闭" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Click="BtnClose_Click" />
+                    <Button x:Name="btnRefresh" Content="重扫链路" Style="{StaticResource SecondaryButton}"
+                            Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnRefresh_Click" ToolTip="重新扫描并计算全网拓扑链路" />
+                    <Button Content="关闭窗口" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Click="BtnClose_Click" />
                 </StackPanel>
 
                 <!-- 左侧标头与图例 -->

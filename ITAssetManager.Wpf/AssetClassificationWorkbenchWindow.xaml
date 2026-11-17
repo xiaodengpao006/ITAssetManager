@@ -192,9 +192,9 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Button Content="编辑" Height="24" Padding="10,0" Margin="0,0,6,0"
+                                            <Button Content="编辑规则" Height="24" Padding="10,0" Margin="0,0,6,0"
                                                     Style="{StaticResource SecondaryButton}" Click="BtnEditRule_Click" />
-                                            <Button Content="删除" Height="24" Padding="10,0"
+                                            <Button Content="删除规则" Height="24" Padding="10,0"
                                                     Style="{StaticResource DangerButton}" Click="BtnDeleteRule_Click" />
                                         </StackPanel>
                                     </DataTemplate>
@@ -235,9 +235,9 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                            <Button Content="编辑" Height="24" Padding="10,0" Margin="0,0,6,0"
+                                            <Button Content="编辑网段" Height="24" Padding="10,0" Margin="0,0,6,0"
                                                     Style="{StaticResource SecondaryButton}" Click="BtnEditSubnet_Click" />
-                                            <Button Content="删除" Height="24" Padding="10,0"
+                                            <Button Content="删除网段" Height="24" Padding="10,0"
                                                     Style="{StaticResource DangerButton}" Click="BtnDeleteSubnet_Click" />
                                         </StackPanel>
                                     </DataTemplate>

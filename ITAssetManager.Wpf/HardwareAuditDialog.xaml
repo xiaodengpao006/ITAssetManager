@@ -72,8 +72,8 @@
 
         <!-- 按钮区 -->
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="取消" Width="90" Height="34" Margin="0,0,10,0" Style="{StaticResource SecondaryButton}" IsCancel="True" Click="BtnCancel_Click" />
-            <Button x:Name="btnConfirmAudit" Content="🛡️ 核准入库并记录审计日志" Height="34" Padding="14,0" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="BtnConfirmAudit_Click" />
+            <Button Content="取消操作" Width="90" Height="34" Margin="0,0,10,0" Style="{StaticResource SecondaryButton}" IsCancel="True" Click="BtnCancel_Click" />
+            <Button x:Name="btnConfirmAudit" Content="核准入库" Height="34" Width="90" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="BtnConfirmAudit_Click" />
         </StackPanel>
     </Grid>
 </Window>

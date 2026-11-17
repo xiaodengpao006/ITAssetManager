@@ -167,11 +167,11 @@
             <TextBlock x:Name="lblStatus" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Text="共 0 台闲置设备" />
 
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="导出调拨建议清单 (CSV)" Style="{StaticResource PrimaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
-                        Click="BtnExport_Click" />
-                <Button Content="刷新" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
+                <Button Content="导出建议" Style="{StaticResource PrimaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        Click="BtnExport_Click" ToolTip="导出当前调拨建议清单为 CSV 表格" />
+                <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
                         Click="BtnRefresh_Click" />
-                <Button Content="关闭" Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0"
+                <Button Content="关闭窗口" Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0"
                         Click="BtnClose_Click" />
             </StackPanel>
         </DockPanel>

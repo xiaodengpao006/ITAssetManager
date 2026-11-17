@@ -96,7 +96,7 @@
                     <Button Style="{StaticResource SecondaryButton}" Height="32" Padding="12,0" Margin="0,0,8,0" Click="BtnShowOutageHistory_Click" Content="故障记录" ToolTip="查看全网网站与设备的掉线时间、修复时长与历史复盘记录" />
                     <Button Style="{StaticResource SecondaryButton}" Height="32" Padding="12,0" Margin="0,0,8,0" Click="BtnExportSlaReport_Click" Content="导出报表" ToolTip="导出运维可用率与故障统计考核报表" />
                     <Button Style="{StaticResource SecondaryButton}" Height="32" Padding="12,0" Margin="0,0,8,0" Click="BtnSwitchToPortal_Click" Content="运维导航" ToolTip="打开 IT 运维导航" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="32" Padding="10,0" Click="BtnRefresh_Click" Content="刷新" />
+                    <Button Style="{StaticResource SecondaryButton}" Height="32" Padding="10,0" Click="BtnRefresh_Click" Content="刷新数据" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -191,8 +191,8 @@
                                 <!-- 列 5: 快捷操作按钮 -->
                                 <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Content="Ping" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnPingRow_Click" Tag="{Binding}" ToolTip="立即检测该目标连通性" />
-                                    <Button Content="记录" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnHistoryRow_Click" Tag="{Binding}" ToolTip="查看该节点历史故障记录" />
-                                    <Button Content="打开 ↗" Style="{StaticResource PrimaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" ToolTip="在浏览器中打开该管理后台" />
+                                    <Button Content="查看记录" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,4,0" Click="BtnHistoryRow_Click" Tag="{Binding}" ToolTip="查看该节点历史故障记录" />
+                                    <Button Content="打开链接" Style="{StaticResource PrimaryButton}" Padding="8,3" FontSize="{DynamicResource FontSizeTiny}" Click="BtnLaunch_Click" Tag="{Binding EffectiveUrl}" ToolTip="在浏览器中打开该管理后台" />
                                 </StackPanel>
                             </Grid>
                         </Border>

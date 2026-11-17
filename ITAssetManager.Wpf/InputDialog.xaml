@@ -13,9 +13,9 @@
                  BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                  KeyDown="TxtInput_KeyDown" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button Content="取消" Width="80" Height="32" Margin="0,0,10,0"
+            <Button Content="取消操作" Width="90" Height="32" Margin="0,0,10,0"
                     Style="{StaticResource SecondaryButton}" IsCancel="True" Click="BtnCancel_Click" />
-            <Button Content="确定" Width="80" Height="32" IsDefault="True"
+            <Button Content="确认提交" Width="90" Height="32" IsDefault="True"
                     Style="{StaticResource PrimaryButton}" Click="BtnOk_Click" />
         </StackPanel>
     </StackPanel>

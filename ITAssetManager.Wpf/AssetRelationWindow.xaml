@@ -57,8 +57,8 @@
                     <TextBox x:Name="txtRelatedSwNo" Width="130" Height="30" VerticalAlignment="Center"
                              FontSize="{StaticResource FontSizeBody}" Padding="6,2" KeyDown="TxtRelatedSwNo_KeyDown"
                              ToolTip="输入另一台资产的资产编号，回车或点查询确认" />
-                    <Button Style="{StaticResource SecondaryButton}" Padding="8,4" Margin="6,0,0,0"
-                            Click="BtnLookup_Click" ToolTip="查询该资产" Content="查询" />
+                    <Button Style="{StaticResource SecondaryButton}" Padding="10,4" Margin="6,0,0,0"
+                            Click="BtnLookup_Click" ToolTip="查询该资产" Content="查询资产" />
                 </StackPanel>
                 <TextBlock Grid.Column="4" x:Name="lblLookup" Text="" VerticalAlignment="Center" Margin="0,0,14,0"
                            Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
@@ -92,10 +92,10 @@
                         <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="100" />
                         <DataGridTextColumn Header="关联类型" Binding="{Binding RelationType}" Width="90" />
                         <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" MaxWidth="420" MinWidth="100" />
-                        <DataGridTemplateColumn Header="操作" Width="70">
+                        <DataGridTemplateColumn Header="操作" Width="84">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Button Content="解除" Padding="8,2" FontSize="{StaticResource FontSizeSmall}"
+                                    <Button Content="解除关联" Padding="6,2" FontSize="{StaticResource FontSizeTiny}"
                                             Style="{StaticResource SecondaryButton}" Click="BtnRemove_Click" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

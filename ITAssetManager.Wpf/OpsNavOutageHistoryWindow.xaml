@@ -28,9 +28,9 @@
                     <Button Style="{StaticResource SecondaryButton}" Padding="12,6" Margin="0,0,8,0"
                             Click="BtnExport_Click" Content="导出故障报表" />
                     <Button Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="0,0,8,0"
-                            Click="BtnRefresh_Click" Content="刷新" />
+                            Click="BtnRefresh_Click" Content="刷新数据" />
                     <Button Style="{StaticResource SecondaryButton}" Padding="10,6"
-                            Click="BtnClose_Click" Content="关闭 (Esc)" />
+                            Click="BtnClose_Click" Content="关闭窗口" ToolTip="关闭当前窗口 (Esc)" />
                 </StackPanel>
             </DockPanel>
         </Border>

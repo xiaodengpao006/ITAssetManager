@@ -80,9 +80,9 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="btnSelectAll" Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="0,0,8,0"
-                    IsEnabled="False" Click="BtnSelectAll_Click" Content="全选" />
+                    IsEnabled="False" Click="BtnSelectAll_Click" Content="全选目标" />
             <Button x:Name="btnClearAll" Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="0,0,12,0"
-                    IsEnabled="False" Click="BtnClearAll_Click" Content="清空" />
+                    IsEnabled="False" Click="BtnClearAll_Click" Content="清空选择" />
             <TextBlock x:Name="lblSelected" Grid.Column="2" VerticalAlignment="Center"
                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Text="已选 0 台" />
             <Button Grid.Column="3" x:Name="btnOk" Style="{StaticResource PrimaryButton}" Padding="14,8"

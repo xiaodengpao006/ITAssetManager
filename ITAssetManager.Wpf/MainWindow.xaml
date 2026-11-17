@@ -2094,7 +2094,7 @@
                                                                Visibility="{Binding SoftwareFilterText, Converter={StaticResource StringEmptyToVis}}" />
                                                 </Grid>
                                             </Border>
-                                            <Button Grid.Column="1" Content="导出" Command="{Binding ExportAssetSoftwareCommand}"
+                                            <Button Grid.Column="1" Content="导出清单" Command="{Binding ExportAssetSoftwareCommand}"
                                                     Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0" Margin="6,0,0,0"
                                                     ToolTip="导出当前设备软件清单" />
                                         </Grid>
@@ -2265,8 +2265,8 @@
                     </TextBox>
                     <TextBlock Text="页" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}"
                                VerticalAlignment="Center" Margin="4,0,6,0" />
-                    <Button Content="前往" Command="{Binding JumpPageCommand}"
-                            Style="{StaticResource SecondaryButton}" Height="26" Padding="6,0" FontSize="{StaticResource FontSizeTiny}" />
+                    <Button Content="跳转页面" Command="{Binding JumpPageCommand}"
+                            Style="{StaticResource SecondaryButton}" Height="26" Padding="8,0" FontSize="{StaticResource FontSizeTiny}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,1" Margin="0,0,12,0"

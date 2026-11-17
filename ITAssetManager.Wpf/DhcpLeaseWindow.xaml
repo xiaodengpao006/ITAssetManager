@@ -136,9 +136,9 @@
                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
                        Text="总计 0 条记录 · 已选 0 条" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="btnOk" Content="导入选中的租约目标" Click="BtnOk_Click"
+                <Button x:Name="btnOk" Content="导入租约" Click="BtnOk_Click"
                         Style="{StaticResource PrimaryButton}" Padding="16,6" Margin="0,0,8,0" IsDefault="True" />
-                <Button x:Name="btnCancel" Content="取消" Click="BtnCancel_Click"
+                <Button x:Name="btnCancel" Content="取消操作" Click="BtnCancel_Click"
                         Style="{StaticResource SecondaryButton}" Padding="14,6" IsCancel="True" />
             </StackPanel>
         </DockPanel>

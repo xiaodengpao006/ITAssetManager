@@ -369,7 +369,7 @@
                                                 Style="{StaticResource SecondaryButton}"
                                                 Visibility="{Binding HasIp, Converter={StaticResource BoolToVis}}"
                                                 Click="BtnPingSingle_Click" Tag="{Binding}" ToolTip="实时 Ping 检测连通性" />
-                                        <Button Content="详情" Padding="6,2" FontSize="{DynamicResource FontSizeTiny}"
+                                        <Button Content="查看详情" Padding="6,2" FontSize="{DynamicResource FontSizeTiny}"
                                                 Style="{StaticResource SecondaryButton}" Click="BtnDetail_Click" />
                                     </StackPanel>
                                 </DataTemplate>

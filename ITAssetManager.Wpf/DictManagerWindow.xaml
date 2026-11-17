@@ -45,13 +45,13 @@
                          BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                          KeyDown="TxtNewValue_KeyDown" />
                 <Button Style="{StaticResource PrimaryButton}" Padding="10,6"
-                        Margin="0,0,10,0" Click="BtnAdd_Click" Content="新增" />
+                        Margin="0,0,10,0" Click="BtnAdd_Click" Content="新增词条" />
                 <Button Style="{StaticResource SecondaryButton}" Padding="10,6"
-                        Margin="0,0,10,0" Click="BtnRename_Click" Content="重命名选中" />
+                        Margin="0,0,10,0" Click="BtnRename_Click" Content="重命名项" />
                 <Button Style="{StaticResource SecondaryButton}" Padding="10,6"
-                        Margin="0,0,10,0" Click="BtnToggle_Click" Content="启用/停用" />
+                        Margin="0,0,10,0" Click="BtnToggle_Click" Content="启停状态" />
                 <Button Style="{StaticResource SecondaryButton}" Padding="10,6"
-                        Click="BtnDelete_Click" Content="删除选中" />
+                        Click="BtnDelete_Click" Content="删除选定" />
             </StackPanel>
         </Border>
 

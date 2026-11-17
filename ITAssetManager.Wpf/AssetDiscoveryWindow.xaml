@@ -423,9 +423,9 @@
                 <!-- 表格操作区 -->
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="btnSelectAll" Style="{StaticResource SecondaryButton}"
-                            Padding="12,7" Margin="0,0,6,0" Click="BtnSelectAll_Click" Content="全选" />
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnSelectAll_Click" Content="全选目标" />
                     <Button x:Name="btnClearAll" Style="{StaticResource SecondaryButton}"
-                            Padding="12,7" Margin="0,0,6,0" Click="BtnClearAll_Click" Content="清选"
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnClearAll_Click" Content="清空选择"
                             ToolTip="取消列表中所有行的勾选标记" />
                     <CheckBox x:Name="chkProtectOwner" IsChecked="True" VerticalAlignment="Center" Margin="6,0,10,0"
                               ToolTip="勾选后：存量资产入库时只更新 CPU/内存/硬盘/序列号/操作系统等硬件配置，严格保护已登记的使用人与部门不被临时登录账号覆盖">
@@ -440,9 +440,9 @@
                             Padding="12,7" Margin="0,0,6,0" Click="BtnAuthorizedAudit_Click"
                             Foreground="#DC2626" BorderBrush="#DC2626"
                             ToolTip="针对内存缩水、独显拆除等硬件减配异常设备，录入 ITSM 工单号与主管审批进行合规审计入库"
-                            Content="⚠️ 减配审计复核" />
+                            Content="减配复核" />
                     <Button x:Name="btnDetail" Style="{StaticResource SecondaryButton}"
-                            Padding="12,7" Margin="0,0,6,0" Click="BtnDetail_Click" Content="详情" />
+                            Padding="12,7" Margin="0,0,6,0" Click="BtnDetail_Click" Content="查看详情" />
                     <Button x:Name="btnHardwareDiff" Style="{StaticResource SecondaryButton}"
                             Padding="12,7" Click="BtnHardwareDiff_Click"
                             ToolTip="硬件变更明细：台账历史值 vs 本次采集值 逐字段对比（内存/硬盘序列号/显卡/CPU/OS）"
