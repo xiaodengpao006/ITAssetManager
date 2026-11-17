@@ -18,6 +18,7 @@ namespace ITAssetManager.Wpf
         public AssetPivotReportWindow()
         {
             InitializeComponent();
+            Utils.GridLayoutStore.Register(this);
             Loaded += async (_, _) => await GeneratePivotAsync();
         }
 

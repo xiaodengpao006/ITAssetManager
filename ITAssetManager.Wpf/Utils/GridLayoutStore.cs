@@ -105,24 +105,36 @@ namespace ITAssetManager.Wpf.Utils
 
         private static void ApplyAll(Window window)
         {
+            int idx = 0;
             foreach (DataGrid grid in FindGrids(window))
             {
-                string key = GridKey(window, grid);
+                string key = GridKey(window, grid, idx++);
                 if (key.Length > 0) Apply(key, grid);
             }
         }
 
         private static void SaveAll(Window window)
         {
+            int idx = 0;
             foreach (DataGrid grid in FindGrids(window))
             {
-                string key = GridKey(window, grid);
+                string key = GridKey(window, grid, idx++);
                 if (key.Length > 0) Save(key, grid);
             }
         }
 
-        private static string GridKey(Window window, DataGrid grid)
-            => grid.Name is { Length: > 0 } name ? $"{window.GetType().Name}/{name}" : string.Empty;
+        private static string GridKey(Window window, DataGrid grid, int index = 0)
+        {
+            if (!string.IsNullOrEmpty(grid.Name))
+            {
+                return $"{window.GetType().Name}/{grid.Name}";
+            }
+            if (grid.Tag is string tag && !string.IsNullOrWhiteSpace(tag))
+            {
+                return $"{window.GetType().Name}/{tag}";
+            }
+            return $"{window.GetType().Name}/Grid_{index}";
+        }
 
         /// <summary>深度优先遍历视觉树，找出全部 DataGrid（含 TabControl/ScrollViewer 内嵌的）</summary>
         private static IEnumerable<DataGrid> FindGrids(DependencyObject root)

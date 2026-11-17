@@ -22,6 +22,7 @@ namespace ITAssetManager.Wpf
         public AssetClassificationWorkbenchWindow()
         {
             InitializeComponent();
+            Utils.GridLayoutStore.Register(this);
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)

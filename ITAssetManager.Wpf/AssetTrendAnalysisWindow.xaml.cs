@@ -20,6 +20,7 @@ namespace ITAssetManager.Wpf
         public AssetTrendAnalysisWindow()
         {
             InitializeComponent();
+            Utils.GridLayoutStore.Register(this);
             Loaded += async (_, _) => await LoadDataAsync();
         }
 

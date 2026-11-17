@@ -20,6 +20,7 @@ namespace ITAssetManager.Wpf
         public AssetReutilizationWindow()
         {
             InitializeComponent();
+            Utils.GridLayoutStore.Register(this);
             Loaded += async (_, _) => await LoadDataAsync();
         }
 

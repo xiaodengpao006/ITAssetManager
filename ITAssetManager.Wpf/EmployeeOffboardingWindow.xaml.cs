@@ -35,6 +35,7 @@ namespace ITAssetManager.Wpf
         public EmployeeOffboardingWindow(string? initialKeyword = null)
         {
             InitializeComponent();
+            Utils.GridLayoutStore.Register(this);
             dgvAssets.ItemsSource = _items;
             if (!string.IsNullOrWhiteSpace(initialKeyword))
             {

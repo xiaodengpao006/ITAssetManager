@@ -291,8 +291,22 @@ namespace ITAssetManager.Wpf.Services
         private static void SetCell(IXLWorksheet ws, int row, int col, string? val, XLAlignmentHorizontalValues align = XLAlignmentHorizontalValues.Left)
         {
             var cell = ws.Cell(row, col);
-            cell.Value = val ?? string.Empty;
+            cell.Value = SanitizeFormula(val);
             ApplyDataStyle(cell, align);
+        }
+
+        /// <summary>
+        /// CSV/Excel 公式注入防御 (CWE-1236)：
+        /// 若单元格以 =、+、-、@、\t、\r 开头，自动添加单引号转义，防止被当成公式或 DDE 执行
+        /// </summary>
+        public static string SanitizeFormula(string? val)
+        {
+            if (string.IsNullOrEmpty(val)) return string.Empty;
+            if (val.Length > 0 && "=+-@\t\r".Contains(val[0]))
+            {
+                return "'" + val;
+            }
+            return val;
         }
 
         private static void ApplyDataStyle(IXLCell cell, XLAlignmentHorizontalValues align)

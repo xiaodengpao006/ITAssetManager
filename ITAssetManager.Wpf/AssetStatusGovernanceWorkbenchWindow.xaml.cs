@@ -26,6 +26,7 @@ namespace ITAssetManager.Wpf
         public AssetStatusGovernanceWorkbenchWindow()
         {
             InitializeComponent();
+            Utils.GridLayoutStore.Register(this);
             DgvRecommendations.ItemsSource = _recommendations;
             DgvAuditLogs.ItemsSource = _auditLogs;
         }

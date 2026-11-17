@@ -21,6 +21,7 @@ namespace ITAssetManager.Wpf
         public ConsumablesWindow()
         {
             InitializeComponent();
+            Utils.GridLayoutStore.Register(this);
             Loaded += async (_, _) => await LoadDataAsync();
         }
 

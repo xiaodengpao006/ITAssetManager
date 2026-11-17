@@ -43,11 +43,11 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
-                ws.Cell(row, 2).Value = item.DisplayName;
-                ws.Cell(row, 3).Value = item.Publisher;
+                ws.Cell(row, 2).Value = Sanitize(item.DisplayName);
+                ws.Cell(row, 3).Value = Sanitize(item.Publisher);
                 ws.Cell(row, 4).Value = item.InstallCount;
-                ws.Cell(row, 5).Value = item.SampleVersion;
-                ws.Cell(row, 6).Value = item.LatestCollectedAt;
+                ws.Cell(row, 5).Value = Sanitize(item.SampleVersion);
+                ws.Cell(row, 6).Value = Sanitize(item.LatestCollectedAt);
 
                 StyleDataRow(ws, row, 6, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -87,16 +87,16 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
-                ws.Cell(row, 2).Value = item.SwNo;
-                ws.Cell(row, 3).Value = item.HostName;
-                ws.Cell(row, 4).Value = item.OwnerName;
-                ws.Cell(row, 5).Value = item.Department;
-                ws.Cell(row, 6).Value = item.Site;
-                ws.Cell(row, 7).Value = item.IPAddress;
-                ws.Cell(row, 8).Value = item.DisplayVersion;
-                ws.Cell(row, 9).Value = item.InstallDate;
-                ws.Cell(row, 10).Value = item.InstallLocation;
-                ws.Cell(row, 11).Value = item.CollectedAt;
+                ws.Cell(row, 2).Value = Sanitize(item.SwNo);
+                ws.Cell(row, 3).Value = Sanitize(item.HostName);
+                ws.Cell(row, 4).Value = Sanitize(item.OwnerName);
+                ws.Cell(row, 5).Value = Sanitize(item.Department);
+                ws.Cell(row, 6).Value = Sanitize(item.Site);
+                ws.Cell(row, 7).Value = Sanitize(item.IPAddress);
+                ws.Cell(row, 8).Value = Sanitize(item.DisplayVersion);
+                ws.Cell(row, 9).Value = Sanitize(item.InstallDate);
+                ws.Cell(row, 10).Value = Sanitize(item.InstallLocation);
+                ws.Cell(row, 11).Value = Sanitize(item.CollectedAt);
 
                 StyleDataRow(ws, row, 11, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -140,13 +140,13 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
-                ws.Cell(row, 2).Value = item.SoftwarePattern;
+                ws.Cell(row, 2).Value = Sanitize(item.SoftwarePattern);
                 ws.Cell(row, 3).Value = item.MaxSeats;
                 ws.Cell(row, 4).Value = item.InstalledSeats;
                 ws.Cell(row, 5).Value = item.RemainingSeats;
                 ws.Cell(row, 6).Value = item.ComplianceRate;
-                ws.Cell(row, 7).Value = item.Status;
-                ws.Cell(row, 8).Value = item.Remark;
+                ws.Cell(row, 7).Value = Sanitize(item.Status);
+                ws.Cell(row, 8).Value = Sanitize(item.Remark);
 
                 StyleDataRow(ws, row, 8, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -202,17 +202,17 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
-                ws.Cell(row, 2).Value = item.RiskLevel;
-                ws.Cell(row, 3).Value = item.SoftwareName;
-                ws.Cell(row, 4).Value = item.DisplayVersion;
-                ws.Cell(row, 5).Value = item.SwNo;
-                ws.Cell(row, 6).Value = item.HostName;
-                ws.Cell(row, 7).Value = item.OwnerName;
-                ws.Cell(row, 8).Value = item.Department;
-                ws.Cell(row, 9).Value = item.Site;
-                ws.Cell(row, 10).Value = item.IPAddress;
-                ws.Cell(row, 11).Value = item.RiskReason;
-                ws.Cell(row, 12).Value = item.InstallLocation;
+                ws.Cell(row, 2).Value = Sanitize(item.RiskLevel);
+                ws.Cell(row, 3).Value = Sanitize(item.SoftwareName);
+                ws.Cell(row, 4).Value = Sanitize(item.DisplayVersion);
+                ws.Cell(row, 5).Value = Sanitize(item.SwNo);
+                ws.Cell(row, 6).Value = Sanitize(item.HostName);
+                ws.Cell(row, 7).Value = Sanitize(item.OwnerName);
+                ws.Cell(row, 8).Value = Sanitize(item.Department);
+                ws.Cell(row, 9).Value = Sanitize(item.Site);
+                ws.Cell(row, 10).Value = Sanitize(item.IPAddress);
+                ws.Cell(row, 11).Value = Sanitize(item.RiskReason);
+                ws.Cell(row, 12).Value = Sanitize(item.InstallLocation);
 
                 StyleDataRow(ws, row, 12, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -268,17 +268,17 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
-                ws.Cell(row, 2).Value = item.SoftwareName;
-                ws.Cell(row, 3).Value = item.Publisher;
-                ws.Cell(row, 4).Value = item.LicenseType;
+                ws.Cell(row, 2).Value = Sanitize(item.SoftwareName);
+                ws.Cell(row, 3).Value = Sanitize(item.Publisher);
+                ws.Cell(row, 4).Value = Sanitize(item.LicenseType);
                 ws.Cell(row, 5).Value = item.TotalSeats;
                 ws.Cell(row, 6).Value = item.AssignedSeats;
                 ws.Cell(row, 7).Value = item.AvailableSeats;
-                ws.Cell(row, 8).Value = item.UsageRateText;
+                ws.Cell(row, 8).Value = Sanitize(item.UsageRateText);
                 ws.Cell(row, 9).Value = item.PurchaseCost;
                 ws.Cell(row, 10).Value = item.ExpireDate.HasValue ? item.ExpireDate.Value.ToString("yyyy-MM-dd") : "永久";
-                ws.Cell(row, 11).Value = item.ExpiryStatus;
-                ws.Cell(row, 12).Value = $"{item.Supplier} {item.ContractNo}".Trim();
+                ws.Cell(row, 11).Value = Sanitize(item.ExpiryStatus);
+                ws.Cell(row, 12).Value = Sanitize($"{item.Supplier} {item.ContractNo}".Trim());
 
                 StyleDataRow(ws, row, 12, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -323,13 +323,13 @@ namespace ITAssetManager.Wpf.Services
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
                 ws.Cell(row, 2).Value = item.DetectedAt.ToString("yyyy-MM-dd HH:mm:ss");
-                ws.Cell(row, 3).Value = item.ActionTypeText;
-                ws.Cell(row, 4).Value = item.SwNo;
-                ws.Cell(row, 5).Value = item.HostName;
-                ws.Cell(row, 6).Value = item.OwnerName;
-                ws.Cell(row, 7).Value = item.Department;
-                ws.Cell(row, 8).Value = item.SoftwareName;
-                ws.Cell(row, 9).Value = $"{item.SoftwareVersion} ({item.Publisher})".Trim();
+                ws.Cell(row, 3).Value = Sanitize(item.ActionTypeText);
+                ws.Cell(row, 4).Value = Sanitize(item.SwNo);
+                ws.Cell(row, 5).Value = Sanitize(item.HostName);
+                ws.Cell(row, 6).Value = Sanitize(item.OwnerName);
+                ws.Cell(row, 7).Value = Sanitize(item.Department);
+                ws.Cell(row, 8).Value = Sanitize(item.SoftwareName);
+                ws.Cell(row, 9).Value = Sanitize($"{item.SoftwareVersion} ({item.Publisher})".Trim());
 
                 StyleDataRow(ws, row, 9, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -368,13 +368,13 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
-                ws.Cell(row, 2).Value = item.SwNo;
-                ws.Cell(row, 3).Value = item.HostName;
-                ws.Cell(row, 4).Value = item.Department;
-                ws.Cell(row, 5).Value = item.OwnerName;
-                ws.Cell(row, 6).Value = item.HotfixCode;
-                ws.Cell(row, 7).Value = item.Description;
-                ws.Cell(row, 8).Value = item.InstalledOn;
+                ws.Cell(row, 2).Value = Sanitize(item.SwNo);
+                ws.Cell(row, 3).Value = Sanitize(item.HostName);
+                ws.Cell(row, 4).Value = Sanitize(item.Department);
+                ws.Cell(row, 5).Value = Sanitize(item.OwnerName);
+                ws.Cell(row, 6).Value = Sanitize(item.HotfixCode);
+                ws.Cell(row, 7).Value = Sanitize(item.Description);
+                ws.Cell(row, 8).Value = Sanitize(item.InstalledOn);
 
                 StyleDataRow(ws, row, 8, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -566,6 +566,8 @@ namespace ITAssetManager.Wpf.Services
             cell.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
             cell.Style.Border.OutsideBorderColor = BorderGray;
         }
+
+        private static string Sanitize(string? val) => InventoryExcelExporter.SanitizeFormula(val);
 
         private static void StyleDataRow(IXLWorksheet ws, int row, int colCount, bool isZebra)
         {

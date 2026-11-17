@@ -20,7 +20,7 @@ namespace ITAssetManager
         {
             string v = value ?? string.Empty;
 
-            if (v.Length > 0 && "=+-@".Contains(v[0]))
+            if (v.Length > 0 && "=+-@\t\r".Contains(v[0]))
             {
                 v = "'" + v;
             }
