@@ -93,4 +93,10 @@
     <!-- 密码暗文 / 眼睛划线隐藏 -->
     <Geometry x:Key="IconEyeOff">M2,2 L22,22 M9.9,4.24 C10.58,4.08 11.28,4 12,4 C18.5,4 22,12 22,12 C20.93,14.07 19.34,15.82 17.38,16.94 M14.12,14.12 A3,3 0 0,1 9.88,9.88 M6.36,6.36 C4.15,7.88 2,12 2,12 C2,12 5.5,20 12,20 C13.78,20 15.42,19.37 16.82,18.3</Geometry>
 
+    <!-- ============ 2026 一体化视窗控制按钮图标 (Window Caption Control Icons) ============ -->
+    <Geometry x:Key="IconWinMin">M4,10 L16,10</Geometry>
+    <Geometry x:Key="IconWinMax">M4,4 L16,4 L16,16 L4,16 Z</Geometry>
+    <Geometry x:Key="IconWinRestore">M4,7 L13,7 L13,16 L4,16 Z M7,7 L7,4 L16,4 L16,13 L13,13</Geometry>
+    <Geometry x:Key="IconWinClose">M4.5,4.5 L15.5,15.5 M15.5,4.5 L4.5,15.5</Geometry>
+
 </ResourceDictionary>

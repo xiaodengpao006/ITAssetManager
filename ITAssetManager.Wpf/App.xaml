@@ -200,7 +200,11 @@
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="10"
                                     Padding="{TemplateBinding Padding}"
-                                    SnapsToDevicePixels="True">
+                                    SnapsToDevicePixels="True"
+                                    RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <TranslateTransform Y="0" />
+                                </Border.RenderTransform>
                                 <Border.Effect>
                                     <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
                                 </Border.Effect>
@@ -210,14 +214,24 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
                                     <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                                    <Setter TargetName="bd" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <TranslateTransform Y="-1" />
+                                        </Setter.Value>
+                                    </Setter>
                                     <Setter TargetName="bd" Property="Effect">
                                         <Setter.Value>
-                                            <DropShadowEffect BlurRadius="20" Direction="270" ShadowDepth="4" Opacity="0.08" Color="#0F172A" />
+                                            <DropShadowEffect BlurRadius="20" Direction="270" ShadowDepth="4" Opacity="0.09" Color="#0F172A" />
                                         </Setter.Value>
                                     </Setter>
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceActive}" />
+                                    <Setter TargetName="bd" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <TranslateTransform Y="1" />
+                                        </Setter.Value>
+                                    </Setter>
                                     <Setter TargetName="bd" Property="Effect">
                                         <Setter.Value>
                                             <DropShadowEffect BlurRadius="4" Direction="270" ShadowDepth="1" Opacity="0.03" Color="#0F172A" />

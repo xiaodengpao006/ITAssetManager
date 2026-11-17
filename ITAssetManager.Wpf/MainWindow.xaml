@@ -12,6 +12,27 @@
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
         RenderOptions.ClearTypeHint="Enabled">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44"
+                      ResizeBorderThickness="6"
+                      CornerRadius="0"
+                      GlassFrameThickness="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Style>
+        <Style TargetType="Window">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
+            <Style.Triggers>
+                <Trigger Property="WindowState" Value="Maximized">
+                    <Setter Property="BorderThickness" Value="7" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Style>
+
     <Window.InputBindings>
         <KeyBinding Key="B" Modifiers="Ctrl" Command="{Binding ToggleSidebarCommand}" />
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
@@ -182,6 +203,7 @@
                         </StackPanel>
                     </StackPanel>
                     <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="ToggleSidebar_Click" ToolTip="折叠 / 展开侧栏 (Ctrl+B)">
                         <Path x:Name="toggleSidebarIcon" Data="{StaticResource IconCollapse}" Style="{StaticResource IconPath}" />
                     </Button>
@@ -505,18 +527,19 @@
                 <RowDefinition Height="*" />     <!-- 工作区内容（电脑台账 或 嵌入式工作台） -->
             </Grid.RowDefinitions>
 
-            <!-- ============ 页面统一标头（主标题 + 一键返回台账 + 主题切换器） ============ -->
+            <!-- ============ 页面统一标头（主标题 + 一键返回台账 + 主题切换器 + 一体化视窗控制） ============ -->
             <DockPanel Grid.Row="0" Margin="2,0,0,12" LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{Binding CurrentModuleTitle}" FontSize="{DynamicResource FontSizeTitle}" FontFamily="{DynamicResource FontFamilyDocumentTitle}" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- 右侧：全局后台任务胶囊 + 一键返回台账（非台账时显示） + 主题切换器 -->
+                <!-- 右侧：全局后台任务胶囊 + 历史导航坞 + 命令面板 + 主题切换器 + 视窗控制按钮 -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- 全局后台长耗时任务指示胶囊（跨工作台可见，点击即时切入任务源） -->
                     <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="8,2"
-                            Margin="0,0,12,0"
+                            Margin="0,0,10,0"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
                             Visibility="{Binding HasActiveBackgroundTask, Converter={StaticResource BoolToVis}}"
                             Command="{Binding JumpToActiveTaskCommand}"
                             ToolTip="点击切入正在执行的后台任务页面">
@@ -534,6 +557,7 @@
                             BorderThickness="1" CornerRadius="8" Padding="2" Margin="0,0,10,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="btnNavBack" Style="{StaticResource SecondaryButton}" Height="26" Padding="8,0"
+                                    WindowChrome.IsHitTestVisibleInChrome="True"
                                     Command="{Binding GoBackCommand}"
                                     IsEnabled="{Binding CanGoBack}"
                                     ToolTip="后退至上一工作台/步骤 (鼠标侧键后退 / Alt+←)">
@@ -543,6 +567,7 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="btnNavForward" Style="{StaticResource SecondaryButton}" Height="26" Padding="8,0" Margin="2,0,0,0"
+                                    WindowChrome.IsHitTestVisibleInChrome="True"
                                     Command="{Binding GoForwardCommand}"
                                     IsEnabled="{Binding CanGoForward}"
                                     ToolTip="前进至下一工作台/步骤 (鼠标侧键前进 / Alt+→)">
@@ -552,6 +577,7 @@
                                 </StackPanel>
                             </Button>
                             <Button Content="返回终端" Style="{StaticResource SecondaryButton}" Height="26" Padding="8,0" Margin="4,0,0,0"
+                                    WindowChrome.IsHitTestVisibleInChrome="True"
                                     Visibility="{Binding IsLedgerActive, Converter={StaticResource InverseBoolToVis}}"
                                     Command="{Binding NavigateCommand}" CommandParameter="ledger"
                                     ToolTip="一键返回主资产台账" />
@@ -560,26 +586,29 @@
 
                     <!-- 全局极速命令面板快捷入口 (Ctrl+P / Ctrl+Shift+P) -->
                     <Button x:Name="btnOpenCommandPalette" Style="{StaticResource SecondaryButton}" Height="30" Padding="10,0" Margin="0,0,10,0"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="BtnOpenCommandPalette_Click" ToolTip="打开全局极速命令面板 (Ctrl+P / Ctrl+Shift+P)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="⚡" FontSize="11" Margin="0,0,4,0" VerticalAlignment="Center" />
                             <TextBlock Text="命令面板" FontSize="{StaticResource FontSizeTiny}" FontWeight="Medium" VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource BrushBorder}" CornerRadius="3" Padding="4,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Ctrl+P" FontSize="9" Foreground="{DynamicResource BrushTextMedium}" />
+                            <Border Style="{StaticResource KbdKeycap}" Margin="6,0,0,0">
+                                <TextBlock Style="{StaticResource KbdKeycapText}" Text="Ctrl+P" />
                             </Border>
                         </StackPanel>
                     </Button>
 
+                    <!-- 主题切换器 -->
                     <Border Background="{DynamicResource BrushSurfaceCard}"
                             BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                            CornerRadius="8" Padding="6,2" VerticalAlignment="Center">
+                            CornerRadius="8" Padding="6,2" VerticalAlignment="Center" Margin="0,0,8,0">
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="6" Direction="270" ShadowDepth="1" Opacity="0.04" Color="#0F172A" />
                         </Border.Effect>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="主题：" FontSize="{StaticResource FontSizeTiny}"
                                        Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="4,0,2,0" />
-                            <ComboBox x:Name="cbAppTheme" Width="90" Height="26" BorderThickness="0"
+                            <ComboBox x:Name="cbAppTheme" Width="88" Height="26" BorderThickness="0"
+                                      WindowChrome.IsHitTestVisibleInChrome="True"
                                       Background="Transparent" FontSize="{StaticResource FontSizeTiny}"
                                       SelectionChanged="CbAppTheme_SelectionChanged">
                                 <ComboBoxItem Content="浅色模式" />
@@ -587,6 +616,22 @@
                             </ComboBox>
                         </StackPanel>
                     </Border>
+
+                    <!-- 2026 一体化视窗控制系统 (最小化 / 最大化与还原 / 优雅关闭) -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0,-4,0">
+                        <Button Style="{StaticResource WindowCaptionButton}" Click="WindowMinimize_Click" ToolTip="最小化">
+                            <Path Data="{StaticResource IconWinMin}" Width="10" Height="2" Stretch="Uniform"
+                                  Stroke="{DynamicResource BrushTextMedium}" StrokeThickness="1.5" />
+                        </Button>
+                        <Button x:Name="btnWinMax" Style="{StaticResource WindowCaptionButton}" Click="WindowMaximize_Click" ToolTip="最大化">
+                            <Path x:Name="pathWinMax" Data="{StaticResource IconWinMax}" Width="10" Height="10" Stretch="Uniform"
+                                  Stroke="{DynamicResource BrushTextMedium}" StrokeThickness="1.5" />
+                        </Button>
+                        <Button Style="{StaticResource WindowCaptionCloseButton}" Click="WindowClose_Click" ToolTip="关闭">
+                            <Path Data="{StaticResource IconWinClose}" Width="10" Height="10" Stretch="Uniform"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" />
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
             </DockPanel>
 
@@ -625,8 +670,9 @@
             </Grid>
 
             <!-- ============ 主工作区容器（Row 1）：电脑台账 Grid 与 嵌入式工作台 ContentControl 二选一 ============ -->
-            <!-- 视图 1：电脑终端台账工作区 -->
+            <!-- 视图 1：电脑终端台账工作区 (伴随 160ms 平滑浮动位移动效) -->
             <Grid x:Name="viewLedger" Grid.Row="1"
+                  Style="{StaticResource SpatialStaggerStyle}"
                   Visibility="{Binding IsLedgerActive, Converter={StaticResource BoolToVis}}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />  <!-- KPI 指标带 (52px) -->
@@ -1448,8 +1494,26 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                            <TextBlock Style="{StaticResource EmptyHint}" Text="暂无资产数据"
-                                       Visibility="{Binding Assets.Count, Converter={StaticResource CountToVis}}" />
+                            <!-- 2026 现代化典雅空状态 (图文与一键重置引导) -->
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,32"
+                                        Visibility="{Binding Assets.Count, Converter={StaticResource CountToVis}}"
+                                        IsHitTestVisible="True">
+                                <Border Width="48" Height="48" CornerRadius="12"
+                                        Background="{DynamicResource BrushSurfaceMuted}"
+                                        BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                        HorizontalAlignment="Center" Margin="0,0,0,12">
+                                    <Path Data="{StaticResource IconSearch}" Width="20" Height="20" Stretch="Uniform"
+                                          Stroke="{DynamicResource BrushTextLow}" StrokeThickness="1.8"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="未找到匹配的资产记录" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource BrushTextHigh}" HorizontalAlignment="Center" />
+                                <TextBlock Text="请尝试调整筛选条件、关键字或点击刷新" FontSize="12"
+                                           Foreground="{DynamicResource BrushTextMedium}" HorizontalAlignment="Center" Margin="0,4,0,12" />
+                                <Button Content="重置筛选" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"
+                                        HorizontalAlignment="Center" Command="{Binding KpiFilterCommand}" CommandParameter="all"
+                                        ToolTip="一键清空状态筛选并重置全量资产" />
+                            </StackPanel>
                         </Grid>
 
                         <!-- 模式 2：看板流转视图 (Board View) -->
@@ -2221,8 +2285,9 @@
             </Grid>
         </Grid>
 
-        <!-- 视图 2：现代 SPA 工作台嵌入承载容器（软件合规/大盘/外设/监控/导航/工单/知识库/字典等无缝嵌入） -->
+        <!-- 视图 2：现代 SPA 工作台嵌入承载容器（软件合规/大盘/外设/监控/导航/工单/知识库/字典等无缝嵌入，平滑浮动动效） -->
         <ContentControl x:Name="workspaceHost" Grid.Row="1"
+                        Style="{StaticResource SpatialStaggerStyle}"
                         Visibility="{Binding IsLedgerActive, Converter={StaticResource InverseBoolToVis}}"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
@@ -2233,13 +2298,13 @@
         <Grid x:Name="gridCommandPalette" Grid.Column="0" Grid.ColumnSpan="3"
               Panel.ZIndex="9999" Background="#70000000" Visibility="Collapsed"
               MouseDown="GridCommandPalette_MouseDown">
-            <Border Width="560" MaxHeight="460" VerticalAlignment="Top" Margin="0,75,0,0"
+            <Border Width="580" MaxHeight="480" VerticalAlignment="Top" Margin="0,75,0,0"
                     Background="{DynamicResource BrushSurfaceCard}"
-                    BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
                     CornerRadius="14" Padding="0"
                     MouseDown="PaletteCard_MouseDown">
                 <Border.Effect>
-                    <DropShadowEffect BlurRadius="32" ShadowDepth="6" Opacity="0.25" Color="#000000" />
+                    <DropShadowEffect BlurRadius="36" ShadowDepth="8" Opacity="0.28" Color="#000000" />
                 </Border.Effect>
                 <Grid>
                     <Grid.RowDefinitions>
@@ -2249,7 +2314,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- 顶部极简搜索条 -->
-                    <Border Grid.Row="0" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,0,0,1" Padding="14,10">
+                    <Border Grid.Row="0" BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="0,0,0,1" Padding="14,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -2266,8 +2331,8 @@
                                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
                                        VerticalAlignment="Center" Margin="2,0,0,0" IsHitTestVisible="False"
                                        Visibility="{Binding Text, ElementName=txtPaletteSearch, Converter={StaticResource StringEmptyToVis}}" />
-                            <Border Grid.Column="2" Background="{DynamicResource BrushBorder}" CornerRadius="5" Padding="5,1">
-                                <TextBlock Text="Esc 退出" FontSize="10" Foreground="{DynamicResource BrushTextMedium}" />
+                            <Border Grid.Column="2" Style="{StaticResource KbdKeycap}">
+                                <TextBlock Style="{StaticResource KbdKeycapText}" Text="Esc 退出" />
                             </Border>
                         </Grid>
                     </Border>

@@ -40,9 +40,11 @@
     <!-- ============ 现代轻透微边框与背景 ============ -->
     <Color x:Key="ColorBorderModern">#EAEFF5</Color>
     <Color x:Key="ColorBorderModernLight">#F1F5F9</Color>
+    <Color x:Key="ColorBorderModernStrong">#CBD5E1</Color>
     <Color x:Key="ColorSurfaceMuted">#F8FAFC</Color>
     <SolidColorBrush x:Key="BrushBorderModern" Color="{StaticResource ColorBorderModern}" />
     <SolidColorBrush x:Key="BrushBorderModernLight" Color="{StaticResource ColorBorderModernLight}" />
+    <SolidColorBrush x:Key="BrushBorderModernStrong" Color="{StaticResource ColorBorderModernStrong}" />
     <SolidColorBrush x:Key="BrushSurfaceMuted" Color="{StaticResource ColorSurfaceMuted}" />
 
     <!-- ============ 现代分段切换器样式 (Segmented Pill Toggle) ============ -->
@@ -118,6 +120,128 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- ============ 实体键帽徽章 (Physical Hardware Keycap Badge) ============ -->
+    <Style x:Key="KbdKeycap" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceMuted}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModernStrong}" />
+        <Setter Property="BorderThickness" Value="1,1,1,2" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="5,1,5,2" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="3" Direction="270" ShadowDepth="1" Opacity="0.06" Color="#0F172A" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="KbdKeycapText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Consolas, Segoe UI, sans-serif" />
+        <Setter Property="FontSize" Value="9.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- ============ 一体化视窗控制按钮 (Modern Window Caption Controls) ============ -->
+    <Style x:Key="WindowCaptionButton" TargetType="Button">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceActive}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="WindowCaptionCloseButton" TargetType="Button" BasedOn="{StaticResource WindowCaptionButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="#EF4444" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="#DC2626" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 现代浮动卡片与交互升沉 (Modern Elevated Cards) ============ -->
+    <Style x:Key="ModernElevatedCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Effect" Value="{StaticResource ElevationSoft1}" />
+    </Style>
+
+    <!-- ============ 空间连续性位移动效 (Spatial Continuity Animation) ============ -->
+    <Style x:Key="SpatialStaggerStyle" TargetType="FrameworkElement">
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <TranslateTransform Y="0" />
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsVisible" Value="True">
+                <Trigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                             From="0.65" To="1" Duration="0:0:0.16" DecelerationRatio="0.8" />
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                             From="6" To="0" Duration="0:0:0.16" DecelerationRatio="0.8" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.EnterActions>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============ 典雅空状态容器 (Modern Empty State) ============ -->
+    <Style x:Key="ModernEmptyStateCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModernLight}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+        <Setter Property="Padding" Value="36,28" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Effect" Value="{StaticResource ElevationSoft1}" />
     </Style>
 
 </ResourceDictionary>

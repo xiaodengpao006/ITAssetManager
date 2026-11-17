@@ -123,6 +123,10 @@
     <SolidColorBrush x:Key="BrushSurfaceActive" Color="{StaticResource ColorSurfaceActive}" />
     <SolidColorBrush x:Key="BrushBorder" Color="{StaticResource ColorBorder}" />
     <SolidColorBrush x:Key="BrushBorderStrong" Color="{StaticResource ColorBorderStrong}" />
+    <SolidColorBrush x:Key="BrushBorderModern" Color="#EAEFF5" />
+    <SolidColorBrush x:Key="BrushBorderModernLight" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="BrushBorderModernStrong" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="BrushSurfaceMuted" Color="#F8FAFC" />
     <SolidColorBrush x:Key="BrushInputBg" Color="{StaticResource ColorInputBg}" />
     <SolidColorBrush x:Key="BrushRowAlt" Color="{StaticResource ColorRowAlt}" />
     <SolidColorBrush x:Key="BrushOverlay" Color="{StaticResource ColorOverlay}" />

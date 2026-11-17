@@ -165,11 +165,50 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="HoverOverlay" Property="Opacity" Value="1" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0.09" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="0:0:0.12" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="SelectionOverlay" Property="Opacity" Value="1" />
-                            <Setter TargetName="AccentBar" Property="Opacity" Value="1" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectionOverlay"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0.1" />
+                                        <DoubleAnimation Storyboard.TargetName="AccentBar"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0.1" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="SelectionOverlay"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="0:0:0.1" />
+                                        <DoubleAnimation Storyboard.TargetName="AccentBar"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0" Duration="0:0:0.1" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -235,6 +274,12 @@
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
+    <!-- 等宽技术数据单元格（IP/MAC/SN/容量/日期等宽清晰对齐） -->
+    <Style x:Key="CellTextMono" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="FontFamily" Value="Consolas, JetBrains Mono, Cascadia Code, Segoe UI, sans-serif" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+    </Style>
+
     <!-- ============ 全局兜底：未显式设置 ElementStyle 的文本列自动获得裁剪样式 ============
          覆盖全部窗口 ~80 个裸奔文本列；显式设置 ElementStyle 的列（如主表 CellTextPrimary）不受影响 -->
     <Style TargetType="DataGridTextColumn">
@@ -263,11 +308,21 @@
             <DataTrigger Binding="{Binding Status}" Value="在用">
                 <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
                 <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Dot" Property="Effect">
+                    <Setter.Value>
+                        <DropShadowEffect BlurRadius="5" ShadowDepth="0" Color="#10B981" Opacity="0.55" />
+                    </Setter.Value>
+                </Setter>
                 <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Status}" Value="In Use">
                 <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
                 <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Dot" Property="Effect">
+                    <Setter.Value>
+                        <DropShadowEffect BlurRadius="5" ShadowDepth="0" Color="#10B981" Opacity="0.55" />
+                    </Setter.Value>
+                </Setter>
                 <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Status}" Value="闲置">
