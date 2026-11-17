@@ -122,31 +122,6 @@ namespace ITAssetManager.Wpf
             // 鼠标侧键与快捷键导航指令支持 (后退 / 前进)
             CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack, (_, e) => { if (HandleNavigateBack()) e.Handled = true; }));
             CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseForward, (_, e) => { if (HandleNavigateForward()) e.Handled = true; }));
-
-            // 窗体状态监听：同步最大化/还原按钮图标与提示
-            StateChanged += (_, _) =>
-            {
-                if (btnWinMax != null && pathWinMax != null)
-                {
-                    pathWinMax.Data = (Geometry)FindResource(WindowState == WindowState.Maximized ? "IconWinRestore" : "IconWinMax");
-                    btnWinMax.ToolTip = WindowState == WindowState.Maximized ? "向下还原" : "最大化";
-                }
-            };
-        }
-
-        private void WindowMinimize_Click(object sender, RoutedEventArgs e)
-        {
-            WindowState = WindowState.Minimized;
-        }
-
-        private void WindowMaximize_Click(object sender, RoutedEventArgs e)
-        {
-            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        }
-
-        private void WindowClose_Click(object sender, RoutedEventArgs e)
-        {
-            Close();
         }
 
         /// <summary>

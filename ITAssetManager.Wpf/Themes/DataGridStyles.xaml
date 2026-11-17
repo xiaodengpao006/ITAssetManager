@@ -31,6 +31,8 @@
         <Setter Property="SelectionMode" Value="Single" />
         <Setter Property="SelectionUnit" Value="FullRow" />
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
     </Style>
 
     <!-- ============ 表头：38px / 现代无竖向分割线 / Hover 渐变 / 排序箭头 ============ -->
@@ -42,7 +44,7 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
-        <Setter Property="Padding" Value="12,0,8,0" />
+        <Setter Property="Padding" Value="8,0,6,0" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -257,7 +259,7 @@
     <Style x:Key="CellText" TargetType="TextBlock">
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
-        <Setter Property="Margin" Value="12,0" />
+        <Setter Property="Margin" Value="8,0" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
@@ -266,6 +268,18 @@
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <!-- 超长文本被裁剪时悬停显示完整内容 -->
         <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+    </Style>
+
+    <!-- 居中单元格文本（单位/状态/件数） -->
+    <Style x:Key="CellTextCenter" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+
+    <!-- 右对齐单元格文本（金额/单价/计数） -->
+    <Style x:Key="CellTextRight" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="TextAlignment" Value="Right" />
     </Style>
 
     <!-- 资产编号：主色强调 -->

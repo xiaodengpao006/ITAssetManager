@@ -40,35 +40,39 @@
                 BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
                 CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
                 Effect="{StaticResource ElevationSoft1}">
-            <DockPanel LastChildFill="True">
-                <!-- 右侧：严格四字动作按钮群 (采购入库高亮 + 5 大次级操作) -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <Button x:Name="btnInbound" Content="采购入库" Height="32" Padding="16,0" Margin="0,0,8,0"
-                            Style="{StaticResource PrimaryButton}" Click="BtnInbound_Click" ToolTip="为现有耗材增加库存件数" />
-                    <Button x:Name="btnOutbound" Content="领用出库" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnOutbound_Click" ToolTip="登记员工领用耗材出库" />
-                    <Button x:Name="btnAddConsumable" Content="新增品类" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAddConsumable_Click" ToolTip="创建新耗材配件型号档案" />
-                    <Button x:Name="btnAuthorizedUsb" Content="白名单库" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAuthorizedUsb_Click" ToolTip="管理企业官方受控移动存储介质白名单" />
-                    <Button x:Name="btnLogs" Content="流水日志" Height="32" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnLogs_Click" ToolTip="查看耗材出入库历史流水审计记录" />
-                    <Button x:Name="btnExport" Content="导出台账" Height="32" Padding="14,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" ToolTip="导出当前筛选耗材台账为 CSV" />
-                </StackPanel>
-
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="260" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <!-- 左侧：模块标题与副标 -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
                     <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="8" Padding="7,5" Margin="0,0,12,0" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconBox}" Style="{StaticResource IconPath}" Width="16" Height="16"
                               Stroke="{DynamicResource BrushPrimary}" StrokeThickness="1.8" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="IT 耗材与外设配件库存中心" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="IT 耗材与配件库存中心" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
                         <TextBlock Text="全网耗材全生命周期出入库流转、安全库存动态预警与资金占用盘点" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
                     </StackPanel>
                 </StackPanel>
-            </DockPanel>
+
+                <!-- 右侧：严格四字动作按钮群 (采购入库高亮 + 5 大次级操作，自适应流式排布) -->
+                <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="btnInbound" Content="采购入库" Height="32" Padding="14,0" Margin="0,2,8,2"
+                            Style="{StaticResource PrimaryButton}" Click="BtnInbound_Click" ToolTip="为现有耗材增加库存件数" />
+                    <Button x:Name="btnOutbound" Content="领用出库" Height="32" Padding="12,0" Margin="0,2,8,2"
+                            Style="{StaticResource SecondaryButton}" Click="BtnOutbound_Click" ToolTip="登记员工领用耗材出库" />
+                    <Button x:Name="btnAddConsumable" Content="新增品类" Height="32" Padding="12,0" Margin="0,2,8,2"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAddConsumable_Click" ToolTip="创建新耗材配件型号档案" />
+                    <Button x:Name="btnAuthorizedUsb" Content="白名单库" Height="32" Padding="12,0" Margin="0,2,8,2"
+                            Style="{StaticResource SecondaryButton}" Click="BtnAuthorizedUsb_Click" ToolTip="管理企业官方受控移动存储介质白名单" />
+                    <Button x:Name="btnLogs" Content="流水日志" Height="32" Padding="12,0" Margin="0,2,8,2"
+                            Style="{StaticResource SecondaryButton}" Click="BtnLogs_Click" ToolTip="查看耗材出入库历史流水审计记录" />
+                    <Button x:Name="btnExport" Content="导出台账" Height="32" Padding="12,0" Margin="0,2,0,2"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExport_Click" ToolTip="导出当前筛选耗材台账为 CSV" />
+                </WrapPanel>
+            </Grid>
         </Border>
 
         <!-- ============================================================
@@ -210,37 +214,71 @@
         </Border>
 
         <!-- ============================================================
-             4. 耗材库存表格主卡片 (2026 空间标高浮岛卡片)
+             4. 耗材库存表格主卡片 (2026 空间标高浮岛卡片，自适应分屏与全宽响应)
              ============================================================ -->
         <Border Grid.Row="3" Background="{DynamicResource CardBrush}"
                 BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCard}" ClipToBounds="True"
+                CornerRadius="{StaticResource RadiusCard}" ClipToBounds="False"
                 SnapsToDevicePixels="True" Effect="{StaticResource ElevationSoft1}">
             <DataGrid x:Name="dgvConsumables" AutoGenerateColumns="False" CanUserAddRows="False"
                       HeadersVisibility="Column" SelectionMode="Single"
                       Background="Transparent" RowHeight="38"
-                      BorderThickness="0" RowHeaderWidth="0">
+                      BorderThickness="0" RowHeaderWidth="0"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <DataGrid.Columns>
-                    <!-- 1. 耗材名称 (加粗品牌主色，一眼醒目) -->
-                    <DataGridTextColumn Header="耗材名称" Binding="{Binding Name}" Width="160" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
+                    <!-- 1. 耗材名称 (加粗品牌主色，一眼醒目，预留充足宽度消除文字截断) -->
+                    <DataGridTextColumn Header="耗材名称" Binding="{Binding Name}" Width="220" MinWidth="170" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
 
                     <!-- 2. 分类 -->
-                    <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="110" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
+                    <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="120" MinWidth="95" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
 
-                    <!-- 3. 规格型号 -->
-                    <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="150" IsReadOnly="True" />
+                    <!-- 3. 规格型号 (独立预留充裕空间，杜绝与单位粘连) -->
+                    <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="220" MinWidth="160" IsReadOnly="True" />
 
-                    <!-- 4. 单位 -->
-                    <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="55" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
+                    <!-- 4. 单位 (居中独立对齐，彻底消除文字误视) -->
+                    <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="70" MinWidth="60" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True">
+                        <DataGridTextColumn.HeaderStyle>
+                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            </Style>
+                        </DataGridTextColumn.HeaderStyle>
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextCenter}" />
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
 
-                    <!-- 5. 当前库存 -->
-                    <DataGridTextColumn Header="当前库存" Binding="{Binding Quantity}" Width="85" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
+                    <!-- 5. 当前库存 (居中重点) -->
+                    <DataGridTextColumn Header="当前库存" Binding="{Binding Quantity}" Width="95" MinWidth="80" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True">
+                        <DataGridTextColumn.HeaderStyle>
+                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            </Style>
+                        </DataGridTextColumn.HeaderStyle>
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextCenter}" />
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
 
-                    <!-- 6. 安全底线 -->
-                    <DataGridTextColumn Header="安全库存" Binding="{Binding SafeQuantity}" Width="85" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
+                    <!-- 6. 安全底线 (居中) -->
+                    <DataGridTextColumn Header="安全库存" Binding="{Binding SafeQuantity}" Width="95" MinWidth="80" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True">
+                        <DataGridTextColumn.HeaderStyle>
+                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            </Style>
+                        </DataGridTextColumn.HeaderStyle>
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextCenter}" />
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
 
                     <!-- 7. 库存状态 (2026 柔光半透明晶体胶囊) -->
-                    <DataGridTemplateColumn Header="库存状态" Width="105" SortMemberPath="StockStatus">
+                    <DataGridTemplateColumn Header="库存状态" Width="110" MinWidth="95" SortMemberPath="StockStatus">
+                        <DataGridTemplateColumn.HeaderStyle>
+                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            </Style>
+                        </DataGridTemplateColumn.HeaderStyle>
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <Border Style="{StaticResource StockStatusBadgeStyle}">
@@ -276,17 +314,35 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- 8. 单价 (等宽数字) -->
-                    <DataGridTextColumn Header="单价 (¥)" Binding="{Binding UnitPrice, StringFormat=N2}" Width="90" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
+                    <!-- 8. 单价 (右对齐等宽) -->
+                    <DataGridTextColumn Header="单价 (¥)" Binding="{Binding UnitPrice, StringFormat=N2}" Width="100" MinWidth="85" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True">
+                        <DataGridTextColumn.HeaderStyle>
+                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Right" />
+                            </Style>
+                        </DataGridTextColumn.HeaderStyle>
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextRight}" />
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
 
-                    <!-- 9. 总金额 (加粗重点) -->
-                    <DataGridTextColumn Header="总金额 (¥)" Binding="{Binding TotalValue, StringFormat=N2}" Width="105" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticSuccess}" IsReadOnly="True" />
+                    <!-- 9. 总金额 (右对齐加粗重点) -->
+                    <DataGridTextColumn Header="总金额 (¥)" Binding="{Binding TotalValue, StringFormat=N2}" Width="115" MinWidth="95" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticSuccess}" IsReadOnly="True">
+                        <DataGridTextColumn.HeaderStyle>
+                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Right" />
+                            </Style>
+                        </DataGridTextColumn.HeaderStyle>
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextRight}" />
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
 
                     <!-- 10. 存放货架 -->
-                    <DataGridTextColumn Header="存放位置" Binding="{Binding Location}" Width="120" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
+                    <DataGridTextColumn Header="存放位置" Binding="{Binding Location}" Width="140" MinWidth="110" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
 
-                    <!-- 11. 备注说明 -->
-                    <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
+                    <!-- 11. 备注说明 (弹性自适应剩余宽度) -->
+                    <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" MinWidth="140" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
