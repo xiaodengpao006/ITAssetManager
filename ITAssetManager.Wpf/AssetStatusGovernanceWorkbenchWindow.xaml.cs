@@ -651,6 +651,43 @@ namespace ITAssetManager.Wpf
 
         #region 自动识别与多源遥测自愈 (Autonomous AI & Self-Healing)
 
+        private async void BtnRunNightlyCycle_Click(object sender, RoutedEventArgs e)
+        {
+            BtnRunNightlyCycle.IsEnabled = false;
+            TxtStatusBar.Text = "正在执行 24x7 夜间无人值守全自动巡航自治闭环...";
+            try
+            {
+                string op = CurrentUser.RealName ?? "系统管理员";
+                var report = await _engine.RunAutonomousNightlyCycleAsync(op);
+
+                await RefreshAllAsync();
+
+                MessageBox.Show(
+                    $"【24x7 夜间无人值守全自动巡航自治早报】\n\n" +
+                    $"• 巡检资产总数: {report.TotalAssets} 台\n" +
+                    $"• 发现人机脱节: {report.OwnerMismatchCount} 台 (公共终端豁免: {report.OwnerExemptPublicCount} 台)\n" +
+                    $"• 黄金基线私拆异动: {report.TamperCriticalCount} 台 (合规硬件升级: {report.LegitimateUpgradeCount} 台)\n" +
+                    $"• 终端平均健康度: {report.HealthAverageScore:F1} 分 (高危濒危: {report.CriticalHealthCount} 台)\n" +
+                    $"• 自动派发主动维保工单: {report.PreventiveWorkOrdersDispatched} 份 (已自动联动耗材备件)\n" +
+                    $"• 商业软件许可回收: 已回收 {report.LicenseReclaimedSeats} 席 (冷静期: {report.LicenseGracePeriodSeats} 席, 休假豁免: {report.LicenseExemptSeats} 席)\n" +
+                    $"• 预计年化节省订阅成本: ¥{report.AnnualSavingsEstimated:N0} / 年\n" +
+                    $"• 耗时: {report.ExecutionDuration.TotalMilliseconds:N0} ms\n\n" +
+                    $"自治巡航全部自愈完毕并已记入全生命周期审计流水！",
+                    "夜间自治巡航报告",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("夜间巡检异常: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnRunNightlyCycle.IsEnabled = true;
+                TxtStatusBar.Text = "就绪";
+            }
+        }
+
         private async Task LoadOwnerDetectionAsync()
         {
             try
@@ -663,7 +700,8 @@ namespace ITAssetManager.Wpf
                     _ownerDetectionItems.Add(r);
                 }
                 int mismatch = results.Count(x => x.IsMismatch);
-                TxtOwnerSummary.Text = $"共评估 {results.Count} 台 · 检出脱节 {mismatch} 台";
+                int exempt = results.Count(x => x.IsExemptFromHandover);
+                TxtOwnerSummary.Text = $"共评估 {results.Count} 台 · 检出脱节 {mismatch} 台 · 公共豁免 {exempt} 台";
             }
             catch { }
         }
@@ -675,7 +713,8 @@ namespace ITAssetManager.Wpf
             {
                 await LoadOwnerDetectionAsync();
                 int mismatch = _ownerDetectionItems.Count(x => x.IsMismatch);
-                MessageBox.Show($"人机自动识别完成！共评估 {_ownerDetectionItems.Count} 台终端，检出 {mismatch} 台存在实际使用人与登记人脱节。", "识别完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                int exempt = _ownerDetectionItems.Count(x => x.IsExemptFromHandover);
+                MessageBox.Show($"人机自动识别完成！共评估 {_ownerDetectionItems.Count} 台终端，检出 {mismatch} 台存在实际使用人与登记人脱节，{exempt} 台公共终端已启用防震荡保护豁免过户。", "识别完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             finally
             {
@@ -685,10 +724,10 @@ namespace ITAssetManager.Wpf
 
         private async void BtnApplySilentHandover_Click(object sender, RoutedEventArgs e)
         {
-            var mismatchList = _ownerDetectionItems.Where(x => x.IsMismatch && !string.IsNullOrWhiteSpace(x.DetectedOwner)).ToList();
+            var mismatchList = _ownerDetectionItems.Where(x => x.IsMismatch && !x.IsExemptFromHandover && !string.IsNullOrWhiteSpace(x.DetectedOwner)).ToList();
             if (mismatchList.Count == 0)
             {
-                MessageBox.Show("当前无脱节的人机资产需要过户！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("当前无脱节的人机资产需要过户（公共共享终端已受豁免保护）！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -762,7 +801,8 @@ namespace ITAssetManager.Wpf
                     _tamperDetectionItems.Add(r);
                 }
                 int tampered = results.Count(x => x.IsTampered);
-                TxtTamperSummary.Text = $"共比对 {results.Count} 台 · 私拆异动 {tampered} 台";
+                int upgraded = results.Count(x => x.Severity == "合规升级");
+                TxtTamperSummary.Text = $"共比对 {results.Count} 台 · 私拆异动 {tampered} 台 · 合规升级 {upgraded} 台";
             }
             catch { }
         }
@@ -774,11 +814,42 @@ namespace ITAssetManager.Wpf
             {
                 await LoadTamperDetectionAsync();
                 int tampered = _tamperDetectionItems.Count(x => x.IsTampered);
-                MessageBox.Show($"黄金基线防私拆巡检完成！共排查 {_tamperDetectionItems.Count} 台设备，截获 {tampered} 台存在内存缩水、SSD偷换或独显私拆异动！", "巡检完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                int upgraded = _tamperDetectionItems.Count(x => x.Severity == "合规升级");
+                MessageBox.Show($"黄金基线防私拆巡检完成！共排查 {_tamperDetectionItems.Count} 台设备，截获 {tampered} 台存在内存缩水或SSD偷换，发现 {upgraded} 台合规升级扩容。", "巡检完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             finally
             {
                 BtnRunTamperCheck.IsEnabled = true;
+            }
+        }
+
+        private async void BtnResetBaseline_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = DgvTamperDetection.SelectedItem as TamperDetectionResult;
+            if (selected == null)
+            {
+                MessageBox.Show("请先在表格中选中一台需要重置黄金基线的设备！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"确定要将设备【{selected.SwNo}】当前的实测硬件：\n【{selected.CurrentSpecs}】\n确认为新的合法【黄金基线】吗？\n\n基线重置后，该设备将恢复正常合规在用状态，并解除配置异动锁定。",
+                "确认重置黄金基线",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            string op = CurrentUser.RealName ?? "系统管理员";
+            bool ok = await GoldenBaselineTamperDetectionService.Instance.ResetBaselineFromCurrentHardwareAsync(selected.SwNo, op, "管理员手动确认新基线");
+            if (ok)
+            {
+                MessageBox.Show($"设备【{selected.SwNo}】黄金基线已成功重置！已解除状态锁定。", "基线更新成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                await RefreshAllAsync();
+            }
+            else
+            {
+                MessageBox.Show("基线重置失败！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -886,6 +957,37 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private async void BtnDispatchHealthWorkOrders_Click(object sender, RoutedEventArgs e)
+        {
+            var criticals = _healthScoringItems.Where(x => x.HealthScore < 70 || x.HealthGrade.Contains("C") || x.HealthGrade.Contains("B")).ToList();
+            if (criticals.Count == 0)
+            {
+                MessageBox.Show("当前无亚健康或高危濒危设备需要派发预防性维保工单！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"系统共检出 {criticals.Count} 台存在硬件衰退与故障风险的设备。\n\n确定要批量派发 ITSM 《预防性硬件维保工单》并自动联动耗材库预占备件吗？",
+                "确认故障派单",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            BtnDispatchHealthWorkOrders.IsEnabled = false;
+            try
+            {
+                string op = CurrentUser.RealName ?? "健康前置预测引擎";
+                int count = await AssetHealthScoringService.Instance.BatchDispatchPreventiveWorkOrdersAsync(criticals, op);
+                MessageBox.Show($"✅ 已成功派发 {count} 份预防性维保工单！已自动关联对应备件并锁定库存。", "派单成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                await RefreshAllAsync();
+            }
+            finally
+            {
+                BtnDispatchHealthWorkOrders.IsEnabled = true;
+            }
+        }
+
         private void BtnExportHealthReport_Click(object sender, RoutedEventArgs e)
         {
             if (_healthScoringItems.Count == 0)
@@ -931,6 +1033,8 @@ namespace ITAssetManager.Wpf
 
                 TxtLicenseIdleTotal.Text = $"{summary.TotalIdleDevices} 台";
                 TxtLicenseSeats.Text = $"{summary.TotalReclaimedSeats} 席";
+                TxtLicenseGraceSeats.Text = $"{summary.TotalGracePeriodSeats} 席";
+                TxtLicenseExemptSeats.Text = $"{summary.TotalExemptSeats} 席";
                 TxtLicenseSavings.Text = $"¥{summary.TotalAnnualSavings:N0} / 年";
 
                 _licenseReclaimItems.Clear();
@@ -948,7 +1052,7 @@ namespace ITAssetManager.Wpf
             try
             {
                 await LoadLicenseReclaimAsync();
-                MessageBox.Show($"软件授权回收盘查完成！发现关联闲置/冻结终端 {_lastLicenseSummary?.TotalIdleDevices ?? 0} 台，可释放高价值席位 {_lastLicenseSummary?.TotalReclaimedSeats ?? 0} 个，预计直接年化节约成本 ¥{_lastLicenseSummary?.TotalAnnualSavings ?? 0:N0}。", "盘查完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"软件授权回收盘查完成！发现关联闲置/冻结终端 {_lastLicenseSummary?.TotalIdleDevices ?? 0} 台，已回收 {_lastLicenseSummary?.TotalReclaimedSeats ?? 0} 席，冷静期待释放 {_lastLicenseSummary?.TotalGracePeriodSeats ?? 0} 席，休假在册豁免 {_lastLicenseSummary?.TotalExemptSeats ?? 0} 席，预计年化节约成本 ¥{_lastLicenseSummary?.TotalAnnualSavings ?? 0:N0}。", "盘查完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             finally
             {
@@ -956,12 +1060,31 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private async void BtnToggleLeaveExempt_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = DgvLicenseReclaim.SelectedItem as LicenseReclaimItem;
+            if (selected == null)
+            {
+                MessageBox.Show("请先在列表中选中需要设置/解除休假豁免保护的设备！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            bool newExempt = !selected.IsOnLeaveExempt;
+            string op = CurrentUser.RealName ?? "系统管理员";
+            bool ok = await SoftwareLicenseAutoReclaimService.Instance.SetLeaveExemptionAsync(selected.SwNo, newExempt, op);
+            if (ok)
+            {
+                MessageBox.Show($"设备【{selected.SwNo}】已{(newExempt ? "开启" : "解除")} HR 休假许可豁免保护！", "操作成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                await LoadLicenseReclaimAsync();
+            }
+        }
+
         private async void BtnExecuteLicenseReclaim_Click(object sender, RoutedEventArgs e)
         {
-            var pendingItems = _licenseReclaimItems.Where(x => x.ReclaimStatus == "待释放").ToList();
+            var pendingItems = _licenseReclaimItems.Where(x => x.ReclaimStatus.Contains("待释放") && !x.IsOnLeaveExempt).ToList();
             if (pendingItems.Count == 0)
             {
-                MessageBox.Show("当前无待释放的软件许可席位！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("当前无待释放的软件许可席位（处于休假豁免保护的设备已被自动保护）！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 

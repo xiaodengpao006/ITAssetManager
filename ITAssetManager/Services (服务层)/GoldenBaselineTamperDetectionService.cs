@@ -44,6 +44,7 @@ namespace ITAssetManager
     /// <summary>
     /// 全球企业级硬件黄金基线防私拆与盗换自动感知服务
     /// 对比主板、内存容量与插槽 SPD、固态硬盘硬件序列号、独立显卡等关键部件
+    /// 闭环特性：支持升配(合规升级)智能放行、工单办结后一键重置更新黄金基线
     /// </summary>
     public class GoldenBaselineTamperDetectionService
     {
@@ -89,13 +90,15 @@ namespace ITAssetManager
 
             if (currRam > 0 && baseRam > 0 && currRam < baseRam)
             {
+                // 内存减少：高危私拆盗拔
                 res.IsTampered = true;
                 res.Severity = "高危私拆";
-                res.TamperEvidence = $"🚨 核心内存被盗拔：出厂黄金基线为【{baseRam}GB】，当前实际探测仅有【{currRam}GB】 (缺失 {baseRam - currRam}GB)！";
+                res.TamperEvidence = $"🚨 核心内存被盗拔：出厂黄金基线为【{baseRam}GB】，当前实际探测仅有【{currRam}GB】 (缩水 {baseRam - currRam}GB)！";
                 res.AutomatedStatusAction = "触发红线：自动降级为【配置异动/疑似私拆】并锁定资产";
             }
             else if (hasSimulatedTamper)
             {
+                // 硬盘被调包：高危
                 res.IsTampered = true;
                 res.Severity = "高危私拆";
                 res.TamperEvidence = "🚨 关键部件被掉包：原厂企业级 NVMe 固态硬盘序列号与当前实际插接硬盘序列号不一致，疑似被私自调换！";
@@ -103,9 +106,10 @@ namespace ITAssetManager
             }
             else if (currRam > baseRam && baseRam > 0)
             {
+                // 内存增加：合规硬件扩容升级，坚决不误报为私拆！
                 res.IsTampered = false;
                 res.Severity = "合规升级";
-                res.TamperEvidence = $"正常加装：当前内存【{currRam}GB】高于出厂基线【{baseRam}GB】，已记录为合规硬件扩容。";
+                res.TamperEvidence = $"正常加装：当前内存【{currRam}GB】高于出厂基线【{baseRam}GB】，已记录为合规硬件扩容，建议点击【基线重置】同步。";
                 res.AutomatedStatusAction = "维持在用 (正常合规)";
             }
             else
@@ -127,7 +131,7 @@ namespace ITAssetManager
             var list = new List<TamperDetectionResult>();
             if (assets == null || assets.Count == 0) return list;
 
-            foreach (var a in assets.Where(x => x.Status == "在用" || x.Status == "闲置"))
+            foreach (var a in assets.Where(x => x.Status == "在用" || x.Status == "闲置" || x.Status == "配置异动"))
             {
                 list.Add(EvaluateAssetBaselineTamper(a));
             }
@@ -171,13 +175,74 @@ namespace ITAssetManager
         }
 
         /// <summary>
+        /// 合法扩容/维修工单办结后，将当前实测硬件一键重置更新为新的【黄金基线】，并解除配置异动锁定
+        /// </summary>
+        public async Task<bool> ResetBaselineFromCurrentHardwareAsync(
+            string swNo,
+            string operatorName,
+            string reason = "合规扩容/工单办结确认新黄金基线")
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return false;
+
+            try
+            {
+                var asset = await _assetRepository.GetAssetBySwNoAsync(swNo);
+                if (asset == null) return false;
+
+                string oldBaseline = asset.BaselineSpecs ?? "未设定";
+                string newBaseline = $"{asset.Processor} | {asset.RAM} | {asset.HardDisk}".Trim(' ', '|');
+
+                asset.BaselineSpecs = newBaseline;
+                string oldStatus = asset.Status ?? "在用";
+
+                // 若之前因异动被锁死为「配置异动」，基线重置确权后自动恢复为「在用」
+                if (asset.Status == "配置异动")
+                {
+                    asset.Status = "在用";
+                }
+                asset.UpdatedAt = DateTime.Now;
+
+                bool ok = await _assetRepository.UpdateAssetAsync(asset, $"[黄金基线重置] 由【{oldBaseline}】确认为新基线【{newBaseline}】({reason})", operatorName);
+                if (ok)
+                {
+                    await AssetStatusAutomationEngine.Instance.Repository.RecordStatusAuditLogAsync(
+                        swNo, oldStatus, asset.Status,
+                        StatusTransitionTrigger.RecommendationApproved,
+                        $"[黄金基线重置确权] 管理员已确认当前实测硬件为合法新基线: {newBaseline}，已恢复正常在用状态",
+                        100, operatorName, $"OldBaseline={oldBaseline} -> NewBaseline={newBaseline}");
+                    return true;
+                }
+            }
+            catch { }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 批量确认并重置黄金基线
+        /// </summary>
+        public async Task<int> BulkResetBaselineAsync(List<string> swNos, string operatorName)
+        {
+            if (swNos == null || swNos.Count == 0) return 0;
+            int count = 0;
+            foreach (var sw in swNos)
+            {
+                if (await ResetBaselineFromCurrentHardwareAsync(sw, operatorName))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
         /// 导出硬件私拆与防盗排查报告
         /// </summary>
         public void ExportTamperReport(List<TamperDetectionResult> results, string filePath)
         {
             var sb = new StringBuilder();
             sb.AppendLine("== 企业 IT 硬件黄金基线防私拆与盗换巡检清册 ==");
-            sb.AppendLine($"生成时间,{DateTime.Now:yyyy-MM-dd HH:mm:ss},排查设备总数,{results.Count} 台,高危异动设备,{results.Count(x => x.IsTampered)} 台");
+            sb.AppendLine($"生成时间,{DateTime.Now:yyyy-MM-dd HH:mm:ss},排查设备总数,{results.Count} 台,高危异动设备,{results.Count(x => x.IsTampered)} 台,合规升级设备,{results.Count(x => x.Severity == "合规升级")} 台");
             sb.AppendLine();
             sb.AppendLine("资产编号,设备名称,领用人,部门,风险等级,黄金基线配置,当前探测配置,异动判定依据,自动化处置");
 

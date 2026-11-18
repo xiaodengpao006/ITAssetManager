@@ -684,7 +684,7 @@
                 </Grid>
             </TabItem>
 
-            <!-- Tab 6: 🤖 自动识别 (Autonomous AI: 人机识别/基线防私拆/动态健康/许可回收) -->
+            <!-- Tab 6: 🤖 自动识别 (Autonomous AI: 人机识别/基线防私拆/动态健康/许可回收/夜间自治) -->
             <TabItem Header="🤖 自动识别 (Autonomous AI)">
                 <TabControl Margin="4" Background="Transparent" BorderThickness="0">
                     <!-- 子Tab 1: 领用人无感自动识别与静默过户 -->
@@ -697,19 +697,22 @@
 
                             <DockPanel Grid.Row="0" Margin="0,0,0,10">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <Button x:Name="BtnRunNightlyCycle" Content="夜间巡检" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource PrimaryButton}" Click="BtnRunNightlyCycle_Click"
+                                            ToolTip="触发 24x7 夜间无人值守全自动巡航自治闭环 (全网体检/人机识别/基线防盗/健康故障派单/许可回收)" />
                                     <Button x:Name="BtnRunOwnerDetection" Content="人机识别" Height="28" Padding="14,0" Margin="0,0,8,0"
-                                            Style="{StaticResource PrimaryButton}" Click="BtnRunOwnerDetection_Click"
-                                            ToolTip="基于过去14天 Windows Event 4624 会话加权，全网智能研判实际主控领用人" />
+                                            Style="{StaticResource SecondaryButton}" Click="BtnRunOwnerDetection_Click"
+                                            ToolTip="基于过去14天 Windows Event 4624 会话加权，全网智能研判实际主控领用人(自动过滤IT运维特权账号)" />
                                     <Button x:Name="BtnApplySilentHandover" Content="自动过户" Height="28" Padding="14,0" Margin="0,0,8,0"
                                             Style="{StaticResource SuccessButton}" Click="BtnApplySilentHandover_Click"
-                                            ToolTip="对人机脱节不符的设备，一键静默自动过户至实际主控人并同步部门" />
+                                            ToolTip="对人机脱节不符的设备，一键静默自动过户至实际主控人并同步部门(自动豁免公共终端)" />
                                     <Button x:Name="BtnExportOwnerReport" Content="导出清单" Height="28" Padding="12,0"
                                             Style="{StaticResource SecondaryButton}" Click="BtnExportOwnerReport_Click"
                                             ToolTip="导出人机识别与过户建议明细报告" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="人机智能研判与无感过户：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
-                                    <TextBlock x:Name="TxtOwnerSummary" Text="共评估 0 台 · 检出脱节 0 台"
+                                    <TextBlock x:Name="TxtOwnerSummary" Text="共评估 0 台 · 检出脱节 0 台 · 公共豁免 0 台"
                                                FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                 </StackPanel>
                             </DockPanel>
@@ -720,13 +723,14 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" />
                                     <DataGridTextColumn Header="设备名称" Binding="{Binding AssetName}" Width="120" />
+                                    <DataGridTextColumn Header="用途画像" Binding="{Binding DeviceArchetype}" Width="95" FontWeight="SemiBold" />
                                     <DataGridTextColumn Header="登记人" Binding="{Binding RegisteredOwner}" Width="90" />
                                     <DataGridTextColumn Header="登记部门" Binding="{Binding RegisteredDept}" Width="100" />
                                     <DataGridTextColumn Header="探测使用人" Binding="{Binding DetectedOwner}" Width="95" FontWeight="Bold" />
                                     <DataGridTextColumn Header="探测部门" Binding="{Binding DetectedDept}" Width="100" />
                                     <DataGridTextColumn Header="AI置信度" Binding="{Binding ConfidencePercent, StringFormat='{}✨ {0}%'}" Width="85" />
                                     <DataGridTextColumn Header="活跃天数" Binding="{Binding ActiveDaysInLastFortnight, StringFormat='{}{0}/14 天'}" Width="85" />
-                                    <DataGridTemplateColumn Header="人机判定" Width="135">
+                                    <DataGridTemplateColumn Header="人机判定" Width="145">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding MismatchColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
@@ -753,7 +757,10 @@
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                                     <Button x:Name="BtnRunTamperCheck" Content="基线对比" Height="28" Padding="14,0" Margin="0,0,8,0"
                                             Style="{StaticResource PrimaryButton}" Click="BtnRunTamperCheck_Click"
-                                            ToolTip="比对出厂登记基线，全网探测内存缩水、SSD序列号被偷换、独显私拆等异常" />
+                                            ToolTip="比对出厂登记基线，全网探测内存缩水、SSD序列号被偷换、独显私拆等异常(自动放行合规升级)" />
+                                    <Button x:Name="BtnResetBaseline" Content="基线重置" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource SuccessButton}" Click="BtnResetBaseline_Click"
+                                            ToolTip="合规扩容/工单办结后，将实测硬件确认为新的黄金基线，并解除配置异动锁定" />
                                     <Button x:Name="BtnLockTamper" Content="配置锁死" Height="28" Padding="14,0" Margin="0,0,8,0"
                                             Style="{StaticResource DangerButton}" Click="BtnLockTamper_Click"
                                             ToolTip="将检出私拆/缩水的资产状态紧急锁定为【配置异动】并冻结权限" />
@@ -763,7 +770,7 @@
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="黄金基线硬件私拆与盗换感知：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
-                                    <TextBlock x:Name="TxtTamperSummary" Text="共比对 0 台 · 私拆异动 0 台"
+                                    <TextBlock x:Name="TxtTamperSummary" Text="共比对 0 台 · 私拆异动 0 台 · 合规升级 0 台"
                                                FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                 </StackPanel>
                             </DockPanel>
@@ -808,13 +815,16 @@
                                     <Button x:Name="BtnRunHealthScore" Content="健康评测" Height="28" Padding="14,0" Margin="0,0,8,0"
                                             Style="{StaticResource PrimaryButton}" Click="BtnRunHealthScore_Click"
                                             ToolTip="基于 SSD SMART 寿命、电池老化、Windows 蓝屏(Event 1001)与温控全量评分" />
+                                    <Button x:Name="BtnDispatchHealthWorkOrders" Content="故障派单" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource SuccessButton}" Click="BtnDispatchHealthWorkOrders_Click"
+                                            ToolTip="为高危濒危资产一键生成 ITSM 预防性硬件维保工单，并自动预占耗材库备件" />
                                     <Button x:Name="BtnExportHealthReport" Content="导出报告" Height="28" Padding="12,0"
                                             Style="{StaticResource SecondaryButton}" Click="BtnExportHealthReport_Click"
                                             ToolTip="导出全网终端健康度评分与主动维保指令清单" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="终端全维健康评分与故障前置预测：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
-                                    <TextBlock Text="结合 SSD 损耗、电池充放、蓝屏崩溃与热降频提前发现亚健康濒死资产"
+                                    <TextBlock Text="结合 SSD 损耗、电池充放、蓝屏崩溃与热降频提前发现亚健康濒死资产，主动联动耗材备件派单"
                                                FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                 </StackPanel>
                             </DockPanel>
@@ -901,24 +911,29 @@
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                                     <Button x:Name="BtnEvaluateLicenseReclaim" Content="许可盘查" Height="28" Padding="14,0" Margin="0,0,8,0"
                                             Style="{StaticResource PrimaryButton}" Click="BtnEvaluateLicenseReclaim_Click"
-                                            ToolTip="扫描全网闲置、离线冻结设备，盘点绑定的高价值商业软件许可 (M365 E5/Adobe CC/AutoCAD等)" />
+                                            ToolTip="扫描全网闲置、离线冻结设备，盘点绑定的高价值商业软件许可 (含 14 天冷静期与休假保护)" />
+                                    <Button x:Name="BtnToggleLeaveExempt" Content="休假豁免" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource SecondaryButton}" Click="BtnToggleLeaveExempt_Click"
+                                            ToolTip="为选中设备的领用人设置/解除 HR 假期保护，豁免商业软件回收" />
                                     <Button x:Name="BtnExecuteLicenseReclaim" Content="回收许可" Height="28" Padding="14,0" Margin="0,0,8,0"
                                             Style="{StaticResource SuccessButton}" Click="BtnExecuteLicenseReclaim_Click"
-                                            ToolTip="一键批量解绑并回收闲置软件许可席位，归入企业授权池" />
+                                            ToolTip="一键批量解绑并回收期满或待释放的软件许可席位，归入企业授权池" />
                                     <Button x:Name="BtnExportLicenseReport" Content="导出台账" Height="28" Padding="12,0"
                                             Style="{StaticResource SecondaryButton}" Click="BtnExportLicenseReport_Click"
                                             ToolTip="导出软件许可回收明细与企业年化成本节省报表" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="状态联动商业软件许可与云席位自动回收：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
-                                    <TextBlock Text="闲置即回收，避免企业高价值 SaaS 授权沉睡闲置浪掷"
+                                    <TextBlock Text="闲置即回收 · 14天冷静期沙箱 · 产假/长假人员自动豁免保护"
                                                FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                                 </StackPanel>
                             </DockPanel>
 
-                            <!-- 许可成本度量卡片 -->
+                            <!-- 许可成本度量卡片 (5 列) -->
                             <Grid Grid.Row="1" Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
@@ -932,13 +947,25 @@
                                 </Border>
                                 <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                                     <StackPanel>
-                                        <TextBlock Text="已回收/待回收席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtLicenseSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#3B82F6" />
+                                        <TextBlock Text="已自动回收席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtLicenseSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
                                     </StackPanel>
                                 </Border>
-                                <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                                <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                                     <StackPanel>
-                                        <TextBlock Text="预计年化节省订阅成本" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock Text="冷静期待释放席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtLicenseGraceSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#F59E0B" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="3" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="休假在册豁免席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtLicenseExemptSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#3B82F6" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                                    <StackPanel>
+                                        <TextBlock Text="预计年化节省成本" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
                                         <TextBlock x:Name="TxtLicenseSavings" Text="¥0 / 年" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
                                     </StackPanel>
                                 </Border>
@@ -948,7 +975,7 @@
                                       Background="Transparent" BorderThickness="0" HeadersVisibility="Column" SelectionMode="Single"
                                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
                                 <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="回收状态" Width="95">
+                                    <DataGridTemplateColumn Header="回收状态" Width="130">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding StatusColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
@@ -963,8 +990,9 @@
                                     <DataGridTextColumn Header="原责任人" Binding="{Binding OwnerName}" Width="90" />
                                     <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="100" />
                                     <DataGridTextColumn Header="资产状态" Binding="{Binding Status}" Width="80" />
+                                    <DataGridTextColumn Header="冷静期剩余" Binding="{Binding GracePeriodDaysRemaining, StringFormat='{}{0} 天'}" Width="85" />
                                     <DataGridTextColumn Header="年化单价" Binding="{Binding AnnualSeatCost, StringFormat='¥{0:N0}/年'}" Width="110" Foreground="#10B981" FontWeight="Bold" />
-                                    <DataGridTextColumn Header="触发回收依据" Binding="{Binding Reason}" Width="*" />
+                                    <DataGridTextColumn Header="触发回收依据与保护策略" Binding="{Binding Reason}" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>

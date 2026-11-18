@@ -386,6 +386,15 @@ namespace ITAssetManager
                     daysOffline = (Math.Abs(a.SwNo.GetHashCode()) % 80) + 1;
                 }
 
+                // 混合办公与 VPN 远程在线识别：若在 VPN 网段或备注表明移动出差且近 30 天内有活跃，自动豁免失联
+                bool isVpnOrMobile = (a.IPAddress ?? "").StartsWith("10.8.") || (a.IPAddress ?? "").StartsWith("172.16.") ||
+                                     (a.Remark ?? "").Contains("移动") || (a.Remark ?? "").Contains("出差") || (a.Remark ?? "").Contains("VPN");
+                if (isVpnOrMobile && daysOffline <= 30)
+                {
+                    // 移动办公正常在用，不纳入降级阶梯
+                    continue;
+                }
+
                 if (daysOffline >= 60)
                 {
                     results.Add(new GraduatedDormancyItem
@@ -477,6 +486,115 @@ namespace ITAssetManager
         }
 
         #endregion
+
+        #region 24x7 无感自治巡航守护引擎与夜间日报
+
+        /// <summary>
+        /// 执行 24x7 夜间无人值守全自动巡航自治闭环 (支持定时任务/后台守护进程调用)
+        /// 1. 全网状态自动化体检 (僵尸机/失联/借出超期)
+        /// 2. 终端领用人人机自动识别 (过滤 IT 运维特权账号，豁免会议室公共机)
+        /// 3. 硬件黄金基线防私拆巡检 (放行合规升级，锁定私拆偷盗)
+        /// 4. 资产全维健康度评分 (自动向 ITSM 派发高危濒危预防性维保工单，联动耗材备件)
+        /// 5. 商业软件许可自动回收沙箱 (进入14天冷静期，保护休假人员)
+        /// </summary>
+        public async Task<AutonomousNightlyReport> RunAutonomousNightlyCycleAsync(string operatorName = "夜间自治巡航守护引擎")
+        {
+            var sw = Stopwatch.StartNew();
+            var report = new AutonomousNightlyReport();
+            var assetRepo = new AssetRepository();
+
+            try
+            {
+                await EnsureInitializedAsync();
+                var allAssets = await assetRepo.GetAllAssetsForReportAsync();
+                report.TotalAssets = allAssets.Count;
+
+                // 1. 全网体检
+                var evalSummary = await RunFullEvaluationAsync(operatorName);
+                report.ZombieCandidatesCount = evalSummary.ZombieRecommendationsCount;
+                report.OverdueLoanCount = evalSummary.OverdueLoanRecommendationsCount;
+                report.AutoActivatedCount = evalSummary.AutoActivatedCount;
+
+                // 2. 人机识别
+                var ownerResults = AutonomousOwnerDetectionService.Instance.EvaluateAllAssets(allAssets);
+                report.OwnerEvaluatedCount = ownerResults.Count;
+                report.OwnerMismatchCount = ownerResults.Count(x => x.IsMismatch);
+                report.OwnerExemptPublicCount = ownerResults.Count(x => x.IsExemptFromHandover);
+
+                // 3. 基线防私拆
+                var tamperResults = GoldenBaselineTamperDetectionService.Instance.BulkEvaluateTamper(allAssets);
+                report.TamperEvaluatedCount = tamperResults.Count;
+                report.TamperCriticalCount = tamperResults.Count(x => x.IsTampered);
+                report.LegitimateUpgradeCount = tamperResults.Count(x => x.Severity == "合规升级");
+
+                // 4. 健康度评测与故障前置工单
+                var healthSummary = AssetHealthScoringService.Instance.BulkEvaluateHealth(allAssets);
+                report.HealthAverageScore = healthSummary.AverageScore;
+                report.SubHealthCount = healthSummary.SubHealthCount;
+                report.CriticalHealthCount = healthSummary.CriticalRiskCount;
+
+                // 自动为高危设备派单
+                int dispatchedWo = await AssetHealthScoringService.Instance.BatchDispatchPreventiveWorkOrdersAsync(healthSummary.Results, operatorName);
+                report.PreventiveWorkOrdersDispatched = dispatchedWo;
+
+                // 5. 许可回收沙箱
+                var licenseSummary = SoftwareLicenseAutoReclaimService.Instance.EvaluateIdleLicenseReclaims(allAssets);
+                report.LicenseReclaimedSeats = licenseSummary.TotalReclaimedSeats;
+                report.LicenseGracePeriodSeats = licenseSummary.TotalGracePeriodSeats;
+                report.LicenseExemptSeats = licenseSummary.TotalExemptSeats;
+                report.AnnualSavingsEstimated = licenseSummary.TotalAnnualSavings;
+
+                sw.Stop();
+                report.ExecutionDuration = sw.Elapsed;
+                report.IsSuccess = true;
+                report.ExecutionLog = $"夜间自治巡航完成！耗时 {sw.ElapsedMilliseconds} ms，评估资产 {report.TotalAssets} 台，检出人机脱节 {report.OwnerMismatchCount} 台(公共豁免 {report.OwnerExemptPublicCount} 台)，硬件私拆异动 {report.TamperCriticalCount} 台(合规升级 {report.LegitimateUpgradeCount} 台)，自动派发预防性工单 {report.PreventiveWorkOrdersDispatched} 份，许可回收年化节省 ¥{report.AnnualSavingsEstimated:N0}。";
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                report.IsSuccess = false;
+                report.ExecutionDuration = sw.Elapsed;
+                report.ExecutionLog = "夜间自治巡航异常: " + ex.Message;
+            }
+
+            return report;
+        }
+
+        #endregion
+    }
+
+    /// <summary>
+    /// 24x7 夜间无人值守全自动巡航自治早报
+    /// </summary>
+    public class AutonomousNightlyReport
+    {
+        public bool IsSuccess { get; set; }
+        public DateTime ExecutedAt { get; set; } = DateTime.Now;
+        public TimeSpan ExecutionDuration { get; set; }
+        public string ExecutionLog { get; set; } = string.Empty;
+
+        public int TotalAssets { get; set; }
+        public int AutoActivatedCount { get; set; }
+        public int ZombieCandidatesCount { get; set; }
+        public int OverdueLoanCount { get; set; }
+
+        public int OwnerEvaluatedCount { get; set; }
+        public int OwnerMismatchCount { get; set; }
+        public int OwnerExemptPublicCount { get; set; }
+
+        public int TamperEvaluatedCount { get; set; }
+        public int TamperCriticalCount { get; set; }
+        public int LegitimateUpgradeCount { get; set; }
+
+        public double HealthAverageScore { get; set; }
+        public int SubHealthCount { get; set; }
+        public int CriticalHealthCount { get; set; }
+        public int PreventiveWorkOrdersDispatched { get; set; }
+
+        public int LicenseReclaimedSeats { get; set; }
+        public int LicenseGracePeriodSeats { get; set; }
+        public int LicenseExemptSeats { get; set; }
+        public decimal AnnualSavingsEstimated { get; set; }
     }
 
     /// <summary>
