@@ -264,6 +264,21 @@
                                 <ComboBoxItem Content="完整" />
                                 <ComboBoxItem Content="自定义" />
                             </ComboBox>
+                            <TextBlock Text="策略" Margin="8,0,4,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <ComboBox x:Name="cmbScanProfile" Width="85" Height="30" SelectedIndex="0"
+                                      ToolTip="探测特征策略：标准 / 极速 / 安全巡检(平滑抖动，防EDR阻断) / 被动嗅探(零发包)">
+                                <ComboBoxItem Content="标准模式" />
+                                <ComboBoxItem Content="极速抢修" />
+                                <ComboBoxItem Content="安全巡检" />
+                                <ComboBoxItem Content="被动嗅探" />
+                            </ComboBox>
+                            <TextBlock Text="核心网关" Margin="8,0,4,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <TextBox x:Name="txtCoreSwitchIp" Width="95" Height="30" VerticalContentAlignment="Center"
+                                     FontSize="{StaticResource FontSizeTiny}" Padding="4,3"
+                                     ToolTip="三层核心交换机/网关 IP（SNMP 抓取跨 VLAN 真实 MAC 表）。留空则仅探测本地网卡 ARP。"
+                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" />
                             <TextBlock Text="协议" Margin="8,0,4,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
                             <ComboBox x:Name="cmbProtocol" Width="82" Height="30" SelectedIndex="0"
@@ -344,6 +359,10 @@
                             <StackPanel>
                                 <Button x:Name="btnScanLan" Style="{StaticResource DropMenuItem}" Click="BtnScanLan_Click"
                                         Content="局域网网段探测 (自动嗅探)" />
+                                <Button x:Name="btnRouterArpHarvest" Style="{StaticResource DropMenuItem}" Click="BtnRouterArpHarvest_Click"
+                                        Content="三层路由 ARP 抓取 (跨 VLAN 穿透)" />
+                                <Button x:Name="btnCloudSync" Style="{StaticResource DropMenuItem}" Click="BtnCloudSync_Click"
+                                        Content="云端设备同步 (Intune / 混合办公)" />
                                 <Button x:Name="btnAdSync" Style="{StaticResource DropMenuItem}" Click="BtnAdSync_Click"
                                         Content="从 AD 域同步 (按 OU 勾选)" />
                                 <Button x:Name="btnDhcpImport" Style="{StaticResource DropMenuItem}" Click="BtnDhcpImport_Click"
@@ -552,6 +571,17 @@
                         <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="100" />
                         <DataGridTextColumn Header="IP 地址" Binding="{Binding IPAddress}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" FontWeight="SemiBold" />
                         <DataGridTextColumn Header="MAC 地址" Binding="{Binding MacAddress}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                        <DataGridTextColumn Header="厂商指纹" Binding="{Binding MacVendor}" Width="95" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="设备类别" Binding="{Binding DeviceCategory}" Width="95" />
+                        <DataGridTextColumn Header="对账得分" Binding="{Binding ReconciliationScore}" Width="70" FontWeight="Bold" />
+                        <DataGridTextColumn Header="对账依据" Binding="{Binding MatchEvidence}" Width="160">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding MatchEvidence}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                         <DataGridTextColumn Header="CPU" Binding="{Binding Processor}" Width="180" />
                         <DataGridTextColumn Header="内存" Binding="{Binding RAM}" Width="70" />
                         <DataGridTextColumn Header="硬盘" Binding="{Binding HardDisk}" Width="160" />

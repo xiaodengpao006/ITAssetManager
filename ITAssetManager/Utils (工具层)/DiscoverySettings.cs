@@ -17,6 +17,18 @@ namespace ITAssetManager
         public string Domain { get; set; } = string.Empty;
         public string Username { get; set; } = string.Empty;
 
+        /// <summary>扫描模式策略：Standard / Aggressive / Stealth / PassiveOnly</summary>
+        public string ScanProfile { get; set; } = "Standard";
+
+        /// <summary>三层核心交换机/网关 IP（用于穿透 VLAN 抓取权威物理 MAC 表）</summary>
+        public string CoreSwitchIp { get; set; } = string.Empty;
+
+        /// <summary>三层核心交换机 SNMP 团体名（默认 public）</summary>
+        public string CoreSwitchCommunity { get; set; } = "public";
+
+        /// <summary>是否在网段探测时自动启用三层网关 ARP 穿透补充</summary>
+        public bool HarvestCoreSwitchArp { get; set; } = true;
+
         /// <summary>
         /// 自定义扫描网段（CIDR，逗号分隔；用于跨 VLAN 扫描，如 “10.190.48.0/24,10.190.49.0/24”）
         /// </summary>

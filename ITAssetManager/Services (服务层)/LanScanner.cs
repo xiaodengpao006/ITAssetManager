@@ -19,14 +19,48 @@ namespace ITAssetManager
         public int? RoundTripMs { get; set; }
         public string? MacAddress { get; set; }
 
+        /// <summary>MAC 硬件厂商（来自 IEEE OUI 离线指纹库）</summary>
+        public string? Vendor { get; set; }
+
+        /// <summary>设备分类（计算机终端/网络设施/打印机/安防监控等）</summary>
+        public string? DeviceCategory { get; set; }
+
+        /// <summary>是否为随机私有 MAC（iOS/Android 隐私地址）</summary>
+        public bool IsRandomizedMac { get; set; }
+
+        /// <summary>是否由三层核心交换机 SNMP ARP 表穿透补充（解决跨 VLAN 抓不到真实 MAC 的痛点）</summary>
+        public bool IsRouterHarvested { get; set; }
+
         /// <summary>
         /// 是否仅凭 ARP 缓存判定在线（未回应 Ping）。ARP 缓存可能含已关机/残留的幽灵条目，
         /// 资产收集默认排除（避免把离线残留误采入台账）；网络扫描窗口保留展示。
         /// </summary>
         public bool IsArpOnly { get; set; }
 
-        /// <summary>用于主机列表展示：有 DNS 名时显示为 “IP (名称)”，方便人工辨认</summary>
-        public string DisplayLine => string.IsNullOrWhiteSpace(DnsName) ? Ip : Ip + " (" + DnsName + ")";
+        /// <summary>用于主机列表展示：带厂商标识与主机名，方便人工辨认</summary>
+        public string DisplayLine
+        {
+            get
+            {
+                string vTag = !string.IsNullOrWhiteSpace(Vendor) && Vendor != "未知厂商" ? $" [{Vendor}]" : "";
+                return string.IsNullOrWhiteSpace(DnsName) ? $"{Ip}{vTag}" : $"{Ip}{vTag} ({DnsName})";
+            }
+        }
+    }
+
+    /// <summary>
+    /// 企业级探测特征模式：平衡探测速度与网络/SOC/EDR 安全性
+    /// </summary>
+    public enum ScanProfile
+    {
+        /// <summary>企业标准模式：16 并发，800ms 超时，带适度平滑</summary>
+        Standard,
+        /// <summary>极速抢修模式：64 并发，500ms 超时，快速出结果</summary>
+        Aggressive,
+        /// <summary>安全巡检模式（防 EDR/SOC 告警）：4 并发，1200ms 超时，随机抖动时延，杜绝高频端口 SYN 扫描</summary>
+        Stealth,
+        /// <summary>纯被动嗅探模式：零主动发包，仅通过核心网关 ARP 表与 DHCP 租约提取在线资产</summary>
+        PassiveOnly
     }
 
     /// <summary>ARP 邻居状态（NL_NEIGHBOR_STATE，来自 GetIpNetTable2）</summary>
@@ -364,8 +398,8 @@ namespace ITAssetManager
         // ───────────────────────── 探测 ─────────────────────────
 
         /// <summary>
-        /// 扫描指定网段：并行 Ping 探测 + ARP 缓存补充 + 反向 DNS 解析，
-        /// 返回排序去重后的在线主机条目（IP + DNS 名 + 来源）。
+        /// 扫描指定网段：并行 Ping 探测 + ARP 缓存补充 + 反向 DNS 解析 + 三层路由穿透 + OUI 厂商识别，
+        /// 返回排序去重后的在线主机条目（IP + DNS 名 + 厂商 + 来源）。
         /// onLog 回调用于逐条输出进度/结果（内部可能从后台线程调用）。
         /// excludeSelf=false 时保留本机自身 IP（默认排除，用于扫描其他在线主机）。
         /// </summary>
@@ -374,9 +408,30 @@ namespace ITAssetManager
             Action<string>? onLog = null,
             CancellationToken cancellationToken = default,
             bool excludeSelf = true,
-            bool arpOnlineOnly = true)
+            bool arpOnlineOnly = true,
+            ScanProfile scanProfile = ScanProfile.Standard,
+            string? coreSwitchIp = null,
+            string coreSwitchCommunity = "public")
         {
             if (subnets == null || subnets.Count == 0) return new List<LanScanEntry>();
+
+            // 1. 若配置了核心三层网关/交换机，且尚未抓取 ARP 表，预先抓取以穿透跨 VLAN 限制
+            if (!string.IsNullOrWhiteSpace(coreSwitchIp))
+            {
+                try
+                {
+                    onLog?.Invoke($"[三层路由穿透] 正在通过 SNMP 抓取核心网关 {coreSwitchIp} 的 ARP 表…");
+                    var harvested = await CoreSwitchArpHarvester.HarvestArpEntriesAsync(coreSwitchIp, coreSwitchCommunity, ct: cancellationToken);
+                    if (harvested.Count > 0)
+                    {
+                        onLog?.Invoke($"[三层路由穿透] 成功从核心网关提取 {harvested.Count} 条跨 VLAN 真实硬件 ARP 映射。");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    onLog?.Invoke($"[三层路由穿透] 核心网关 ARP 抓取跳过（{ex.Message}）");
+                }
+            }
 
             // 汇总候选地址（跨网段去重）
             HashSet<uint> candidates = new HashSet<uint>();
@@ -390,8 +445,16 @@ namespace ITAssetManager
                 foreach (IPAddress h in hosts) candidates.Add(ToUInt32(h));
             }
 
-            onLog?.Invoke($"扫描范围：{subnets.Count} 个网段，共 {candidates.Count} 个候选地址（并发 {MaxConcurrency}，单台超时 {(int)PingTimeout.TotalMilliseconds}ms）…");
-            return await ScanCandidatesAsync(candidates, addr => subnets.Any(s => IsInSubnet(addr, s.Ip, s.Prefix)), onLog, cancellationToken, excludeSelf, arpOnlineOnly);
+            string profileDesc = scanProfile switch
+            {
+                ScanProfile.Aggressive => "极速抢修模式 (并发 64)",
+                ScanProfile.Stealth => "安全巡检模式 (并发 4，平滑抖动，防 EDR/SOC 告警)",
+                ScanProfile.PassiveOnly => "纯被动嗅探模式 (零主动发包，仅依据 ARP/租约)",
+                _ => "企业标准模式 (并发 16)"
+            };
+
+            onLog?.Invoke($"扫描范围：{subnets.Count} 个网段，共 {candidates.Count} 个候选地址（{profileDesc}）…");
+            return await ScanCandidatesAsync(candidates, addr => subnets.Any(s => IsInSubnet(addr, s.Ip, s.Prefix)), onLog, cancellationToken, excludeSelf, arpOnlineOnly, scanProfile);
         }
 
         /// <summary>
@@ -403,7 +466,8 @@ namespace ITAssetManager
             Action<string>? onLog = null,
             CancellationToken cancellationToken = default,
             bool excludeSelf = true,
-            bool arpOnlineOnly = true)
+            bool arpOnlineOnly = true,
+            ScanProfile scanProfile = ScanProfile.Standard)
         {
             List<IPAddress> hosts = EnumerateRange(start, end);
             if (hosts.Count == 0)
@@ -415,8 +479,8 @@ namespace ITAssetManager
             {
                 onLog?.Invoke($"[警告] 范围 {start} - {end} 地址数超过上限 {MaxHostsPerSubnet}，仅探测前 {MaxHostsPerSubnet} 个地址。");
             }
-            onLog?.Invoke($"扫描范围：{start} - {end}，共 {hosts.Count} 个候选地址（并发 {MaxConcurrency}，单台超时 {(int)PingTimeout.TotalMilliseconds}ms）…");
-            return await ScanCandidatesAsync(hosts.Select(ToUInt32).ToList(), addr => IsInRange(addr, start, end), onLog, cancellationToken, excludeSelf, arpOnlineOnly);
+            onLog?.Invoke($"扫描范围：{start} - {end}，共 {hosts.Count} 个候选地址（模式: {scanProfile}）…");
+            return await ScanCandidatesAsync(hosts.Select(ToUInt32).ToList(), addr => IsInRange(addr, start, end), onLog, cancellationToken, excludeSelf, arpOnlineOnly, scanProfile);
         }
 
         /// <summary>
@@ -429,40 +493,59 @@ namespace ITAssetManager
             Action<string>? onLog,
             CancellationToken cancellationToken,
             bool excludeSelf,
-            bool arpOnlineOnly = true)
+            bool arpOnlineOnly = true,
+            ScanProfile scanProfile = ScanProfile.Standard)
         {
-            // 并行 Ping
+            int concurrency = scanProfile switch
+            {
+                ScanProfile.Aggressive => 64,
+                ScanProfile.Stealth => 4,
+                ScanProfile.PassiveOnly => 1,
+                _ => 16
+            };
+
+            // 并行 Ping (纯被动模式下跳过主动发包)
             ConcurrentDictionary<uint, byte> alive = new ConcurrentDictionary<uint, byte>();
             ConcurrentDictionary<uint, int> latencies = new ConcurrentDictionary<uint, int>();
-            using (SemaphoreSlim semaphore = new SemaphoreSlim(MaxConcurrency))
+
+            if (scanProfile != ScanProfile.PassiveOnly)
             {
-                List<Task> tasks = candidates.Select(addr => Task.Run(async () =>
+                using (SemaphoreSlim semaphore = new SemaphoreSlim(concurrency))
                 {
-                    await semaphore.WaitAsync(cancellationToken);
+                    List<Task> tasks = candidates.Select(addr => Task.Run(async () =>
+                    {
+                        await semaphore.WaitAsync(cancellationToken);
+                        try
+                        {
+                            if (scanProfile == ScanProfile.Stealth)
+                            {
+                                // 安全隐身模式：随机微小时延抖动，规避安全网关与 EDR 的横向扫描特征检测
+                                await Task.Delay(Random.Shared.Next(20, 80), cancellationToken);
+                            }
+
+                            IPAddress ip = FromUInt32(addr);
+                            (bool isAlive, int? ms) = await PingOnceAsync(ip, cancellationToken);
+                            if (isAlive)
+                            {
+                                alive[addr] = 1;
+                                if (ms.HasValue) latencies[addr] = ms.Value;
+                                onLog?.Invoke($"OK {ip} 在线");
+                            }
+                        }
+                        catch (OperationCanceledException) { throw; }
+                        catch { /* 单项探测失败忽略 */ }
+                        finally { semaphore.Release(); }
+                    }, cancellationToken)).ToList();
+
                     try
                     {
-                        IPAddress ip = FromUInt32(addr);
-                        (bool isAlive, int? ms) = await PingOnceAsync(ip, cancellationToken);
-                        if (isAlive)
-                        {
-                            alive[addr] = 1;
-                            if (ms.HasValue) latencies[addr] = ms.Value;
-                            onLog?.Invoke($"OK {ip} 在线");
-                        }
+                        await Task.WhenAll(tasks);
                     }
-                    catch (OperationCanceledException) { throw; }
-                    catch { /* 单项探测失败忽略 */ }
-                    finally { semaphore.Release(); }
-                }, cancellationToken)).ToList();
-
-                try
-                {
-                    await Task.WhenAll(tasks);
-                }
-                catch (OperationCanceledException)
-                {
-                    onLog?.Invoke("扫描已取消。");
-                    throw;
+                    catch (OperationCanceledException)
+                    {
+                        onLog?.Invoke("扫描已取消。");
+                        throw;
+                    }
                 }
             }
 
@@ -549,24 +632,39 @@ namespace ITAssetManager
                 }
             }
 
-            // 默认排除本机自身 IP（可保留），按数值排序组装结果
+            // 默认排除本机自身 IP（可保留），按数值排序组装结果并融合 OUI 厂商指纹
             List<LanScanEntry> result = alive.Keys
                 .Select(FromUInt32)
                 .Where(a => !excludeSelf || !self.Contains(a.ToString(), StringComparer.OrdinalIgnoreCase))
                 .OrderBy(ToUInt32)
-                .Select(a => new LanScanEntry
+                .Select(a =>
                 {
-                    Ip = a.ToString(),
-                    DnsName = dnsNames.TryGetValue(ToUInt32(a), out string? n) ? n : null,
-                    RoundTripMs = latencies.TryGetValue(ToUInt32(a), out int m) ? m : null,
-                    MacAddress = macs.TryGetValue(ToUInt32(a), out string? mac) ? mac : null,
-                    IsArpOnly = arpOnly.Contains(ToUInt32(a))
+                    string? mac = macs.TryGetValue(ToUInt32(a), out string? m) ? m : null;
+                    var vInfo = NetworkVendorFingerprintService.ResolveVendor(mac);
+                    return new LanScanEntry
+                    {
+                        Ip = a.ToString(),
+                        DnsName = dnsNames.TryGetValue(ToUInt32(a), out string? n) ? n : null,
+                        RoundTripMs = latencies.TryGetValue(ToUInt32(a), out int lat) ? lat : null,
+                        MacAddress = mac,
+                        Vendor = vInfo.Vendor,
+                        DeviceCategory = vInfo.Category,
+                        IsRandomizedMac = vInfo.IsRandomized,
+                        IsArpOnly = arpOnly.Contains(ToUInt32(a))
+                    };
                 })
                 .ToList();
 
+            // 三层核心交换机权威 ARP 穿透补充 (自动利用已抓取的网关 ARP 缓存消除跨 VLAN 盲区)
+            int routerEnriched = CoreSwitchArpHarvester.EnrichLanScanEntries(result);
+            if (routerEnriched > 0)
+            {
+                onLog?.Invoke($"[三层路由穿透] 已自动从核心网关 ARP 表补全 {routerEnriched} 台跨网段终端的真实物理 MAC 与厂商指纹。");
+            }
+
             int resolved = result.Count(x => !string.IsNullOrWhiteSpace(x.DnsName));
             string selfNote = excludeSelf ? "，排除本机后共" : "（含本机）共";
-            onLog?.Invoke($"探测完成：Ping 发现 {alive.Count - arpAdded} 台，ARP 补充 {arpAdded} 台{selfNote} {result.Count} 台在线主机（{resolved} 台解析到主机名）。");
+            onLog?.Invoke($"探测完成：Ping 发现 {alive.Count - arpAdded} 台，ARP 补充 {arpAdded} 台{selfNote} {result.Count} 台在线主机（{resolved} 台解析到主机名，{result.Count(x => !string.IsNullOrEmpty(x.MacAddress))} 台包含硬件 MAC）。");
             return result;
         }
 

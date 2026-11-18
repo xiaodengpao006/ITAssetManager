@@ -206,6 +206,23 @@ namespace ITAssetManager.Wpf
             // ARP 补充缓存残留过滤开关
             chkArpOnlineOnly.IsChecked = settings.ArpOnlineOnly;
 
+            // 企业级安全巡检策略与核心网关配置
+            if (!string.IsNullOrWhiteSpace(settings.ScanProfile) && cmbScanProfile != null)
+            {
+                string pText = settings.ScanProfile switch
+                {
+                    "Aggressive" => "极速抢修",
+                    "Stealth" => "安全巡检",
+                    "PassiveOnly" => "被动嗅探",
+                    _ => "标准模式"
+                };
+                SelectComboByContent(cmbScanProfile, pText);
+            }
+            if (txtCoreSwitchIp != null)
+            {
+                txtCoreSwitchIp.Text = settings.CoreSwitchIp ?? string.Empty;
+            }
+
             // P3-1 自定义采集项勾选状态（仅自定义模式生效）
             chkItemSoftware.IsChecked = settings.CustomSoftware;
             chkItemAntivirus.IsChecked = settings.CustomAntivirus;
@@ -341,6 +358,14 @@ namespace ITAssetManager.Wpf
                 Domain = savedDomain,
                 Username = savedUser,
                 ExtraSubnets = txtExtraSubnets.Text.Trim(),
+                ScanProfile = ComboText(cmbScanProfile) switch
+                {
+                    "极速抢修" => "Aggressive",
+                    "安全巡检" => "Stealth",
+                    "被动嗅探" => "PassiveOnly",
+                    _ => "Standard"
+                },
+                CoreSwitchIp = txtCoreSwitchIp?.Text.Trim() ?? string.Empty,
                 CollectMode = ComboText(cmbMode) is { Length: > 0 } mode ? mode : AssetDiscoveryService.CollectModeStandard,
                 Concurrency = int.TryParse(ComboText(cmbConcurrency), out int c) ? Math.Clamp(c, 1, 32) : 4,
                 CustomSoftware = chkItemSoftware.IsChecked == true,
@@ -801,10 +826,21 @@ namespace ITAssetManager.Wpf
             int existingCount = 0, arpOnlyCount = 0, mergedCount = 0;
             try
             {
+                // 提取用户配置的探测策略与三层核心网关
+                ScanProfile profile = ComboText(cmbScanProfile) switch
+                {
+                    "极速抢修" => ScanProfile.Aggressive,
+                    "安全巡检" => ScanProfile.Stealth,
+                    "被动嗅探" => ScanProfile.PassiveOnly,
+                    _ => ScanProfile.Standard
+                };
+                string coreSwitchIp = txtCoreSwitchIp?.Text.Trim() ?? string.Empty;
+
                 AppendLog("开始局域网扫描：" + string.Join(", ", networks.Select(n => n.Ip + "/" + n.Prefix)) + "（扫描结果默认包含本机）");
                 // 默认包含本机：本机是资产台账的常驻成员，扫描结果与主机列表均不再排除/手动添加
                 found = await LanScanner.ScanSubnetsAsync(networks, AppendLog, _scanCts.Token,
-                    excludeSelf: false, arpOnlineOnly: chkArpOnlineOnly.IsChecked != false);
+                    excludeSelf: false, arpOnlineOnly: chkArpOnlineOnly.IsChecked != false,
+                    scanProfile: profile, coreSwitchIp: coreSwitchIp);
 
                 // 按网段（VLAN）分组：日志逐段展示，主机列表按网段+IP 排序填充，便于巡检定位
                 List<(string Subnet, List<LanScanEntry> Hosts)> groups = LanScanner.GroupBySubnet(found, networks);
@@ -857,6 +893,158 @@ namespace ITAssetManager.Wpf
                     "扫描完成", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             {
                 BtnCollect_Click(sender, e);
+            }
+        }
+
+        /// <summary>
+        /// 三层核心交换机 / 网关 ARP 表穿透抓取 (穿透跨 VLAN 广播隔离，直接获取全网真实 MAC 与厂商指纹)
+        /// </summary>
+        private async void BtnRouterArpHarvest_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            string defaultGw = txtCoreSwitchIp?.Text.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(defaultGw))
+            {
+                var localNets = LanScanner.GetLocalNetworks();
+                if (localNets.Count > 0)
+                {
+                    byte[] b = localNets[0].Ip.GetAddressBytes();
+                    defaultGw = $"{b[0]}.{b[1]}.{b[2]}.1";
+                }
+            }
+
+            string? switchIp = InputDialog.Show(this, "请输入核心交换机 / 三层汇聚网关 IP 地址：", "三层路由 ARP 穿透抓取", defaultGw);
+            if (string.IsNullOrWhiteSpace(switchIp)) return;
+
+            string? community = InputDialog.Show(this, "请输入 SNMP 团体名 (默认 public)：", "SNMP 凭据", "public");
+            if (string.IsNullOrWhiteSpace(community)) community = "public";
+
+            if (txtCoreSwitchIp != null) txtCoreSwitchIp.Text = switchIp;
+
+            txtLog.Clear();
+            AppendLog($"[三层路由穿透] 开始连接核心网关 {switchIp} (SNMP v2c/v1 团体名: {community}) 抓取跨网段 ARP 映射表…");
+
+            try
+            {
+                var entries = await CoreSwitchArpHarvester.HarvestArpEntriesAsync(switchIp, community, timeoutMs: 4000);
+                if (entries.Count == 0)
+                {
+                    MessageBox.Show($"未从核心网关 {switchIp} 读取到 ARP 记录。请确认：\n1. 目标 IP 正确且开启了 SNMP 服务；\n2. 团体名 '{community}' 具有读权限；\n3. 本机与网关之间 UDP 161 端口畅通。",
+                        "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppendLog($"[三层路由穿透] 未获取到有效记录。");
+                    return;
+                }
+
+                AppendLog($"[三层路由穿透] 抓取成功！共获得 {entries.Count} 条跨 VLAN 真实设备 ARP 记录：");
+                int addedToHosts = 0;
+                var currentHosts = new HashSet<string>(Hosts(), StringComparer.OrdinalIgnoreCase);
+                var newHostLines = new List<string>(Hosts());
+
+                foreach (var item in entries.OrderBy(x => x.IpAddress))
+                {
+                    AppendLog($"  • {item.IpAddress} [{item.Vendor}] -> {item.MacAddress} ({item.DeviceCategory})");
+                    string line = item.IpAddress + (item.Vendor != "未知厂商" ? $" [{item.Vendor}]" : "");
+                    if (currentHosts.Add(line))
+                    {
+                        newHostLines.Add(line);
+                        addedToHosts++;
+                    }
+                }
+
+                txtHosts.Text = string.Join("\n", newHostLines);
+                lblStatus.Text = $"路由 ARP 抓取完成：获得 {entries.Count} 台硬件记录，已向主机列表新增 {addedToHosts} 台设备。";
+                AppendLog($"[三层路由穿透] 已自动载入至主机列表，随时可开始多协议资产采集！");
+
+                if (addedToHosts > 0 && MessageBox.Show($"成功抓取到 {entries.Count} 条三层硬件映射，已向目标列表导入 {addedToHosts} 台新设备。\n是否立即执行「开始采集」？",
+                    "路由穿透完成", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                {
+                    BtnCollect_Click(sender, e);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"三层路由抓取异常：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppendLog($"[错误] {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 云端设备同步 (对接 Microsoft Intune / Microsoft Entra ID / Jamf Pro 混合办公终端)
+        /// </summary>
+        private async void BtnCloudSync_Click(object sender, RoutedEventArgs e)
+        {
+            ClosePopups();
+            var ofd = new OpenFileDialog
+            {
+                Title = "选择 Microsoft Intune / Azure AD 导出的设备清单 (CSV 或 JSON)",
+                Filter = "云端资产报告 (*.csv;*.json)|*.csv;*.json|所有文件 (*.*)|*.*"
+            };
+
+            if (ofd.ShowDialog() != true) return;
+
+            try
+            {
+                string content = await File.ReadAllTextAsync(ofd.FileName, Encoding.UTF8);
+                List<CloudDeviceItem> cloudDevices;
+
+                if (ofd.FileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    cloudDevices = CloudDirectoryConnector.ParseGraphApiJson(content);
+                }
+                else
+                {
+                    cloudDevices = CloudDirectoryConnector.ParseIntuneCsv(content);
+                }
+
+                if (cloudDevices.Count == 0)
+                {
+                    MessageBox.Show("未能在所选文件中识别出有效的云端设备记录，请确认是由 Microsoft Intune / Azure AD 导出的标准清单。",
+                        "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var converted = CloudDirectoryConnector.ConvertToDiscoveryResults(cloudDevices, txtSite.Text.Trim());
+
+                // 对账与多因子特征对齐
+                var allAssets = await _assetRepository.GetAllAssetsForReportAsync();
+                foreach (var item in converted)
+                {
+                    var rec = AssetReconciliationEngine.Reconcile(item, allAssets);
+                    item.CompareResult = rec.StatusDisplay;
+                    item.DriftDetails = rec.DriftSummary;
+
+                    // 加权填充 OUI 厂商指纹
+                    var vInfo = NetworkVendorFingerprintService.ResolveVendor(item.MacAddress);
+                    item.MacVendor = vInfo.Vendor != "未知厂商" ? vInfo.Vendor : item.Brand;
+                    item.DeviceCategory = vInfo.Category != "通用设备" ? vInfo.Category : item.DeviceType;
+                }
+
+                lock (_resultsLock)
+                {
+                    foreach (var item in converted)
+                    {
+                        if (!_results.Any(x => (!string.IsNullOrEmpty(x.HostSN) && x.HostSN == item.HostSN) ||
+                                               (!string.IsNullOrEmpty(x.Host) && x.Host == item.Host)))
+                        {
+                            _results.Add(item);
+                        }
+                    }
+                }
+
+                btnImport.IsEnabled = _results.Any(x => x.IsSelected && x.Success);
+                btnExportCsv.IsEnabled = _results.Any(x => x.Success);
+                btnExportExcel.IsEnabled = _results.Any(x => x.Success);
+
+                UpdateStatBadges();
+                lblStatus.Text = $"云端同步完成：成功拉齐 {converted.Count} 台 WFH/移动端设备并完成多因子对账！";
+                AppendLog($"[云端拉齐] 从 {Path.GetFileName(ofd.FileName)} 导入 {converted.Count} 台云端纳管设备（Intune/Entra ID）。");
+
+                MessageBox.Show($"成功拉齐 {converted.Count} 台云端/居家办公设备！\n已自动执行多因子台账对账并填入结果表格，勾选后即可「批量导入」入库。",
+                    "云端同步成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"云端同步失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -1147,6 +1335,28 @@ namespace ITAssetManager.Wpf
                                 result.MacAddress = lease.MacAddress;
                             if (string.IsNullOrWhiteSpace(result.HostName) && !string.IsNullOrWhiteSpace(lease.HostName))
                                 result.HostName = lease.HostName;
+                        }
+
+                        // 三层核心网关 ARP 兜底与穿透（解决跨网段 WMI/SNMP 取不到真实 MAC 的问题）
+                        if (string.IsNullOrWhiteSpace(result.MacAddress))
+                        {
+                            var rArp = CoreSwitchArpHarvester.GetCachedArp(host);
+                            if (rArp != null)
+                            {
+                                result.MacAddress = rArp.MacAddress;
+                                result.MacVendor = rArp.Vendor;
+                                result.DeviceCategory = rArp.DeviceCategory;
+                                result.IsRandomizedMac = rArp.IsRandomizedMac;
+                            }
+                        }
+
+                        // IEEE OUI 厂商指纹识别与随机 MAC 标记
+                        if (string.IsNullOrWhiteSpace(result.MacVendor))
+                        {
+                            var vInfo = NetworkVendorFingerprintService.ResolveVendor(result.MacAddress);
+                            result.MacVendor = vInfo.Vendor != "未知厂商" ? vInfo.Vendor : (string.IsNullOrWhiteSpace(result.Brand) ? "未知厂商" : result.Brand);
+                            result.DeviceCategory = vInfo.Category != "通用设备" ? vInfo.Category : (string.IsNullOrWhiteSpace(result.DeviceType) ? "计算终端" : result.DeviceType);
+                            result.IsRandomizedMac = vInfo.IsRandomized;
                         }
 
                         // 采集结果立即存入线程安全容器，确保 Task.WhenAll 完成后数据完整无竞态
@@ -1581,6 +1791,8 @@ namespace ITAssetManager.Wpf
                 var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
                 result.CompareResult = rec.StatusDisplay;
                 result.DriftDetails = rec.DriftSummary;
+                result.ReconciliationScore = rec.MatchScore;
+                result.MatchEvidence = rec.MatchEvidence;
                 if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
                 {
                     result.SwNo = rec.MatchedAsset.SwNo;
@@ -1608,6 +1820,8 @@ namespace ITAssetManager.Wpf
                 var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
                 result.CompareResult = rec.StatusDisplay;
                 result.DriftDetails = rec.DriftSummary;
+                result.ReconciliationScore = rec.MatchScore;
+                result.MatchEvidence = rec.MatchEvidence;
                 if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
                 {
                     result.SwNo = rec.MatchedAsset.SwNo;

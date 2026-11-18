@@ -70,6 +70,21 @@ namespace ITAssetManager
         /// <summary>对账对齐度得分（0~100）</summary>
         public int ReconciliationScore { get; set; }
 
+        /// <summary>主板全局唯一硬件标识 UUID (Win32_ComputerSystemProduct UUID)</summary>
+        public string DeviceUuid { get; set; } = string.Empty;
+
+        /// <summary>MAC 厂商指纹（由 IEEE OUI 数据库推断，如 Apple, Dell, Cisco, Hikvision）</summary>
+        public string MacVendor { get; set; } = string.Empty;
+
+        /// <summary>网络与外设智能类别（计算机终端/网络交换/打印外设/安防监控等）</summary>
+        public string DeviceCategory { get; set; } = string.Empty;
+
+        /// <summary>是否为私有随机 MAC（iOS/Android/Win11 随机硬件地址）</summary>
+        public bool IsRandomizedMac { get; set; }
+
+        /// <summary>多因子对账判定依据（如：UUID 精准匹配 / 序列号+主机名双因子认证）</summary>
+        public string MatchEvidence { get; set; } = string.Empty;
+
         // —— 资产字段（映射 Assets_Master）——
         public string SwNo { get; set; } = string.Empty;          // 资产编号（采集后自动生成）
         public string Site { get; set; } = string.Empty;          // 厂区（入库前可填）
