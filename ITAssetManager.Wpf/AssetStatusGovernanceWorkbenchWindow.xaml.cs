@@ -24,7 +24,13 @@ namespace ITAssetManager.Wpf
         private readonly ObservableCollection<StatusAuditLogItem> _auditLogs = new();
         private readonly ObservableCollection<GraduatedDormancyItem> _dormancyItems = new();
         private readonly ObservableCollection<AssetRefreshForecastResult> _forecastItems = new();
+        private readonly ObservableCollection<OwnerDetectionResult> _ownerDetectionItems = new();
+        private readonly ObservableCollection<TamperDetectionResult> _tamperDetectionItems = new();
+        private readonly ObservableCollection<AssetHealthEvaluationResult> _healthScoringItems = new();
+        private readonly ObservableCollection<LicenseReclaimItem> _licenseReclaimItems = new();
         private RefreshForecastSummary? _lastForecastSummary;
+        private HealthScoringSummary? _lastHealthSummary;
+        private LicenseReclaimSummary? _lastLicenseSummary;
         private AssetStatusPolicy _currentPolicy = new();
 
         public AssetStatusGovernanceWorkbenchWindow()
@@ -35,6 +41,10 @@ namespace ITAssetManager.Wpf
             DgvAuditLogs.ItemsSource = _auditLogs;
             DgvGraduatedDormancy.ItemsSource = _dormancyItems;
             DgvRefreshForecast.ItemsSource = _forecastItems;
+            DgvOwnerDetection.ItemsSource = _ownerDetectionItems;
+            DgvTamperDetection.ItemsSource = _tamperDetectionItems;
+            DgvHealthScoring.ItemsSource = _healthScoringItems;
+            DgvLicenseReclaim.ItemsSource = _licenseReclaimItems;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -54,7 +64,11 @@ namespace ITAssetManager.Wpf
                     LoadPoliciesAsync(),
                     LoadAuditLogsAsync(),
                     LoadDormancyAsync(),
-                    LoadForecastAsync());
+                    LoadForecastAsync(),
+                    LoadOwnerDetectionAsync(),
+                    LoadTamperDetectionAsync(),
+                    LoadHealthScoreAsync(),
+                    LoadLicenseReclaimAsync());
 
                 TxtStatusBar.Text = $"就绪 - 有限状态机运行正常，最后同步: {DateTime.Now:HH:mm:ss}";
             }
@@ -625,6 +639,383 @@ namespace ITAssetManager.Wpf
                 {
                     AssetTcoRefreshForecastingService.Instance.ExportForecastToExcel(_lastForecastSummary, sfd.FileName);
                     MessageBox.Show("预算白皮书导出成功！已保存在：\n" + sfd.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        #endregion
+
+        #region 自动识别与多源遥测自愈 (Autonomous AI & Self-Healing)
+
+        private async Task LoadOwnerDetectionAsync()
+        {
+            try
+            {
+                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var results = AutonomousOwnerDetectionService.Instance.EvaluateAllAssets(assets);
+                _ownerDetectionItems.Clear();
+                foreach (var r in results)
+                {
+                    _ownerDetectionItems.Add(r);
+                }
+                int mismatch = results.Count(x => x.IsMismatch);
+                TxtOwnerSummary.Text = $"共评估 {results.Count} 台 · 检出脱节 {mismatch} 台";
+            }
+            catch { }
+        }
+
+        private async void BtnRunOwnerDetection_Click(object sender, RoutedEventArgs e)
+        {
+            BtnRunOwnerDetection.IsEnabled = false;
+            try
+            {
+                await LoadOwnerDetectionAsync();
+                int mismatch = _ownerDetectionItems.Count(x => x.IsMismatch);
+                MessageBox.Show($"人机自动识别完成！共评估 {_ownerDetectionItems.Count} 台终端，检出 {mismatch} 台存在实际使用人与登记人脱节。", "识别完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            finally
+            {
+                BtnRunOwnerDetection.IsEnabled = true;
+            }
+        }
+
+        private async void BtnApplySilentHandover_Click(object sender, RoutedEventArgs e)
+        {
+            var mismatchList = _ownerDetectionItems.Where(x => x.IsMismatch && !string.IsNullOrWhiteSpace(x.DetectedOwner)).ToList();
+            if (mismatchList.Count == 0)
+            {
+                MessageBox.Show("当前无脱节的人机资产需要过户！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"确定要对检出的 {mismatchList.Count} 台人机脱节终端批量执行【静默自动过户】吗？\n\n系统将自动更新台账领用人与部门，并记入全生命周期状态审计流水。",
+                "确认自动过户",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            BtnApplySilentHandover.IsEnabled = false;
+            try
+            {
+                int count = 0;
+                string op = CurrentUser.RealName ?? "智能人机自动识别引擎";
+                foreach (var item in mismatchList)
+                {
+                    if (await AutonomousOwnerDetectionService.Instance.ApplySilentHandoverAsync(item.SwNo, item.DetectedOwner, item.DetectedDept, op))
+                    {
+                        count++;
+                    }
+                }
+
+                MessageBox.Show($"✅ 成功为 {count} 台终端办理静默自动过户并同步部门！", "过户成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                await RefreshAllAsync();
+            }
+            finally
+            {
+                BtnApplySilentHandover.IsEnabled = true;
+            }
+        }
+
+        private void BtnExportOwnerReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_ownerDetectionItems.Count == 0)
+            {
+                MessageBox.Show("当前无评估数据，请先执行【人机识别】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"终端领用人无感识别与过户审计报告_{DateTime.Now:yyyyMMdd}.csv"
+            };
+
+            if (sfd.ShowDialog() == true)
+            {
+                try
+                {
+                    AutonomousOwnerDetectionService.Instance.ExportDetectionReport(_ownerDetectionItems.ToList(), sfd.FileName);
+                    MessageBox.Show("人机识别清册导出成功！已保存在：\n" + sfd.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private async Task LoadTamperDetectionAsync()
+        {
+            try
+            {
+                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var results = GoldenBaselineTamperDetectionService.Instance.BulkEvaluateTamper(assets);
+                _tamperDetectionItems.Clear();
+                foreach (var r in results)
+                {
+                    _tamperDetectionItems.Add(r);
+                }
+                int tampered = results.Count(x => x.IsTampered);
+                TxtTamperSummary.Text = $"共比对 {results.Count} 台 · 私拆异动 {tampered} 台";
+            }
+            catch { }
+        }
+
+        private async void BtnRunTamperCheck_Click(object sender, RoutedEventArgs e)
+        {
+            BtnRunTamperCheck.IsEnabled = false;
+            try
+            {
+                await LoadTamperDetectionAsync();
+                int tampered = _tamperDetectionItems.Count(x => x.IsTampered);
+                MessageBox.Show($"黄金基线防私拆巡检完成！共排查 {_tamperDetectionItems.Count} 台设备，截获 {tampered} 台存在内存缩水、SSD偷换或独显私拆异动！", "巡检完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            finally
+            {
+                BtnRunTamperCheck.IsEnabled = true;
+            }
+        }
+
+        private async void BtnLockTamper_Click(object sender, RoutedEventArgs e)
+        {
+            var tamperedList = _tamperDetectionItems.Where(x => x.IsTampered).ToList();
+            if (tamperedList.Count == 0)
+            {
+                MessageBox.Show("当前无私拆异动设备需要锁死。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"🚨 确定要将检出私拆/缩水的 {tamperedList.Count} 台终端状态紧急变更为【配置异动】并执行安全锁死吗？\n\n该操作将记入最高级安全审计流水，直至桌面运维现场核查完毕。",
+                "高危安全锁定确认",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            BtnLockTamper.IsEnabled = false;
+            try
+            {
+                int count = 0;
+                string op = CurrentUser.RealName ?? "基线防盗感知引擎";
+                foreach (var item in tamperedList)
+                {
+                    if (await GoldenBaselineTamperDetectionService.Instance.LockTamperedAssetAsync(item.SwNo, item.TamperEvidence, op))
+                    {
+                        count++;
+                    }
+                }
+
+                MessageBox.Show($"🚨 成功对 {count} 台硬件异动终端执行【配置异动】安全锁死！", "锁定生效", MessageBoxButton.OK, MessageBoxImage.Information);
+                await RefreshAllAsync();
+            }
+            finally
+            {
+                BtnLockTamper.IsEnabled = true;
+            }
+        }
+
+        private void BtnExportTamperReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_tamperDetectionItems.Count == 0)
+            {
+                MessageBox.Show("当前无基线比对数据，请先执行【基线对比】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"企业IT硬件黄金基线防私拆巡检清册_{DateTime.Now:yyyyMMdd}.csv"
+            };
+
+            if (sfd.ShowDialog() == true)
+            {
+                try
+                {
+                    GoldenBaselineTamperDetectionService.Instance.ExportTamperReport(_tamperDetectionItems.ToList(), sfd.FileName);
+                    MessageBox.Show("基线防私拆报告导出成功！已保存在：\n" + sfd.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private async Task LoadHealthScoreAsync()
+        {
+            try
+            {
+                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var summary = AssetHealthScoringService.Instance.BulkEvaluateHealth(assets);
+                _lastHealthSummary = summary;
+
+                TxtHealthTotal.Text = $"{summary.TotalEvaluated} 台";
+                TxtHealthAvgScore.Text = $"{summary.AverageScore:F1} 分";
+                TxtHealthGood.Text = $"{summary.HealthyCount} 台";
+                TxtHealthWarning.Text = $"{summary.SubHealthCount} 台";
+                TxtHealthCritical.Text = $"{summary.CriticalRiskCount} 台";
+
+                _healthScoringItems.Clear();
+                foreach (var r in summary.Results)
+                {
+                    _healthScoringItems.Add(r);
+                }
+            }
+            catch { }
+        }
+
+        private async void BtnRunHealthScore_Click(object sender, RoutedEventArgs e)
+        {
+            BtnRunHealthScore.IsEnabled = false;
+            try
+            {
+                await LoadHealthScoreAsync();
+                MessageBox.Show($"终端全维健康评分完成！全网平均分: {_lastHealthSummary?.AverageScore ?? 0:F1} 分，检出亚健康 {_lastHealthSummary?.SubHealthCount ?? 0} 台、高危濒危 {_lastHealthSummary?.CriticalRiskCount ?? 0} 台。", "评测就绪", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            finally
+            {
+                BtnRunHealthScore.IsEnabled = true;
+            }
+        }
+
+        private void BtnExportHealthReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_healthScoringItems.Count == 0)
+            {
+                MessageBox.Show("当前无健康评分数据，请先执行【健康评测】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"终端全维健康评分与故障预测报告_{DateTime.Now:yyyyMMdd}.csv"
+            };
+
+            if (sfd.ShowDialog() == true)
+            {
+                try
+                {
+                    bool ok = AssetHealthScoringService.Instance.ExportHealthReport(_healthScoringItems.ToList(), sfd.FileName);
+                    if (ok)
+                    {
+                        MessageBox.Show("健康度预测报告导出成功！已保存在：\n" + sfd.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show("导出文件写入失败！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private async Task LoadLicenseReclaimAsync()
+        {
+            try
+            {
+                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var summary = SoftwareLicenseAutoReclaimService.Instance.EvaluateIdleLicenseReclaims(assets);
+                _lastLicenseSummary = summary;
+
+                TxtLicenseIdleTotal.Text = $"{summary.TotalIdleDevices} 台";
+                TxtLicenseSeats.Text = $"{summary.TotalReclaimedSeats} 席";
+                TxtLicenseSavings.Text = $"¥{summary.TotalAnnualSavings:N0} / 年";
+
+                _licenseReclaimItems.Clear();
+                foreach (var item in summary.Items)
+                {
+                    _licenseReclaimItems.Add(item);
+                }
+            }
+            catch { }
+        }
+
+        private async void BtnEvaluateLicenseReclaim_Click(object sender, RoutedEventArgs e)
+        {
+            BtnEvaluateLicenseReclaim.IsEnabled = false;
+            try
+            {
+                await LoadLicenseReclaimAsync();
+                MessageBox.Show($"软件授权回收盘查完成！发现关联闲置/冻结终端 {_lastLicenseSummary?.TotalIdleDevices ?? 0} 台，可释放高价值席位 {_lastLicenseSummary?.TotalReclaimedSeats ?? 0} 个，预计直接年化节约成本 ¥{_lastLicenseSummary?.TotalAnnualSavings ?? 0:N0}。", "盘查完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            finally
+            {
+                BtnEvaluateLicenseReclaim.IsEnabled = true;
+            }
+        }
+
+        private async void BtnExecuteLicenseReclaim_Click(object sender, RoutedEventArgs e)
+        {
+            var pendingItems = _licenseReclaimItems.Where(x => x.ReclaimStatus == "待释放").ToList();
+            if (pendingItems.Count == 0)
+            {
+                MessageBox.Show("当前无待释放的软件许可席位！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"确定要批量回收这 {pendingItems.Count} 个闲置设备的商业软件许可吗？\n\n系统将调用云端 API 解绑账号并释放席位至企业可用许可池。",
+                "确认回收许可",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            BtnExecuteLicenseReclaim.IsEnabled = false;
+            try
+            {
+                int count = 0;
+                string op = CurrentUser.RealName ?? "软件许可自动回收引擎";
+                foreach (var item in pendingItems)
+                {
+                    if (await SoftwareLicenseAutoReclaimService.Instance.ExecuteAutoReclaimAsync(item.SwNo, item.LicenseType, op))
+                    {
+                        item.ReclaimStatus = "已自动回收";
+                        count++;
+                    }
+                }
+
+                MessageBox.Show($"✅ 成功解绑并回收 {count} 个商业软件许可证席位！", "回收成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                await LoadLicenseReclaimAsync();
+            }
+            finally
+            {
+                BtnExecuteLicenseReclaim.IsEnabled = true;
+            }
+        }
+
+        private void BtnExportLicenseReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastLicenseSummary == null || _lastLicenseSummary.Items.Count == 0)
+            {
+                MessageBox.Show("当前无软件许可回收数据，请先执行【许可盘查】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"状态联动软件许可回收与成本节约报表_{DateTime.Now:yyyyMMdd}.csv"
+            };
+
+            if (sfd.ShowDialog() == true)
+            {
+                try
+                {
+                    SoftwareLicenseAutoReclaimService.Instance.ExportReclaimReport(_lastLicenseSummary, sfd.FileName);
+                    MessageBox.Show("软件许可回收报表导出成功！已保存在：\n" + sfd.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {

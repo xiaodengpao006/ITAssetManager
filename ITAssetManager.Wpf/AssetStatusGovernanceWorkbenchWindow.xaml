@@ -683,6 +683,294 @@
                     </DockPanel>
                 </Grid>
             </TabItem>
+
+            <!-- Tab 6: 🤖 自动识别 (Autonomous AI: 人机识别/基线防私拆/动态健康/许可回收) -->
+            <TabItem Header="🤖 自动识别 (Autonomous AI)">
+                <TabControl Margin="4" Background="Transparent" BorderThickness="0">
+                    <!-- 子Tab 1: 领用人无感自动识别与静默过户 -->
+                    <TabItem Header="👤 领用人识别 (Owner Handover)">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <Button x:Name="BtnRunOwnerDetection" Content="人机识别" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource PrimaryButton}" Click="BtnRunOwnerDetection_Click"
+                                            ToolTip="基于过去14天 Windows Event 4624 会话加权，全网智能研判实际主控领用人" />
+                                    <Button x:Name="BtnApplySilentHandover" Content="自动过户" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource SuccessButton}" Click="BtnApplySilentHandover_Click"
+                                            ToolTip="对人机脱节不符的设备，一键静默自动过户至实际主控人并同步部门" />
+                                    <Button x:Name="BtnExportOwnerReport" Content="导出清单" Height="28" Padding="12,0"
+                                            Style="{StaticResource SecondaryButton}" Click="BtnExportOwnerReport_Click"
+                                            ToolTip="导出人机识别与过户建议明细报告" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="人机智能研判与无感过户：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock x:Name="TxtOwnerSummary" Text="共评估 0 台 · 检出脱节 0 台"
+                                               FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <DataGrid x:Name="DgvOwnerDetection" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                                      Background="Transparent" BorderThickness="0" HeadersVisibility="Column" SelectionMode="Single"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" />
+                                    <DataGridTextColumn Header="设备名称" Binding="{Binding AssetName}" Width="120" />
+                                    <DataGridTextColumn Header="登记人" Binding="{Binding RegisteredOwner}" Width="90" />
+                                    <DataGridTextColumn Header="登记部门" Binding="{Binding RegisteredDept}" Width="100" />
+                                    <DataGridTextColumn Header="探测使用人" Binding="{Binding DetectedOwner}" Width="95" FontWeight="Bold" />
+                                    <DataGridTextColumn Header="探测部门" Binding="{Binding DetectedDept}" Width="100" />
+                                    <DataGridTextColumn Header="AI置信度" Binding="{Binding ConfidencePercent, StringFormat='{}✨ {0}%'}" Width="85" />
+                                    <DataGridTextColumn Header="活跃天数" Binding="{Binding ActiveDaysInLastFortnight, StringFormat='{}{0}/14 天'}" Width="85" />
+                                    <DataGridTemplateColumn Header="人机判定" Width="135">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding MismatchColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding MismatchStatus}" Foreground="{Binding MismatchColor}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeTiny}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="判定依据与建议处置" Binding="{Binding DecisionReason}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- 子Tab 2: 硬件黄金基线防私拆与盗换感知 -->
+                    <TabItem Header="🛡️ 基线防私拆 (Anti-Tamper)">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <Button x:Name="BtnRunTamperCheck" Content="基线对比" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource PrimaryButton}" Click="BtnRunTamperCheck_Click"
+                                            ToolTip="比对出厂登记基线，全网探测内存缩水、SSD序列号被偷换、独显私拆等异常" />
+                                    <Button x:Name="BtnLockTamper" Content="配置锁死" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource DangerButton}" Click="BtnLockTamper_Click"
+                                            ToolTip="将检出私拆/缩水的资产状态紧急锁定为【配置异动】并冻结权限" />
+                                    <Button x:Name="BtnExportTamperReport" Content="导出异常" Height="28" Padding="12,0"
+                                            Style="{StaticResource SecondaryButton}" Click="BtnExportTamperReport_Click"
+                                            ToolTip="导出硬件黄金基线异动与私拆取证报告" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="黄金基线硬件私拆与盗换感知：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock x:Name="TxtTamperSummary" Text="共比对 0 台 · 私拆异动 0 台"
+                                               FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <DataGrid x:Name="DgvTamperDetection" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                                      Background="Transparent" BorderThickness="0" HeadersVisibility="Column" SelectionMode="Single"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="风险等级" Width="95">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding SeverityColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding Severity}" Foreground="{Binding SeverityColor}" FontWeight="Bold" FontSize="{DynamicResource FontSizeTiny}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" />
+                                    <DataGridTextColumn Header="设备名称" Binding="{Binding AssetName}" Width="120" />
+                                    <DataGridTextColumn Header="责任人" Binding="{Binding OwnerName}" Width="85" />
+                                    <DataGridTextColumn Header="所属部门" Binding="{Binding Department}" Width="100" />
+                                    <DataGridTextColumn Header="黄金基线配置" Binding="{Binding BaselineSpecs}" Width="180" />
+                                    <DataGridTextColumn Header="当前实测硬件" Binding="{Binding CurrentSpecs}" Width="180" />
+                                    <DataGridTextColumn Header="盗换与缩水取证依据" Binding="{Binding TamperEvidence}" Width="*" />
+                                    <DataGridTextColumn Header="状态干预" Binding="{Binding AutomatedStatusAction}" Width="100" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- 子Tab 3: 资产全维动态健康度评分与硬件故障预测 -->
+                    <TabItem Header="🩺 动态健康评分 (Health Scoring)">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <Button x:Name="BtnRunHealthScore" Content="健康评测" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource PrimaryButton}" Click="BtnRunHealthScore_Click"
+                                            ToolTip="基于 SSD SMART 寿命、电池老化、Windows 蓝屏(Event 1001)与温控全量评分" />
+                                    <Button x:Name="BtnExportHealthReport" Content="导出报告" Height="28" Padding="12,0"
+                                            Style="{StaticResource SecondaryButton}" Click="BtnExportHealthReport_Click"
+                                            ToolTip="导出全网终端健康度评分与主动维保指令清单" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="终端全维健康评分与故障前置预测：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="结合 SSD 损耗、电池充放、蓝屏崩溃与热降频提前发现亚健康濒死资产"
+                                               FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- 健康度度量卡片 -->
+                            <Grid Grid.Row="1" Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="评测终端总数" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtHealthTotal" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="全网平均健康分" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtHealthAvgScore" Text="0.0 分" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="健康优良设备" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtHealthGood" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="3" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="亚健康预警设备" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtHealthWarning" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#F59E0B" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                                    <StackPanel>
+                                        <TextBlock Text="高危濒危设备" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtHealthCritical" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#EF4444" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <DataGrid x:Name="DgvHealthScoring" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                                      Background="Transparent" BorderThickness="0" HeadersVisibility="Column" SelectionMode="Single"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="健康评级" Width="95">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding GradeColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding HealthGrade}" Foreground="{Binding GradeColor}" FontWeight="Bold" FontSize="{DynamicResource FontSizeTiny}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="综合评分" Binding="{Binding HealthScore, StringFormat='{}{0} 分'}" Width="80" FontWeight="Bold" />
+                                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" />
+                                    <DataGridTextColumn Header="领用人/部门" Binding="{Binding Department}" Width="110" />
+                                    <DataGridTextColumn Header="SSD寿命余量" Binding="{Binding SsdRemainingLifePercent, StringFormat='{}{0}%'}" Width="95" />
+                                    <DataGridTextColumn Header="电池健康度" Binding="{Binding BatteryHealthPercent, StringFormat='{}{0}%'}" Width="90" />
+                                    <DataGridTextColumn Header="30天蓝屏" Binding="{Binding BsodCrashCount, StringFormat='{}{0} 次'}" Width="80" />
+                                    <DataGridTextColumn Header="温控状态" Binding="{Binding ThermalStatus}" Width="110" />
+                                    <DataGridTextColumn Header="风险要素诊断" Binding="{Binding IssuesSummary}" Width="220" />
+                                    <DataGridTextColumn Header="主动预防性维保指令" Binding="{Binding PreventativeAction}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- 子Tab 4: 状态联动商业软件许可与云席位自动回收 -->
+                    <TabItem Header="💰 商业许可回收 (License Reclaim)">
+                        <Grid Margin="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                    <Button x:Name="BtnEvaluateLicenseReclaim" Content="许可盘查" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource PrimaryButton}" Click="BtnEvaluateLicenseReclaim_Click"
+                                            ToolTip="扫描全网闲置、离线冻结设备，盘点绑定的高价值商业软件许可 (M365 E5/Adobe CC/AutoCAD等)" />
+                                    <Button x:Name="BtnExecuteLicenseReclaim" Content="回收许可" Height="28" Padding="14,0" Margin="0,0,8,0"
+                                            Style="{StaticResource SuccessButton}" Click="BtnExecuteLicenseReclaim_Click"
+                                            ToolTip="一键批量解绑并回收闲置软件许可席位，归入企业授权池" />
+                                    <Button x:Name="BtnExportLicenseReport" Content="导出台账" Height="28" Padding="12,0"
+                                            Style="{StaticResource SecondaryButton}" Click="BtnExportLicenseReport_Click"
+                                            ToolTip="导出软件许可回收明细与企业年化成本节省报表" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="状态联动商业软件许可与云席位自动回收：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="闲置即回收，避免企业高价值 SaaS 授权沉睡闲置浪掷"
+                                               FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- 许可成本度量卡片 -->
+                            <Grid Grid.Row="1" Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="关联闲置/冻结终端" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtLicenseIdleTotal" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="已回收/待回收席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtLicenseSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#3B82F6" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                                    <StackPanel>
+                                        <TextBlock Text="预计年化节省订阅成本" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                        <TextBlock x:Name="TxtLicenseSavings" Text="¥0 / 年" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <DataGrid x:Name="DgvLicenseReclaim" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                                      Background="Transparent" BorderThickness="0" HeadersVisibility="Column" SelectionMode="Single"
+                                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="回收状态" Width="95">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding StatusColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding ReclaimStatus}" Foreground="{Binding StatusColor}" FontWeight="Bold" FontSize="{DynamicResource FontSizeTiny}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="商业软件 / 云席位" Binding="{Binding LicenseType}" Width="160" FontWeight="SemiBold" />
+                                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" />
+                                    <DataGridTextColumn Header="设备名称" Binding="{Binding AssetName}" Width="120" />
+                                    <DataGridTextColumn Header="原责任人" Binding="{Binding OwnerName}" Width="90" />
+                                    <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="100" />
+                                    <DataGridTextColumn Header="资产状态" Binding="{Binding Status}" Width="80" />
+                                    <DataGridTextColumn Header="年化单价" Binding="{Binding AnnualSeatCost, StringFormat='¥{0:N0}/年'}" Width="110" Foreground="#10B981" FontWeight="Bold" />
+                                    <DataGridTextColumn Header="触发回收依据" Binding="{Binding Reason}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </TabItem>
         </TabControl>
 
         <!-- 底部状态栏 -->
