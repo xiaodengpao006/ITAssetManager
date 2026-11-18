@@ -132,6 +132,7 @@ namespace ITAssetManager.Wpf
             }
 
             LoadCredentialTemplates(settings);
+            TryAutoLoadLocalDhcpLeases();
             UpdateStatBadges();
             EnsureLocalHostInList();
             if (!await _assetRepository.EnsureSoftwareTableAsync())
@@ -761,6 +762,44 @@ namespace ITAssetManager.Wpf
             return ipField.Split(';')[0].Trim();
         }
 
+        /// <summary>
+        /// 自动探测并载入项目根目录及常见路径下的 DHCP 租约文件，建立全网跨 VLAN IP→MAC 穿透兜底字典
+        /// </summary>
+        private void TryAutoLoadLocalDhcpLeases()
+        {
+            if (_dhcpByIp.Count > 0) return;
+
+            string[] candidateDirs = new[]
+            {
+                Path.Combine(Environment.CurrentDirectory, "DHCP"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DHCP"),
+                @"D:\Antigravity\ITAssetManager\DHCP",
+                @"D:\ITAssetManager\DHCP"
+            };
+
+            foreach (var dir in candidateDirs)
+            {
+                if (Directory.Exists(dir) && Directory.GetFiles(dir, "*.txt").Length > 0)
+                {
+                    try
+                    {
+                        var leases = DhcpService.LoadFromDirectory(dir);
+                        if (leases.Count > 0)
+                        {
+                            _dhcpByIp = leases
+                                .Where(l => !string.IsNullOrWhiteSpace(l.IpAddress))
+                                .GroupBy(l => NormalizeDhcpIp(l.IpAddress), StringComparer.OrdinalIgnoreCase)
+                                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+                            AppendLog($"[DHCP穿透] 自动从本地目录【{dir}】预载入 {leases.Count} 条租约，建立 {_dhcpByIp.Count} 条跨 VLAN IP→MAC 权威映射。");
+                            break;
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+
         // ==================== 本机 / 局域网扫描 ====================
 
         /// <summary>
@@ -841,6 +880,35 @@ namespace ITAssetManager.Wpf
                 found = await LanScanner.ScanSubnetsAsync(networks, AppendLog, _scanCts.Token,
                     excludeSelf: false, arpOnlineOnly: chkArpOnlineOnly.IsChecked != false,
                     scanProfile: profile, coreSwitchIp: coreSwitchIp);
+
+                // 运用已载入的 AD 域 DHCP 租约自动补全跨网段 (VLAN 53/54/55) 缺失的真实 MAC 与 OUI 指纹
+                if (_dhcpByIp.Count > 0)
+                {
+                    int dhcpFilled = 0;
+                    foreach (var entry in found)
+                    {
+                        if (string.IsNullOrWhiteSpace(entry.MacAddress) || entry.IsArpOnly)
+                        {
+                            if (_dhcpByIp.TryGetValue(NormalizeDhcpIp(entry.Ip), out var lease) && !string.IsNullOrWhiteSpace(lease.MacAddress))
+                            {
+                                entry.MacAddress = lease.MacAddress;
+                                var vInfo = NetworkVendorFingerprintService.ResolveVendor(lease.MacAddress);
+                                entry.Vendor = vInfo.Vendor;
+                                entry.DeviceCategory = vInfo.Category;
+                                entry.IsRandomizedMac = vInfo.IsRandomized;
+                                if (string.IsNullOrWhiteSpace(entry.DnsName) && !string.IsNullOrWhiteSpace(lease.HostName))
+                                {
+                                    entry.DnsName = lease.HostName;
+                                }
+                                dhcpFilled++;
+                            }
+                        }
+                    }
+                    if (dhcpFilled > 0)
+                    {
+                        AppendLog($"[DHCP穿透] 自动从 AD 域 DHCP 租约中补齐 {dhcpFilled} 台跨 VLAN 终端的真实物理 MAC 与厂商指纹！");
+                    }
+                }
 
                 // 按网段（VLAN）分组：日志逐段展示，主机列表按网段+IP 排序填充，便于巡检定位
                 List<(string Subnet, List<LanScanEntry> Hosts)> groups = LanScanner.GroupBySubnet(found, networks);
