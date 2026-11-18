@@ -278,6 +278,79 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private async void BtnHarvestParts_Click(object sender, RoutedEventArgs e)
+        {
+            var selectedAssets = _items.Where(x => x.IsSelected).Select(x => x.Asset).ToList();
+            if (selectedAssets.Count == 0)
+            {
+                selectedAssets = _items.Select(x => x.Asset).ToList();
+            }
+
+            if (selectedAssets.Count == 0)
+            {
+                MessageBox.Show("请先勾选需要核查配件的退库主机！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnHarvestParts.IsEnabled = false;
+            try
+            {
+                var consumableRepo = new ConsumableRepository();
+                var foundUpgrades = new List<(Asset asset, ConsumableLog part)>();
+
+                foreach (var a in selectedAssets)
+                {
+                    if (string.IsNullOrWhiteSpace(a.SwNo)) continue;
+                    var parts = await consumableRepo.GetUpgradedPartsForSwNoAsync(a.SwNo);
+                    if (parts != null)
+                    {
+                        foreach (var p in parts)
+                        {
+                            foundUpgrades.Add((a, p));
+                        }
+                    }
+                }
+
+                if (foundUpgrades.Count == 0)
+                {
+                    MessageBox.Show("所选退库设备均为出厂标配，未检索到历史加装的高价值内存、固态硬盘等扩展配件，无需拆解。", "核验通过", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                var sb = new StringBuilder();
+                sb.AppendLine($"在待退库主机中共检索到 {foundUpgrades.Count} 件历史加装利旧配件：\n");
+                foreach (var item in foundUpgrades)
+                {
+                    sb.AppendLine($"• 主机【{item.asset.SwNo}】: {item.part.ConsumableName} x{item.part.Quantity} (加装日期: {item.part.LogTime:yyyy-MM-dd})");
+                }
+                sb.AppendLine("\n确定要将上述配件逆向拆卸回收至【耗材与配件库存】作为「利旧可用」资产吗？");
+
+                if (MessageBox.Show(sb.ToString(), "确认配件拆解回收", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                {
+                    int harvested = 0;
+                    foreach (var item in foundUpgrades)
+                    {
+                        // 记录拆卸入库日志与恢复库存
+                        await consumableRepo.InboundAsync(item.part.ConsumableId, item.part.Quantity,
+                            null,
+                            CurrentUser.RealName ?? "IT管理员",
+                            $"员工离职退库逆向拆解回收，原挂靠主机: {item.asset.SwNo}");
+                        harvested++;
+                    }
+
+                    MessageBox.Show($"✅ 成功拆解回收 {harvested} 件利旧配件至耗材配件库！已自动建立逆向追溯审计链。", "配件拆解完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("配件拆解核验异常: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnHarvestParts.IsEnabled = true;
+            }
+        }
+
         private void BtnClose_Click(object sender, RoutedEventArgs e)
         {
             Close();

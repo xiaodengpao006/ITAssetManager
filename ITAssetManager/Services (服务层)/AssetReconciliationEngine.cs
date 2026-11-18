@@ -36,6 +36,9 @@ namespace ITAssetManager
 
             /// <summary>硬件配置吻合率/完整性得分 (0~100)</summary>
             public int HardwareIntegrityRate { get; set; } = 100;
+
+            /// <summary>多因子对账判定依据</summary>
+            public string MatchEvidence { get; set; } = string.Empty;
         }
 
         /// <summary>
@@ -56,20 +59,24 @@ namespace ITAssetManager
 
             int bestScore = 0;
             Asset? bestMatch = null;
+            string bestEvidence = string.Empty;
 
             foreach (var asset in existingAssets)
             {
-                int score = CalculateMatchScore(disc, asset);
+                var (score, evidence) = CalculateMatchScoreWithEvidence(disc, asset);
                 if (score > bestScore)
                 {
                     bestScore = score;
                     bestMatch = asset;
+                    bestEvidence = evidence;
                 }
             }
 
             result.MatchScore = bestScore;
             result.MatchedAsset = bestMatch;
+            result.MatchEvidence = bestEvidence;
             disc.ReconciliationScore = bestScore;
+            disc.MatchEvidence = bestEvidence;
 
             // 匹配分 >= 70 判定为同一台物理资产
             if (bestScore >= 70 && bestMatch != null)
@@ -122,11 +129,35 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 多维加权打分：HostSN (90分) > MAC (85分) > SwNo (80分) > HostName (70分) > IP (30分)
+        /// 多维加权打分：UUID (100分) > HostSN (90分) > 物理MAC/硬盘SN (85分) > SwNo (80分) > HostName (70分) > 随机MAC (30分) > IP (微调+5分)
+        /// 支持双因子/多因子置信度增强机制，杜绝双网卡切换、DHCP 漂移导致的重复资产膨胀。
         /// </summary>
         public static int CalculateMatchScore(MachineDiscoveryResult disc, Asset asset)
         {
+            return CalculateMatchScoreWithEvidence(disc, asset).Score;
+        }
+
+        /// <summary>
+        /// 多因子加权对账并输出证据链 (Evidence Chain)
+        /// </summary>
+        public static (int Score, string Evidence) CalculateMatchScoreWithEvidence(MachineDiscoveryResult disc, Asset asset)
+        {
             int score = 0;
+            var evidenceParts = new List<string>();
+
+            bool snMatched = false;
+            bool macMatched = false;
+            bool nameMatched = false;
+            bool diskMatched = false;
+
+            // 0. 主板全局唯一 UUID 精准匹配 (100分，硬件终极锚点)
+            if (!string.IsNullOrWhiteSpace(disc.DeviceUuid) &&
+                !string.IsNullOrWhiteSpace(asset.Remark) &&
+                asset.Remark.Contains(disc.DeviceUuid, StringComparison.OrdinalIgnoreCase))
+            {
+                evidenceParts.Add("主板UUID精准匹配(100分)");
+                return (100, string.Join(" · ", evidenceParts));
+            }
 
             // 1. BIOS 序列号精确比对 (90分，排除无效通用字符)
             if (!string.IsNullOrWhiteSpace(disc.HostSN) &&
@@ -136,56 +167,106 @@ namespace ITAssetManager
             {
                 if (string.Equals(disc.HostSN.Trim(), asset.HostSN.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
+                    snMatched = true;
                     score = Math.Max(score, 90);
+                    evidenceParts.Add("BIOS序列号吻合(90分)");
                 }
             }
 
-            // 2. MAC 地址比对 (85分)
+            // 2. MAC 地址比对 (85分，私有随机MAC降级至30分防误撞)
             if (!string.IsNullOrWhiteSpace(disc.MacAddress) && !string.IsNullOrWhiteSpace(asset.MacAddress))
             {
                 if (IsMacOverlap(disc.MacAddress, asset.MacAddress))
                 {
-                    score = Math.Max(score, 85);
+                    bool isRand = NetworkVendorFingerprintService.IsRandomizedMac(disc.MacAddress) || disc.IsRandomizedMac;
+                    if (isRand)
+                    {
+                        score = Math.Max(score, 30);
+                        evidenceParts.Add("检测到私有随机MAC(置信度降级30分)");
+                    }
+                    else
+                    {
+                        macMatched = true;
+                        score = Math.Max(score, 85);
+                        evidenceParts.Add("物理MAC匹配(85分)");
+                    }
                 }
             }
 
-            // 3. 资产编号 SwNo 比对 (80分)
+            // 3. 硬盘硬件序列号比对 (85分)
+            if (!string.IsNullOrWhiteSpace(disc.DiskSerials) && !string.IsNullOrWhiteSpace(asset.DiskSerials))
+            {
+                if (IsDiskOverlap(disc.DiskSerials, asset.DiskSerials))
+                {
+                    diskMatched = true;
+                    score = Math.Max(score, 85);
+                    evidenceParts.Add("硬盘物理序列号吻合(85分)");
+                }
+            }
+
+            // 4. 资产编号 SwNo 比对 (80分)
             if (!string.IsNullOrWhiteSpace(disc.SwNo) &&
                 !string.IsNullOrWhiteSpace(asset.SwNo) &&
                 string.Equals(disc.SwNo.Trim(), asset.SwNo.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 score = Math.Max(score, 80);
+                evidenceParts.Add("资产编号匹配(80分)");
             }
 
-            // 4. 计算机名/资产名称比对 (70分，支持 FQDN 域名前缀与手工登记 AssetName / HostName 双向匹配)
+            // 5. 计算机名/资产名称比对 (70分，支持 FQDN 域名前缀与手工登记 AssetName / HostName 双向匹配)
             if (!string.IsNullOrWhiteSpace(disc.HostName))
             {
                 string dh = disc.HostName.Trim();
                 string dhShort = dh.Contains('.') ? dh.Split('.')[0].Trim() : dh;
 
-                bool nameMatched = (!string.IsNullOrWhiteSpace(asset.AssetName) &&
-                                    (string.Equals(dh, asset.AssetName.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                                     string.Equals(dhShort, asset.AssetName.Trim(), StringComparison.OrdinalIgnoreCase)))
-                                || (!string.IsNullOrWhiteSpace(asset.HostName) &&
-                                    (string.Equals(dh, asset.HostName.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                                     string.Equals(dhShort, asset.HostName.Trim(), StringComparison.OrdinalIgnoreCase)));
+                bool nMatch = (!string.IsNullOrWhiteSpace(asset.AssetName) &&
+                               (string.Equals(dh, asset.AssetName.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(dhShort, asset.AssetName.Trim(), StringComparison.OrdinalIgnoreCase)))
+                           || (!string.IsNullOrWhiteSpace(asset.HostName) &&
+                               (string.Equals(dh, asset.HostName.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(dhShort, asset.HostName.Trim(), StringComparison.OrdinalIgnoreCase)));
 
-                if (nameMatched)
+                if (nMatch)
                 {
+                    nameMatched = true;
                     score = Math.Max(score, 70);
+                    evidenceParts.Add("主机名匹配(70分)");
                 }
             }
 
-            // 5. 辅助 IP 比对 (30分，不能单独作为唯一依据)
+            // 6. 多因子强关联提升机制 (双因子强认证直接提升至 95~100)
+            if (snMatched && (macMatched || nameMatched || diskMatched))
+            {
+                score = 100;
+                evidenceParts.Add("序列号+双因子强认证(满分100)");
+            }
+            else if (macMatched && (nameMatched || diskMatched))
+            {
+                score = Math.Max(score, 95);
+                evidenceParts.Add("MAC+名/盘双重关联(95分)");
+            }
+
+            // 7. 辅助 IP 比对 (微调 +5 分，不能单独作为唯一依据)
             if (score > 0 && !string.IsNullOrWhiteSpace(disc.IPAddress) && !string.IsNullOrWhiteSpace(asset.IPAddress))
             {
                 if (IsIpMatch(disc.IPAddress, asset.IPAddress))
                 {
-                    score = Math.Min(100, score + 10);
+                    score = Math.Min(100, score + 5);
+                    evidenceParts.Add("IP一致(+5分)");
                 }
             }
 
-            return score;
+            string evidence = evidenceParts.Count > 0 ? string.Join(" · ", evidenceParts) : "无有效硬件特征匹配";
+            return (score, evidence);
+        }
+
+        private static bool IsDiskOverlap(string s1, string s2)
+        {
+            var set1 = s1.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                         .Where(x => x.Length >= 5 && !x.Equals("None", StringComparison.OrdinalIgnoreCase));
+            var set2 = s2.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                         .Where(x => x.Length >= 5 && !x.Equals("None", StringComparison.OrdinalIgnoreCase));
+            return set1.Intersect(set2, StringComparer.OrdinalIgnoreCase).Any();
         }
 
         /// <summary>

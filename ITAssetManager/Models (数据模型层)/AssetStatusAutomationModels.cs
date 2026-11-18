@@ -19,6 +19,8 @@ namespace ITAssetManager
         public const string RepairCompleted = "维修办结闭环";
         public const string OffboardingReturn = "离职交接退库";
         public const string RogueRetiredAlert = "报废非法连网拦截";
+        public const string OfflineDetected = "连续离线失联预警";
+        public const string HardwareDrift = "硬件私拆漂移预警";
         public const string RecommendationApproved = "管理审核生效";
         public const string ManualOverride = "人工调整";
     }
@@ -90,6 +92,17 @@ namespace ITAssetManager
         public string OwnerName { get; set; } = string.Empty;
         public string IpAddress { get; set; } = string.Empty;
         public DateTime? LastSeenDate { get; set; }
+
+        // —— 证据链：让审核人“一眼看懂为什么给出该建议”，同时用于审计追溯 ——
+        /// <summary>判定依据的数据口径，如 COALESCE(Agent心跳/网络心跳/盘点)</summary>
+        public string EvidenceSource { get; set; } = string.Empty;
+        /// <summary>连续离线次数 / 最近扫描次数等量化证据</summary>
+        public int EvidenceCount { get; set; }
+        /// <summary>最近现场盘点日期（若有）</summary>
+        public DateTime? LastInventoryDate { get; set; }
+        /// <summary>关联派单工单 ID（派单后回写，用于工单结果自动决断）</summary>
+        public int? LinkedTicketId { get; set; }
+
         public string ReviewStatus { get; set; } = "待审核"; // 待审核 / 已批准 / 已驳回
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         public DateTime? ProcessedAt { get; set; }
@@ -151,6 +164,10 @@ namespace ITAssetManager
         public int EvaluatedTotal { get; set; }
         public int AutoActivatedCount { get; set; }
         public int ZombieRecommendationsCount { get; set; }
+        public int OverdueLoanRecommendationsCount { get; set; }
+        public int SuspectedOffboardingCount { get; set; }
+        /// <summary>是否为试运行（DryRun）：只统计影响面，不真正写入建议池</summary>
+        public bool IsDryRun { get; set; }
         public int RepairClosedCount { get; set; }
         public int RogueAlertCount { get; set; }
         public TimeSpan ExecutionTime { get; set; }

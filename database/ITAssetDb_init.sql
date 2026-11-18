@@ -322,6 +322,13 @@ BEGIN
 END
 GO
 
+-- 资产主表：最后一次真实网络心跳（扫描/WMI/巡检探测在线时写入），状态机失联判定权威口径
+IF COL_LENGTH(N'dbo.Assets_Master', N'Last_Network_Seen') IS NULL
+BEGIN
+    ALTER TABLE dbo.Assets_Master ADD Last_Network_Seen DATETIME2 NULL;
+END
+GO
+
 -- 资产主表：硬件精细化字段（内存类型/插槽/明细、硬盘型号/类型）
 IF COL_LENGTH(N'dbo.Assets_Master', N'Memory_Type') IS NULL
 BEGIN

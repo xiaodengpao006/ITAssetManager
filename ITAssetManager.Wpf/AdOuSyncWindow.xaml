@@ -28,6 +28,9 @@
                                Foreground="{DynamicResource BrushTextLow}" Margin="0,4,0,0" Text="未连接" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="btnDiffReconcile" Style="{StaticResource PrimaryButton}"
+                            Padding="10,6" Margin="0,0,8,0" Click="BtnDiffReconcile_Click" Content="差量对账"
+                            ToolTip="双向对撞 AD 域计算机与 CMDB 台账，发现幽灵机、脱域孤儿与组织架构漂移" />
                     <Button x:Name="btnGpoGuide" Style="{StaticResource SecondaryButton}"
                             Padding="10,6" Margin="0,0,8,0" Click="BtnGpoGuide_Click" Content="📖 GPO 放行指引"
                             ToolTip="查看域控组策略集中放行规则，全域电脑开机自动免脚本通行" />
@@ -40,35 +43,130 @@
         <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="14" Padding="8">
             <Grid>
-                <TreeView x:Name="tvAd" BorderThickness="0" Background="Transparent"
-                          VirtualizingStackPanel.IsVirtualizing="True"
-                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                          ScrollViewer.VerticalScrollBarVisibility="Auto">
-                    <TreeView.Resources>
-                        <HierarchicalDataTemplate DataType="{x:Type local:AdOuNode}" ItemsSource="{Binding Children}">
-                            <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center"
-                                          Click="OuCheck_Click" ToolTip="{Binding DistinguishedName}" />
-                                <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}"
-                                      Width="14" Height="14" Stroke="{DynamicResource BrushSemanticWarning}" Margin="5,0,3,0" />
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                <TextBlock Text="{Binding ComputerCount, StringFormat=({0})}" VerticalAlignment="Center"
-                                           FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}" Margin="4,0,0,0" />
+                <!-- 视图 1：OU 组织架构树形勾选面板 -->
+                <Grid x:Name="pnlOuTree" Visibility="Visible">
+                    <TreeView x:Name="tvAd" BorderThickness="0" Background="Transparent"
+                              VirtualizingStackPanel.IsVirtualizing="True"
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <TreeView.Resources>
+                            <HierarchicalDataTemplate DataType="{x:Type local:AdOuNode}" ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal" Margin="0,2">
+                                    <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center"
+                                              Click="OuCheck_Click" ToolTip="{Binding DistinguishedName}" />
+                                    <Path Data="{StaticResource IconFolder}" Style="{StaticResource IconPath}"
+                                          Width="14" Height="14" Stroke="{DynamicResource BrushSemanticWarning}" Margin="5,0,3,0" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                    <TextBlock Text="{Binding ComputerCount, StringFormat=({0})}" VerticalAlignment="Center"
+                                               FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextLow}" Margin="4,0,0,0" />
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                            <DataTemplate DataType="{x:Type local:AdComputerNode}">
+                                <StackPanel Orientation="Horizontal" Margin="0,2">
+                                    <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center"
+                                              Click="ComputerCheck_Click" ToolTip="{Binding DnsHostName}" />
+                                    <Path Data="{StaticResource IconServer}" Style="{StaticResource IconPath}"
+                                          Width="14" Height="14" Stroke="{DynamicResource BrushPrimary}" Margin="5,0,3,0" />
+                                    <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </TreeView.Resources>
+                    </TreeView>
+                    <TextBlock x:Name="lblEmpty" Style="{StaticResource EmptyHint}" Text="正在连接域控制器，请稍候…"
+                               Visibility="{Binding Items.Count, ElementName=tvAd, Converter={StaticResource CountToVis}}" />
+                </Grid>
+
+                <!-- 视图 2：AD 域控与 CMDB 双向差量对账工作台 -->
+                <Grid x:Name="pnlDiffReconcile" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- KPI 指标概览卡片 -->
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="对账一致率" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblDiffMatchRate" Text="100%" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
                             </StackPanel>
-                        </HierarchicalDataTemplate>
-                        <DataTemplate DataType="{x:Type local:AdComputerNode}">
-                            <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center"
-                                          Click="ComputerCheck_Click" ToolTip="{Binding DnsHostName}" />
-                                <Path Data="{StaticResource IconServer}" Style="{StaticResource IconPath}"
-                                      Width="14" Height="14" Stroke="{DynamicResource BrushPrimary}" Margin="5,0,3,0" />
-                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                        </Border>
+
+                        <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="AD 幽灵机" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblDiffGhostCount" Text="0" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#EF4444" />
                             </StackPanel>
-                        </DataTemplate>
-                    </TreeView.Resources>
-                </TreeView>
-                <TextBlock x:Name="lblEmpty" Style="{StaticResource EmptyHint}" Text="正在连接域控制器，请稍候…"
-                           Visibility="{Binding Items.Count, ElementName=tvAd, Converter={StaticResource CountToVis}}" />
+                        </Border>
+
+                        <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="脱域孤儿机" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblDiffOrphanCount" Text="0" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#F59E0B" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="3" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="组织架构漂移" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblDiffDriftCount" Text="0" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#0EA5E9" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                            <StackPanel>
+                                <TextBlock Text="长期僵尸机" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblDiffStaleCount" Text="0" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#8B5CF6" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- 对账差异明细列表 -->
+                    <DataGrid x:Name="dgvDiffItems" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="Transparent" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                              HeadersVisibility="Column" SelectionMode="Single"
+                              GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="差异类别" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding CategoryColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding CategoryName}" Foreground="{Binding CategoryColor}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeTiny}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="计算机名称" Binding="{Binding ComputerName}" Width="120" />
+                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="100" />
+                            <DataGridTextColumn Header="领用人/部门" Binding="{Binding Dept}" Width="110" />
+                            <DataGridTextColumn Header="AD OU 路径" Binding="{Binding OuPath}" Width="140" />
+                            <DataGridTextColumn Header="未活动天数" Binding="{Binding InactiveDays}" Width="80" />
+                            <DataGridTextColumn Header="差异依据与证据" Binding="{Binding DiffEvidence}" Width="*" />
+                            <DataGridTextColumn Header="治理建议" Binding="{Binding RecommendedAction}" Width="160" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- 对账操作栏 -->
+                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button x:Name="btnExportDiffExcel" Style="{StaticResource SecondaryButton}" Padding="10,6" Margin="0,0,8,0"
+                                    Click="BtnExportDiffExcel_Click" Content="导出报告" ToolTip="导出 AD 与 CMDB 差量审计报告 Excel 表" />
+                            <Button x:Name="btnBackToTree" Style="{StaticResource SecondaryButton}" Padding="10,6"
+                                    Click="BtnBackToTree_Click" Content="返回树形" />
+                        </StackPanel>
+                        <TextBlock x:Name="lblDiffStatus" Text="差量对账已就绪，发现异常设备请按建议核查。"
+                                   FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Grid>
             </Grid>
         </Border>
 

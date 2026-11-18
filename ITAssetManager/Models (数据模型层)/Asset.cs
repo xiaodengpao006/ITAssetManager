@@ -81,6 +81,20 @@ namespace ITAssetManager
         [DisplayName("最后修改时间")]
         public DateTime? UpdatedAt { get; set; }
 
+        /// <summary>
+        /// 最后一次真实网络心跳时间（由网络扫描/WMI/定时巡检探测到在线时写入）。
+        /// 与 UpdatedAt（资料修改时间）彻底分离，作为状态机失联判定的权威依据，避免字段刷新造成“伪活跃”。
+        /// </summary>
+        [DisplayName("最后网络心跳")]
+        public DateTime? LastNetworkSeen { get; set; }
+
+        /// <summary>
+        /// Agent 客户端最后一次上报心跳时间（Agent 登录脚本静默采集回传时刷新）。
+        /// 与 LastNetworkSeen 共同构成 COALESCE 心跳口径，取最新者作为设备“真实活跃”凭据。
+        /// </summary>
+        [DisplayName("最后Agent心跳")]
+        public DateTime? AgentLastSeen { get; set; }
+
         /// <summary>网络维护模式：办公网在线 / 生产网隔离 / 移动备用</summary>
         [DisplayName("网络维护模式")]
         public string NetworkMode { get; set; } = "办公网在线";

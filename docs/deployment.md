@@ -146,6 +146,30 @@ schtasks /Delete /TN "ITAssetDbBackup" /F
 RESTORE DATABASE [ITAssetDb] FROM DISK = N'C:\ITAssetDb_Backups\ITAssetDb_20260812_224127.bak' WITH REPLACE;
 ```
 
+## 4.x 服务端无头巡检调度（DiscoverySchedule）
+
+`ITAssetManager.Server` 内置 `ScheduledDiscoveryHostedService` 后台守护进程，按计划自动执行全网静默发现与对账。
+调度参数在服务端 `appsettings.json` 的 `DiscoverySchedule` 节配置：
+
+```json
+"DiscoverySchedule": {
+  "Cron": "0 2 * * *",
+  "Subnets": "",
+  "BatchSize": 128,
+  "Concurrency": 8
+}
+```
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `Cron` | `0 2 * * *` | 标准 5 段 Cron（分 时 日 月 周），默认每天 02:00 业务低峰；留空或非法则回退为每 6 小时 |
+| `Subnets` | 空 | 额外扫描网段（CIDR，逗号/分号分隔），用于发现存量库之外的影子资产；空则仅扫台账已有 IP |
+| `BatchSize` | 128 | 单批探测主机上限（防洪） |
+| `Concurrency` | 8 | 并发探测数（1~64） |
+
+巡检结果会自动落库：探测成功刷新资产网络心跳并触发状态机联动；连续离线生成失联预警；硬件私拆漂移生成高危核查工单。
+可调用服务端 `GET /api/discovery/status` 查看当前生效计划与上次执行摘要，`POST /api/discovery/trigger` 手动触发一次。
+
 ## 5. 常见问题
 
 | 现象 | 原因 | 解决 |

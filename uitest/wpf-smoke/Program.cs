@@ -5,6 +5,7 @@
 // 4) 回归验证转换器与工具
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using ITAssetManager;
@@ -1251,6 +1252,107 @@ namespace WpfSmoke
             catch (Exception ex)
             {
                 Console.WriteLine("AssetStatusAutomationEngine test FAIL: " + ex.Message);
+                failures++;
+            }
+
+            // 3.9b) 真实心跳口径 + 连续离线预警（第一批升级）验证
+            try
+            {
+                var fsmHb = ITAssetManager.AssetStatusAutomationEngine.Instance;
+                // 迁移应已补齐 Last_Network_Seen / Agent_LastSeen 两列（不存在时查询会抛异常）
+                bool schemaOk = fsmHb.Repository.EnsureStatusAutomationSchemaAsync().GetAwaiter().GetResult();
+                System.Data.DataTable hbCols = ITAssetManager.SqlHelper.ExecuteTableAsync(@"
+                    SELECT
+                        ISNULL(SUM(CASE WHEN name='Last_Network_Seen' THEN 1 ELSE 0 END),0) AS HNetwork,
+                        ISNULL(SUM(CASE WHEN name='Agent_LastSeen' THEN 1 ELSE 0 END),0) AS HAgent
+                    FROM sys.columns WHERE object_id=OBJECT_ID('Assets_Master') AND name IN ('Last_Network_Seen','Agent_LastSeen')").GetAwaiter().GetResult();
+                bool colsOk = hbCols.Rows.Count > 0 &&
+                              Convert.ToInt32(hbCols.Rows[0]["HNetwork"]) > 0 &&
+                              Convert.ToInt32(hbCols.Rows[0]["HAgent"]) > 0;
+
+                // 连续离线 streak 统计在空/伪造关键字下应安全返回 >=0，不抛异常
+                int streak = fsmHb.Repository.CountRecentOfflineStreakAsync("SMOKE-NONEXIST-HOST-9F3A").GetAwaiter().GetResult();
+                bool streakOk = streak >= 0;
+
+                // 不存在的资产调用离线预警应安全返回 false，不污染建议池
+                bool offlineAdded = fsmHb.OnDeviceOfflineDetectedAsync(
+                    "SMOKE-NONEXIST-SW-9F3A", "SMOKE-NONEXIST-HOST-9F3A", "在用", "", "").GetAwaiter().GetResult();
+                bool offlineSafe = !offlineAdded;
+
+                if (schemaOk && colsOk && streakOk && offlineSafe)
+                {
+                    Console.WriteLine("Heartbeat口径 & 连续离线预警 Schema: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Heartbeat/Offline FAIL: schemaOk={schemaOk}, colsOk={colsOk}, streakOk={streakOk}, offlineSafe={offlineSafe}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Heartbeat/Offline test FAIL: {ex.Message}");
+                failures++;
+            }
+
+            // 3.9c) 第二批升级：借出超期/离职候选查询 + 高危漂移派单（空列表安全）验证
+            try
+            {
+                var fsmB2 = ITAssetManager.AssetStatusAutomationEngine.Instance;
+                var overdue = fsmB2.Repository.FindOverdueLoanCandidatesAsync(7).GetAwaiter().GetResult();
+                var offboarding = fsmB2.Repository.FindSuspectedOffboardingCandidatesAsync(90).GetAwaiter().GetResult();
+                bool candidatesOk = overdue != null && offboarding != null &&
+                                    overdue.All(x => x.TriggerType == ITAssetManager.StatusTransitionTrigger.OverdueLoan) &&
+                                    offboarding.All(x => x.TriggerType == ITAssetManager.StatusTransitionTrigger.OffboardingReturn);
+
+                // 空列表派单应安全返回 0，不产生工单
+                int driftDispatched = fsmB2.DispatchHighRiskDriftWorkOrdersAsync(new(), "SmokeTest").GetAwaiter().GetResult();
+                bool dispatchSafe = driftDispatched == 0;
+
+                if (candidatesOk && dispatchSafe)
+                {
+                    Console.WriteLine("OverdueLoan/Offboarding候选 & 高危漂移派单: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Batch2 FAIL: candidatesOk={candidatesOk}, dispatchSafe={dispatchSafe}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Batch2 test FAIL: {ex.Message}");
+                failures++;
+            }
+
+            // 3.9d) 第三批：Cron 解析 + DryRun 试运行 + 策略审计表 验证
+            try
+            {
+                var cron = ITAssetManager.CronSchedule.Parse("0 2 * * *");
+                var from = new DateTime(2026, 1, 1, 3, 0, 0);
+                DateTime next = cron.GetNextOccurrence(from);
+                bool cronOk = next == new DateTime(2026, 1, 2, 2, 0, 0);
+
+                var fsmB3 = ITAssetManager.AssetStatusAutomationEngine.Instance;
+                var drySummary = fsmB3.RunFullEvaluationAsync("SmokeTest", dryRun: true).GetAwaiter().GetResult();
+                bool dryOk = drySummary.IsDryRun && drySummary.GeneratedRecommendations.Count >= 0;
+
+                bool policyAuditOk = ITAssetManager.SqlHelper.ExecuteTableAsync(@"
+SELECT 1 WHERE OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NOT NULL").GetAwaiter().GetResult().Rows.Count > 0;
+
+                if (cronOk && dryOk && policyAuditOk)
+                {
+                    Console.WriteLine("Cron解析 & DryRun试运行 & 策略审计表: OK");
+                }
+                else
+                {
+                    Console.WriteLine($"Batch3 FAIL: cronOk={cronOk}, dryOk={dryOk}, policyAuditOk={policyAuditOk}");
+                    failures++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Batch3 test FAIL: {ex.Message}");
                 failures++;
             }
 

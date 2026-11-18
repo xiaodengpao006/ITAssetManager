@@ -17,6 +17,18 @@ namespace ITAssetManager
         public string Domain { get; set; } = string.Empty;
         public string Username { get; set; } = string.Empty;
 
+        /// <summary>扫描模式策略：Standard / Aggressive / Stealth / PassiveOnly</summary>
+        public string ScanProfile { get; set; } = "Standard";
+
+        /// <summary>三层核心交换机/网关 IP（用于穿透 VLAN 抓取权威物理 MAC 表）</summary>
+        public string CoreSwitchIp { get; set; } = string.Empty;
+
+        /// <summary>三层核心交换机 SNMP 团体名（默认 public）</summary>
+        public string CoreSwitchCommunity { get; set; } = "public";
+
+        /// <summary>是否在网段探测时自动启用三层网关 ARP 穿透补充</summary>
+        public bool HarvestCoreSwitchArp { get; set; } = true;
+
         /// <summary>
         /// 自定义扫描网段（CIDR，逗号分隔；用于跨 VLAN 扫描，如 “10.190.48.0/24,10.190.49.0/24”）
         /// </summary>
@@ -34,7 +46,11 @@ namespace ITAssetManager
         public bool CustomMonitor { get; set; }
         public bool CustomBattery { get; set; }
 
-        /// <summary>定时巡检周期（分钟：30/60/180/360/720/1440，默认 60；是否启用不持久化，每次启动需手动开启）</summary>
+        /// <summary>
+        /// 定时巡检周期（分钟，默认 60）。注意：真正的无人值守调度由服务端 ITAssetManager.Server 的
+        /// ScheduledDiscoveryHostedService 承担，其计划通过 appsettings.json 的 DiscoverySchedule:Cron 配置。
+        /// 本值仅为客户端手动触发巡检时的参考间隔，不再作为“已启用定时巡检”的依据，避免管理员误判。
+        /// </summary>
         public int PatrolIntervalMinutes { get; set; } = 60;
 
         /// <summary>ARP 补充是否跳过缓存残留状态（Stale/Unreachable/Incomplete），默认开启减少幽灵主机</summary>

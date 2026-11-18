@@ -180,7 +180,7 @@ CREATE UNIQUE INDEX [IX_Software_Policies_Pattern] ON [dbo].[Software_Policies](
 
 ## 5. 安全与数据保护架构
 
-1. **密码安全**：全量采用 `CryptoHelper.HashPassword`（PBKDF2 加密算法，结合高强度随机盐值与 10,000 次迭代），防范彩虹表与碰撞攻击；
+1. **密码安全**：全量采用 `CryptoHelper.HashPassword`（PBKDF2-SHA256 算法，16 字节高强度随机盐 + 100,000 次迭代），防范彩虹表与碰撞攻击；
 2. **防注入与数据安全**：
    - 数据库交互 100% 采用参数化命令（`SqlParameter`）；
    - 数据导出全面实施 RFC 4180 引号转义及 Excel 公式注入防御（`= + - @` 前缀安全转义）；

@@ -19,6 +19,10 @@
             <DockPanel>
                 <!-- 右侧操作 -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button x:Name="btnToggleLocator" Content="精准定位" Style="{StaticResource PrimaryButton}"
+                            Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnToggleLocator_Click" ToolTip="基于 FDB/CAM 二层转发表定位终端接入交换机端口与弱电工位" />
+                    <Button x:Name="btnDiagnoseLinks" Content="链路诊断" Style="{StaticResource SecondaryButton}"
+                            Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnDiagnoseLinks_Click" ToolTip="全网链路实时流量染色与拥塞/环路风暴诊断" />
                     <Button x:Name="btnRefresh" Content="重扫链路" Style="{StaticResource SecondaryButton}"
                             Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnRefresh_Click" ToolTip="重新扫描并计算全网拓扑链路" />
                     <Button Content="关闭窗口" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Click="BtnClose_Click" />
@@ -73,7 +77,8 @@
         <!-- 中部交互式拓扑画布容器 -->
         <Border Grid.Row="1" Background="#0A0F1D" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="12" ClipToBounds="True">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                 <Canvas x:Name="cvsTopology" Width="1160" Height="680">
                     <!-- 背景网格微点阵 -->
                     <Canvas.Background>
@@ -88,7 +93,65 @@
                         </DrawingBrush>
                     </Canvas.Background>
                 </Canvas>
-            </ScrollViewer>
+                </ScrollViewer>
+
+                <!-- 浮动物理端口精准定位与工位排障抽屉 -->
+                <Border x:Name="pnlPortLocator" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
+                        Background="#F00F172A" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                        Padding="16,12" MaxHeight="240">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                            <Button Content="关闭面板" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
+                                    Height="26" Padding="10,0" Click="BtnCloseLocator_Click" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="🔌 终端物理端口精准定位 (Bridge-MIB FDB/CAM)" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,0,12,0" />
+                                <TextBox x:Name="txtLocateInput" Width="260" Height="28" VerticalContentAlignment="Center" Padding="8,0"
+                                         Text="" Background="#1E293B" Foreground="#F8FAFC" BorderBrush="#475569" BorderThickness="1"
+                                         ToolTip="输入设备 IP、物理 MAC、资产编号或姓名" />
+                                <Button x:Name="btnExecuteLocate" Content="开始定位" Style="{StaticResource PrimaryButton}"
+                                        Height="28" Padding="12,0" Margin="8,0,8,0" Click="BtnExecuteLocate_Click" />
+                                <Button x:Name="btnBulkLocateAll" Content="全员定位" Style="{StaticResource SecondaryButton}"
+                                        Height="28" Padding="12,0" Click="BtnBulkLocateAll_Click" ToolTip="对台账中所有在线资产进行交换机端口与工位批量匹配" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- 定位结果 DataGrid -->
+                        <DataGrid x:Name="dgvLocateResults" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                                  MaxHeight="160" Background="Transparent" BorderThickness="0"
+                                  HeadersVisibility="Column" SelectionMode="Single"
+                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#334155">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="100" />
+                                <DataGridTextColumn Header="名称/领用人" Binding="{Binding AssetName}" Width="130" />
+                                <DataGridTextColumn Header="物理 MAC" Binding="{Binding MacAddress}" Width="130" />
+                                <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="110" />
+                                <DataGridTextColumn Header="接入交换机" Binding="{Binding SwitchName}" Width="140" />
+                                <DataGridTextColumn Header="物理端口" Binding="{Binding PortName}" Width="130" />
+                                <DataGridTextColumn Header="弱电工位号" Binding="{Binding WallJackId}" Width="120" />
+                                <DataGridTemplateColumn Header="工位漫游/漂移" Width="180">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding DriftDetail}" Foreground="{Binding DriftColor}" FontSize="{DynamicResource FontSizeTiny}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="应急排障" Width="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="端口隔离" Style="{StaticResource DangerButton}" Height="22" Padding="6,0"
+                                                    Click="BtnQuarantinePort_Click" ToolTip="通过 SNMP 指令将该交换机端口立即置为 Down 状态" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Border>
+            </Grid>
         </Border>
 
         <!-- 底部说明 -->

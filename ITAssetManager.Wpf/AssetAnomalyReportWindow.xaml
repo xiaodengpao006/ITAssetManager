@@ -230,6 +230,7 @@
             <DataGrid x:Name="dgvAnomalies" AutoGenerateColumns="False" IsReadOnly="True"
                       SelectionMode="Extended" CanUserSortColumns="True"
                       Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
+                      RowHeight="44"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                       ScrollViewer.CanContentScroll="True"
                       VirtualizingPanel.IsVirtualizing="True"
@@ -237,26 +238,99 @@
                       VirtualizingPanel.ScrollUnit="Pixel"
                       EnableRowVirtualization="True">
                 <DataGrid.Columns>
-                    <!-- 2026 微透胶囊风险徽章 -->
-                    <DataGridTemplateColumn Header="风险等级" Width="90">
+                    <!-- 1. 2026 微透胶囊风险徽章 -->
+                    <DataGridTemplateColumn Header="风险等级" Width="95" SortMemberPath="RiskLevel">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border Background="{Binding BadgeBg}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Center">
-                                    <TextBlock Text="{Binding RiskLevel}" Foreground="{Binding BadgeFg}" FontSize="11" FontWeight="Bold" />
+                                <Border Background="{Binding BadgeBg}" CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="6" Height="6" Fill="{Binding BadgeFg}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding RiskLevel}" Foreground="{Binding BadgeFg}" FontSize="11" FontWeight="Bold" />
+                                    </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="异常类别" Binding="{Binding AnomalyCategory}" Width="135" FontWeight="SemiBold" />
-                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
-                    <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" />
-                    <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
-                    <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="95" />
-                    <DataGridTextColumn Header="厂区" Binding="{Binding Site}" Width="75" />
-                    <DataGridTextColumn Header="品牌型号" Binding="{Binding Model}" Width="130" />
-                    <DataGridTextColumn Header="配置概要" Binding="{Binding HardwareSpec}" Width="145" />
-                    <DataGridTextColumn Header="风险成因" Binding="{Binding RiskDescription}" Width="260" Foreground="{DynamicResource BrushTextHigh}" />
-                    <DataGridTextColumn Header="建议处置措施" Binding="{Binding SuggestedAction}" Width="*" Foreground="{DynamicResource BrushTextMedium}" />
+
+                    <!-- 2. 异常类别 (微标药丸) -->
+                    <DataGridTemplateColumn Header="异常类别" Width="145" SortMemberPath="AnomalyCategory">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="4" Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
+                                        Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                    <TextBlock Text="{Binding AnomalyCategory}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 3. 资产编号与型号 (双行复合单元格) -->
+                    <DataGridTemplateColumn Header="资产编号 / 设备型号" Width="170" SortMemberPath="SwNo">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
+                                    <TextBlock Text="{Binding Model}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding Model}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 4. 主机名 (等宽技术单元格) -->
+                    <DataGridTemplateColumn Header="主机名" Width="125" SortMemberPath="HostName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding HostName}" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                           FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextHigh}"
+                                           VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 5. 责任人 / 部门 / 厂区 (双行复合单元格) -->
+                    <DataGridTemplateColumn Header="责任人 / 部门" Width="140" SortMemberPath="OwnerName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding OwnerName, FallbackValue='未登记'}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0} · {1}">
+                                                <Binding Path="Department" TargetNullValue="--" />
+                                                <Binding Path="Site" TargetNullValue="--" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 6. 配置概要 (微标) -->
+                    <DataGridTemplateColumn Header="配置概要" Width="140" SortMemberPath="HardwareSpec">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding HardwareSpec}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                           VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding HardwareSpec}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 7. 风险成因与建议处置措施 (双行结构化复合卡片) -->
+                    <DataGridTemplateColumn Header="风险成因与建议处置措施" Width="*" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding RiskDescription}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding RiskDescription}" />
+                                    <TextBlock Text="{Binding SuggestedAction, StringFormat='处置对策: {0}'}" FontSize="11" Foreground="#2563EB"
+                                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding SuggestedAction}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

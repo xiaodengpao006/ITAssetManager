@@ -391,9 +391,11 @@ OPTION (RECOMPILE);";
                         ISNULL(SUM(CASE WHEN name = 'Salvage_Rate' THEN 1 ELSE 0 END), 0) AS HasSalvageRate,
                         ISNULL(SUM(CASE WHEN name = 'Warranty_Level' THEN 1 ELSE 0 END), 0) AS HasWarrantyLevel,
                         ISNULL(SUM(CASE WHEN name = 'Support_Contact' THEN 1 ELSE 0 END), 0) AS HasSupportContact,
-                        ISNULL(SUM(CASE WHEN name = 'Warranty' THEN 1 ELSE 0 END), 0) AS HasWarranty
+                        ISNULL(SUM(CASE WHEN name = 'Warranty' THEN 1 ELSE 0 END), 0) AS HasWarranty,
+                        ISNULL(SUM(CASE WHEN name = 'Last_Network_Seen' THEN 1 ELSE 0 END), 0) AS HasLastNetworkSeen,
+                        ISNULL(SUM(CASE WHEN name = 'Agent_LastSeen' THEN 1 ELSE 0 END), 0) AS HasAgentLastSeen
                       FROM sys.columns
-                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller', 'InTune', 'Automox', 'Automox_Remark', 'CanupgradeToWin11', 'UpgradeToWin11_Remark', 'Memory_Type', 'Memory_Detail', 'Memory_Slots', 'Disk_Model', 'Buy_Price', 'PO_Number', 'Invoice_No', 'Vendor', 'Depreciation_Years', 'Salvage_Rate', 'Warranty_Level', 'Support_Contact', 'Warranty')");
+                      WHERE object_id = OBJECT_ID('Assets_Master') AND name IN ('IsDeleted', 'DeletedAt', 'Discovery_Compare', 'Asset_Name', 'IP_Address', 'MAC_Address', 'Disk_Type', 'Monitor', 'Battery', 'Last_Boot', 'Floor', 'Net_Status', 'Last_Check_Time', 'Ping_Latency', 'VLAN', 'Gateway', 'Dns_Servers', 'Cabinet', 'Disk_Serials', 'Video_Controller', 'InTune', 'Automox', 'Automox_Remark', 'CanupgradeToWin11', 'UpgradeToWin11_Remark', 'Memory_Type', 'Memory_Detail', 'Memory_Slots', 'Disk_Model', 'Buy_Price', 'PO_Number', 'Invoice_No', 'Vendor', 'Depreciation_Years', 'Salvage_Rate', 'Warranty_Level', 'Support_Contact', 'Warranty', 'Last_Network_Seen', 'Agent_LastSeen')");
 
                 bool hasIsDeleted = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasIsDeleted"]) > 0;
                 bool hasDeletedAt = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasDeletedAt"]) > 0;
@@ -434,6 +436,8 @@ OPTION (RECOMPILE);";
                 bool hasWarrantyLevel = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasWarrantyLevel"]) > 0;
                 bool hasSupportContact = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasSupportContact"]) > 0;
                 bool hasWarranty = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasWarranty"]) > 0;
+                bool hasLastNetworkSeen = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasLastNetworkSeen"]) > 0;
+                bool hasAgentLastSeen = colCheck.Rows.Count > 0 && Convert.ToInt32(colCheck.Rows[0]["HasAgentLastSeen"]) > 0;
 
                 if (!hasIsDeleted)
                 {
@@ -505,6 +509,17 @@ OPTION (RECOMPILE);";
                 if (!hasLastCheckTime)
                 {
                     await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Last_Check_Time DATETIME2 NULL");
+                }
+
+                // —— 真实心跳时间戳（状态机失联判定权威口径，与 UpdatedAt 资料修改时间分离）——
+                if (!hasLastNetworkSeen)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Last_Network_Seen DATETIME2 NULL");
+                }
+
+                if (!hasAgentLastSeen)
+                {
+                    await SqlHelper.ExecuteNonQueryAsync("ALTER TABLE Assets_Master ADD Agent_LastSeen DATETIME2 NULL");
                 }
 
                 if (!hasPingLatency)
@@ -2580,6 +2595,23 @@ WHERE SW_No = @swNo
         }
 
         /// <summary>
+        /// 刷新台账资产的“最后网络心跳”时间戳。由网络扫描/WMI/定时巡检探测到设备在线时调用，
+        /// 作为状态机失联判定的权威依据（与资料修改时间 UpdatedAt 分离，避免字段刷新造成伪活跃）。
+        /// 软删除资产不刷新；不改动 UpdatedAt，避免污染资料修改语义。
+        /// </summary>
+        public async Task<bool> TouchAssetNetworkSeenAsync(string swNo)
+        {
+            if (string.IsNullOrWhiteSpace(swNo)) return false;
+            string sql = @"
+                UPDATE Assets_Master
+                SET Last_Network_Seen = GETDATE()
+                WHERE SW_No = @swNo
+                  AND (IsDeleted IS NULL OR IsDeleted = 0)";
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@swNo", swNo));
+            return rows > 0;
+        }
+
+        /// <summary>
         /// 一键同步/应用采集配置到台账（主页右键快捷处理采集差异）：
         /// 将采集比对中发现的最新负责人及硬件字段正式写入台账，并重置比对状态为“与台账一致”，记入审计履历。
         /// </summary>
@@ -2958,9 +2990,11 @@ WHERE SW_No = @swNo
             if (syncSite)
                 AddDiscoveryChange(changes, "厂区", old["Site"], effectiveSite);
 
-            // 触发状态机自动化评估 (通电自愈激活 / 报废非法连网拦截)
+            // 采集成功 = 设备真实在线：刷新网络心跳（状态机失联判定权威口径），并触发状态机评估。
             try
             {
+                await TouchAssetNetworkSeenAsync(swNo);
+
                 string currStatus = old["STATUS"]?.ToString() ?? string.Empty;
                 await AssetStatusAutomationEngine.Instance.OnDeviceOnlineDiscoveredAsync(
                     swNo, currStatus, result.IPAddress, effectiveOwner, operatorName);

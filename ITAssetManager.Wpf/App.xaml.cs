@@ -253,5 +253,14 @@ namespace ITAssetManager.Wpf
             AppLogger.Error("后台任务未捕获异常", e.Exception);
             e.SetObserved(); // 标记为已观察，阻断 GC 回收 Task 终结器导致的进程崩溃
         }
+
+        /// <summary>
+        /// 应用退出：强制将缓冲日志落盘，避免最后不足阈值（FlushEveryNWrites）的日志丢失。
+        /// </summary>
+        protected override void OnExit(ExitEventArgs e)
+        {
+            AppLogger.Flush();
+            base.OnExit(e);
+        }
     }
 }

@@ -248,15 +248,29 @@ END;";
                 new SqlParameter("@handler", handler),
                 new SqlParameter("@id", ticketId));
 
-            if (rows > 0 && !string.IsNullOrWhiteSpace(swNo))
+            if (rows > 0)
             {
                 try
                 {
-                    await AssetStatusAutomationEngine.Instance.OnWorkOrderResolvedAsync(swNo, handler);
+                    // 现场核查工单办结 → 自动决断关联的状态治理建议（证据链闭环）
+                    await AssetStatusAutomationEngine.Instance.Repository
+                        .ResolveRecommendationsByTicketAsync(ticketId, resolved: true, handler);
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("联动状态机关闭维修中异常: " + ex.Message);
+                    Console.WriteLine("工单回写状态建议异常: " + ex.Message);
+                }
+
+                if (!string.IsNullOrWhiteSpace(swNo))
+                {
+                    try
+                    {
+                        await AssetStatusAutomationEngine.Instance.OnWorkOrderResolvedAsync(swNo, handler);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine("联动状态机关闭维修中异常: " + ex.Message);
+                    }
                 }
             }
 
@@ -282,7 +296,8 @@ END;";
                     INSERT INTO IT_Troubleshooting_Logs 
                     (SW_No, Repair_Date, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
                     VALUES 
-                    (@swNo, GETDATE(), @requester, N'现场资产核查', @symptom, 0, @solution, @keywords, @handler)";
+                    (@swNo, GETDATE(), @requester, N'现场资产核查', @symptom, 0, @solution, @keywords, @handler);
+                    SELECT SCOPE_IDENTITY();";
 
                 SqlParameter[] ps = new SqlParameter[]
                 {
@@ -294,19 +309,77 @@ END;";
                     new SqlParameter("@handler", "现场运维组")
                 };
 
-                int r = await SqlHelper.ExecuteNonQueryAsync(insertSql, ps);
-                if (r > 0)
+                object? ticketObj = await SqlHelper.ExecuteScalarAsync(insertSql, ps);
+                int ticketId = ticketObj == null || ticketObj == DBNull.Value ? 0 : Convert.ToInt32(ticketObj);
+                if (ticketId > 0)
                 {
                     count++;
-                    // 更新建议表说明已派单
+                    // 回写建议表：已派单 + 关联工单 ID（供工单办结时自动决断）
                     string updateRecSql = @"
 UPDATE dbo.Asset_Status_Recommendations
-SET Review_Remark = N'已派发现场资产核查工单'
+SET Review_Remark = N'已派发现场资产核查工单', Linked_Ticket_ID = @ticketId
 WHERE Recommendation_Id = @id";
-                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql, new SqlParameter("@id", item.RecommendationId));
+                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                        new SqlParameter("@id", item.RecommendationId),
+                        new SqlParameter("@ticketId", ticketId));
 
                     // 写入资产履历
-                    await SqlHelper.WriteLogAsync(item.SwNo, "状态治理", $"已派发现场资产核查工单至服务台：{symptom}", operatorName);
+                    await SqlHelper.WriteLogAsync(item.SwNo, "状态治理", $"已派发现场资产核查工单#{ticketId}至服务台：{symptom}", operatorName);
+                }
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// 状态治理联动：为「硬件私拆/减配漂移」建议生成高优先级【资产流失核查】ITSM 工单。
+        /// 与现场核验工单的区别：分类为资产流失核查、Handler 指派安全/资产管理员，并标注高风险，
+        /// 确保硬件被盗/配件私拆类事件得到优先处置且全程留痕。
+        /// </summary>
+        public async Task<int> CreateHighRiskDriftWorkOrdersAsync(List<StatusRecommendationItem> items, string operatorName)
+        {
+            if (items == null || items.Count == 0) return 0;
+            await EnsureSchemaAsync();
+            int count = 0;
+
+            foreach (var item in items)
+            {
+                string symptom = $"【高危-资产流失核查】{item.TriggerType}：资产编号 {item.SwNo} ({item.DeviceType} {item.Brand} {item.Model})，" +
+                                 $"所属部门：{item.Department}，领用人：{item.OwnerName}。诊断：{item.Reason}";
+                string solution = "高风险事件，优先处置：1) 立即现场核对实物与配置（内存/独显/硬盘序列号）；2) 确认是否未经授权私拆/调包；" +
+                                  "3) 如涉资产流失，保护现场并上报资产管理员与安全部门；4) 核查结果回填后由管理员决定是否解除状态冻结。";
+                string keywords = $"硬件漂移,资产流失,私拆核查,高危,{item.SwNo}";
+
+                string insertSql = @"
+                    INSERT INTO IT_Troubleshooting_Logs
+                    (SW_No, Repair_Date, Requester, Issue_Category, Symptom, Is_Resolved, Solution, Keywords, Handler)
+                    VALUES
+                    (@swNo, GETDATE(), @requester, N'资产流失核查', @symptom, 0, @solution, @keywords, @handler);
+                    SELECT SCOPE_IDENTITY();";
+
+                SqlParameter[] ps = new SqlParameter[]
+                {
+                    new SqlParameter("@swNo", item.SwNo),
+                    new SqlParameter("@requester", operatorName),
+                    new SqlParameter("@symptom", symptom),
+                    new SqlParameter("@solution", solution),
+                    new SqlParameter("@keywords", keywords),
+                    new SqlParameter("@handler", "资产管理员/安全组")
+                };
+
+                object? ticketObj = await SqlHelper.ExecuteScalarAsync(insertSql, ps);
+                int ticketId = ticketObj == null || ticketObj == DBNull.Value ? 0 : Convert.ToInt32(ticketObj);
+                if (ticketId > 0)
+                {
+                    count++;
+                    string updateRecSql = @"
+UPDATE dbo.Asset_Status_Recommendations
+SET Review_Remark = N'已派发高危资产流失核查工单（状态冻结中）', Linked_Ticket_ID = @ticketId
+WHERE Recommendation_Id = @id";
+                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                        new SqlParameter("@id", item.RecommendationId),
+                        new SqlParameter("@ticketId", ticketId));
+                    await SqlHelper.WriteLogAsync(item.SwNo, "状态治理",
+                        $"已派发高危资产流失核查工单#{ticketId}：{symptom}", operatorName);
                 }
             }
             return count;

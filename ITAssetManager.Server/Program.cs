@@ -63,6 +63,7 @@ app.MapGet("/api/discovery/status", (ScheduledDiscoveryHostedService daemon) =>
     {
         isRunning,
         lastRun = lastRun == DateTime.MinValue ? "从未执行" : lastRun.ToString("yyyy-MM-dd HH:mm:ss"),
+        schedule = daemon.ScheduleDisplay,
         summary
     });
 });

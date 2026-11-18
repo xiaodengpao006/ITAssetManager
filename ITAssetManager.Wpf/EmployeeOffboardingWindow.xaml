@@ -173,6 +173,7 @@
             <DataGrid x:Name="dgvAssets" AutoGenerateColumns="False" CanUserAddRows="False"
                       HeadersVisibility="Column" SelectionMode="Extended"
                       Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
+                      RowHeight="44"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                       ScrollViewer.CanContentScroll="True"
                       VirtualizingPanel.IsVirtualizing="True"
@@ -181,17 +182,43 @@
                       CanUserSortColumns="True" EnableRowVirtualization="True">
                 <DataGrid.Columns>
                     <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50" />
-                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="115" IsReadOnly="True" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
-                    <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceType}" Width="105" IsReadOnly="True" />
-                    <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="95" IsReadOnly="True" />
-                    <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="140" IsReadOnly="True" />
-                    <DataGridTextColumn Header="序列号" Binding="{Binding HostSN}" Width="130" IsReadOnly="True" FontFamily="{DynamicResource FontFamilyMonospace}" />
 
-                    <!-- 2026 现代微透胶囊状态列 -->
-                    <DataGridTemplateColumn Header="状态" Width="95" IsReadOnly="True">
+                    <!-- 1. 资产编号与型号 (双行复合单元格) -->
+                    <DataGridTemplateColumn Header="资产编号 / 设备型号" Width="200" SortMemberPath="SwNo">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border CornerRadius="4" Padding="6,2" Background="{DynamicResource BrushStatusInUseBg}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0} · {1} {2}">
+                                                <Binding Path="DeviceType" />
+                                                <Binding Path="Brand" />
+                                                <Binding Path="Model" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 2. 主机序列号 (等宽技术单元格) -->
+                    <DataGridTemplateColumn Header="序列号 (SN)" Width="140" SortMemberPath="HostSN">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding HostSN, FallbackValue='--'}" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                           FontSize="11" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="6,0" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 3. 2026 现代微透胶囊状态列 -->
+                    <DataGridTemplateColumn Header="资产状态" Width="105" IsReadOnly="True" SortMemberPath="Status">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="999" Padding="8,2.5" Background="{DynamicResource BrushStatusInUseBg}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushStatusInUseDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
                                         <TextBlock Text="{Binding Status}" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource BrushStatusInUseFg}" VerticalAlignment="Center" />
@@ -201,9 +228,33 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="采购原值" Binding="{Binding BuyPriceDisplay}" Width="100" IsReadOnly="True" />
-                    <DataGridTextColumn Header="账面净值" Binding="{Binding NetBookValueDisplay}" Width="100" IsReadOnly="True" Foreground="#10B981" />
-                    <DataGridTextColumn Header="厂区 / 存放位置" Binding="{Binding Floor}" Width="*" IsReadOnly="True" Foreground="{DynamicResource BrushTextMedium}" />
+                    <!-- 4. 账面净值与采购原值 (金融等宽双行复合) -->
+                    <DataGridTemplateColumn Header="账面净值 / 采购原值" Width="150" SortMemberPath="NetBookValueDisplay">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2" HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding NetBookValueDisplay}" FontWeight="Bold" FontSize="12"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#10B981" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{Binding BuyPriceDisplay, StringFormat='原值 {0}'}" FontSize="10"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource MutedTextBrush}"
+                                               HorizontalAlignment="Right" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 5. 厂区 / 存放位置 -->
+                    <DataGridTemplateColumn Header="厂区 / 存放位置" Width="*" SortMemberPath="Floor">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                        Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0">
+                                    <TextBlock Text="{Binding Floor, TargetNullValue='未指定位置'}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Floor}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
@@ -211,6 +262,7 @@
         <!-- ============ 底部操作栏 ============ -->
         <DockPanel Grid.Row="3" Margin="4,8,4,0" LastChildFill="False">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="btnHarvestParts" Content="配件拆解" Height="28" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnHarvestParts_Click" Margin="0,0,8,0" ToolTip="核验所选主机是否包含历史加装配件，一键逆向拆卸回收至耗材库" />
                 <Button x:Name="btnReturn" Content="批量退库" Height="28" Padding="14,0" Style="{StaticResource SecondaryButton}" Foreground="#DC2626" Click="BtnReturn_Click" Margin="0,0,8,0" ToolTip="对选中的资产执行退库操作并转为闲置状态" />
                 <Button Content="关闭窗口" Height="28" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
             </StackPanel>

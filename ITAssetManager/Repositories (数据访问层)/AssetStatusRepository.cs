@@ -74,6 +74,19 @@ BEGIN
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(createRecsSql);
 
+                // 2b. 证据链字段（老库幂等补列）：让审核人看到判定依据，并支持工单结果回写决断
+                await SqlHelper.ExecuteNonQueryAsync(@"
+IF COL_LENGTH('dbo.Asset_Status_Recommendations', 'Evidence_Source') IS NULL
+    ALTER TABLE dbo.Asset_Status_Recommendations ADD Evidence_Source NVARCHAR(200) NULL;
+IF COL_LENGTH('dbo.Asset_Status_Recommendations', 'Evidence_Count') IS NULL
+    ALTER TABLE dbo.Asset_Status_Recommendations ADD Evidence_Count INT NOT NULL CONSTRAINT DF_Status_Recs_Evidence DEFAULT(0);
+IF COL_LENGTH('dbo.Asset_Status_Recommendations', 'Last_Inventory_Date') IS NULL
+    ALTER TABLE dbo.Asset_Status_Recommendations ADD Last_Inventory_Date DATETIME2 NULL;
+IF COL_LENGTH('dbo.Asset_Status_Recommendations', 'Linked_Ticket_ID') IS NULL
+    ALTER TABLE dbo.Asset_Status_Recommendations ADD Linked_Ticket_ID INT NULL;
+IF COL_LENGTH('dbo.Asset_Status_Recommendations', 'Review_Remark') IS NULL
+    ALTER TABLE dbo.Asset_Status_Recommendations ADD Review_Remark NVARCHAR(500) NULL;");
+
                 // 3. 状态全生命周期审计流水表 Asset_Status_Audit_Logs
                 string createLogsSql = @"
 IF OBJECT_ID(N'dbo.Asset_Status_Audit_Logs') IS NULL
@@ -94,6 +107,22 @@ BEGIN
     CREATE INDEX IX_Asset_Status_Logs_Created ON dbo.Asset_Status_Audit_Logs(Created_At DESC);
 END;";
                 await SqlHelper.ExecuteNonQueryAsync(createLogsSql);
+
+                // 4. 策略变更审计表：谁在何时把哪项策略从旧值改为新值（合规与误配追溯）
+                string createPolicyAuditSql = @"
+IF OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Policy_Audit (
+        Audit_Id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Status_Policy_Audit PRIMARY KEY,
+        Policy_Key NVARCHAR(50) NOT NULL,
+        Old_Value NVARCHAR(200) NULL,
+        New_Value NVARCHAR(200) NOT NULL,
+        Changed_By NVARCHAR(50) NOT NULL CONSTRAINT DF_Status_Policy_Audit_By DEFAULT(N'系统'),
+        Changed_At DATETIME2 NOT NULL CONSTRAINT DF_Status_Policy_Audit_At DEFAULT(GETDATE())
+    );
+    CREATE INDEX IX_Status_Policy_Audit_At ON dbo.Asset_Status_Policy_Audit(Changed_At DESC);
+END;";
+                await SqlHelper.ExecuteNonQueryAsync(createPolicyAuditSql);
 
                 return true;
             }
@@ -166,7 +195,7 @@ END;";
         /// <summary>
         /// 保存并更新策略配置
         /// </summary>
-        public async Task<bool> SavePolicyAsync(AssetStatusPolicy policy)
+        public async Task<bool> SavePolicyAsync(AssetStatusPolicy policy, string operatorName = "系统")
         {
             try
             {
@@ -187,6 +216,15 @@ END;";
 
                 foreach (var kv in dict)
                 {
+                    // 读取旧值，仅当真正发生变化时更新并写审计，避免“无变更刷屏”与无谓写入
+                    object? oldObj = await SqlHelper.ExecuteScalarAsync(
+                        "SELECT Policy_Value FROM dbo.Asset_Status_Policies WHERE Policy_Key = @key",
+                        new SqlParameter("@key", kv.Key));
+                    string? oldVal = oldObj == null || oldObj == DBNull.Value ? null : oldObj.ToString();
+
+                    if (string.Equals(oldVal, kv.Value, StringComparison.Ordinal))
+                        continue; // 值未变，跳过
+
                     string sql = @"
 IF EXISTS (SELECT 1 FROM dbo.Asset_Status_Policies WHERE Policy_Key = @key)
     UPDATE dbo.Asset_Status_Policies SET Policy_Value = @val, Updated_At = GETDATE() WHERE Policy_Key = @key
@@ -195,6 +233,15 @@ ELSE
                     await SqlHelper.ExecuteNonQueryAsync(sql,
                         new SqlParameter("@key", kv.Key),
                         new SqlParameter("@val", kv.Value));
+
+                    // 策略变更审计留痕
+                    await SqlHelper.ExecuteNonQueryAsync(@"
+INSERT INTO dbo.Asset_Status_Policy_Audit (Policy_Key, Old_Value, New_Value, Changed_By)
+VALUES (@key, @old, @new, @op)",
+                        new SqlParameter("@key", kv.Key),
+                        new SqlParameter("@old", (object?)oldVal ?? DBNull.Value),
+                        new SqlParameter("@new", kv.Value),
+                        new SqlParameter("@op", string.IsNullOrWhiteSpace(operatorName) ? "系统" : operatorName));
                 }
                 return true;
             }
@@ -203,6 +250,63 @@ ELSE
                 Console.WriteLine("SavePolicyAsync 异常: " + ex.Message);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 工单办结回写：根据关联工单的核查结论自动决断建议项。
+        /// resolved=true（现场确认在用/不适用）→ 驳回建议保留现状；
+        /// resolved=false（核查确认异常）→ 保留待审核交由管理员按建议处置，不自动改状态。
+        /// 返回本次自动决断的建议数。
+        /// </summary>
+        public async Task<int> ResolveRecommendationsByTicketAsync(int ticketId, bool resolved, string operatorName)
+        {
+            if (ticketId <= 0 || !resolved) return 0;
+            try
+            {
+                // 已解决工单：关联建议自动标为已驳回（现场已核实无需变更），并留痕
+                DataTable dt = await SqlHelper.ExecuteTableAsync(@"
+SELECT Recommendation_Id, SW_No, Trigger_Type, Reason
+FROM dbo.Asset_Status_Recommendations
+WHERE Linked_Ticket_ID = @ticketId AND Review_Status = N'待审核'",
+                    new SqlParameter("@ticketId", ticketId));
+
+                int count = 0;
+                foreach (DataRow r in dt.Rows)
+                {
+                    int id = Convert.ToInt32(r["Recommendation_Id"]);
+                    string swNo = r["SW_No"]?.ToString() ?? string.Empty;
+                    string trigger = r["Trigger_Type"]?.ToString() ?? string.Empty;
+                    string reason = r["Reason"]?.ToString() ?? string.Empty;
+
+                    await SqlHelper.ExecuteNonQueryAsync(@"
+UPDATE dbo.Asset_Status_Recommendations
+SET Review_Status = N'已驳回', Processed_At = GETDATE(), Processed_By = @op,
+    Review_Remark = N'关联核查工单已办结（现场确认无需变更），自动关闭建议'
+WHERE Recommendation_Id = @id",
+                        new SqlParameter("@op", operatorName),
+                        new SqlParameter("@id", id));
+
+                    await RecordStatusAuditLogAsync(swNo, string.Empty, string.Empty,
+                        StatusTransitionTrigger.ManualOverride,
+                        $"关联核查工单#{ticketId}已办结，自动关闭建议[{trigger}]：{reason}",
+                        100, operatorName, $"TicketId={ticketId}");
+                    count++;
+                }
+                return count;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("ResolveRecommendationsByTicketAsync 异常: " + ex.Message);
+                return 0;
+            }
+        }
+
+        /// <summary>策略变更审计流水（最近 200 条，倒序）</summary>
+        public async Task<DataTable> GetPolicyAuditAsync()
+        {
+            return await SqlHelper.ExecuteTableAsync(@"
+SELECT TOP 200 Audit_Id, Policy_Key, Old_Value, New_Value, Changed_By, Changed_At
+FROM dbo.Asset_Status_Policy_Audit ORDER BY Changed_At DESC");
         }
 
         /// <summary>
@@ -263,9 +367,9 @@ WHERE SW_No = @swNo AND Review_Status = N'待审核' AND Trigger_Type = @trigger
 
                 string insertSql = @"
 INSERT INTO dbo.Asset_Status_Recommendations
-(SW_No, Asset_Name, Device_Type, Brand, Model, Current_Status, Recommended_Status, Trigger_Type, Reason, Risk_Level, Confidence, Days_Inactive, Department, Owner_Name, IP_Address, Last_Seen_Date, Review_Status, Created_At)
+(SW_No, Asset_Name, Device_Type, Brand, Model, Current_Status, Recommended_Status, Trigger_Type, Reason, Risk_Level, Confidence, Days_Inactive, Department, Owner_Name, IP_Address, Last_Seen_Date, Evidence_Source, Evidence_Count, Last_Inventory_Date, Linked_Ticket_ID, Review_Status, Created_At)
 VALUES
-(@swNo, @name, @deviceType, @brand, @model, @currStatus, @recStatus, @triggerType, @reason, @risk, @confidence, @days, @dept, @owner, @ip, @lastSeen, N'待审核', GETDATE())";
+(@swNo, @name, @deviceType, @brand, @model, @currStatus, @recStatus, @triggerType, @reason, @risk, @confidence, @days, @dept, @owner, @ip, @lastSeen, @evidenceSrc, @evidenceCnt, @lastInv, @ticketId, N'待审核', GETDATE())";
 
                 await SqlHelper.ExecuteNonQueryAsync(insertSql,
                     new SqlParameter("@swNo", item.SwNo),
@@ -283,7 +387,11 @@ VALUES
                     new SqlParameter("@dept", (object?)item.Department ?? DBNull.Value),
                     new SqlParameter("@owner", (object?)item.OwnerName ?? DBNull.Value),
                     new SqlParameter("@ip", (object?)item.IpAddress ?? DBNull.Value),
-                    new SqlParameter("@lastSeen", item.LastSeenDate.HasValue ? (object)item.LastSeenDate.Value : DBNull.Value));
+                    new SqlParameter("@lastSeen", item.LastSeenDate.HasValue ? (object)item.LastSeenDate.Value : DBNull.Value),
+                    new SqlParameter("@evidenceSrc", (object?)item.EvidenceSource ?? DBNull.Value),
+                    new SqlParameter("@evidenceCnt", item.EvidenceCount),
+                    new SqlParameter("@lastInv", item.LastInventoryDate.HasValue ? (object)item.LastInventoryDate.Value : DBNull.Value),
+                    new SqlParameter("@ticketId", item.LinkedTicketId.HasValue ? (object)item.LinkedTicketId.Value : DBNull.Value));
 
                 return true;
             }
@@ -291,6 +399,35 @@ VALUES
             {
                 Console.WriteLine("AddRecommendationAsync 异常: " + ex.Message);
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// 统计最近 N 次采集任务中，目标主机（按主机名或 IP）出现在失败列表中的连续次数。
+        /// 用于“连续离线失联预警”判定——连续多次扫描失败远比单次 90 天超时更能说明设备可能丢失/停机。
+        /// </summary>
+        public async Task<int> CountRecentOfflineStreakAsync(string hostOrIp, int lookbackTasks = 5)
+        {
+            if (string.IsNullOrWhiteSpace(hostOrIp)) return 0;
+            try
+            {
+                string sql = @"
+SELECT COUNT(1) FROM (
+    SELECT TOP (@lookback) Hosts_Failed
+    FROM dbo.Discovery_Tasks
+    WHERE Status <> N'进行中' AND Hosts_Failed IS NOT NULL
+    ORDER BY Started_At DESC
+) t
+WHERE t.Hosts_Failed LIKE N'%' + @kw + N'%'";
+                object? val = await SqlHelper.ExecuteScalarAsync(sql,
+                    new SqlParameter("@lookback", lookbackTasks),
+                    new SqlParameter("@kw", hostOrIp.Trim()));
+                return val == null || val == DBNull.Value ? 0 : Convert.ToInt32(val);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("CountRecentOfflineStreakAsync 异常: " + ex.Message);
+                return 0;
             }
         }
 
@@ -309,7 +446,8 @@ SELECT
     ISNULL(Model, '') AS Model, Current_Status, Recommended_Status,
     Trigger_Type, Reason, Risk_Level, Confidence, Days_Inactive,
     ISNULL(Department, '') AS Department, ISNULL(Owner_Name, '') AS Owner_Name,
-    ISNULL(IP_Address, '') AS IP_Address, Last_Seen_Date, Review_Status, Created_At
+    ISNULL(IP_Address, '') AS IP_Address, Last_Seen_Date, Review_Status, Created_At,
+    ISNULL(Evidence_Source, '') AS Evidence_Source, Evidence_Count, Last_Inventory_Date, Linked_Ticket_ID
 FROM dbo.Asset_Status_Recommendations
 WHERE Review_Status = N'待审核'";
 
@@ -344,6 +482,10 @@ WHERE Review_Status = N'待审核'";
                         OwnerName = r["Owner_Name"]?.ToString() ?? string.Empty,
                         IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
                         LastSeenDate = r["Last_Seen_Date"] != DBNull.Value ? Convert.ToDateTime(r["Last_Seen_Date"]) : null,
+                        EvidenceSource = r["Evidence_Source"]?.ToString() ?? string.Empty,
+                        EvidenceCount = r["Evidence_Count"] != DBNull.Value ? Convert.ToInt32(r["Evidence_Count"]) : 0,
+                        LastInventoryDate = r["Last_Inventory_Date"] != DBNull.Value ? Convert.ToDateTime(r["Last_Inventory_Date"]) : null,
+                        LinkedTicketId = r["Linked_Ticket_ID"] != DBNull.Value ? Convert.ToInt32(r["Linked_Ticket_ID"]) : null,
                         ReviewStatus = r["Review_Status"]?.ToString() ?? "待审核",
                         CreatedAt = Convert.ToDateTime(r["Created_At"]),
                         IsSelected = true
@@ -679,7 +821,10 @@ SELECT
     ISNULL(a.Owner_Chinese_Name, '') AS Owner_Chinese_Name,
     ISNULL(a.IP_Address, '') AS IP_Address,
     a.UpdatedAt,
-    DATEDIFF(day, ISNULL(a.UpdatedAt, '2000-01-01'), GETDATE()) AS DaysInactive,
+    -- 【真实心跳口径】优先取 Agent 上报心跳，其次网络扫描心跳，再次最近现场盘点；
+    -- 只有当三者都不存在时才回退到 UpdatedAt（老数据兼容），彻底避免“字段刷新 = 伪活跃”。
+    COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, inv.Last_Scan_Time, a.UpdatedAt) AS EffectiveLastSeen,
+    DATEDIFF(day, ISNULL(COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, inv.Last_Scan_Time, a.UpdatedAt), '2000-01-01'), GETDATE()) AS DaysInactive,
     inv.Last_Scan_Time,
     DATEDIFF(day, ISNULL(inv.Last_Scan_Time, '2000-01-01'), GETDATE()) AS DaysSinceScan,
     ISNULL(ad.ActiveCount, 0) AS OwnerActiveDeviceCount
@@ -689,7 +834,7 @@ LEFT JOIN ActiveDevicePerOwner ad ON a.Owner_Chinese_Name = ad.Owner_Chinese_Nam
 WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
   AND ISNULL(a.Network_Mode, '办公网在线') <> '生产网隔离'
   AND (a.STATUS LIKE '%在用%' OR a.STATUS LIKE '%In Use%')
-  AND (a.UpdatedAt IS NULL OR a.UpdatedAt < DATEADD(day, -@days, GETDATE()))";
+  AND COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, inv.Last_Scan_Time, a.UpdatedAt) < DATEADD(day, -@days, GETDATE())";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@days", daysThreshold));
                 foreach (DataRow r in dt.Rows)
@@ -703,7 +848,8 @@ WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
                     string dept = r["Department"]?.ToString() ?? string.Empty;
                     string owner = r["Owner_Chinese_Name"]?.ToString() ?? string.Empty;
                     string ip = r["IP_Address"]?.ToString() ?? string.Empty;
-                    DateTime? lastSeen = r["UpdatedAt"] != DBNull.Value ? Convert.ToDateTime(r["UpdatedAt"]) : null;
+                    // 失联判定依据真实心跳（Agent/网络扫描/盘点），而非资料修改时间
+                    DateTime? lastSeen = r["EffectiveLastSeen"] != DBNull.Value ? Convert.ToDateTime(r["EffectiveLastSeen"]) : null;
 
                     DateTime? lastScanTime = r["Last_Scan_Time"] != DBNull.Value ? Convert.ToDateTime(r["Last_Scan_Time"]) : null;
                     int daysSinceScan = r["DaysSinceScan"] != DBNull.Value ? Convert.ToInt32(r["DaysSinceScan"]) : 9999;
@@ -829,6 +975,132 @@ WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
             catch (Exception ex)
             {
                 Console.WriteLine("FindZombieCandidatesAsync 异常: " + ex.Message);
+            }
+
+            // 统一补齐证据链元数据，便于审核池展示与审计追溯
+            foreach (var item in list)
+            {
+                item.EvidenceSource = "COALESCE(Agent心跳/网络心跳/现场盘点/资料修改)";
+                item.EvidenceCount = item.DaysInactive;
+                item.LastInventoryDate = item.LastSeenDate; // 现场自愈维度的 LastSeenDate 即盘点时间
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 借出超期催还候选：状态为「借出」且基于真实心跳长期未归还（无到期日字段，改用最后活跃时间 + 宽限天数）。
+        /// OverdueLoanGraceDays 作为宽限阈值，避免刚借出即告警。
+        /// </summary>
+        public async Task<List<StatusRecommendationItem>> FindOverdueLoanCandidatesAsync(int graceDays)
+        {
+            var list = new List<StatusRecommendationItem>();
+            if (graceDays <= 0) graceDays = 7;
+            try
+            {
+                string sql = @"
+SELECT a.SW_No, ISNULL(a.Device_Type,'') AS Device_Type, ISNULL(a.Brand,'') AS Brand,
+       ISNULL(a.Model,'') AS Model, ISNULL(a.STATUS,'') AS STATUS,
+       ISNULL(a.Department,'') AS Department, ISNULL(a.Owner_Chinese_Name,'') AS Owner,
+       ISNULL(a.IP_Address,'') AS IP_Address,
+       COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) AS EffectiveLastSeen,
+       DATEDIFF(day, ISNULL(COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt),'2000-01-01'), GETDATE()) AS DaysInactive
+FROM dbo.Assets_Master a
+WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+  AND (a.STATUS LIKE '%借出%' OR a.STATUS LIKE '%Borrowed%')
+  AND COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) < DATEADD(day, -@grace, GETDATE())";
+                var dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@grace", graceDays));
+                foreach (DataRow r in dt.Rows)
+                {
+                    int days = r["DaysInactive"] != DBNull.Value ? Convert.ToInt32(r["DaysInactive"]) : graceDays;
+                    list.Add(new StatusRecommendationItem
+                    {
+                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
+                        DeviceType = r["Device_Type"]?.ToString() ?? string.Empty,
+                        Brand = r["Brand"]?.ToString() ?? string.Empty,
+                        Model = r["Model"]?.ToString() ?? string.Empty,
+                        CurrentStatus = r["STATUS"]?.ToString() ?? "借出",
+                        RecommendedStatus = AssetStatus.InStock,
+                        TriggerType = StatusTransitionTrigger.OverdueLoan,
+                        Reason = $"【借出超期】：该设备处于[借出]状态且已连续 {days} 天无真实心跳，超出宽限 {graceDays} 天仍未归还，建议联系领用人催还或办理退库，防范长期外借流失。",
+                        RiskLevel = days > 90 ? "高风险" : "中风险",
+                        Confidence = days > 90 ? 95 : 88,
+                        DaysInactive = days,
+                        Department = r["Department"]?.ToString() ?? string.Empty,
+                        OwnerName = r["Owner"]?.ToString() ?? string.Empty,
+                        IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
+                        LastSeenDate = r["EffectiveLastSeen"] != DBNull.Value ? Convert.ToDateTime(r["EffectiveLastSeen"]) : null
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FindOverdueLoanCandidatesAsync 异常: " + ex.Message);
+            }
+            foreach (var item in list)
+            {
+                item.EvidenceSource = "借出状态 + 真实心跳(COALESCE)";
+                item.EvidenceCount = item.DaysInactive;
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// 疑似离职未退库候选：状态为「在用」、有领用人、但基于真实心跳长期无活动，
+        /// 且该领用人名下其它在用设备仍活跃（换人/离职后旧机未回收的典型特征）。
+        /// 注意：不自动改状态，仅生成核查建议，避免误伤长期出差的在用机。
+        /// </summary>
+        public async Task<List<StatusRecommendationItem>> FindSuspectedOffboardingCandidatesAsync(int daysThreshold)
+        {
+            var list = new List<StatusRecommendationItem>();
+            if (daysThreshold <= 0) daysThreshold = 90;
+            try
+            {
+                string sql = @"
+SELECT a.SW_No, ISNULL(a.Device_Type,'') AS Device_Type, ISNULL(a.Brand,'') AS Brand,
+       ISNULL(a.Model,'') AS Model, ISNULL(a.STATUS,'') AS STATUS,
+       ISNULL(a.Department,'') AS Department, ISNULL(a.Owner_Chinese_Name,'') AS Owner,
+       ISNULL(a.IP_Address,'') AS IP_Address,
+       COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) AS EffectiveLastSeen,
+       DATEDIFF(day, ISNULL(COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt),'2000-01-01'), GETDATE()) AS DaysInactive
+FROM dbo.Assets_Master a
+WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
+  AND (a.STATUS LIKE '%在用%' OR a.STATUS LIKE '%In Use%')
+  AND a.Owner_Chinese_Name IS NOT NULL AND a.Owner_Chinese_Name <> ''
+  AND ISNULL(a.Network_Mode,'办公网在线') <> '生产网隔离'
+  AND COALESCE(a.Agent_LastSeen, a.Last_Network_Seen, a.UpdatedAt) < DATEADD(day, -@days, GETDATE())";
+                var dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@days", daysThreshold));
+                foreach (DataRow r in dt.Rows)
+                {
+                    int days = r["DaysInactive"] != DBNull.Value ? Convert.ToInt32(r["DaysInactive"]) : daysThreshold;
+                    string ownerName = r["Owner"]?.ToString() ?? string.Empty;
+                    list.Add(new StatusRecommendationItem
+                    {
+                        SwNo = r["SW_No"]?.ToString() ?? string.Empty,
+                        DeviceType = r["Device_Type"]?.ToString() ?? string.Empty,
+                        Brand = r["Brand"]?.ToString() ?? string.Empty,
+                        Model = r["Model"]?.ToString() ?? string.Empty,
+                        CurrentStatus = r["STATUS"]?.ToString() ?? "在用",
+                        RecommendedStatus = AssetStatus.InStock,
+                        TriggerType = StatusTransitionTrigger.OffboardingReturn,
+                        Reason = $"【疑似离职未退库】：在用设备（领用人 [{ownerName}]）已连续 {days} 天无真实心跳，疑似员工离职/调岗后资产未回收。建议核对 HR 离职状态，确认后办理交接退库并释放软件授权。",
+                        RiskLevel = "高风险",
+                        Confidence = days > 180 ? 96 : 88,
+                        DaysInactive = days,
+                        Department = r["Department"]?.ToString() ?? string.Empty,
+                        OwnerName = r["Owner"]?.ToString() ?? string.Empty,
+                        IpAddress = r["IP_Address"]?.ToString() ?? string.Empty,
+                        LastSeenDate = r["EffectiveLastSeen"] != DBNull.Value ? Convert.ToDateTime(r["EffectiveLastSeen"]) : null
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("FindSuspectedOffboardingCandidatesAsync 异常: " + ex.Message);
+            }
+            foreach (var item in list)
+            {
+                item.EvidenceSource = "在用+有领用人+真实心跳长期静默";
+                item.EvidenceCount = item.DaysInactive;
             }
             return list;
         }
