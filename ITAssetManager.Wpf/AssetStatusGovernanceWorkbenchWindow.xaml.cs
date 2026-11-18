@@ -19,8 +19,12 @@ namespace ITAssetManager.Wpf
     public partial class AssetStatusGovernanceWorkbenchWindow : Window
     {
         private readonly AssetStatusAutomationEngine _engine = AssetStatusAutomationEngine.Instance;
+        private readonly AssetRepository _assetRepository = new();
         private readonly ObservableCollection<StatusRecommendationItem> _recommendations = new();
         private readonly ObservableCollection<StatusAuditLogItem> _auditLogs = new();
+        private readonly ObservableCollection<GraduatedDormancyItem> _dormancyItems = new();
+        private readonly ObservableCollection<AssetRefreshForecastResult> _forecastItems = new();
+        private RefreshForecastSummary? _lastForecastSummary;
         private AssetStatusPolicy _currentPolicy = new();
 
         public AssetStatusGovernanceWorkbenchWindow()
@@ -29,6 +33,8 @@ namespace ITAssetManager.Wpf
             Utils.GridLayoutStore.Register(this);
             DgvRecommendations.ItemsSource = _recommendations;
             DgvAuditLogs.ItemsSource = _auditLogs;
+            DgvGraduatedDormancy.ItemsSource = _dormancyItems;
+            DgvRefreshForecast.ItemsSource = _forecastItems;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -46,7 +52,9 @@ namespace ITAssetManager.Wpf
                     LoadKpiAsync(),
                     LoadRecommendationsAsync(),
                     LoadPoliciesAsync(),
-                    LoadAuditLogsAsync());
+                    LoadAuditLogsAsync(),
+                    LoadDormancyAsync(),
+                    LoadForecastAsync());
 
                 TxtStatusBar.Text = $"就绪 - 有限状态机运行正常，最后同步: {DateTime.Now:HH:mm:ss}";
             }
@@ -485,5 +493,146 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show("导出失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
+
+        #region 三段式失联阶梯降级治理与 TCO 置换预测扩展
+
+        private async Task LoadDormancyAsync()
+        {
+            try
+            {
+                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var items = _engine.EvaluateGraduatedDormancy(assets);
+                _dormancyItems.Clear();
+                foreach (var i in items)
+                {
+                    _dormancyItems.Add(i);
+                }
+            }
+            catch { }
+        }
+
+        private async void BtnRefreshDormancy_Click(object sender, RoutedEventArgs e)
+        {
+            BtnRefreshDormancy.IsEnabled = false;
+            try
+            {
+                await LoadDormancyAsync();
+                MessageBox.Show($"阶梯评估扫描完成！当前共发现 {_dormancyItems.Count} 台超期失联终端进入治理阶梯。", "扫描完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            finally
+            {
+                BtnRefreshDormancy.IsEnabled = true;
+            }
+        }
+
+        private async void BtnAutoFreezeTier3_Click(object sender, RoutedEventArgs e)
+        {
+            var tier3List = _dormancyItems.Where(x => x.Tier == 3).ToList();
+            if (tier3List.Count == 0)
+            {
+                MessageBox.Show("当前无失联满 60 天的阶梯3设备需要保全冻结。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (MessageBox.Show($"确定要对失联满 60 天的 {tier3List.Count} 台高危设备批量执行【状态冻结并回收商业软件许可】吗？",
+                "高危操作确认", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            int count = 0;
+            string op = CurrentUser.RealName ?? "IT管理员";
+            foreach (var item in tier3List)
+            {
+                if (await _engine.ApplyGraduatedGovernanceAsync(item.SwNo, 3, op))
+                {
+                    count++;
+                }
+            }
+
+            MessageBox.Show($"✅ 已成功对 {count} 台超期失联设备执行保全冻结！", "治理生效", MessageBoxButton.OK, MessageBoxImage.Information);
+            await RefreshAllAsync();
+        }
+
+        private async void BtnExecuteDormancyTier_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is GraduatedDormancyItem item)
+            {
+                string op = CurrentUser.RealName ?? "IT管理员";
+                bool ok = await _engine.ApplyGraduatedGovernanceAsync(item.SwNo, item.Tier, op);
+                if (ok)
+                {
+                    MessageBox.Show($"设备【{item.SwNo}】已按【{item.TierName}】执行治理动作与审计留痕！", "治理已记录", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await RefreshAllAsync();
+                }
+            }
+        }
+
+        private async Task LoadForecastAsync()
+        {
+            try
+            {
+                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var summary = AssetTcoRefreshForecastingService.Instance.EvaluateRefreshForecast(assets);
+                _lastForecastSummary = summary;
+
+                TxtForecastTotal.Text = $"{summary.TotalEvaluated} 台";
+                TxtForecastUrgent.Text = $"{summary.UrgentCount} 台";
+                TxtForecastRecommended.Text = $"{summary.RecommendedCount} 台";
+                TxtForecastAvgAge.Text = $"{summary.AverageAgeYears} 年";
+                TxtForecastBudget.Text = $"¥{summary.TotalEstimatedBudget:N0}";
+
+                _forecastItems.Clear();
+                foreach (var r in summary.Results)
+                {
+                    _forecastItems.Add(r);
+                }
+            }
+            catch { }
+        }
+
+        private async void BtnRunForecast_Click(object sender, RoutedEventArgs e)
+        {
+            BtnRunForecast.IsEnabled = false;
+            try
+            {
+                await LoadForecastAsync();
+                MessageBox.Show($"硬件置换与 TCO 预算推演完成！共推演出 {_lastForecastSummary?.UrgentCount ?? 0} 台急需置换设备，建议年度预算 ¥{_lastForecastSummary?.TotalEstimatedBudget ?? 0:N0}。", "推演就绪", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            finally
+            {
+                BtnRunForecast.IsEnabled = true;
+            }
+        }
+
+        private void BtnExportBudgetExcel_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastForecastSummary == null || _lastForecastSummary.Results.Count == 0)
+            {
+                MessageBox.Show("当前无置换预算数据，请先点击【重新预测】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Excel 工作簿 (*.xlsx)|*.xlsx",
+                FileName = $"企业IT硬件换新与TCO预算白皮书_{DateTime.Now:yyyyMMdd}.xlsx"
+            };
+
+            if (sfd.ShowDialog() == true)
+            {
+                try
+                {
+                    AssetTcoRefreshForecastingService.Instance.ExportForecastToExcel(_lastForecastSummary, sfd.FileName);
+                    MessageBox.Show("预算白皮书导出成功！已保存在：\n" + sfd.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        #endregion
     }
 }

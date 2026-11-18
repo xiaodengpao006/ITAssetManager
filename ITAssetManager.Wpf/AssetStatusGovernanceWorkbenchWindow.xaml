@@ -534,6 +534,155 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- Tab 4: 三段式失联阶梯降级治理 (Graduated Dormancy) -->
+            <TabItem Header="📶 阶梯治理 (Dormancy)">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button x:Name="BtnAutoFreezeTier3" Content="自动冻结" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                    Style="{StaticResource DangerButton}" Click="BtnAutoFreezeTier3_Click" ToolTip="对失联满 60 天的设备批量执行保全冻结" />
+                            <Button x:Name="BtnRefreshDormancy" Content="扫描阶梯" Height="28" Padding="12,0"
+                                    Style="{StaticResource PrimaryButton}" Click="BtnRefreshDormancy_Click" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="失联三段式阶梯降级治理：" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="阶梯1(15~30d)预警 · 阶梯2(30~60d)待审 · 阶梯3(>60d)冻结保全"
+                                       FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DataGrid x:Name="DgvGraduatedDormancy" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="Transparent" BorderThickness="0" HeadersVisibility="Column" SelectionMode="Single"
+                              GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="治理阶梯" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding TierColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding TierName}" Foreground="{Binding TierColor}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeTiny}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" />
+                            <DataGridTextColumn Header="资产名称" Binding="{Binding AssetName}" Width="130" />
+                            <DataGridTextColumn Header="领用人" Binding="{Binding User}" Width="90" />
+                            <DataGridTextColumn Header="部门" Binding="{Binding Dept}" Width="110" />
+                            <DataGridTextColumn Header="失联天数" Binding="{Binding DaysOffline, StringFormat='{}{0} 天'}" Width="85" />
+                            <DataGridTextColumn Header="当前状态" Binding="{Binding CurrentStatus}" Width="80" />
+                            <DataGridTextColumn Header="处置建议与治理动作" Binding="{Binding SuggestedAction}" Width="*" />
+                            <DataGridTemplateColumn Header="执行动作" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="执行治理" Height="22" Padding="8,0" Style="{StaticResource SecondaryButton}"
+                                                Click="BtnExecuteDormancyTier_Click" ToolTip="执行该阶梯对应的状态跃迁与审计留痕" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- Tab 5: TCO 成本透视与硬件老旧换新决策预测 (TCO & Refresh Forecast) -->
+            <TabItem Header="📊 预测换新 (TCO Forecast)">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- KPI 预测摘要 -->
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="评估终端总数" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="TxtForecastTotal" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="急需置换淘汰" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="TxtForecastUrgent" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#EF4444" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="建议周期换新" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="TxtForecastRecommended" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#F59E0B" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="3" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="平均服役机龄" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="TxtForecastAvgAge" Text="0.0 年" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                            <StackPanel>
+                                <TextBlock Text="建议换新总预算" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="TxtForecastBudget" Text="¥0" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- 预测明细表格 -->
+                    <DataGrid x:Name="DgvRefreshForecast" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="Transparent" BorderThickness="0" HeadersVisibility="Column" SelectionMode="Single"
+                              GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource BorderBrush}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="置换建议" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{Binding PriorityColor}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding PriorityName}" Foreground="{Binding PriorityColor}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeTiny}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="置换评分" Binding="{Binding RefreshScore}" Width="75" FontWeight="Bold" />
+                            <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="110" />
+                            <DataGridTextColumn Header="领用人/部门" Binding="{Binding Dept}" Width="120" />
+                            <DataGridTextColumn Header="设备类型" Binding="{Binding DeviceType}" Width="85" />
+                            <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="120" />
+                            <DataGridTextColumn Header="机龄" Binding="{Binding AgeYears, StringFormat='{}{0} 年'}" Width="75" />
+                            <DataGridTextColumn Header="预估换新成本" Binding="{Binding EstimatedReplacementCost, StringFormat='¥{0:N0}'}" Width="105" Foreground="#10B981" />
+                            <DataGridTextColumn Header="换新依据与瓶颈分析" Binding="{Binding ScoreReason}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- 操作栏 -->
+                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button x:Name="BtnExportBudgetExcel" Style="{StaticResource PrimaryButton}" Padding="14,6" Margin="0,0,8,0"
+                                    Click="BtnExportBudgetExcel_Click" Content="导出预算" ToolTip="导出《企业 IT 硬件换新与老旧淘汰预算白皮书》Excel 表" />
+                            <Button x:Name="BtnRunForecast" Style="{StaticResource SecondaryButton}" Padding="12,6"
+                                    Click="BtnRunForecast_Click" Content="重新预测" />
+                        </StackPanel>
+                        <TextBlock Text="💡 提示：评分模型综合机龄、CPU/内存瓶颈、历史维修次数与残值，为次年 IT 资本支出 (CAPEX) 预算提供决策依据。"
+                                   FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <!-- 底部状态栏 -->

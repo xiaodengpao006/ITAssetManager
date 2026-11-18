@@ -211,6 +211,7 @@
         <!-- ============ 底部操作栏 ============ -->
         <DockPanel Grid.Row="3" Margin="4,8,4,0" LastChildFill="False">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="btnHarvestParts" Content="配件拆解" Height="28" Padding="14,0" Style="{StaticResource SecondaryButton}" Click="BtnHarvestParts_Click" Margin="0,0,8,0" ToolTip="核验所选主机是否包含历史加装配件，一键逆向拆卸回收至耗材库" />
                 <Button x:Name="btnReturn" Content="批量退库" Height="28" Padding="14,0" Style="{StaticResource SecondaryButton}" Foreground="#DC2626" Click="BtnReturn_Click" Margin="0,0,8,0" ToolTip="对选中的资产执行退库操作并转为闲置状态" />
                 <Button Content="关闭窗口" Height="28" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
             </StackPanel>

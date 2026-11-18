@@ -67,6 +67,8 @@ namespace ITAssetManager.Wpf
     public partial class AdOuSyncWindow : Window
     {
         private List<AdOuNode> _rootNodes = new List<AdOuNode>();
+        private readonly AssetRepository _assetRepository = new();
+        private AdReconciliationReport? _lastReport;
 
         /// <summary>勾选中的主机列表（DNS 名优先，其次计算机名）；DialogResult=true 时有效</summary>
         public List<string> SelectedHosts { get; private set; } = new List<string>();
@@ -308,6 +310,68 @@ namespace ITAssetManager.Wpf
         private void BtnGpoGuide_Click(object sender, RoutedEventArgs e)
         {
             new AdGpoGuideWindow().ShowDialogCentered(this);
+        }
+
+        private async void BtnDiffReconcile_Click(object sender, RoutedEventArgs e)
+        {
+            pnlOuTree.Visibility = Visibility.Collapsed;
+            pnlDiffReconcile.Visibility = Visibility.Visible;
+            lblDiffStatus.Text = "正在从 AD 域控拉取计算机列表并与 CMDB 进行双向差量对账...";
+
+            try
+            {
+                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var report = await AdReconciliationService.Instance.ReconcileAsync(assets);
+                _lastReport = report;
+
+                lblDiffMatchRate.Text = $"{report.MatchRate}%";
+                lblDiffGhostCount.Text = $"{report.GhostCount}";
+                lblDiffOrphanCount.Text = $"{report.OrphanCount}";
+                lblDiffDriftCount.Text = $"{report.DriftCount}";
+                lblDiffStaleCount.Text = $"{report.StaleCount}";
+
+                dgvDiffItems.ItemsSource = report.Items;
+                lblDiffStatus.Text = $"对账完成：共比对 {report.TotalAdComputers} 台 AD 计算机与 {report.TotalCmdbAssets} 条 CMDB 台账，发现差异 {report.Items.Count} 项。";
+            }
+            catch (Exception ex)
+            {
+                lblDiffStatus.Text = "对账发生异常: " + ex.Message;
+                MessageBox.Show("差量对账异常: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnBackToTree_Click(object sender, RoutedEventArgs e)
+        {
+            pnlDiffReconcile.Visibility = Visibility.Collapsed;
+            pnlOuTree.Visibility = Visibility.Visible;
+        }
+
+        private void BtnExportDiffExcel_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastReport == null || _lastReport.Items.Count == 0)
+            {
+                MessageBox.Show("当前无对账差异数据，请先执行【差量对账】。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "Excel 工作簿 (*.xlsx)|*.xlsx",
+                FileName = $"AD与CMDB双向对账审计报告_{DateTime.Now:yyyyMMdd_HHmm}.xlsx"
+            };
+
+            if (sfd.ShowDialog() == true)
+            {
+                try
+                {
+                    AdReconciliationService.Instance.ExportReportToExcel(_lastReport, sfd.FileName);
+                    MessageBox.Show("审计报告导出成功！已保存在：\n" + sfd.FileName, "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("导出失败: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
         }
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)

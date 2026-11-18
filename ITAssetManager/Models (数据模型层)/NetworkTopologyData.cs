@@ -81,14 +81,78 @@ namespace ITAssetManager
 
         public string LinkSpeed { get; set; } = "1 Gbps";
         public bool IsActive { get; set; } = true;
-        public string LinkColor => IsActive ? "#10B981" : "#EF4444";
+
+        /// <summary>
+        /// 动态链路带宽利用率与拥塞状态 (0 ~ 100%)
+        /// </summary>
+        public int BandwidthUsagePercent { get; set; } = 28;
+        public string BandwidthStatus { get; set; } = "正常";
+
+        public string DynamicLinkColor => !IsActive ? "#EF4444" : BandwidthStatus switch
+        {
+            "拥塞" => "#F59E0B",
+            "风暴" or "异常" => "#EF4444",
+            _ => "#10B981"
+        };
+
+        public string LinkColor => DynamicLinkColor;
 
         public double X1 { get; set; }
         public double Y1 { get; set; }
         public double X2 { get; set; }
         public double Y2 { get; set; }
 
-        public string Label => $"{SourcePort} ── {TargetPort}";
+        public string Label => $"{SourcePort} ── {TargetPort} ({BandwidthUsagePercent}%)";
+    }
+
+    /// <summary>
+    /// 交换机物理端口级终端定位与工位排障模型
+    /// </summary>
+    public class SwitchPortLocationItem
+    {
+        public string SwNo { get; set; } = string.Empty;
+        public string AssetName { get; set; } = string.Empty;
+        public string MacAddress { get; set; } = string.Empty;
+        public string IpAddress { get; set; } = string.Empty;
+        public string User { get; set; } = string.Empty;
+        public string Dept { get; set; } = string.Empty;
+
+        // 交换机与物理端口层级
+        public string SwitchSwNo { get; set; } = string.Empty;
+        public string SwitchName { get; set; } = string.Empty;
+        public string SwitchIp { get; set; } = string.Empty;
+        public string PortName { get; set; } = string.Empty; // 如 GigabitEthernet1/0/23
+        public int VlanId { get; set; } = 1;
+        public string PortStatus { get; set; } = "Up (1000M/全双工)";
+
+        // 弱电布线与工位物理定位
+        public string WallJackId { get; set; } = string.Empty; // 如 "B3-F02-WJ-108"
+        public string SwitchLocation { get; set; } = string.Empty; // 机房/机柜 如 "A栋 3F弱电间 #02机柜"
+        public string AssignedLocation { get; set; } = string.Empty; // 台账登记位置 如 "A栋 3F 开放办公区"
+
+        /// <summary>
+        /// 物理工位漫游/跨区域漂移预警（如财务受控机被搬到了研发区网口）
+        /// </summary>
+        public bool IsLocationDrift { get; set; }
+        public string DriftDetail { get; set; } = string.Empty;
+        public string DriftColor => IsLocationDrift ? "#EF4444" : "#10B981";
+
+        public DateTime LocateTime { get; set; } = DateTime.Now;
+    }
+
+    /// <summary>
+    /// 网络端口应急隔离动作执行结果
+    /// </summary>
+    public class PortQuarantineResult
+    {
+        public string SwitchIp { get; set; } = string.Empty;
+        public string SwitchName { get; set; } = string.Empty;
+        public string PortName { get; set; } = string.Empty;
+        public string MacAddress { get; set; } = string.Empty;
+        public bool IsSuccess { get; set; }
+        public string ActionType { get; set; } = "端口关闭 (Shutdown)";
+        public string Message { get; set; } = string.Empty;
+        public DateTime ExecutedAt { get; set; } = DateTime.Now;
     }
 
     /// <summary>

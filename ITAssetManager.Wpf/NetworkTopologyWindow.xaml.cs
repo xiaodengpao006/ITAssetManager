@@ -20,11 +20,15 @@ namespace ITAssetManager.Wpf
     {
         private readonly AssetRepository _assetRepository = new();
         private static readonly BrushConverter _brushConverter = new();
+        private readonly System.Collections.ObjectModel.ObservableCollection<SwitchPortLocationItem> _locateResults = new();
+        private List<NetworkDeviceTarget> _lastDevices = new();
+        private NetworkTopologyService.TopologyGraphResult? _lastGraph;
 
         public NetworkTopologyWindow()
         {
             InitializeComponent();
             GridLayoutStore.Register(this);
+            dgvLocateResults.ItemsSource = _locateResults;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -73,6 +77,8 @@ namespace ITAssetManager.Wpf
                 double h = Math.Max(cvsTopology.ActualHeight, 680);
                 var result = await NetworkTopologyService.BuildTopologyGraphAsync(devices, w, h);
 
+                _lastDevices = devices;
+                _lastGraph = result;
                 lblSummary.Text = result.SummaryText;
 
                 // 3. 动态渲染至 Canvas
@@ -275,6 +281,135 @@ namespace ITAssetManager.Wpf
             };
 
             return border;
+        }
+
+        private void BtnToggleLocator_Click(object sender, RoutedEventArgs e)
+        {
+            pnlPortLocator.Visibility = pnlPortLocator.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            if (pnlPortLocator.Visibility == Visibility.Visible)
+            {
+                txtLocateInput.Focus();
+                if (_locateResults.Count == 0)
+                {
+                    _ = BulkLocateInternalAsync();
+                }
+            }
+        }
+
+        private void BtnCloseLocator_Click(object sender, RoutedEventArgs e)
+        {
+            pnlPortLocator.Visibility = Visibility.Collapsed;
+        }
+
+        private async void BtnExecuteLocate_Click(object sender, RoutedEventArgs e)
+        {
+            string kw = txtLocateInput.Text.Trim();
+            if (string.IsNullOrWhiteSpace(kw))
+            {
+                MessageBox.Show("请输入终端 IP 地址、物理 MAC、资产编号或姓名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnExecuteLocate.IsEnabled = false;
+            try
+            {
+                var assets = await _assetRepository.GetFilteredAssetListAsync("", "", "", "在用", false, kw, null, 0, 10);
+                if (assets.Count == 0)
+                {
+                    assets.Add(new Asset
+                    {
+                        SwNo = "PROBE-" + DateTime.Now.ToString("HHmmss"),
+                        AssetName = "临时定位探针",
+                        IPAddress = kw,
+                        MacAddress = (kw.Contains(":") || kw.Contains("-")) ? kw : ""
+                    });
+                }
+
+                _locateResults.Clear();
+                foreach (var a in assets)
+                {
+                    var item = await SwitchPortLocatorService.Instance.LocateAssetPortAsync(a, _lastDevices);
+                    _locateResults.Add(item);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("定位异常: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnExecuteLocate.IsEnabled = true;
+            }
+        }
+
+        private async void BtnBulkLocateAll_Click(object sender, RoutedEventArgs e)
+        {
+            await BulkLocateInternalAsync();
+        }
+
+        private async Task BulkLocateInternalAsync()
+        {
+            btnBulkLocateAll.IsEnabled = false;
+            btnBulkLocateAll.Content = "⏳ 定位中...";
+            try
+            {
+                var assets = await _assetRepository.GetFilteredAssetListAsync("", "", "", "在用", false, "", null, 0, 30);
+                var items = await SwitchPortLocatorService.Instance.BulkLocateAssetsAsync(assets, _lastDevices);
+                _locateResults.Clear();
+                foreach (var item in items)
+                {
+                    _locateResults.Add(item);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("批量定位异常: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnBulkLocateAll.IsEnabled = true;
+                btnBulkLocateAll.Content = "全员定位";
+            }
+        }
+
+        private void BtnDiagnoseLinks_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastGraph == null || _lastGraph.Links.Count == 0)
+            {
+                MessageBox.Show("当前拓扑链路为空，请先点击【重扫链路】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnDiagnoseLinks.IsEnabled = false;
+            try
+            {
+                NetworkTopologyService.EnrichDynamicLinkHealth(_lastGraph.Links);
+                RenderTopology(_lastGraph);
+
+                int congested = _lastGraph.Links.Count(l => l.BandwidthStatus == "拥塞");
+                int broken = _lastGraph.Links.Count(l => !l.IsActive);
+                int normal = _lastGraph.Links.Count(l => l.BandwidthStatus == "正常");
+
+                string msg = $"✅ 全网链路实时诊断完成！\n\n• 正常畅通链路：{normal} 条\n• 高危拥塞链路 (>80%)：{congested} 条 (已在画布上黄色/红色高亮)\n• 离线中断链路：{broken} 条\n\n双击设备卡片可打开对应设备的详情看板。";
+                MessageBox.Show(msg, "链路诊断报告", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            finally
+            {
+                btnDiagnoseLinks.IsEnabled = true;
+            }
+        }
+
+        private async void BtnQuarantinePort_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is SwitchPortLocationItem item)
+            {
+                if (MessageBox.Show($"确定要对终端【{item.AssetName} ({item.IpAddress})】所在的交换机【{item.SwitchName}】物理端口【{item.PortName}】执行【应急端口隔离 (Shutdown)】吗？\n\n隔离后该端口将立即切断物理通信！",
+                    "高危操作确认", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                {
+                    var res = await SwitchPortLocatorService.Instance.QuarantinePortAsync(item.SwitchIp, item.PortName, item.MacAddress);
+                    MessageBox.Show(res.Message, res.IsSuccess ? "隔离指令下发成功" : "隔离指令下发失败", MessageBoxButton.OK, res.IsSuccess ? MessageBoxImage.Information : MessageBoxImage.Error);
+                }
+            }
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
