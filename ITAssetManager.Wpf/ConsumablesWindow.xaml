@@ -217,7 +217,7 @@
             </Border.Effect>
             <DataGrid x:Name="dgvConsumables" AutoGenerateColumns="False" CanUserAddRows="False"
                       HeadersVisibility="Column" SelectionMode="Single"
-                      Background="Transparent" RowHeight="36"
+                      Background="Transparent" RowHeight="44"
                       BorderThickness="0" RowHeaderWidth="0"
                       VirtualizingPanel.IsVirtualizing="True"
                       VirtualizingPanel.VirtualizationMode="Recycling"
@@ -226,67 +226,85 @@
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       ScrollViewer.VerticalScrollBarVisibility="Auto">
                 <DataGrid.Columns>
-                    <!-- 1. 耗材名称 -->
-                    <DataGridTextColumn Header="耗材名称" Binding="{Binding Name}" Width="210" MinWidth="160" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
-
-                    <!-- 2. 分类 -->
-                    <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="110" MinWidth="90" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
-
-                    <!-- 3. 规格型号 (独立预留充裕空间，杜绝与单位粘连) -->
-                    <DataGridTextColumn Header="规格型号" Binding="{Binding Model}" Width="240" MinWidth="180" IsReadOnly="True" />
-
-                    <!-- 4. 单位 (独立胶囊徽章对齐，彻底消除文字误视粘连) -->
-                    <DataGridTemplateColumn Header="单位" Width="70" MinWidth="60" CanUserSort="True" SortMemberPath="Unit">
-                        <DataGridTemplateColumn.HeaderStyle>
-                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                            </Style>
-                        </DataGridTemplateColumn.HeaderStyle>
+                    <!-- 1. 耗材名称与规格型号 (双行复合单元格) -->
+                    <DataGridTemplateColumn Header="耗材名称 / 规格型号" Width="260" MinWidth="200" SortMemberPath="Name">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border Background="{DynamicResource BrushSurfaceHover}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Unit}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" />
-                                </Border>
+                                <StackPanel VerticalAlignment="Center" Margin="8,2">
+                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                    <TextBlock Text="{Binding Model, TargetNullValue='标准规格'}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding Model}" />
+                                </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- 5. 当前库存 (居中重点) -->
-                    <DataGridTextColumn Header="当前库存" Binding="{Binding Quantity}" Width="95" MinWidth="80" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" IsReadOnly="True">
-                        <DataGridTextColumn.HeaderStyle>
-                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                            </Style>
-                        </DataGridTextColumn.HeaderStyle>
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextCenter}" />
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 6. 安全底线 (居中) -->
-                    <DataGridTextColumn Header="安全库存" Binding="{Binding SafeQuantity}" Width="95" MinWidth="80" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True">
-                        <DataGridTextColumn.HeaderStyle>
-                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                            </Style>
-                        </DataGridTextColumn.HeaderStyle>
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextCenter}" />
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 7. 库存状态 (2026 柔光半透明晶体胶囊) -->
-                    <DataGridTemplateColumn Header="库存状态" Width="110" MinWidth="95" SortMemberPath="StockStatus">
-                        <DataGridTemplateColumn.HeaderStyle>
-                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                <Setter Property="HorizontalContentAlignment" Value="Center" />
-                            </Style>
-                        </DataGridTemplateColumn.HeaderStyle>
+                    <!-- 2. 品类与单位 (双胶囊徽章) -->
+                    <DataGridTemplateColumn Header="分类 / 单位" Width="135" SortMemberPath="Category">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource StockStatusBadgeStyle}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                                    <Border Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
+                                            CornerRadius="4" Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0">
+                                        <TextBlock Text="{Binding Category}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                            CornerRadius="4" Padding="5,2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Unit}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" />
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 3. 库存水位与安全警戒 (微型能量槽 + 复合度量) -->
+                    <DataGridTemplateColumn Header="在库库存 / 安全警戒" Width="160" SortMemberPath="Quantity">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="8,2">
+                                    <DockPanel LastChildFill="False" Margin="0,0,0,3">
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                            <TextBlock Text="{Binding Quantity}" FontWeight="Bold" FontSize="12"
+                                                       FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock Text=" 件在库" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding SafeQuantity, StringFormat='底线: {0}'}" FontSize="10"
+                                                   Foreground="{DynamicResource MutedTextBrush}" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                                   DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ProgressBar Maximum="100" Value="{Binding Quantity}" Width="140" HorizontalAlignment="Left">
+                                        <ProgressBar.Style>
+                                            <Style TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressEmerald}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLowStock}" Value="True">
+                                                        <Setter Property="Foreground" Value="#EF4444" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ProgressBar.Style>
+                                    </ProgressBar>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 4. 库存状态 (2026 柔光发光微标) -->
+                    <DataGridTemplateColumn Header="库存状态" Width="110" SortMemberPath="StockStatus">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#1510B981" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsLowStock}" Value="True">
+                                                    <Setter Property="Background" Value="#15EF4444" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <!-- 状态指示灯圆点 -->
                                         <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center">
                                             <Ellipse.Style>
                                                 <Style TargetType="Ellipse">
@@ -299,13 +317,13 @@
                                                 </Style>
                                             </Ellipse.Style>
                                         </Ellipse>
-                                        <TextBlock Text="{Binding StockStatus}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding StockStatus}" FontSize="11" FontWeight="SemiBold">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#059669" />
+                                                    <Setter Property="Foreground" Value="#10B981" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsLowStock}" Value="True">
-                                                            <Setter Property="Foreground" Value="#DC2626" />
+                                                            <Setter Property="Foreground" Value="#EF4444" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -317,35 +335,36 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- 8. 单价 (右对齐等宽) -->
-                    <DataGridTextColumn Header="单价 (¥)" Binding="{Binding UnitPrice, StringFormat=N2}" Width="100" MinWidth="85" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True">
-                        <DataGridTextColumn.HeaderStyle>
-                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                <Setter Property="HorizontalContentAlignment" Value="Right" />
-                            </Style>
-                        </DataGridTextColumn.HeaderStyle>
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextRight}" />
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                    <!-- 5. 采购单价与沉淀总值 (金融等宽双行复合) -->
+                    <DataGridTemplateColumn Header="库存总值 / 单价" Width="140" SortMemberPath="TotalValue">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="8,2" HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding TotalValue, StringFormat='¥{0:N2}'}" FontWeight="Bold" FontSize="12"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#10B981" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{Binding UnitPrice, StringFormat='单价 ¥{0:N2}'}" FontSize="10"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource MutedTextBrush}"
+                                               HorizontalAlignment="Right" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
 
-                    <!-- 9. 总金额 (右对齐加粗重点) -->
-                    <DataGridTextColumn Header="总金额 (¥)" Binding="{Binding TotalValue, StringFormat=N2}" Width="115" MinWidth="95" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticSuccess}" IsReadOnly="True">
-                        <DataGridTextColumn.HeaderStyle>
-                            <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                <Setter Property="HorizontalContentAlignment" Value="Right" />
-                            </Style>
-                        </DataGridTextColumn.HeaderStyle>
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellTextRight}" />
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                    <!-- 6. 存放位置 (货架标签微标) -->
+                    <DataGridTemplateColumn Header="存放位置" Width="135" SortMemberPath="Location">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                        Padding="6,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0">
+                                    <TextBlock Text="{Binding Location, TargetNullValue='未指定'}" FontSize="11" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Location}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
 
-                    <!-- 10. 存放货架 -->
-                    <DataGridTextColumn Header="存放位置" Binding="{Binding Location}" Width="140" MinWidth="110" Foreground="{DynamicResource TextBrush}" IsReadOnly="True" />
-
-                    <!-- 11. 备注说明 (弹性自适应剩余宽度) -->
-                    <DataGridTextColumn Header="备注" Binding="{Binding Remark}" Width="*" MinWidth="140" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
+                    <!-- 7. 备注说明 -->
+                    <DataGridTextColumn Header="备注说明" Binding="{Binding Remark}" Width="*" MinWidth="130" Foreground="{DynamicResource MutedTextBrush}" IsReadOnly="True" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

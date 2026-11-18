@@ -130,6 +130,7 @@
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                           BorderThickness="0" Background="Transparent" RowHeaderWidth="0"
+                          RowHeight="44"
                           ScrollViewer.CanContentScroll="True"
                           VirtualizingPanel.IsVirtualizing="True"
                           VirtualizingPanel.VirtualizationMode="Recycling"
@@ -150,43 +151,77 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <!-- 1. 资产编号 -->
-                        <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="115" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
-
-                        <!-- 2. 原责任人 -->
-                        <DataGridTextColumn Header="原责任人" Binding="{Binding OwnerName}" Width="85" />
-
-                        <!-- 3. 原部门 -->
-                        <DataGridTextColumn Header="原部门" Binding="{Binding Department}" Width="105" />
-
-                        <!-- 4. 主机名 -->
-                        <DataGridTextColumn Header="主机名" Binding="{Binding HostName}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" />
-
-                        <!-- 5. 状态 -->
-                        <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="80" />
-
-                        <!-- 6. 设备分类胶囊 -->
-                        <DataGridTemplateColumn Header="设备类型" Width="105" SortMemberPath="DeviceType">
+                        <!-- 1. 资产编号与型号 (双行复合单元格) -->
+                        <DataGridTemplateColumn Header="资产编号 / 设备型号" Width="220" SortMemberPath="SwNo">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding DeviceType}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                    <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                        <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                                   FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                            <TextBlock.Text>
+                                                <MultiBinding StringFormat="{}{0} · {1} {2}">
+                                                    <Binding Path="DeviceType" />
+                                                    <Binding Path="Brand" />
+                                                    <Binding Path="Model" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 2. 原责任人 / 部门 / 厂区 (双行复合单元格) -->
+                        <DataGridTemplateColumn Header="原责任人 / 部门" Width="160" SortMemberPath="OwnerName">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                        <TextBlock Text="{Binding OwnerName, FallbackValue='未登记'}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}" />
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                            <TextBlock.Text>
+                                                <MultiBinding StringFormat="{}{0} · {1}">
+                                                    <Binding Path="Department" TargetNullValue="--" />
+                                                    <Binding Path="Site" TargetNullValue="--" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 3. 主机名 (等宽技术单元格) -->
+                        <DataGridTemplateColumn Header="主机名" Width="135" SortMemberPath="HostName">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding HostName, FallbackValue='--'}" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                               FontSize="11" Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="6,0" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 4. 删除前状态 (微标胶囊) -->
+                        <DataGridTemplateColumn Header="原状态" Width="95" SortMemberPath="Status">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="999" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                            Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                        <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <!-- 7. 厂区 -->
-                        <DataGridTextColumn Header="厂区" Binding="{Binding Site}" Width="75" />
-                        
-                        <!-- 8. 品牌 -->
-                        <DataGridTextColumn Header="品牌" Binding="{Binding Brand}" Width="95" />
-                        
-                        <!-- 9. 型号 -->
-                        <DataGridTextColumn Header="型号" Binding="{Binding Model}" Width="140" />
-                        
-                        <!-- 10. 删除时间 -->
-                        <DataGridTextColumn Header="删除时间" Binding="{Binding DeletedTime}" Width="*" Foreground="{DynamicResource MutedTextBrush}" />
+                        <!-- 5. 移入回收站时间 (等宽技术单元格) -->
+                        <DataGridTemplateColumn Header="移入回收站时间" Width="*" SortMemberPath="DeletedTime">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DeletedTime}" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                               FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
                 <TextBlock Style="{StaticResource EmptyHint}" Text="回收站是空的"

@@ -586,4 +586,44 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
+    <!-- ============================================================
+         2026 现代数据表格微型能量进度槽 (Micro Progress Pills)
+         - 用于 SSD 剩余寿命、电池健康度、AI 置信度、库存充足率
+         - 5px 超薄微型能量槽，原生 WPF 硬件加速与平滑裁切
+         ============================================================ -->
+    <Style x:Key="MicroProgressPill" TargetType="ProgressBar">
+        <Setter Property="Height" Value="5" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="2.5" Height="{TemplateBinding Height}" ClipToBounds="True">
+                        <Grid>
+                            <Border x:Name="PART_Track" />
+                            <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="2.5" HorizontalAlignment="Left" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MicroProgressEmerald" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#10B981" />
+    </Style>
+
+    <Style x:Key="MicroProgressAmber" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#F59E0B" />
+    </Style>
+
+    <Style x:Key="MicroProgressRose" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#EF4444" />
+    </Style>
+
+    <Style x:Key="MicroProgressIndigo" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#6366F1" />
+    </Style>
+
 </ResourceDictionary>

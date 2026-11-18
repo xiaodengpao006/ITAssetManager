@@ -223,7 +223,7 @@
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                       HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                       Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
-                      RowHeight="36"
+                      RowHeight="44"
                       VirtualizingPanel.IsVirtualizing="True"
                       VirtualizingPanel.VirtualizationMode="Recycling"
                       VirtualizingPanel.ScrollUnit="Pixel"
@@ -231,21 +231,115 @@
                       SelectionMode="Single" SelectionChanged="DgvUsbLogs_SelectionChanged"
                       CanUserSortColumns="True" EnableRowVirtualization="True">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="105" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
-                    <DataGridTextColumn Header="使用人" Binding="{Binding OwnerName}" Width="85" />
-                    <DataGridTextColumn Header="所属部门" Binding="{Binding Department}" Width="95" />
-                    <DataGridTextColumn Header="计算机名" Binding="{Binding HostName}" Width="120" FontFamily="{DynamicResource FontFamilyMonospace}" />
-                    <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="110" />
-                    <DataGridTextColumn Header="介质形态" Binding="{Binding StorageTypeCategory}" Width="100" />
-                    <DataGridTextColumn Header="设备型号 / 商业名称" Binding="{Binding DeviceName}" Width="190" />
-                    <DataGridTextColumn Header="盘符 / 卷标" Binding="{Binding VolumeLabel}" Width="100" />
-                    <DataGridTextColumn Header="硬件序列号 (S/N 取证)" Binding="{Binding DeviceSerial}" Width="160" FontFamily="{DynamicResource FontFamilyMonospace}" />
-                    <DataGridTextColumn Header="合规判定" Binding="{Binding StatusBadge}" Width="95" />
-                    <DataGridTextColumn Header="读写/挂载倾向" Binding="{Binding ActivityTendency}" Width="150" />
-                    <DataGridTextColumn Header="活跃状态" Binding="{Binding MountStateBadge}" Width="115" />
-                    <DataGridTextColumn Header="首次接入时间" Binding="{Binding FirstConnectedDisplay}" Width="130" Foreground="{DynamicResource MutedTextBrush}" />
-                    <DataGridTextColumn Header="最近插拔时间" Binding="{Binding LastConnectedDisplay}" Width="130" Foreground="{DynamicResource MutedTextBrush}" />
-                    <DataGridTextColumn Header="最后操作账号" Binding="{Binding LastUser}" Width="*" Foreground="{DynamicResource BrushTextMedium}" />
+                    <!-- 1. 资产与使用人 (双行复合单元格) -->
+                    <DataGridTemplateColumn Header="资产编号 / 责任人" Width="165" SortMemberPath="SwNo">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0} · {1}">
+                                                <Binding Path="OwnerName" TargetNullValue="未登记" />
+                                                <Binding Path="Department" TargetNullValue="--" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 2. 终端电脑名与IP (等宽技术双行单元格) -->
+                    <DataGridTemplateColumn Header="计算机名 / IP 地址" Width="145" SortMemberPath="HostName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding HostName}" FontWeight="Bold" FontSize="11"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushTextHigh}" />
+                                    <TextBlock Text="{Binding IpAddress}" FontSize="10" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                               Foreground="{DynamicResource MutedTextBrush}" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 3. 介质型号与序列号 (技术双行复合单元格) -->
+                    <DataGridTemplateColumn Header="介质商业名称 / 硬件序列号 (S/N 取证)" Width="230" SortMemberPath="DeviceName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding DeviceName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceName}" />
+                                    <TextBlock Text="{Binding DeviceSerial, StringFormat='SN: {0}'}" FontSize="10"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding DeviceSerial}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 4. 介质形态与盘符 (双胶囊单元格) -->
+                    <DataGridTemplateColumn Header="形态 / 卷标" Width="120" SortMemberPath="StorageTypeCategory">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+                                    <Border Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
+                                            CornerRadius="4" Padding="5,2" VerticalAlignment="Center" Margin="0,0,5,0">
+                                        <TextBlock Text="{Binding StorageTypeCategory}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                    </Border>
+                                    <TextBlock Text="{Binding VolumeLabel}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 5. 合规判定 (2026 安全全色阶微标) -->
+                    <DataGridTemplateColumn Header="合规判定" Width="110" SortMemberPath="StatusBadge">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border x:Name="SecBorder" CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0" Background="#15EF4444">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="SecDot" Width="6" Height="6" Fill="#EF4444" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SecTxt" Text="{Binding StatusBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#EF4444" />
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding StatusBadge}" Value="受控白单">
+                                        <Setter TargetName="SecBorder" Property="Background" Value="#1510B981" />
+                                        <Setter TargetName="SecDot" Property="Fill" Value="#10B981" />
+                                        <Setter TargetName="SecTxt" Property="Foreground" Value="#10B981" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 6. 活跃挂载状态 (微标) -->
+                    <DataGridTemplateColumn Header="活跃状态 / 读写倾向" Width="145" SortMemberPath="MountStateBadge">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding MountStateBadge}" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource BrushTextHigh}" />
+                                    <TextBlock Text="{Binding ActivityTendency}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 7. 最近插拔时间 (等宽技术时间) -->
+                    <DataGridTemplateColumn Header="最近插拔时间" Width="135" SortMemberPath="LastConnectedDisplay">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding LastConnectedDisplay}" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 8. 最后操作账号 -->
+                    <DataGridTextColumn Header="操作账号" Binding="{Binding LastUser}" Width="*" Foreground="{DynamicResource BrushTextMedium}" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

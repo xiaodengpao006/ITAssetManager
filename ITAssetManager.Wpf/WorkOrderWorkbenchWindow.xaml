@@ -191,7 +191,7 @@
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                           HorizontalGridLinesBrush="{DynamicResource BorderBrush}"
                           BorderThickness="0" Background="Transparent"
-                          RowHeight="36" FontSize="12" SelectionMode="Single"
+                          RowHeight="44" FontSize="12" SelectionMode="Single"
                           VirtualizingPanel.IsVirtualizing="True"
                           VirtualizingPanel.VirtualizationMode="Recycling"
                           VirtualizingPanel.ScrollUnit="Pixel"
@@ -201,133 +201,143 @@
                           CanUserSortColumns="True" EnableRowVirtualization="True"
                           SelectionChanged="DgvWorkOrders_SelectionChanged">
                 <DataGrid.Columns>
-                    <!-- 工单号 -->
-                    <DataGridTextColumn Header="工单号" Binding="{Binding TicketId}" Width="75">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="FontFamily" Value="Consolas" />
-                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="6,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 报修时间 -->
-                    <DataGridTextColumn Header="报修时间" Binding="{Binding RepairDate, StringFormat='yyyy-MM-dd HH:mm'}" Width="135">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="FontFamily" Value="Consolas" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="4,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 关联资产 -->
-                    <DataGridTextColumn Header="关联资产" Binding="{Binding SwNo}" Width="110">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="FontFamily" Value="Consolas" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
-                                <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="4,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 报修人 -->
-                    <DataGridTextColumn Header="报修人" Binding="{Binding Requester}" Width="90">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="4,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 问题分类 -->
-                    <DataGridTextColumn Header="问题分类" Binding="{Binding Category}" Width="105">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="4,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 故障现象 -->
-                    <DataGridTextColumn Header="故障现象" Binding="{Binding Symptom}" Width="240">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                <Setter Property="ToolTip" Value="{Binding Symptom}" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="4,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-
-                    <!-- 解决状态 Badge -->
-                    <DataGridTemplateColumn Header="状态" Width="95">
+                    <!-- 1. 工单号与报修人 (双行复合单元格) -->
+                    <DataGridTemplateColumn Header="工单 / 报修人" Width="135" SortMemberPath="TicketId">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#2010b981" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsResolved}" Value="False">
-                                                    <Setter Property="Background" Value="#20ef4444" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="#10b981" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsResolved}" Value="False">
-                                                        <Setter Property="Foreground" Value="#ef4444" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding TicketId, StringFormat='#{0}'}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
+                                    <TextBlock Text="{Binding Requester, FallbackValue='未登记'}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 2. 报修时间 (等宽技术单元格) -->
+                    <DataGridTemplateColumn Header="报修时间" Width="130" SortMemberPath="RepairDate">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding RepairDate, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}"
+                                           FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 3. 关联资产 (技术微标) -->
+                    <DataGridTemplateColumn Header="关联资产" Width="120" SortMemberPath="SwNo">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                        Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                    <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="11" />
                                 </Border>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- 解决方案 / 对策 -->
-                    <DataGridTextColumn Header="解决方案 / 处置对策" Binding="{Binding Solution}" Width="*">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                <Setter Property="ToolTip" Value="{Binding Solution}" />
-                                <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="4,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                    <!-- 4. 问题分类 (全色阶分类药丸) -->
+                    <DataGridTemplateColumn Header="问题分类" Width="110" SortMemberPath="Category">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border x:Name="CatBorder" CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0" Background="#1264748B">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="CatDot" Width="6" Height="6" Fill="#64748B" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="CatTxt" Text="{Binding Category}" FontSize="11" FontWeight="SemiBold" Foreground="#64748B" />
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Category}" Value="硬件故障">
+                                        <Setter TargetName="CatBorder" Property="Background" Value="#15F97316" />
+                                        <Setter TargetName="CatDot" Property="Fill" Value="#F97316" />
+                                        <Setter TargetName="CatTxt" Property="Foreground" Value="#EA580C" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Category}" Value="软件报错">
+                                        <Setter TargetName="CatBorder" Property="Background" Value="#158B5CF6" />
+                                        <Setter TargetName="CatDot" Property="Fill" Value="#8B5CF6" />
+                                        <Setter TargetName="CatTxt" Property="Foreground" Value="#7C3AED" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Category}" Value="网络连接">
+                                        <Setter TargetName="CatBorder" Property="Background" Value="#150EA5E9" />
+                                        <Setter TargetName="CatDot" Property="Fill" Value="#0EA5E9" />
+                                        <Setter TargetName="CatTxt" Property="Foreground" Value="#0284C7" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Category}" Value="系统蓝屏">
+                                        <Setter TargetName="CatBorder" Property="Background" Value="#15EF4444" />
+                                        <Setter TargetName="CatDot" Property="Fill" Value="#EF4444" />
+                                        <Setter TargetName="CatTxt" Property="Foreground" Value="#DC2626" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Category}" Value="打印机/外设">
+                                        <Setter TargetName="CatBorder" Property="Background" Value="#15D97706" />
+                                        <Setter TargetName="CatDot" Property="Fill" Value="#D97706" />
+                                        <Setter TargetName="CatTxt" Property="Foreground" Value="#B45309" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Category}" Value="账号权限">
+                                        <Setter TargetName="CatBorder" Property="Background" Value="#156366F1" />
+                                        <Setter TargetName="CatDot" Property="Fill" Value="#6366F1" />
+                                        <Setter TargetName="CatTxt" Property="Foreground" Value="#4F46E5" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
 
-                    <!-- 处理人 -->
-                    <DataGridTextColumn Header="处理人" Binding="{Binding Handler}" Width="85">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Padding" Value="4,0" />
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                    <!-- 5. 故障现象与解决方案 (双行结构化复合卡片) -->
+                    <DataGridTemplateColumn Header="故障现象与处置对策" Width="*" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding Symptom}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Symptom}" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding Solution}">
+                                        <TextBlock.Text>
+                                            <Binding Path="Solution" StringFormat="对策: {0}" TargetNullValue="对策: 待分析制定排障对策" />
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 6. 闭环状态 (2026 柔光脉冲胶囊) -->
+                    <DataGridTemplateColumn Header="状态" Width="95" SortMemberPath="IsResolved">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border x:Name="StatusBadge" CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0" Background="#1510B981">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border x:Name="StatusDot" Width="6" Height="6" CornerRadius="3" Background="#10B981" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="StatusTxt" Text="已闭环" FontSize="11" FontWeight="SemiBold" Foreground="#10B981" />
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsResolved}" Value="False">
+                                        <Setter TargetName="StatusBadge" Property="Background" Value="#15EF4444" />
+                                        <Setter TargetName="StatusDot" Property="Background" Value="#EF4444" />
+                                        <Setter TargetName="StatusTxt" Property="Foreground" Value="#EF4444" />
+                                        <Setter TargetName="StatusTxt" Property="Text" Value="待跟进" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 7. 处理责任人 (徽标药丸) -->
+                    <DataGridTemplateColumn Header="处理人" Width="95" SortMemberPath="Handler">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="999" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                        Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="5" Height="5" Fill="{DynamicResource BrushPrimary}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Handler, FallbackValue='--'}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
 
                     <!-- 办结 / 处置按钮 -->
                     <DataGridTemplateColumn Header="操作" Width="100">
