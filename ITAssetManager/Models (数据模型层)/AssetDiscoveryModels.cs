@@ -103,6 +103,14 @@ namespace ITAssetManager
         public string Antivirus { get; set; } = string.Empty;
         public string OwnerName { get; set; } = string.Empty;     // 当前登录用户（AD 反查前为域账号/本地账号；反查后为真实姓名）
 
+        // —— 实机健康与行为遥测（Agent 本机采集上报）——
+        /// <summary>SSD/磁盘 SMART 剩余健康寿命百分比 (0~100，未采集到时为 null)</summary>
+        public int? SsdRemainingLifePercent { get; set; }
+        /// <summary>近 30 天系统蓝屏/BugCheck 异常重启次数（Event ID 1001，未采集到时为 null）</summary>
+        public int? BsodCount30d { get; set; }
+        /// <summary>近 14 天高频交互式登录主使用人（Event ID 4624，已剔除 IT/服务账号）</summary>
+        public string PrimaryUser14d { get; set; } = string.Empty;
+
         // —— AD 域反查（采集流程中由 AdDirectoryService 填充；非域/本地账户时为空）——
         /// <summary>采集到的原始登录账号（DOMAIN\user 或 本地主机\user），供 AD 反查使用</summary>
         public string RawLogonAccount { get; set; } = string.Empty;

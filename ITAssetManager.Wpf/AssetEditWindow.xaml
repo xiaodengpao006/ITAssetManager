@@ -5,6 +5,7 @@
         xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
         Title="{Binding ModeTitle}" Width="700" Height="760" MinWidth="580" MinHeight="500"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        Style="{StaticResource ModernDialogStyle}"
         Background="{DynamicResource WindowBgBrush}">
     <Window.Resources>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis" />

@@ -113,10 +113,12 @@ namespace ITAssetManager.Wpf
             // 抽屉开合状态变化 → 宽度动画（侧滑效果）
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-            // 主题选择框同步当前全局主题
-            if (cbAppTheme != null)
+            // 主题胶囊开关同步当前全局主题
+            if (rbThemeLight != null && rbThemeDark != null)
             {
-                cbAppTheme.SelectedIndex = (int)Themes.ThemeManager.CurrentTheme;
+                bool isDark = Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark;
+                rbThemeDark.IsChecked = isDark;
+                rbThemeLight.IsChecked = !isDark;
             }
 
             // 鼠标侧键与快捷键导航指令支持 (后退 / 前进)
@@ -202,11 +204,14 @@ namespace ITAssetManager.Wpf
             workspaceHost.Content = view;
         }
 
-        private void CbAppTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void ThemeToggle_Checked(object sender, RoutedEventArgs e)
         {
-            if (!IsLoaded || cbAppTheme == null || cbAppTheme.SelectedIndex < 0) return;
-            var theme = (Themes.AppTheme)cbAppTheme.SelectedIndex;
-            Themes.ThemeManager.ApplyTheme(theme);
+            if (!IsLoaded) return;
+            if (sender is System.Windows.Controls.RadioButton rb && rb.Tag is string tag)
+            {
+                var theme = tag == "Dark" ? Themes.AppTheme.CyberDark : Themes.AppTheme.Apple;
+                Themes.ThemeManager.ApplyTheme(theme);
+            }
         }
 
         private void OnRequestFocusSearch()
@@ -1143,9 +1148,26 @@ namespace ITAssetManager.Wpf
 
         private void BtnSwitchDisplayMode_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button btn && btn.Tag is string mode)
+            if (!IsLoaded) return;
+            if (sender is FrameworkElement fe && fe.Tag is string mode)
             {
                 _viewModel.SwitchDisplayMode(mode);
+            }
+        }
+
+        private void BtnFloatingMultiMore_Click(object sender, RoutedEventArgs e)
+        {
+            if (popFloatingMultiMore != null)
+            {
+                popFloatingMultiMore.IsOpen = !popFloatingMultiMore.IsOpen;
+            }
+        }
+
+        private void CloseFloatingMultiMore_Click(object sender, RoutedEventArgs e)
+        {
+            if (popFloatingMultiMore != null)
+            {
+                popFloatingMultiMore.IsOpen = false;
             }
         }
 
@@ -1306,8 +1328,15 @@ namespace ITAssetManager.Wpf
 
         private void ToggleThemeMode()
         {
-            if (cbAppTheme == null) return;
-            cbAppTheme.SelectedIndex = cbAppTheme.SelectedIndex == 0 ? 1 : 0;
+            if (rbThemeLight == null || rbThemeDark == null) return;
+            if (rbThemeDark.IsChecked == true)
+            {
+                rbThemeLight.IsChecked = true;
+            }
+            else
+            {
+                rbThemeDark.IsChecked = true;
+            }
         }
 
         public bool IsCommandPaletteVisible => gridCommandPalette != null && gridCommandPalette.Visibility == Visibility.Visible;

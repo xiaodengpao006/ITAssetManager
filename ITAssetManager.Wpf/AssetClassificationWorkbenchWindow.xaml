@@ -1,6 +1,7 @@
 <Window x:Class="ITAssetManager.Wpf.AssetClassificationWorkbenchWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:ITAssetManager.Wpf.Controls"
         xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
         Title="分类" Height="780" Width="1320" MinWidth="1080" MinHeight="600"
         WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
@@ -29,16 +30,10 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /> <!-- 2026 统一 74px 现代度量 KPI 脉冲卡片组 -->
-            <RowDefinition Height="Auto" /> <!-- 2026 一体化控制台 (操作按钮) -->
-            <RowDefinition Height="*" />    <!-- Tab 主控面板 (12px 悬浮浮岛卡片) -->
-            <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
-        </Grid.RowDefinitions>
-
+    <ctrl:WorkbenchShell ShowMainCardBorder="False">
         <!-- ============ 核心指标摘要栏：6 维一体化工程状态卡（紧凑 74px 现代度量脉冲卡片） ============ -->
-        <Grid Grid.Row="0" Margin="0,0,0,10">
+        <ctrl:WorkbenchShell.KpiContent>
+            <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -191,41 +186,40 @@
                     <TextBlock Text="仿真试跑 · 待复核生效项" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
-        </Grid>
+            </Grid>
+        </ctrl:WorkbenchShell.KpiContent>
 
-        <!-- ============ 控制中枢：2026 一体化指令控制台（10px 悬浮标高） ============ -->
-        <Border Grid.Row="1" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                CornerRadius="10" Padding="12,8" Margin="0,0,0,10"
-                SnapsToDevicePixels="True" UseLayoutRounding="True">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
-            </Border.Effect>
-            <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="治理引擎：" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="4,0,8,0" />
-                    <Button x:Name="BtnAddRule" Content="新增规则" Height="28" Padding="12,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAddRule_Click" ToolTip="新增一条 CMDB 资产分类规则" />
-                    <Button x:Name="BtnAddSubnet" Content="新增网段" Height="28" Padding="12,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnAddSubnet_Click" ToolTip="新增一条 IPAM 网段安全策略" />
-                </StackPanel>
+        <!-- ============ 治理引擎规则与网段快捷操作 ============ -->
+        <ctrl:WorkbenchShell.FilterContent>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="治理引擎：" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="4,0,8,0" />
+                <Button x:Name="BtnAddRule" Content="新增规则" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        utils:UiIcon.Data="{StaticResource IconPlus}"
+                        Style="{StaticResource SecondaryButton}" Click="BtnAddRule_Click" ToolTip="新增一条 CMDB 资产分类规则" />
+                <Button x:Name="BtnAddSubnet" Content="新增网段" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        utils:UiIcon.Data="{StaticResource IconPlus}"
+                        Style="{StaticResource SecondaryButton}" Click="BtnAddSubnet_Click" ToolTip="新增一条 IPAM 网段安全策略" />
+            </StackPanel>
+        </ctrl:WorkbenchShell.FilterContent>
 
-                <!-- 标准 4 字操作动作 -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnDryRun" Content="仿真运行" Height="28" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource PrimaryButton}"
-                            Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
-                    <Button x:Name="BtnApplyBatch" Content="批量生效" Height="28" Padding="14,0" Margin="0,0,8,0"
-                            Style="{StaticResource SecondaryButton}"
-                            Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
-                    <Button x:Name="BtnRefresh" Content="刷新数据" Height="28" Padding="12,0"
-                            Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" ToolTip="重新加载分类规则与网段数据" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
+        <!-- 标准 4 字操作动作 -->
+        <ctrl:WorkbenchShell.ActionContent>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnDryRun" Content="仿真运行" Height="28" Padding="14,0" Margin="0,0,8,0"
+                        Style="{StaticResource PrimaryButton}"
+                        Click="BtnDryRun_Click" ToolTip="对现有全部资产模拟运行分类引擎，对比新旧差异，不修改数据库" />
+                <Button x:Name="BtnApplyBatch" Content="批量生效" Height="28" Padding="14,0" Margin="0,0,8,0"
+                        Style="{StaticResource SecondaryButton}"
+                        Click="BtnApplyBatch_Click" IsEnabled="False" ToolTip="将本次仿真试运行产生的分类与网络模式决策写入正式台账" />
+                <Button x:Name="BtnRefresh" Content="刷新数据" Height="28" Padding="12,0"
+                        utils:UiIcon.Data="{StaticResource IconRefresh}"
+                        Style="{StaticResource SecondaryButton}" Click="BtnRefresh_Click" ToolTip="重新加载分类规则与网段数据" />
+            </StackPanel>
+        </ctrl:WorkbenchShell.ActionContent>
 
         <!-- Tab 主控面板 -->
-        <TabControl Grid.Row="2" x:Name="MainTabControl" Background="Transparent" BorderThickness="0">
+        <ctrl:WorkbenchShell.MainContent>
+            <TabControl x:Name="MainTabControl" Background="Transparent" BorderThickness="0">
             <!-- Tab 1: 规则管理中心 -->
             <TabItem Header="📋 规则库 (Rules)">
                 <Grid Margin="0,10,0,0">
@@ -393,14 +387,17 @@
                     </DataGrid>
                 </Grid>
             </TabItem>
-        </TabControl>
+            </TabControl>
+        </ctrl:WorkbenchShell.MainContent>
 
         <!-- 底部状态栏 -->
-        <Border Grid.Row="3" Padding="0,8,0,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-            <Grid>
-                <TextBlock x:Name="TxtStatus" Text="就绪：规则引擎已装载" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
-                <TextBlock HorizontalAlignment="Right" Text="ITAssetManager Enterprise Classification v2.1" FontSize="11" Foreground="{DynamicResource SubTextBrush}" />
-            </Grid>
-        </Border>
-    </Grid>
+        <ctrl:WorkbenchShell.FooterContent>
+            <Border Padding="0,8,0,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <TextBlock x:Name="TxtStatus" Text="就绪：规则引擎已装载" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
+                    <TextBlock HorizontalAlignment="Right" Text="ITAssetManager Enterprise Classification v2.1" FontSize="11" Foreground="{DynamicResource SubTextBrush}" />
+                </Grid>
+            </Border>
+        </ctrl:WorkbenchShell.FooterContent>
+    </ctrl:WorkbenchShell>
 </Window>

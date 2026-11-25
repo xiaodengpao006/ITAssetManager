@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.CompilerServices;
 using System.ComponentModel;
 
@@ -179,6 +179,16 @@ namespace ITAssetManager
 
         [DisplayName("安全基线")]
         public string SecurityBaseline { get; set; } = string.Empty;
+
+        // —— Agent 实机健康与行为遥测 ——
+        [DisplayName("SSD剩余寿命(%)")]
+        public int? SsdRemainingLifePercent { get; set; }
+
+        [DisplayName("近30天蓝屏次数")]
+        public int? BsodCount30d { get; set; }
+
+        [DisplayName("14天主使用人")]
+        public string PrimaryUser14d { get; set; } = string.Empty;
 
         // —— 终端管理与 Windows 11 升级评估 ——
         [DisplayName("InTune纳管")]

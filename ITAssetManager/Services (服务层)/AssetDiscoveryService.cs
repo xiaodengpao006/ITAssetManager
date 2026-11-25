@@ -680,6 +680,13 @@ namespace ITAssetManager
 
                 // 资产编号默认取主机名（入库前可在表格中修改）
                 result.SwNo = string.IsNullOrWhiteSpace(result.HostName) ? host : result.HostName;
+
+                // —— Agent 本机实机遥测采集（SSD SMART 寿命 / 近30天蓝屏 / 近14天主使用人）——
+                if (local)
+                {
+                    CollectLocalTelemetry(result);
+                }
+
                 result.Success = true;
             }
             catch (OperationCanceledException)
@@ -3154,6 +3161,126 @@ namespace ITAssetManager
             }
 
             return string.IsNullOrWhiteSpace(msg) ? "未知采集异常" : "采集失败: " + msg;
+        }
+
+        /// <summary>
+        /// 本机实机遥测采集（供 Agent 上报）：
+        /// 1. SSD SMART 磨损剩余寿命百分比（MSFT_StorageReliabilityCounter.Wear）；
+        /// 2. 近 30 天系统蓝屏/BugCheck 次数（System Event ID 1001）；
+        /// 3. 近 14 天高频交互式登录主使用人（Security Event ID 4624，LogonType 2/10/11，剔除 IT/服务账号）。
+        /// 任何单项受权限或驱动限制失败时均静默降级为 null/空串，绝不影响主流程。
+        /// </summary>
+        private static void CollectLocalTelemetry(MachineDiscoveryResult result)
+        {
+            result.SsdRemainingLifePercent = QueryLocalSsdRemainingLifePercent();
+            result.BsodCount30d = QueryLocalBsodCount30d();
+            result.PrimaryUser14d = QueryLocalPrimaryUser14d();
+        }
+
+        private static int? QueryLocalSsdRemainingLifePercent()
+        {
+            try
+            {
+                var scope = new ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
+                scope.Connect();
+                using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT Wear FROM MSFT_StorageReliabilityCounter"));
+                int? minRemaining = null;
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    using (obj)
+                    {
+                        var wearObj = obj["Wear"];
+                        if (wearObj == null) continue;
+                        if (int.TryParse(wearObj.ToString(), out int wear) && wear >= 0 && wear <= 100)
+                        {
+                            int remaining = Math.Clamp(100 - wear, 0, 100);
+                            if (!minRemaining.HasValue || remaining < minRemaining.Value)
+                                minRemaining = remaining;
+                        }
+                    }
+                }
+                return minRemaining;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static int? QueryLocalBsodCount30d()
+        {
+            try
+            {
+                string since = ManagementDateTimeConverter.ToDmtfDateTime(DateTime.Now.AddDays(-30));
+                var scope = new ManagementScope(@"\\.\root\cimv2");
+                scope.Connect();
+                string query = $"SELECT EventCode, SourceName FROM Win32_NTLogEvent WHERE Logfile='System' AND EventCode=1001 AND TimeGenerated >= '{since}'";
+                using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(query));
+                int count = 0;
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    using (obj)
+                    {
+                        string src = obj["SourceName"]?.ToString() ?? string.Empty;
+                        if (src.Contains("BugCheck", StringComparison.OrdinalIgnoreCase) ||
+                            src.Contains("WER-SystemErrorReporting", StringComparison.OrdinalIgnoreCase))
+                        {
+                            count++;
+                        }
+                    }
+                }
+                return count;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string QueryLocalPrimaryUser14d()
+        {
+            try
+            {
+                string since = ManagementDateTimeConverter.ToDmtfDateTime(DateTime.Now.AddDays(-14));
+                var scope = new ManagementScope(@"\\.\root\cimv2");
+                scope.Connect();
+                string query = $"SELECT InsertionStrings, TimeGenerated FROM Win32_NTLogEvent WHERE Logfile='Security' AND EventCode=4624 AND TimeGenerated >= '{since}'";
+                using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(query));
+                var userCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                int scanned = 0;
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    using (obj)
+                    {
+                        if (++scanned > 2000) break;
+                        if (obj["InsertionStrings"] is not string[] args || args.Length < 9) continue;
+
+                        // Event 4624 InsertionStrings: [5]=TargetUserName, [8]=LogonType
+                        string logonType = args[8]?.Trim() ?? string.Empty;
+                        if (logonType != "2" && logonType != "10" && logonType != "11") continue;
+
+                        string user = args[5]?.Trim() ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(user) ||
+                            user.EndsWith("$", StringComparison.Ordinal) ||
+                            user.Equals("SYSTEM", StringComparison.OrdinalIgnoreCase) ||
+                            user.StartsWith("DWM-", StringComparison.OrdinalIgnoreCase) ||
+                            user.StartsWith("UMFD-", StringComparison.OrdinalIgnoreCase) ||
+                            AutonomousOwnerDetectionService.IsAdminOrServiceAccount(user))
+                        {
+                            continue;
+                        }
+
+                        userCounts[user] = userCounts.TryGetValue(user, out int c) ? c + 1 : 1;
+                    }
+                }
+                return userCounts.Count == 0
+                    ? string.Empty
+                    : userCounts.OrderByDescending(kv => kv.Value).First().Key;
+            }
+            catch
+            {
+                return string.Empty;
+            }
         }
     }
 }

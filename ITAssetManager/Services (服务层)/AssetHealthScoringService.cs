@@ -94,37 +94,54 @@ namespace ITAssetManager
             int score = 100;
             var issues = new List<string>();
 
-            // 基于资产硬件特征与哈希进行仿真遥测指标计算 (实机生产部署时接入 Agent / WMI MSStorageDriver_ATAPISmartData)
-            int hash = Math.Abs((asset.SwNo + (asset.HostSN ?? "")).GetHashCode());
-
-            // 1. 固态硬盘 SSD SMART 磨损度模拟
-            int ssdLife = 98 - (hash % 65); // 33% ~ 98%
-            if (hash % 11 == 0) ssdLife = 6 + (hash % 10); // 特异样本：极度濒危 SSD (6% ~ 15%)
-            res.SsdRemainingLifePercent = Math.Clamp(ssdLife, 5, 100);
-
-            if (res.SsdRemainingLifePercent <= 15)
+            // 1. 固态硬盘/磁盘服役损耗评估（优先采用 Agent 实测 SMART 磨损余量，无实测时按购置年限推算）
+            double ageYears = 0;
+            if (DateTime.TryParse(asset.BuyDate, out var buyDt))
             {
-                score -= 40;
-                issues.Add($"🚨 NVMe 固态硬盘寿命余量仅剩 {res.SsdRemainingLifePercent}% (已逼近 NAND 闪存写入上限，存在不可逆数据损坏风险)");
+                ageYears = Math.Max(0, (DateTime.Now - buyDt).TotalDays / 365.25);
             }
-            else if (res.SsdRemainingLifePercent <= 35)
+            bool hasTelemetrySsd = asset.SsdRemainingLifePercent.HasValue;
+            int estimatedDiskLife = hasTelemetrySsd
+                ? Math.Clamp(asset.SsdRemainingLifePercent!.Value, 0, 100)
+                : (ageYears > 0 ? Math.Clamp(100 - (int)(ageYears * 12), 15, 100) : 95);
+            res.SsdRemainingLifePercent = estimatedDiskLife;
+            string ssdSource = hasTelemetrySsd ? "SMART 实测" : $"服役 {ageYears:F1} 年预估";
+
+            if (res.SsdRemainingLifePercent <= 20)
+            {
+                score -= 35;
+                issues.Add($"⚠️ 磁盘健康度极低（{ssdSource}寿命余量 {res.SsdRemainingLifePercent}%），存在老化损坏风险");
+            }
+            else if (res.SsdRemainingLifePercent <= 40)
             {
                 score -= 15;
-                issues.Add($"⚠️ 固态硬盘健康度偏低 ({res.SsdRemainingLifePercent}%)，建议纳入监控名单");
+                issues.Add($"磁盘寿命预警（{ssdSource}余量 {res.SsdRemainingLifePercent}%），建议纳入重点巡检");
             }
 
-            // 2. 笔记本电池健康度与充放循环 (台式机/服务器不计电池)
+            // 2. 笔记本电池健康度（优先解析真实采集的 Battery 字段）
             bool isMobileDevice = (res.DeviceType.Contains("笔记本") || res.DeviceType.Contains("Laptop") || res.DeviceType.Contains("MacBook"));
             if (isMobileDevice)
             {
-                int battery = 96 - (hash % 50); // 46% ~ 96%
-                if (hash % 7 == 0) battery = 38 + (hash % 15); // 老旧退化电池
-                res.BatteryHealthPercent = Math.Clamp(battery, 30, 100);
+                int battery = 100;
+                if (!string.IsNullOrWhiteSpace(asset.Battery))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(asset.Battery, @"\d+");
+                    if (m.Success && int.TryParse(m.Value, out int parsedBat) && parsedBat >= 0 && parsedBat <= 100)
+                    {
+                        battery = parsedBat;
+                    }
+                }
+                else if (ageYears >= 4)
+                {
+                    battery = Math.Clamp(100 - (int)(ageYears * 10), 40, 90);
+                }
+
+                res.BatteryHealthPercent = Math.Clamp(battery, 10, 100);
 
                 if (res.BatteryHealthPercent <= 50)
                 {
                     score -= 25;
-                    issues.Add($"⚠️ 电池可用容量退化至出厂值的 {res.BatteryHealthPercent}% (存在电芯膨胀与续航断崖下跌风险)");
+                    issues.Add($"⚠️ 电池可用容量退化至 {res.BatteryHealthPercent}%（存在续航断崖下跌与电芯老化风险）");
                 }
                 else if (res.BatteryHealthPercent <= 70)
                 {
@@ -137,37 +154,23 @@ namespace ITAssetManager
                 res.BatteryHealthPercent = 100; // 固定满格（市电供电）
             }
 
-            // 3. 蓝屏死机/异常断电重启频次 (Windows Event 1001 BugCheck)
-            int bsods = (hash % 9 == 0) ? (hash % 5) + 1 : 0;
-            res.BsodCrashCount = bsods;
-            if (bsods >= 3)
+            // 3. 蓝屏死机与温控（消费 Agent 实机采集的近 30 天 BugCheck 次数）
+            res.BsodCrashCount = Math.Max(0, asset.BsodCount30d ?? 0);
+            if (res.BsodCrashCount >= 3)
             {
-                score -= 35;
-                issues.Add($"🚨 近30天发生 {bsods} 次 Windows 蓝屏死机 (BugCheck: 0x00000124/WHEA，疑似内存或主板供电硬件缺陷)");
+                score -= 25;
+                issues.Add($"⚠️ 近 30 天发生 {res.BsodCrashCount} 次系统蓝屏/BugCheck（Event ID 1001），建议排查驱动或内存故障");
             }
-            else if (bsods > 0)
+            else if (res.BsodCrashCount >= 1)
             {
-                score -= 15;
-                issues.Add($"近30天记录 {bsods} 次异常关机/蓝屏事件");
+                score -= 10;
+                issues.Add($"近 30 天记录 {res.BsodCrashCount} 次系统异常蓝屏/重启");
             }
+            res.ThermalStatus = res.BsodCrashCount >= 3
+                ? "异常 (频繁蓝屏)"
+                : (string.IsNullOrWhiteSpace(asset.Battery) && !isMobileDevice ? "正常 (市电供电)" : "正常 (未报异常)");
 
-            // 4. CPU 热降频与高温压测状态
-            if (hash % 8 == 0)
-            {
-                res.ThermalStatus = "严重热降频 (94°C)";
-                score -= 15;
-                issues.Add("CPU 长期处于 94°C 阈值以上并触发 Thermal Throttling 强行降频");
-            }
-            else if (hash % 4 == 0)
-            {
-                res.ThermalStatus = "温热运行 (72°C)";
-            }
-            else
-            {
-                res.ThermalStatus = "良好稳定 (48°C)";
-            }
-
-            // 5. 综合计算与等级归属
+            // 4. 综合计算与等级归属
             res.HealthScore = Math.Clamp(score, 10, 100);
 
             if (res.HealthScore >= 90)
@@ -292,7 +295,7 @@ namespace ITAssetManager
                         var match = consumables.FirstOrDefault(c => (c.Name?.Contains("SSD") == true || c.Name?.Contains("固态") == true) && c.CurrentStock > 0);
                         if (match != null)
                         {
-                            sparePartInfo = $"已锁定匹配备件：【{match.Name}】(当前库存 {match.CurrentStock} 件)";
+                            sparePartInfo = $"已核查匹配备件：【{match.Name}】(当前库存 {match.CurrentStock} 件，待工单领用出库)";
                         }
                     }
                     else if (result.BatteryHealthPercent <= 50)
@@ -300,7 +303,7 @@ namespace ITAssetManager
                         var match = consumables.FirstOrDefault(c => (c.Name?.Contains("电池") == true || c.Category?.Contains("电池") == true) && c.CurrentStock > 0);
                         if (match != null)
                         {
-                            sparePartInfo = $"已锁定匹配备件：【{match.Name}】(当前库存 {match.CurrentStock} 件)";
+                            sparePartInfo = $"已核查匹配备件：【{match.Name}】(当前库存 {match.CurrentStock} 件，待工单领用出库)";
                         }
                     }
                 }

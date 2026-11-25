@@ -4,6 +4,7 @@
         xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
         Title="办理转移" Width="620" Height="680" MinWidth="540" MinHeight="480"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip" Loaded="Window_Loaded"
+        Style="{StaticResource ModernDialogStyle}"
         Background="{DynamicResource WindowBgBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,16,24,16">

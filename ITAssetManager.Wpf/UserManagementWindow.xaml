@@ -1,22 +1,17 @@
 <Window x:Class="ITAssetManager.Wpf.UserManagementWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:ITAssetManager.Wpf.Controls"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
         Title="用户" Width="1100" Height="720"
         WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
         Background="{DynamicResource WindowBgBrush}">
-    <Grid Margin="18,14,18,16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />  <!-- 2026 统一 74px KPI 脉冲胶囊卡片栏 -->
-            <RowDefinition Height="Auto" />  <!-- 快捷新建/编辑抽屉面板 -->
-            <RowDefinition Height="Auto" />  <!-- 2026 统一 10px 控制台操作条 -->
-            <RowDefinition Height="*" />     <!-- 2026 统一 12px 空间标高浮岛卡片表格 -->
-            <RowDefinition Height="Auto" />  <!-- 底部状态条 -->
-        </Grid.RowDefinitions>
-
+    <ctrl:WorkbenchShell ShellMargin="18,14,18,16">
         <!-- ============================================================
-             1. 顶部 3 大核心 KPI 脉冲指标卡 (2026 统一 74px 胶囊卡片体系)
+             1. 顶部 3 大核心 KPI 脉冲指标卡
              ============================================================ -->
-        <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,10">
+        <ctrl:WorkbenchShell.KpiContent>
+            <UniformGrid Columns="3">
             <!-- 卡片 1：用户总数 -->
             <Button Style="{StaticResource KpiCardCapsule}" ToolTip="全网已分配的系统用户账号总数">
                 <Grid>
@@ -89,129 +84,94 @@
                 </Grid>
             </Button>
         </UniformGrid>
+        </ctrl:WorkbenchShell.KpiContent>
 
-        <!-- Row 1：折叠式新建/编辑用户表单抽屉 -->
-        <Border Grid.Row="1" x:Name="bdFormDrawer" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
-                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10" Visibility="Collapsed">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+        <ctrl:WorkbenchShell.FilterContent>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBox x:Name="txtSearch" Width="240" Style="{StaticResource ModernSearchBox}"
+                         Tag="搜索账号 / 姓名..." Margin="0,0,12,0" TextChanged="TxtSearch_TextChanged" />
 
-                <!-- 抽屉头部 -->
-                <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                    <TextBlock x:Name="lblFormTitle" Text="新建系统用户" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}"
-                               Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" />
-                    <Button DockPanel.Dock="Right" Content="✕ 关闭" Style="{StaticResource SecondaryButton}"
-                            Padding="8,2" FontSize="{DynamicResource FontSizeTiny}" Click="BtnCloseForm_Click" HorizontalAlignment="Right" />
-                </DockPanel>
-
-                <!-- 表单输入字段 -->
-                <WrapPanel Grid.Row="1" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Text="登录账号：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                        <TextBox x:Name="txtUsername" Width="140" Height="28" Padding="6,2" VerticalContentAlignment="Center"
-                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Text="初始密码：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                        <TextBox x:Name="txtPassword" Width="140" Height="28" Padding="6,2" VerticalContentAlignment="Center"
-                                 Text="123456" Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
-                                 ToolTip="默认初始密码为 123456" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Text="真实姓名：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                        <TextBox x:Name="txtRealName" Width="130" Height="28" Padding="6,2" VerticalContentAlignment="Center"
-                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Text="系统角色：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                        <ComboBox x:Name="cmbRole" Width="120" Height="28" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Text="管辖厂区：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
-                        <ComboBox x:Name="cmbSite" Width="120" Height="28" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                    </StackPanel>
-
-                    <Button x:Name="btnSaveForm" Content="确认保存" Style="{StaticResource PrimaryButton}"
-                            Height="28" Padding="14,0" Click="BtnSaveUser_Click" Margin="6,0,0,0" />
-                </WrapPanel>
-            </Grid>
-        </Border>
-
-        <!-- Row 2：现代综合控制台操作条 (2026 统一 10px 控制台，整合筛选与严格四字动作按钮群) -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                CornerRadius="10" Padding="14,9" Margin="0,0,0,10">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
-            </Border.Effect>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="360" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 左侧：搜索框与角色单选切换胶囊 -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="240" Height="28"
-                            Background="{DynamicResource InputBgBrush}"
-                            BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                            CornerRadius="6" Padding="8,0" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}"
-                                  Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="1" x:Name="txtSearch" BorderThickness="0" Background="Transparent"
-                                     VerticalAlignment="Center" FontSize="12"
-                                     TextChanged="TxtSearch_TextChanged" />
-                            <TextBlock Grid.Column="1" Text="搜索账号 / 姓名..."
-                                       Foreground="{DynamicResource MutedTextBrush}"
-                                       FontSize="11"
-                                       VerticalAlignment="Center" Margin="2,0,0,0"
-                                       IsHitTestVisible="False"
-                                       Visibility="{Binding Text, ElementName=txtSearch, Converter={StaticResource StringEmptyToVis}}" />
-                        </Grid>
-                    </Border>
-
-                    <!-- 角色单选切换胶囊 -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <RadioButton Content="全部用户" GroupName="UserRoleFilter" IsChecked="True" Style="{StaticResource FilterRadioTab}" Checked="RoleFilter_Checked" Tag="All" />
-                        <RadioButton Content="仅管理员" GroupName="UserRoleFilter" Style="{StaticResource FilterRadioTab}" Checked="RoleFilter_Checked" Tag="Admin" />
-                        <RadioButton Content="仅标准用户" GroupName="UserRoleFilter" Style="{StaticResource FilterRadioTab}" Checked="RoleFilter_Checked" Tag="User" />
-                    </StackPanel>
+                <!-- 角色单选切换胶囊 -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton Content="全部用户" GroupName="UserRoleFilter" IsChecked="True" Style="{StaticResource FilterRadioTab}" Checked="RoleFilter_Checked" Tag="All" />
+                    <RadioButton Content="仅管理员" GroupName="UserRoleFilter" Style="{StaticResource FilterRadioTab}" Checked="RoleFilter_Checked" Tag="Admin" />
+                    <RadioButton Content="仅标准用户" GroupName="UserRoleFilter" Style="{StaticResource FilterRadioTab}" Checked="RoleFilter_Checked" Tag="User" />
                 </StackPanel>
+            </StackPanel>
+        </ctrl:WorkbenchShell.FilterContent>
 
-                <!-- 右侧：严格四字动作按钮群 -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0" Margin="0,0,6,0"
-                            Click="BtnToggleAddForm_Click" Content="新建用户" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
-                            Click="BtnQuickAdd_Click" Content="快捷新建" ToolTip="输入姓名即可自动生成拼音账号与默认密码 123456" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
-                            Click="BtnImportFromLedger_Click" Content="台账导入" ToolTip="一键扫描资产台账中未开通登录账号的使用人名单并批量创建" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"
-                            Click="BtnRefresh_Click" Content="刷新数据" />
-                </StackPanel>
-            </Grid>
-        </Border>
+        <ctrl:WorkbenchShell.ActionContent>
+            <!-- 右侧：严格四字动作按钮群 -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0" Margin="0,0,6,0"
+                        utils:UiIcon.Data="{StaticResource IconPlus}" Click="BtnToggleAddForm_Click" Content="新建用户" />
+                <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
+                        utils:UiIcon.Data="{StaticResource IconUsers}" Click="BtnQuickAdd_Click" Content="快捷新建" ToolTip="输入姓名即可自动生成拼音账号与默认密码 123456" />
+                <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,6,0"
+                        utils:UiIcon.Data="{StaticResource IconImport}" Click="BtnImportFromLedger_Click" Content="台账导入" ToolTip="一键扫描资产台账中未开通登录账号的使用人名单并批量创建" />
+                <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0"
+                        utils:UiIcon.Data="{StaticResource IconRefresh}" Click="BtnRefresh_Click" Content="刷新数据" />
+            </StackPanel>
+        </ctrl:WorkbenchShell.ActionContent>
 
-        <!-- Row 3：用户数据表格 (2026 统一 12px 空间标高浮岛卡片) -->
-        <Border Grid.Row="3" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
-                CornerRadius="12" ClipToBounds="True"
-                SnapsToDevicePixels="True" UseLayoutRounding="True">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="16" Direction="270" ShadowDepth="2" Opacity="0.04" Color="#0F172A" />
-            </Border.Effect>
+        <!-- 折叠式新建/编辑用户表单抽屉 -->
+        <ctrl:WorkbenchShell.ToolbarExtraContent>
+            <Border x:Name="bdFormDrawer" Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource PrimaryBrush}"
+                    BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,10,0,2" Visibility="Collapsed">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 抽屉头部 -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock x:Name="lblFormTitle" Text="新建系统用户" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}"
+                                   Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Content="✕ 关闭" Style="{StaticResource SecondaryButton}"
+                                Padding="8,2" FontSize="{DynamicResource FontSizeTiny}" Click="BtnCloseForm_Click" HorizontalAlignment="Right" />
+                    </DockPanel>
+
+                    <!-- 表单输入字段 -->
+                    <WrapPanel Grid.Row="1" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                            <TextBlock Text="登录账号：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <TextBox x:Name="txtUsername" Width="140" Height="28" Padding="6,2" VerticalContentAlignment="Center"
+                                     Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                            <TextBlock Text="初始密码：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <TextBox x:Name="txtPassword" Width="140" Height="28" Padding="6,2" VerticalContentAlignment="Center"
+                                     Text="123456" Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}"
+                                     ToolTip="默认初始密码为 123456" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                            <TextBlock Text="真实姓名：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <TextBox x:Name="txtRealName" Width="130" Height="28" Padding="6,2" VerticalContentAlignment="Center"
+                                     Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                            <TextBlock Text="系统角色：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <ComboBox x:Name="cmbRole" Width="120" Height="28" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                            <TextBlock Text="管辖厂区：" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+                            <ComboBox x:Name="cmbSite" Width="120" Height="28" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                        </StackPanel>
+
+                        <Button x:Name="btnSaveForm" Content="确认保存" Style="{StaticResource PrimaryButton}"
+                                Height="28" Padding="14,0" Click="BtnSaveUser_Click" Margin="6,0,0,0" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
+        </ctrl:WorkbenchShell.ToolbarExtraContent>
+
+        <!-- 用户数据表格 -->
+        <ctrl:WorkbenchShell.MainContent>
             <Grid>
                 <DataGrid x:Name="dgvUsers" AutoGenerateColumns="False" IsReadOnly="True"
                           SelectionMode="Single" SelectionUnit="FullRow"
@@ -289,10 +249,12 @@
                 <TextBlock Style="{StaticResource EmptyHint}" Text="未找到匹配的用户账号"
                            Visibility="{Binding Items.Count, ElementName=dgvUsers, Converter={StaticResource CountToVis}}" />
             </Grid>
-        </Border>
+        </ctrl:WorkbenchShell.MainContent>
 
-        <!-- Row 4：底部状态栏 -->
-        <TextBlock Grid.Row="4" x:Name="lblBottomSummary" Text="共 0 名用户"
-                   Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="4,8,4,0" />
-    </Grid>
+        <!-- 底部状态栏 -->
+        <ctrl:WorkbenchShell.FooterContent>
+            <TextBlock x:Name="lblBottomSummary" Text="共 0 名用户"
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />
+        </ctrl:WorkbenchShell.FooterContent>
+    </ctrl:WorkbenchShell>
 </Window>

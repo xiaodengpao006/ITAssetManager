@@ -640,6 +640,15 @@ OPTION (RECOMPILE);";
                     IF COL_LENGTH('dbo.Assets_Master', 'Audit_Operator') IS NULL
                         ALTER TABLE dbo.Assets_Master ADD Audit_Operator NVARCHAR(50) NULL;");
 
+                // —— Agent 实机健康与行为遥测字段（SSD 磨损寿命、30 天蓝屏数、14 天主使用人）——
+                await SqlHelper.ExecuteNonQueryAsync(@"
+                    IF COL_LENGTH('dbo.Assets_Master', 'Ssd_Wear_Life') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Ssd_Wear_Life INT NULL;
+                    IF COL_LENGTH('dbo.Assets_Master', 'Bsod_Count_30d') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Bsod_Count_30d INT NULL;
+                    IF COL_LENGTH('dbo.Assets_Master', 'Primary_User_14d') IS NULL
+                        ALTER TABLE dbo.Assets_Master ADD Primary_User_14d NVARCHAR(100) NULL;");
+
                 // 智能分类存量设备：车间/制造/SMT/测试/工模/生产网段自动初设为“生产网隔离”，其余为“办公网在线”
                 await SqlHelper.ExecuteNonQueryAsync(@"
                     EXEC(N'UPDATE dbo.Assets_Master
@@ -2325,7 +2334,10 @@ OPTION (RECOMPILE);";
                 IsVirtual = row.Table.Columns.Contains("Is_Virtual") && row["Is_Virtual"] != DBNull.Value && Convert.ToBoolean(row["Is_Virtual"]),
                 VirtualPlatform = SafeRowValue(row, "Virtual_Platform"),
                 ClassificationConfidence = row.Table.Columns.Contains("Classification_Confidence") && row["Classification_Confidence"] != DBNull.Value ? Convert.ToInt32(row["Classification_Confidence"]) : 100,
-                ClassifiedByRule = SafeRowValue(row, "Classified_By_Rule")
+                ClassifiedByRule = SafeRowValue(row, "Classified_By_Rule"),
+                SsdRemainingLifePercent = row.Table.Columns.Contains("Ssd_Wear_Life") && row["Ssd_Wear_Life"] != DBNull.Value ? Convert.ToInt32(row["Ssd_Wear_Life"]) : null,
+                BsodCount30d = row.Table.Columns.Contains("Bsod_Count_30d") && row["Bsod_Count_30d"] != DBNull.Value ? Convert.ToInt32(row["Bsod_Count_30d"]) : null,
+                PrimaryUser14d = SafeRowValue(row, "Primary_User_14d")
             };
         }
 
@@ -2879,7 +2891,8 @@ WHERE SW_No = @swNo
             string swNo, string ipAddress, string macAddress, string diskType, string monitor,
             string battery, string lastBoot, string operatorName,
             string diskSerials = "", string videoController = "",
-            string memoryType = "", string memoryDetail = "", string memorySlots = "", string diskModel = "")
+            string memoryType = "", string memoryDetail = "", string memorySlots = "", string diskModel = "",
+            int? ssdWearLife = null, int? bsodCount30d = null, string primaryUser14d = "")
         {
             string sql = @"UPDATE Assets_Master
                            SET IP_Address = @ipAddress, MAC_Address = @macAddress,
@@ -2888,6 +2901,9 @@ WHERE SW_No = @swNo
                                Disk_Serials = @diskSerials, Video_Controller = @videoController,
                                Memory_Type = @memoryType, Memory_Detail = @memoryDetail,
                                Memory_Slots = @memorySlots, Disk_Model = @diskModel,
+                               Ssd_Wear_Life = COALESCE(@ssdWearLife, Ssd_Wear_Life),
+                               Bsod_Count_30d = COALESCE(@bsodCount30d, Bsod_Count_30d),
+                               Primary_User_14d = CASE WHEN @primaryUser14d <> N'' THEN @primaryUser14d ELSE Primary_User_14d END,
                                UpdatedAt = GETDATE()
                            WHERE SW_No = @swNo
                              -- 软删除守卫：已删除资产不回填（与 ApplyCompareResultAsync 同约定，防复活已删记录）
@@ -2905,6 +2921,9 @@ WHERE SW_No = @swNo
                 new SqlParameter("@memoryDetail", SafeTruncate(memoryDetail, 500)),
                 new SqlParameter("@memorySlots", SafeTruncate(memorySlots, 100)),
                 new SqlParameter("@diskModel", SafeTruncate(diskModel, 200)),
+                new SqlParameter("@ssdWearLife", (object?)ssdWearLife ?? DBNull.Value),
+                new SqlParameter("@bsodCount30d", (object?)bsodCount30d ?? DBNull.Value),
+                new SqlParameter("@primaryUser14d", SafeTruncate(primaryUser14d, 100)),
                 new SqlParameter("@swNo", swNo));
             if (rows > 0)
             {

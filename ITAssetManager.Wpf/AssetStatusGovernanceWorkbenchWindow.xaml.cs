@@ -58,17 +58,18 @@ namespace ITAssetManager.Wpf
             try
             {
                 await _engine.EnsureInitializedAsync();
+                var allAssets = await _assetRepository.GetAllAssetsForReportAsync();
                 await Task.WhenAll(
                     LoadKpiAsync(),
                     LoadRecommendationsAsync(),
                     LoadPoliciesAsync(),
                     LoadAuditLogsAsync(),
-                    LoadDormancyAsync(),
-                    LoadForecastAsync(),
-                    LoadOwnerDetectionAsync(),
-                    LoadTamperDetectionAsync(),
-                    LoadHealthScoreAsync(),
-                    LoadLicenseReclaimAsync());
+                    LoadDormancyAsync(allAssets),
+                    LoadForecastAsync(allAssets),
+                    LoadOwnerDetectionAsync(allAssets),
+                    LoadTamperDetectionAsync(allAssets),
+                    LoadHealthScoreAsync(allAssets),
+                    LoadLicenseReclaimAsync(allAssets));
 
                 TxtStatusBar.Text = $"就绪 - 有限状态机运行正常，最后同步: {DateTime.Now:HH:mm:ss}";
             }
@@ -510,11 +511,11 @@ namespace ITAssetManager.Wpf
 
         #region 三段式失联阶梯降级治理与 TCO 置换预测扩展
 
-        private async Task LoadDormancyAsync()
+        private async Task LoadDormancyAsync(List<Asset>? preloadedAssets = null)
         {
             try
             {
-                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var assets = preloadedAssets ?? await _assetRepository.GetAllAssetsForReportAsync();
                 var items = _engine.EvaluateGraduatedDormancy(assets);
                 _dormancyItems.Clear();
                 foreach (var i in items)
@@ -582,11 +583,11 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private async Task LoadForecastAsync()
+        private async Task LoadForecastAsync(List<Asset>? preloadedAssets = null)
         {
             try
             {
-                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var assets = preloadedAssets ?? await _assetRepository.GetAllAssetsForReportAsync();
                 var summary = AssetTcoRefreshForecastingService.Instance.EvaluateRefreshForecast(assets);
                 _lastForecastSummary = summary;
 
@@ -688,11 +689,11 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private async Task LoadOwnerDetectionAsync()
+        private async Task LoadOwnerDetectionAsync(List<Asset>? preloadedAssets = null)
         {
             try
             {
-                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var assets = preloadedAssets ?? await _assetRepository.GetAllAssetsForReportAsync();
                 var results = AutonomousOwnerDetectionService.Instance.EvaluateAllAssets(assets);
                 _ownerDetectionItems.Clear();
                 foreach (var r in results)
@@ -789,11 +790,11 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private async Task LoadTamperDetectionAsync()
+        private async Task LoadTamperDetectionAsync(List<Asset>? preloadedAssets = null)
         {
             try
             {
-                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var assets = preloadedAssets ?? await _assetRepository.GetAllAssetsForReportAsync();
                 var results = GoldenBaselineTamperDetectionService.Instance.BulkEvaluateTamper(assets);
                 _tamperDetectionItems.Clear();
                 foreach (var r in results)
@@ -920,11 +921,11 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private async Task LoadHealthScoreAsync()
+        private async Task LoadHealthScoreAsync(List<Asset>? preloadedAssets = null)
         {
             try
             {
-                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var assets = preloadedAssets ?? await _assetRepository.GetAllAssetsForReportAsync();
                 var summary = AssetHealthScoringService.Instance.BulkEvaluateHealth(assets);
                 _lastHealthSummary = summary;
 
@@ -979,7 +980,7 @@ namespace ITAssetManager.Wpf
             {
                 string op = CurrentUser.RealName ?? "健康前置预测引擎";
                 int count = await AssetHealthScoringService.Instance.BatchDispatchPreventiveWorkOrdersAsync(criticals, op);
-                MessageBox.Show($"✅ 已成功派发 {count} 份预防性维保工单！已自动关联对应备件并锁定库存。", "派单成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"✅ 已成功派发 {count} 份预防性维保工单！已核查可用备件库存并写入工单处置建议。", "派单成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 await RefreshAllAsync();
             }
             finally
@@ -1023,11 +1024,11 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private async Task LoadLicenseReclaimAsync()
+        private async Task LoadLicenseReclaimAsync(List<Asset>? preloadedAssets = null)
         {
             try
             {
-                var assets = await _assetRepository.GetAllAssetsForReportAsync();
+                var assets = preloadedAssets ?? await _assetRepository.GetAllAssetsForReportAsync();
                 var summary = SoftwareLicenseAutoReclaimService.Instance.EvaluateIdleLicenseReclaims(assets);
                 _lastLicenseSummary = summary;
 

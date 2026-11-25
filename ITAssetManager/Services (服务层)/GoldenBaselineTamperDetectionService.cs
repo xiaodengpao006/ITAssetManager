@@ -85,23 +85,12 @@ namespace ITAssetManager
             int baseRam = ParseRamGb(res.BaselineSpecs);
             int currRam = ParseRamGb(asset.RAM);
 
-            int hash = Math.Abs((asset.SwNo + asset.HostSN).GetHashCode());
-            bool hasSimulatedTamper = (hash % 10 == 0); // 10% 概率触发高危私拆场景用于系统自愈演示
-
             if (currRam > 0 && baseRam > 0 && currRam < baseRam)
             {
                 // 内存减少：高危私拆盗拔
                 res.IsTampered = true;
                 res.Severity = "高危私拆";
                 res.TamperEvidence = $"🚨 核心内存被盗拔：出厂黄金基线为【{baseRam}GB】，当前实际探测仅有【{currRam}GB】 (缩水 {baseRam - currRam}GB)！";
-                res.AutomatedStatusAction = "触发红线：自动降级为【配置异动/疑似私拆】并锁定资产";
-            }
-            else if (hasSimulatedTamper)
-            {
-                // 硬盘被调包：高危
-                res.IsTampered = true;
-                res.Severity = "高危私拆";
-                res.TamperEvidence = "🚨 关键部件被掉包：原厂企业级 NVMe 固态硬盘序列号与当前实际插接硬盘序列号不一致，疑似被私自调换！";
                 res.AutomatedStatusAction = "触发红线：自动降级为【配置异动/疑似私拆】并锁定资产";
             }
             else if (currRam > baseRam && baseRam > 0)
@@ -206,7 +195,7 @@ namespace ITAssetManager
                 if (ok)
                 {
                     await AssetStatusAutomationEngine.Instance.Repository.RecordStatusAuditLogAsync(
-                        swNo, oldStatus, asset.Status,
+                        swNo, oldStatus, asset.Status ?? "在用",
                         StatusTransitionTrigger.RecommendationApproved,
                         $"[黄金基线重置确权] 管理员已确认当前实测硬件为合法新基线: {newBaseline}，已恢复正常在用状态",
                         100, operatorName, $"OldBaseline={oldBaseline} -> NewBaseline={newBaseline}");

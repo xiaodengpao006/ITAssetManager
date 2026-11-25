@@ -166,10 +166,10 @@ WHERE IsDeleted IS NULL OR IsDeleted = 0";
             }
             if (entry != null) _cache.TryRemove(key, out _); // 过期项淘汰
 
-            var sites = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT 厂区 FROM Assets_Master WHERE 厂区 IS NOT NULL AND 厂区 <> '' ORDER BY 厂区", r => r[0].ToString()!);
-            var depts = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT 使用部门 FROM Assets_Master WHERE 使用部门 IS NOT NULL AND 使用部门 <> '' ORDER BY 使用部门", r => r[0].ToString()!);
-            var types = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT 设备类型 FROM Assets_Master WHERE 设备类型 IS NOT NULL AND 设备类型 <> '' ORDER BY 设备类型", r => r[0].ToString()!);
-            var statuses = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT 状态 FROM Assets_Master WHERE 状态 IS NOT NULL AND 状态 <> '' ORDER BY 状态", r => r[0].ToString()!);
+            var sites = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Site FROM Assets_Master WHERE Site IS NOT NULL AND Site <> '' ORDER BY Site", r => r[0].ToString()!);
+            var depts = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Department FROM Assets_Master WHERE Department IS NOT NULL AND Department <> '' ORDER BY Department", r => r[0].ToString()!);
+            var types = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Device_Type FROM Assets_Master WHERE Device_Type IS NOT NULL AND Device_Type <> '' ORDER BY Device_Type", r => r[0].ToString()!);
+            var statuses = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Status FROM Assets_Master WHERE Status IS NOT NULL AND Status <> '' ORDER BY Status", r => r[0].ToString()!);
 
             var result = Tuple.Create(sites ?? new List<string>(), depts ?? new List<string>(), types ?? new List<string>(), statuses ?? new List<string>());
             _cache[key] = new CacheEntry(result, TimeSpan.FromMinutes(10));

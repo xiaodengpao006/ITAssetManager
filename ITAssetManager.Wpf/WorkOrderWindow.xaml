@@ -4,6 +4,7 @@
         Title="登记报修" Width="580" Height="640" MinWidth="520" MinHeight="480"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
         FocusManager.FocusedElement="{Binding ElementName=txtSWNo}" Loaded="Window_Loaded"
+        Style="{StaticResource ModernDialogStyle}"
         Background="{DynamicResource WindowBgBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,16,24,16">

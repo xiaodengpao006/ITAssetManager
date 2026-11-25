@@ -109,7 +109,7 @@
     <FontFamily x:Key="FontFamilyHeading1">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
     <FontFamily x:Key="FontFamilyHeading2">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
     <FontFamily x:Key="FontFamilyDocumentBody">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
-    <FontFamily x:Key="FontFamilyMonospace">Consolas, Cascadia Code, Courier New, monospace</FontFamily>
+    <FontFamily x:Key="FontFamilyMonospace">Consolas, Cascadia Code, Microsoft YaHei UI, monospace</FontFamily>
 
     <!-- ============================================================
          SolidColorBrush 映射

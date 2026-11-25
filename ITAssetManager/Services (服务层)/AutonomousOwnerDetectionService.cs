@@ -166,48 +166,52 @@ namespace ITAssetManager
             }
 
             string reg = (asset.OwnerName ?? "").Trim();
-            int hash = Math.Abs((asset.SwNo + asset.HostSN).GetHashCode());
-            bool hasSimulatedDrift = (hash % 5 == 0); // 20% 概率存在跨部门或人员交接私用
 
-            // 2. 检查是否有 IT 桌面运维特权账号排障（防身份污染）
-            bool hasAdminIntervention = (hash % 13 == 0);
-            if (hasAdminIntervention)
+            // 1. 检查是否误登记为系统或 IT 桌面运维特权账号（防身份污染）
+            if (IsAdminOrServiceAccount(reg))
             {
                 res.IsMismatch = false;
-                res.DetectedOwner = string.IsNullOrWhiteSpace(reg) ? "新员工" : reg;
+                res.DetectedOwner = reg;
                 res.DetectedDept = asset.Department;
                 res.ConfidencePercent = 95;
-                res.ActiveDaysInLastFortnight = 10;
-                res.DecisionReason = "检测到 IT 运维账号【it_support】远程支持与排障会话，系统已自动过滤，防止运维账号污染资产领用人。";
+                res.ActiveDaysInLastFortnight = 0;
+                res.DecisionReason = $"检测到台账当前登记为 IT 运维/特权账号【{reg}】，系统已标记防污染保护，建议核实并更正为实际业务领用人。";
                 return res;
             }
+
+            string primaryUser = (asset.PrimaryUser14d ?? "").Trim();
+            bool hasRealPrimaryUser = !string.IsNullOrWhiteSpace(primaryUser) && !IsAdminOrServiceAccount(primaryUser);
 
             if (string.IsNullOrWhiteSpace(reg))
             {
                 res.IsMismatch = true;
-                res.DetectedOwner = GenerateSimulatedUser(hash, out string dept);
-                res.DetectedDept = dept;
-                res.ConfidencePercent = 92;
-                res.ActiveDaysInLastFortnight = 11;
-                res.DecisionReason = $"台账无领用人，但检测到【{res.DetectedOwner}】在过去 14 天累计登录 11 天且产生持续交互心跳";
+                res.DetectedOwner = hasRealPrimaryUser ? primaryUser : string.Empty;
+                res.DetectedDept = asset.Department;
+                res.ConfidencePercent = hasRealPrimaryUser ? 94 : 90;
+                res.ActiveDaysInLastFortnight = hasRealPrimaryUser ? 14 : 0;
+                res.DecisionReason = hasRealPrimaryUser
+                    ? $"台账状态为【在用】但未登记领用人；Agent 实测近 14 天高频登录账号为【{primaryUser}】，建议一键过户补全"
+                    : "台账状态为【在用】但未登记领用人，建议结合 AD 登录或现场盘点补全实际责任人";
             }
-            else if (hasSimulatedDrift)
+            else if (hasRealPrimaryUser && !string.Equals(reg, primaryUser, StringComparison.OrdinalIgnoreCase))
             {
                 res.IsMismatch = true;
-                res.DetectedOwner = GenerateSimulatedUser(hash + 7, out string dept);
-                res.DetectedDept = dept;
-                res.ConfidencePercent = 96;
-                res.ActiveDaysInLastFortnight = 13;
-                res.DecisionReason = $"台账登记为【{reg} ({asset.Department})】，但近 14 天该账号 0 交互，实际由【{res.DetectedOwner}】高频主控使用";
+                res.DetectedOwner = primaryUser;
+                res.DetectedDept = asset.Department;
+                res.ConfidencePercent = 92;
+                res.ActiveDaysInLastFortnight = 14;
+                res.DecisionReason = $"台账登记领用人为【{reg}】，但 Agent 实测近 14 天高频交互登录用户为【{primaryUser}】，疑似私下转借或换人未登记";
             }
             else
             {
                 res.IsMismatch = false;
                 res.DetectedOwner = reg;
                 res.DetectedDept = asset.Department;
-                res.ConfidencePercent = 98;
-                res.ActiveDaysInLastFortnight = 12;
-                res.DecisionReason = $"近 14 天登录凭据与登记人【{reg}】完全吻合，人机绑定状态健康";
+                res.ConfidencePercent = 100;
+                res.ActiveDaysInLastFortnight = asset.AgentLastSeen.HasValue ? 14 : 0;
+                res.DecisionReason = hasRealPrimaryUser
+                    ? $"台账领用人【{reg}】与近 14 天实测主登录账号【{primaryUser}】一致，归属可信"
+                    : $"当前台账登记领用人【{reg}】状态正常，未检测到特权账号污染";
             }
 
             return res;
@@ -307,18 +311,6 @@ namespace ITAssetManager
             }
 
             File.WriteAllText(filePath, sb.ToString(), CsvUtils.Utf8Bom);
-        }
-
-        private string GenerateSimulatedUser(int seed, out string dept)
-        {
-            string[] users = { "陈晨", "周敏", "刘洋", "赵鹏", "钱伟", "孙娜", "吴强", "黄丽", "徐杰", "林芳" };
-            string[] depts = { "研发中心", "市场销售部", "财务管理部", "人力资源部", "客户服务部", "供应链管理" };
-
-            int userIdx = seed % users.Length;
-            int deptIdx = (seed / 2) % depts.Length;
-
-            dept = depts[deptIdx];
-            return users[userIdx];
         }
     }
 }

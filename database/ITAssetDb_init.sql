@@ -1,4 +1,4 @@
-﻿/* =============================================================================
+/* =============================================================================
  * ITAssetDb 数据库初始化脚本（IT 资产管理系统）
  * -----------------------------------------------------------------------------
  * 用途：内嵌于程序集，每次启动由 DatabaseInitializer.EnsureDatabase 幂等执行，
@@ -119,7 +119,10 @@ BEGIN
         VLAN                   NVARCHAR(50)   NULL,      -- 管理 VLAN
         Gateway                NVARCHAR(64)   NULL,      -- 网关
         Dns_Servers            NVARCHAR(255)  NULL,      -- DNS（分号分隔）
-        Cabinet                NVARCHAR(50)   NULL       -- 机房/机柜位置
+        Cabinet                NVARCHAR(50)   NULL,      -- 机房/机柜位置
+        Ssd_Wear_Life          INT            NULL,      -- Agent实测SSD剩余寿命(%)
+        Bsod_Count_30d         INT            NULL,      -- Agent实测近30天蓝屏次数
+        Primary_User_14d       NVARCHAR(100)  NULL       -- Agent实测近14天高频主使用人
     );
 
     -- 常用筛选索引（与线上库一致）

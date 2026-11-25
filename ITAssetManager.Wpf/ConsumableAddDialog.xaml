@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="➕ 新增耗材与外设配件品类" Width="520" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Style="{StaticResource ModernDialogStyle}"
         Background="{DynamicResource WindowBgBrush}">
     <Grid Margin="20,16,20,16">
         <Grid.RowDefinitions>

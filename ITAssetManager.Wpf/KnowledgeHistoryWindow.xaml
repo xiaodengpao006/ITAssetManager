@@ -116,7 +116,7 @@
                                             <!-- 指令 -->
                                             <Border Background="#0F172A" CornerRadius="4" Padding="8,6" Margin="0,0,0,6"
                                                     Visibility="{Binding HasCommand, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="{Binding Command}" FontFamily="Consolas" FontSize="11" Foreground="#38BDF8" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Command}" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="11" Foreground="#38BDF8" TextWrapping="Wrap" />
                                             </Border>
 
                                             <!-- 避坑提醒 -->

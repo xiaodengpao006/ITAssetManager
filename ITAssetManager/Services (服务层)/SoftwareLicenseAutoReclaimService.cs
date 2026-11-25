@@ -82,14 +82,15 @@ namespace ITAssetManager
 
             foreach (var a in idleAssets)
             {
-                int hash = Math.Abs(a.SwNo.GetHashCode());
                 string dept = a.Department ?? "";
                 string remark = a.Remark ?? "";
 
                 // 1. 判断是否属于 HR 假期保护 (产假/长假/休假在册，绝不误杀吊销 M365)
                 bool isLeaveExempt = remark.Contains("休假") || remark.Contains("产假") ||
-                                     remark.Contains("病假") || remark.Contains("长假") ||
-                                     (hash % 11 == 0); // 样本演示
+                                     remark.Contains("病假") || remark.Contains("长假");
+
+                DateTime lastActive = a.AgentLastSeen ?? a.LastNetworkSeen ?? a.UpdatedAt ?? DateTime.Now;
+                int idleDays = Math.Max(0, (int)(DateTime.Now - lastActive).TotalDays);
 
                 string licType = "Microsoft 365 E5 企业级套件";
                 decimal cost = 3200m;
@@ -122,19 +123,19 @@ namespace ITAssetManager
                     item.ReclaimStatus = "休假豁免 (保留授权)";
                     item.Reason = "HR 状态登记为【长假/产假在册】，已触发许可保护机制，豁免席位回收";
                 }
-                else if (hash % 3 == 0)
+                else if (idleDays < 14)
                 {
                     // 处于 14 天冷静期内
-                    int remaining = (hash % 12) + 2; // 2 ~ 13 天
+                    int remaining = Math.Max(1, 14 - idleDays);
                     item.GracePeriodDaysRemaining = remaining;
                     item.ReclaimStatus = "冷静期待释放";
-                    item.Reason = $"进入 14 天回收冷静期沙箱 (剩余 {remaining} 天)，防范员工短期休整返岗反复申请，期满自动解绑";
+                    item.Reason = $"设备处于【{a.Status}】状态第 {idleDays} 天，处于 14 天回收冷静期（剩余 {remaining} 天），防范短期休整返岗反复申请";
                 }
                 else
                 {
                     item.GracePeriodDaysRemaining = 0;
-                    item.ReclaimStatus = "已自动回收";
-                    item.Reason = $"设备处于【{a.Status}】状态满 14 天，已调用 Cloud API 成功解绑并回收至企业可用授权池";
+                    item.ReclaimStatus = "待释放 (已满14天)";
+                    item.Reason = $"设备处于【{a.Status}】状态已满 {idleDays} 天（超过 14 天冷静期），可点击【回收许可】确认解绑并记录至授权池";
                 }
 
                 summary.Items.Add(item);

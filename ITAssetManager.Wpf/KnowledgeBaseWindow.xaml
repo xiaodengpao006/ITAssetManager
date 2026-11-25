@@ -424,7 +424,7 @@
                                                                     <!-- Windows CMD 黑色方块图标 -->
                                                                     <Border Background="#000000" BorderBrush="#404040" BorderThickness="1" CornerRadius="3"
                                                                             Width="18" Height="18" Margin="0,0,8,0">
-                                                                        <TextBlock Text=">_" FontFamily="Consolas" FontSize="10" FontWeight="Bold"
+                                                                        <TextBlock Text=">_" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="10" FontWeight="Bold"
                                                                                    Foreground="#CCCCCC" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0" />
                                                                     </Border>
                                                                     <TextBlock Text="管理员: 命令提示符" Foreground="#E0E0E0" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -457,11 +457,11 @@
                                                             </Grid.ColumnDefinitions>
                                                             <!-- 经典 Windows 路径提示符 -->
                                                             <TextBlock Grid.Column="0" Text="C:\Windows\System32>"
-                                                                       FontFamily="Consolas, Lucida Console, Cascadia Mono, Courier New" FontSize="12"
+                                                                       FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12"
                                                                        Foreground="#767676" VerticalAlignment="Top" Padding="12,10,0,10" />
                                                             <TextBox Grid.Column="1" Text="{Binding Command}" IsReadOnly="True" BorderThickness="0"
                                                                      Background="Transparent" Padding="6,10,12,10"
-                                                                     FontFamily="Consolas, Lucida Console, Cascadia Mono, Courier New" FontSize="12"
+                                                                     FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12"
                                                                      Foreground="#CCCCCC" TextWrapping="Wrap" SelectionBrush="#264F78" />
                                                         </Grid>
                                                     </Grid>

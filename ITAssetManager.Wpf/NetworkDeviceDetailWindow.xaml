@@ -516,7 +516,7 @@
                                 <Button Content="✕ 收起比对" Padding="8,2" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" FontSize="11" Click="BtnCloseDiff_Click" />
                                 <TextBlock x:Name="lblDiffTitle" Text="版本比对结果" FontWeight="Bold" Foreground="#38bdf8" FontSize="13" />
                             </DockPanel>
-                            <TextBox x:Name="txtDiffResult" Height="180" FontFamily="Consolas, monospace" FontSize="12"
+                            <TextBox x:Name="txtDiffResult" Height="180" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12"
                                      Background="#020617" Foreground="#e2e8f0" IsReadOnly="True"
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                      TextWrapping="NoWrap" BorderThickness="0" />

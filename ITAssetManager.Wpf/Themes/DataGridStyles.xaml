@@ -297,8 +297,9 @@
 
     <!-- 等宽技术数据单元格（IP/MAC/SN/容量/日期等宽清晰对齐） -->
     <Style x:Key="CellTextMono" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
-        <Setter Property="FontFamily" Value="Consolas, JetBrains Mono, Cascadia Code, Segoe UI, sans-serif" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMonospace}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     </Style>
 
     <!-- ============ 全局兜底：未显式设置 ElementStyle 的文本列自动获得裁剪样式 ============

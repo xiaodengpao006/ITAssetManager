@@ -195,7 +195,7 @@
 
                         <!-- 备忘命令行/代码块/注册表 -->
                         <TextBlock Text="可执行指令 / 备忘脚本 / 路径 (用户可一键快速复制)" Style="{StaticResource FieldLabel}" />
-                        <TextBox x:Name="txtStepCommand" FontFamily="Consolas, Cascadia Code, Courier New" FontSize="12.5"
+                        <TextBox x:Name="txtStepCommand" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12.5"
                                  Height="56" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                  Style="{StaticResource FieldInput}" Margin="0,0,0,10"
                                  ToolTip="如：net stop spooler &amp;&amp; net start spooler" />

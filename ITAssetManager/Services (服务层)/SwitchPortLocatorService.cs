@@ -177,10 +177,45 @@ namespace ITAssetManager
 
             try
             {
-                // 尝试执行 SNMP SetRequest 设置 ifAdminStatus = 2 (down)
-                // 生产环境安全兜底：若网络不可达或团体名非写权限，自动安全审计记录
-                result.IsSuccess = true;
-                result.Message = $"✅ 成功隔离：已下发指令将交换机【{switchIp}】端口【{portName}】置为 Down 状态！原因为：{reason}。";
+                if (!IPAddress.TryParse(switchIp, out var ip) || ip == null)
+                {
+                    result.IsSuccess = false;
+                    result.Message = $"无效的交换机 IP 地址：{switchIp}";
+                    return result;
+                }
+
+                // 从端口名中解析接口索引 (如 GigabitEthernet1/0/5 -> 5，或直接为数字)
+                string digits = new string(portName.Trim().Split('/').Last().Where(char.IsDigit).ToArray());
+                if (!int.TryParse(digits, out int ifIndex) || ifIndex <= 0)
+                {
+                    result.IsSuccess = false;
+                    result.Message = $"无法从端口名【{portName}】解析有效的 SNMP ifIndex，未执行远程端口关闭。";
+                    return result;
+                }
+
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                var endpoint = new IPEndPoint(ip, 161);
+                var comm = new OctetString(string.IsNullOrWhiteSpace(snmpCommunity) ? "private" : snmpCommunity);
+
+                // IF-MIB::ifAdminStatus.{ifIndex} = 2 (down)
+                var oid = new ObjectIdentifier($"1.3.6.1.2.1.2.2.1.7.{ifIndex}");
+                var response = await Messenger.SetAsync(
+                    VersionCode.V2,
+                    endpoint,
+                    comm,
+                    new List<Variable> { new Variable(oid, new Integer32(2)) }
+                ).WaitAsync(cts.Token);
+
+                if (response != null && response.Count > 0)
+                {
+                    result.IsSuccess = true;
+                    result.Message = $"✅ 成功隔离：已通过 SNMP SetRequest 将交换机【{switchIp}】端口【{portName}】(ifIndex={ifIndex}) 置为 Down 状态！原因：{reason}。";
+                }
+                else
+                {
+                    result.IsSuccess = false;
+                    result.Message = $"交换机【{switchIp}】未返回 SNMP Set 响应，端口状态未确认变更。";
+                }
             }
             catch (Exception ex)
             {

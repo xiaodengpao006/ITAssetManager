@@ -47,6 +47,15 @@ if (!DatabaseInitializer.EnsureDatabase())
 // 共享令牌：Agent 与部署脚本内置同一令牌（内网场景）；留空则不校验（仅限隔离测试环境）
 string expectedToken = builder.Configuration["AgentToken"] ?? string.Empty;
 
+static bool IsTokenAuthorized(HttpRequest request, string expected)
+{
+    if (string.IsNullOrEmpty(expected)) return true;
+    string headerToken = request.Headers["X-Agent-Token"].ToString();
+    if (string.Equals(headerToken, expected, StringComparison.Ordinal)) return true;
+    string queryToken = request.Query["token"].ToString();
+    return string.Equals(queryToken, expected, StringComparison.Ordinal);
+}
+
 // 连通性探测：Agent 上报前/部署排错用
 app.MapGet("/api/health", () => Results.Ok(new
 {
@@ -56,8 +65,11 @@ app.MapGet("/api/health", () => Results.Ok(new
 }));
 
 // 后台定时无头巡检状态查询与手动触发 API
-app.MapGet("/api/discovery/status", (ScheduledDiscoveryHostedService daemon) =>
+app.MapGet("/api/discovery/status", (HttpRequest request, ScheduledDiscoveryHostedService daemon) =>
 {
+    if (!IsTokenAuthorized(request, expectedToken))
+        return Results.Json(new { error = "令牌无效" }, statusCode: 401);
+
     var (isRunning, lastRun, summary) = daemon.GetStatus();
     return Results.Ok(new
     {
@@ -68,8 +80,11 @@ app.MapGet("/api/discovery/status", (ScheduledDiscoveryHostedService daemon) =>
     });
 });
 
-app.MapPost("/api/discovery/trigger", async (ScheduledDiscoveryHostedService daemon) =>
+app.MapPost("/api/discovery/trigger", async (HttpRequest request, ScheduledDiscoveryHostedService daemon) =>
 {
+    if (!IsTokenAuthorized(request, expectedToken))
+        return Results.Json(new { error = "令牌无效" }, statusCode: 401);
+
     string msg = await daemon.TriggerManualRunAsync();
     return Results.Ok(new { message = msg });
 });
@@ -77,13 +92,9 @@ app.MapPost("/api/discovery/trigger", async (ScheduledDiscoveryHostedService dae
 // Agent 采集上报入口：令牌校验 → 落暂存表 → 已知资产自动刷新
 app.MapPost("/api/agent/report", async (HttpRequest request, AgentReportService service) =>
 {
-    if (!string.IsNullOrEmpty(expectedToken))
+    if (!IsTokenAuthorized(request, expectedToken))
     {
-        string token = request.Headers["X-Agent-Token"].ToString();
-        if (!string.Equals(token, expectedToken, StringComparison.Ordinal))
-        {
-            return Results.Json(new { error = "令牌无效" }, statusCode: 401);
-        }
+        return Results.Json(new { error = "令牌无效" }, statusCode: 401);
     }
 
     string body;
@@ -115,8 +126,11 @@ app.MapPost("/api/agent/report", async (HttpRequest request, AgentReportService 
 // 移动端轻量扫码盘点 API 与自适应 Web 门户
 // ============================================================================
 
-app.MapGet("/api/inventory/tasks", async (InventoryRepository invRepo) =>
+app.MapGet("/api/inventory/tasks", async (HttpRequest request, InventoryRepository invRepo) =>
 {
+    if (!IsTokenAuthorized(request, expectedToken))
+        return Results.Json(new { error = "令牌无效" }, statusCode: 401);
+
     var dt = await invRepo.GetTasksAsync();
     var list = new List<object>();
     foreach (System.Data.DataRow r in dt.Rows)
@@ -134,8 +148,11 @@ app.MapGet("/api/inventory/tasks", async (InventoryRepository invRepo) =>
     return Results.Ok(list);
 });
 
-app.MapGet("/api/inventory/asset/{swNo}", async (string swNo, AssetRepository assetRepo) =>
+app.MapGet("/api/inventory/asset/{swNo}", async (HttpRequest request, string swNo, AssetRepository assetRepo) =>
 {
+    if (!IsTokenAuthorized(request, expectedToken))
+        return Results.Json(new { error = "令牌无效" }, statusCode: 401);
+
     var asset = await assetRepo.GetAssetBySwNoAsync(swNo);
     if (asset == null) return Results.NotFound(new { error = "未找到该资产编号" });
     return Results.Ok(new
@@ -158,6 +175,9 @@ app.MapGet("/api/inventory/asset/{swNo}", async (string swNo, AssetRepository as
 
 app.MapPost("/api/inventory/scan", async (HttpRequest request, InventoryRepository invRepo, AssetRepository assetRepo) =>
 {
+    if (!IsTokenAuthorized(request, expectedToken))
+        return Results.Json(new { error = "令牌无效" }, statusCode: 401);
+
     using var reader = new StreamReader(request.Body);
     var body = await reader.ReadToEndAsync();
     if (string.IsNullOrWhiteSpace(body)) return Results.BadRequest(new { error = "请求体为空" });
@@ -308,9 +328,18 @@ app.MapGet("/mobile/inventory", () =>
           setTimeout(() => toastEl.classList.remove('show'), 2500);
         }
 
+        const urlToken = new URLSearchParams(window.location.search).get('token') || '';
+        function authHeaders(extra = {}) {
+          return urlToken ? { ...extra, 'X-Agent-Token': urlToken } : extra;
+        }
+
         async function loadTasks() {
           try {
-            const res = await fetch('/api/inventory/tasks');
+            const res = await fetch('/api/inventory/tasks', { headers: authHeaders() });
+            if (res.status === 401) {
+              taskSelect.innerHTML = '<option value="">未授权：请在 URL 附加 ?token=...</option>';
+              return;
+            }
             const data = await res.json();
             taskSelect.innerHTML = '';
             if (data.length === 0) {
@@ -331,7 +360,7 @@ app.MapGet("/mobile/inventory", () =>
         async function queryAsset(sw) {
           if (!sw) return showToast('请输入资产编号');
           try {
-            const res = await fetch('/api/inventory/asset/' + encodeURIComponent(sw.trim()));
+            const res = await fetch('/api/inventory/asset/' + encodeURIComponent(sw.trim()), { headers: authHeaders() });
             if (!res.ok) {
               currentAsset = { swNo: sw.trim() };
               assetDetails.innerHTML = `<div style="color:#f87171; padding:8px 0;">未在台账中查询到 [${sw}]。可现场登记为盘盈。</div>`;
@@ -375,7 +404,7 @@ app.MapGet("/mobile/inventory", () =>
           try {
             const res = await fetch('/api/inventory/scan', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: authHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify(payload)
             });
             const data = await res.json();

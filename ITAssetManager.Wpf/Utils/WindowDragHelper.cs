@@ -47,6 +47,35 @@ namespace ITAssetManager.Wpf.Utils
         public static bool GetEnableDrag(UIElement element) => (bool)element.GetValue(EnableDragProperty);
         public static void SetEnableDrag(UIElement element, bool value) => element.SetValue(EnableDragProperty, value);
 
+        public static readonly DependencyProperty IsCloseButtonProperty =
+            DependencyProperty.RegisterAttached(
+                "IsCloseButton",
+                typeof(bool),
+                typeof(WindowDragHelper),
+                new PropertyMetadata(false, OnIsCloseButtonChanged));
+
+        public static bool GetIsCloseButton(UIElement element) => (bool)element.GetValue(IsCloseButtonProperty);
+        public static void SetIsCloseButton(UIElement element, bool value) => element.SetValue(IsCloseButtonProperty, value);
+
+        private static void OnIsCloseButtonChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is System.Windows.Controls.Primitives.ButtonBase btn)
+            {
+                if ((bool)e.NewValue)
+                    btn.Click += CloseButton_Click;
+                else
+                    btn.Click -= CloseButton_Click;
+            }
+        }
+
+        private static void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is DependencyObject dep)
+            {
+                Window.GetWindow(dep)?.Close();
+            }
+        }
+
         private static void OnEnableDragChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is UIElement element)
