@@ -98,6 +98,48 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '状态', navKey: 'status' },
       },
       {
+        path: 'discovery',
+        name: 'discovery',
+        component: () => import('@/views/DiscoveryView.vue'),
+        meta: { title: '扫描', navKey: 'discovery' },
+      },
+      {
+        path: 'software',
+        name: 'software',
+        component: () => import('@/views/SoftwareAuditView.vue'),
+        meta: { title: '授权', navKey: 'software' },
+      },
+      {
+        path: 'usb-audit',
+        name: 'usbAudit',
+        component: () => import('@/views/UsbAuditView.vue'),
+        meta: { title: '取证', navKey: 'usb' },
+      },
+      {
+        path: 'anomalies',
+        name: 'anomalies',
+        component: () => import('@/views/AnomaliesView.vue'),
+        meta: { title: '预警', navKey: 'anomalies' },
+      },
+      {
+        path: 'os-migration',
+        name: 'osMigration',
+        component: () => import('@/views/OsMigrationView.vue'),
+        meta: { title: '迁移', navKey: 'migration' },
+      },
+      {
+        path: 'reutilization',
+        name: 'reutilization',
+        component: () => import('@/views/ReutilizationView.vue'),
+        meta: { title: '盘活', navKey: 'reutilization' },
+      },
+      {
+        path: 'classification',
+        name: 'classification',
+        component: () => import('@/views/ClassificationView.vue'),
+        meta: { title: '分类', navKey: 'classification' },
+      },
+      {
         path: 'users',
         name: 'users',
         component: () => import('@/views/UserManagementView.vue'),

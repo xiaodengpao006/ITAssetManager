@@ -147,12 +147,6 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
                     <NavIcon :name="item.icon" :size="16" />
                     <span v-if="!themeStore.isSidebarCollapsed">{{ item.label }}</span>
                   </div>
-                  <span
-                    v-if="!themeStore.isSidebarCollapsed && item.phase > 2"
-                    class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)]"
-                  >
-                    P{{ item.phase }}
-                  </span>
                 </button>
               </template>
               {{ item.tooltip }}

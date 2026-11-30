@@ -130,12 +130,8 @@ function handleKeyDown(event: KeyboardEvent): void {
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <NTag size="tiny" :bordered="false">{{ item.group }}</NTag>
-            <NTag
-              size="tiny"
-              :bordered="false"
-              :type="item.phase <= 2 ? 'success' : 'default'"
-            >
-              {{ item.phase <= 2 ? '已就绪' : `Phase ${item.phase}` }}
+            <NTag size="tiny" :bordered="false" type="success">
+              已就绪
             </NTag>
           </div>
         </div>

@@ -37,11 +37,12 @@ func buildCORSMiddleware(allowedOrigins []string) gin.HandlerFunc {
 	}
 }
 
-// NewWebRouter 创建主 Web 路由引擎（包含全部 Phase 1 + Phase 2 业务 API 与内嵌 Vue 3 SPA 页面）。
+// NewWebRouter 创建主 Web 路由引擎（包含全部 Phase 1 + Phase 2 + Phase 3 业务 API 与内嵌 Vue 3 SPA 页面）。
 func NewWebRouter(
 	appConfig *config.Config,
 	apiHandler *handler.APIHandler,
 	phase2Handler *handler.Phase2Handler,
+	phase3Handler *handler.Phase3Handler,
 	tokenManager *auth.TokenManager,
 ) *gin.Engine {
 	webEngine := gin.New()
@@ -93,6 +94,15 @@ func NewWebRouter(
 			authenticatedGroup.GET("/analytics/trends", phase2Handler.ListMonthlyTrends)
 			authenticatedGroup.GET("/status-governance", phase2Handler.GetStatusGovernanceOverview)
 
+			// Phase 3 只读与评估接口（授权、取证、预警、迁移、盘活、分类）
+			authenticatedGroup.GET("/software/overview", phase3Handler.GetSoftwareAuditOverview)
+			authenticatedGroup.GET("/usb/overview", phase3Handler.GetUsbAuditOverview)
+			authenticatedGroup.GET("/anomalies", phase3Handler.ListAnomalies)
+			authenticatedGroup.GET("/os-migration", phase3Handler.GetOsMigrationReport)
+			authenticatedGroup.GET("/reutilization/pool", phase3Handler.GetReutilizationPool)
+			authenticatedGroup.POST("/reutilization/match", phase3Handler.MatchReutilizationDemand)
+			authenticatedGroup.GET("/classification/overview", phase3Handler.GetClassificationOverview)
+
 			// 资产写操作接口（要求 Admin / SiteAdmin / Helpdesk 角色）
 			editableGroup := authenticatedGroup.Group("")
 			editableGroup.Use(auth.RequireCanEdit())
@@ -131,6 +141,20 @@ func NewWebRouter(
 
 				editableGroup.POST("/status-governance/scan", phase2Handler.RunStatusGovernanceScan)
 				editableGroup.POST("/status-governance/recommendations/:id/process", phase2Handler.ProcessStatusRecommendation)
+
+				// Phase 3 写操作接口（网段扫描入库、软件策略、USB白名单、分类仿真与生效）
+				editableGroup.POST("/discovery/scan", phase3Handler.RunSubnetScan)
+				editableGroup.POST("/discovery/ingest", phase3Handler.IngestDiscoveredHosts)
+				editableGroup.POST("/software/policies", phase3Handler.CreateSoftwarePolicy)
+				editableGroup.DELETE("/software/policies/:id", phase3Handler.DeleteSoftwarePolicy)
+				editableGroup.POST("/usb/whitelist", phase3Handler.AddUsbWhitelist)
+				editableGroup.DELETE("/usb/whitelist/:id", phase3Handler.DeleteUsbWhitelist)
+				editableGroup.POST("/classification/rules", phase3Handler.CreateClassificationRule)
+				editableGroup.DELETE("/classification/rules/:id", phase3Handler.DeleteClassificationRule)
+				editableGroup.POST("/classification/subnets", phase3Handler.CreateSubnetZone)
+				editableGroup.DELETE("/classification/subnets/:id", phase3Handler.DeleteSubnetZone)
+				editableGroup.POST("/classification/dry-run", phase3Handler.DryRunClassification)
+				editableGroup.POST("/classification/apply", phase3Handler.ApplyClassificationBatch)
 			}
 
 			// 系统管理员专属接口（要求 SuperAdmin / Admin / System 角色）

@@ -64,7 +64,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         key: 'software',
         label: '授权',
-        route: '/module/software',
+        route: '/software',
         group: '软件',
         commandTitle: '跳转至：授权 (Software Licenses)',
         synonyms: ['软件', '合规', '许可', 'license', 'sam'],
@@ -120,7 +120,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         key: 'discovery',
         label: '扫描',
-        route: '/module/discovery',
+        route: '/discovery',
         group: '发现',
         commandTitle: '跳转至：扫描 (Subnet Discovery)',
         synonyms: ['采集', '网段', '发现', 'scan', 'wmi'],
@@ -209,7 +209,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         key: 'usb',
         label: '取证',
-        route: '/module/usb',
+        route: '/usb-audit',
         group: '审计',
         commandTitle: '跳转至：取证 (USB Forensics)',
         synonyms: ['u盘', '移动存储', '防泄密', 'usb'],
@@ -220,7 +220,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         key: 'anomalies',
         label: '预警',
-        route: '/module/anomalies',
+        route: '/anomalies',
         group: '审计',
         commandTitle: '跳转至：预警 (Risk Anomalies)',
         synonyms: ['异常', '风险', '蓝屏', 'ssd', '告警'],
@@ -231,7 +231,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         key: 'migration',
         label: '迁移',
-        route: '/module/migration',
+        route: '/os-migration',
         group: '审计',
         commandTitle: '跳转至：迁移 (OS Migration)',
         synonyms: ['win11', '升级', '系统', '预算'],
@@ -242,7 +242,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         key: 'reutilization',
         label: '盘活',
-        route: '/module/reutilization',
+        route: '/reutilization',
         group: '审计',
         commandTitle: '跳转至：盘活 (Asset Reutilization)',
         synonyms: ['闲置', '利旧', '调拨', '匹配'],
@@ -281,7 +281,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       {
         key: 'classification',
         label: '分类',
-        route: '/module/classification',
+        route: '/classification',
         group: '系统',
         commandTitle: '跳转至：分类 (CMDB Classification)',
         synonyms: ['规则', '网段', 'ipam', 'cmdb'],

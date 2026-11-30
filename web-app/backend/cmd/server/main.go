@@ -108,6 +108,11 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 	analyticsRepository := repository.NewAnalyticsRepository(sqlDatabase)
 	statusGovernanceRepository := repository.NewStatusGovernanceRepository(sqlDatabase)
 
+	// Phase 3 业务仓储实例
+	softwareAuditRepository := repository.NewSoftwareAuditRepository(sqlDatabase)
+	usbAuditRepository := repository.NewUsbAuditRepository(sqlDatabase)
+	classificationRepository := repository.NewClassificationRepository(sqlDatabase)
+
 	// 3. 初始化 JWT 令牌管理器与 HTTP 业务处理器（Handler）
 	tokenManager := auth.NewTokenManager(appConfig.Security.JWTSecret, appConfig.Security.JWTExpireHours)
 	apiHandler := handler.NewAPIHandler(
@@ -130,9 +135,15 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 		analyticsRepository,
 		statusGovernanceRepository,
 	)
+	phase3Handler := handler.NewPhase3Handler(
+		assetRepository,
+		softwareAuditRepository,
+		usbAuditRepository,
+		classificationRepository,
+	)
 
 	// 4. 构建主 Web 服务（托管 Vue 3 前端静态页面 + REST API）
-	webRouter := router.NewWebRouter(appConfig, apiHandler, phase2Handler, tokenManager)
+	webRouter := router.NewWebRouter(appConfig, apiHandler, phase2Handler, phase3Handler, tokenManager)
 	webHTTPServer := &http.Server{
 		Addr:              appConfig.Server.WebAddr,
 		Handler:           webRouter,
