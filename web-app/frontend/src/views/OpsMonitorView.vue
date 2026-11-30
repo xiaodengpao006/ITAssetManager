@@ -44,6 +44,16 @@ const editingItem = ref<Partial<OpsNavItem>>({
   isPinned: false,
 });
 
+/** 仅放行 http/https 协议外链，防止非安全协议跳转并附带 noopener 隔离 */
+function openSafeExternalUrl(rawUrl: string): void {
+  const trimmed = rawUrl.trim();
+  if (!/^https?:\/\//i.test(trimmed)) {
+    message.warning('仅支持打开 http:// 或 https:// 开头的服务地址');
+    return;
+  }
+  window.open(trimmed, '_blank', 'noopener,noreferrer');
+}
+
 const columns: DataTableColumns<OpsNavItem> = [
   {
     title: '状态',
@@ -79,7 +89,7 @@ const columns: DataTableColumns<OpsNavItem> = [
   {
     title: '操作',
     key: 'actions',
-    width: 215,
+    width: 245,
     fixed: 'right',
     render: (row) =>
       h('div', { class: 'flex items-center gap-1.5' }, [
@@ -90,16 +100,16 @@ const columns: DataTableColumns<OpsNavItem> = [
                 size: 'tiny',
                 type: 'primary',
                 secondary: true,
-                onClick: () => window.open(row.url, '_blank'),
+                onClick: () => openSafeExternalUrl(row.url),
               },
               { icon: () => h(ExternalLink, { size: 12 }), default: () => '打开后台' },
             )
           : null,
         authStore.canEditAssets
-          ? h(NButton, { size: 'tiny', secondary: true, onClick: () => openEdit(row) }, { default: () => '编辑' })
+          ? h(NButton, { size: 'tiny', secondary: true, onClick: () => openEdit(row) }, { default: () => '编辑服务' })
           : null,
         authStore.canEditAssets
-          ? h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => handleDelete(row) }, { default: () => '删除' })
+          ? h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => handleDelete(row) }, { default: () => '删除服务' })
           : null,
       ]),
   },

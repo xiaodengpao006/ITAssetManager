@@ -60,7 +60,7 @@ func (apiHandler *APIHandler) Health(ginCtx *gin.Context) {
 	ginCtx.JSON(http.StatusOK, gin.H{
 		"status":  "ok",
 		"service": "ITAssetManager.Web.Go",
-		"version": "3.0.0-phase1",
+		"version": "3.0.1",
 		"time":    time.Now().Format("2006-01-02 15:04:05"),
 	})
 }
@@ -312,10 +312,11 @@ func (apiHandler *APIHandler) UpdateAsset(ginCtx *gin.Context) {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "请求格式无效: " + bindErr.Error()})
 		return
 	}
-	if scopedSite := currentUser.ScopedSite(); scopedSite != "" {
+	scopedSite := currentUser.ScopedSite()
+	if scopedSite != "" {
 		updatedAsset.Site = scopedSite
 	}
-	if updateErr := apiHandler.assetRepo.Update(ginCtx.Request.Context(), assetSwNo, &updatedAsset, currentUser.DisplayOperator()); updateErr != nil {
+	if updateErr := apiHandler.assetRepo.Update(ginCtx.Request.Context(), assetSwNo, &updatedAsset, scopedSite, currentUser.DisplayOperator()); updateErr != nil {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": updateErr.Error()})
 		return
 	}
@@ -330,7 +331,7 @@ func (apiHandler *APIHandler) TransferAsset(ginCtx *gin.Context) {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "请填写接收人姓名"})
 		return
 	}
-	if transferErr := apiHandler.assetRepo.Transfer(ginCtx.Request.Context(), assetSwNo, &transferPayload, currentUser.DisplayOperator()); transferErr != nil {
+	if transferErr := apiHandler.assetRepo.Transfer(ginCtx.Request.Context(), assetSwNo, &transferPayload, currentUser.ScopedSite(), currentUser.DisplayOperator()); transferErr != nil {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": transferErr.Error()})
 		return
 	}
@@ -346,7 +347,7 @@ func (apiHandler *APIHandler) BatchSoftDelete(ginCtx *gin.Context) {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "请至少选择一台资产"})
 		return
 	}
-	deletedCount, deleteErr := apiHandler.assetRepo.SoftDelete(ginCtx.Request.Context(), batchPayload.SwNos, currentUser.DisplayOperator())
+	deletedCount, deleteErr := apiHandler.assetRepo.SoftDelete(ginCtx.Request.Context(), batchPayload.SwNos, currentUser.ScopedSite(), currentUser.DisplayOperator())
 	if deleteErr != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": deleteErr.Error()})
 		return
@@ -378,6 +379,10 @@ func (apiHandler *APIHandler) ProbeSingleAsset(ginCtx *gin.Context) {
 	assetRecord, err := apiHandler.assetRepo.GetBySwNo(ginCtx.Request.Context(), assetSwNo)
 	if err != nil || assetRecord == nil {
 		ginCtx.JSON(http.StatusNotFound, gin.H{"error": "资产不存在"})
+		return
+	}
+	if scopedSite := currentUser.ScopedSite(); scopedSite != "" && !strings.EqualFold(assetRecord.Site, scopedSite) {
+		ginCtx.JSON(http.StatusForbidden, gin.H{"error": "无权探测其他厂区资产"})
 		return
 	}
 	probeTarget := assetRecord.IPAddress
@@ -429,25 +434,31 @@ func (apiHandler *APIHandler) CheckAllNetworkDevices(ginCtx *gin.Context) {
 		return
 	}
 
+	requestCtx := ginCtx.Request.Context()
 	// 容量为 16 的缓冲通道作为信号量，控制同时运行的探测协程数上限
 	concurrencySemaphore := make(chan struct{}, 16)
 	var checkWaitGroup sync.WaitGroup
 	var counterMutex sync.Mutex
 	onlineCount, offlineCount := 0, 0
 
+probeLoop:
 	for _, deviceItem := range deviceList {
 		if strings.TrimSpace(deviceItem.IPAddress) == "" {
 			continue
 		}
+		select {
+		case <-requestCtx.Done():
+			break probeLoop
+		case concurrencySemaphore <- struct{}{}:
+		}
 		checkWaitGroup.Add(1)
 		go func(assetSwNo, targetIP string) {
 			defer checkWaitGroup.Done()
-			concurrencySemaphore <- struct{}{}        // 占用一个并发槽位
 			defer func() { <-concurrencySemaphore }() // 结束时释放槽位
 
-			probeResult := service.ProbeHost(ginCtx.Request.Context(), targetIP)
+			probeResult := service.ProbeHost(requestCtx, targetIP)
 			_ = apiHandler.assetRepo.UpdateNetworkCheck(
-				ginCtx.Request.Context(),
+				requestCtx,
 				assetSwNo,
 				probeResult.NetStatus,
 				probeResult.LatencyMs,
@@ -500,7 +511,7 @@ func (apiHandler *APIHandler) RestoreRecycleBin(ginCtx *gin.Context) {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "请选择要恢复的资产"})
 		return
 	}
-	restoredCount, err := apiHandler.assetRepo.Restore(ginCtx.Request.Context(), restorePayload.SwNos, currentUser.DisplayOperator())
+	restoredCount, err := apiHandler.assetRepo.Restore(ginCtx.Request.Context(), restorePayload.SwNos, currentUser.ScopedSite(), currentUser.DisplayOperator())
 	if err != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -600,6 +611,17 @@ func (apiHandler *APIHandler) ListUsers(ginCtx *gin.Context) {
 	ginCtx.JSON(http.StatusOK, gin.H{"items": userList})
 }
 
+// isAllowedUserRole 校验角色名称是否在系统白名单（SuperAdmin/Admin/SiteAdmin/Helpdesk/Auditor/User）内。
+func isAllowedUserRole(roleName string) bool {
+	trimmedRole := strings.TrimSpace(roleName)
+	for _, allowedRole := range model.AllUserRoles {
+		if strings.EqualFold(trimmedRole, allowedRole) {
+			return true
+		}
+	}
+	return false
+}
+
 func (apiHandler *APIHandler) CreateUser(ginCtx *gin.Context) {
 	var createPayload struct {
 		Username     string `json:"username" binding:"required"`
@@ -610,6 +632,10 @@ func (apiHandler *APIHandler) CreateUser(ginCtx *gin.Context) {
 	}
 	if bindErr := ginCtx.ShouldBindJSON(&createPayload); bindErr != nil {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "请完整填写账号、不少于6位密码、姓名与角色"})
+		return
+	}
+	if !isAllowedUserRole(createPayload.Role) {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "无效的角色类型"})
 		return
 	}
 	passwordHash, hashErr := auth.HashPassword(createPayload.Password)
@@ -640,6 +666,10 @@ func (apiHandler *APIHandler) UpdateUser(ginCtx *gin.Context) {
 	}
 	if bindErr := ginCtx.ShouldBindJSON(&updatePayload); bindErr != nil {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "参数不完整"})
+		return
+	}
+	if !isAllowedUserRole(updatePayload.Role) {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "无效的角色类型"})
 		return
 	}
 	if updateErr := apiHandler.userRepo.UpdateRoleAndSite(

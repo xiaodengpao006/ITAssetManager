@@ -43,7 +43,7 @@ func main() {
 	// 检查是否传入了 Windows 服务控制子命令（install / uninstall / start / stop）
 	if flag.NArg() > 0 {
 		subCommand := strings.ToLower(flag.Arg(0))
-		isHandled, controlErr := handleServiceControlCommand(subCommand, appConfig)
+		isHandled, controlErr := handleServiceControlCommand(subCommand, appConfig, *configFilePath)
 		if isHandled {
 			if controlErr != nil {
 				log.Fatalf("执行 Windows 服务命令失败: %v", controlErr)
@@ -78,6 +78,11 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 	// 使用 Gin 生产模式，减少无用的调试路由日志输出
 	gin.SetMode(gin.ReleaseMode)
 
+	// 安全提示：若仍使用示例默认 JWT 密钥，在启动日志中发出高危提醒
+	if appConfig.Security.JWTSecret == config.DefaultJWTSecret {
+		log.Println("【安全警告】当前仍在使用默认示例 jwt_secret，生产环境请立即在 config.yaml 或环境变量 ITASSET_JWT_SECRET 中替换为高强度随机密钥！")
+	}
+
 	// 1. 打开 SQL Server 数据库连接池（defer 确保函数退出时关闭连接池释放资源）
 	sqlDatabase, dbErr := db.Open(
 		appConfig.Database.DSN,
@@ -89,12 +94,9 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 	}
 	defer func() { _ = sqlDatabase.Close() }()
 
-	// 2. 初始化各业务仓储层（Repository 专门负责执行 SQL 语句）
+	// 2. 初始化各业务仓储层（Repository 专门负责执行 SQL 语句）并在启动时幂等对齐全部扩展列与业务表
 	userRepository := repository.NewUserRepository(sqlDatabase)
 	assetRepository := repository.NewAssetRepository(sqlDatabase)
-	if schemaErr := assetRepository.EnsureExtendedColumns(shutdownCtx); schemaErr != nil {
-		log.Printf("警告：校验扩展列失败（服务继续启动）: %v", schemaErr)
-	}
 	agentRepository := repository.NewAgentRepository(sqlDatabase, assetRepository)
 	dashboardRepository := repository.NewDashboardRepository(sqlDatabase, assetRepository)
 
@@ -112,6 +114,29 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 	softwareAuditRepository := repository.NewSoftwareAuditRepository(sqlDatabase)
 	usbAuditRepository := repository.NewUsbAuditRepository(sqlDatabase)
 	classificationRepository := repository.NewClassificationRepository(sqlDatabase)
+
+	// 启动阶段一次性幂等补齐新库/历史库缺失的列与表（若数据库账号无 DDL 权限仅记告警，不影响对已有表的正常读写）
+	schemaChecks := []struct {
+		moduleName string
+		ensureFunc func(context.Context) error
+	}{
+		{"Assets_Master 扩展列", assetRepository.EnsureExtendedColumns},
+		{"盘点任务表", inventoryRepository.EnsureSchema},
+		{"耗材库存表", consumableRepository.EnsureSchema},
+		{"报修工单表", workOrderRepository.EnsureSchema},
+		{"运维知识库表", knowledgeRepository.EnsureSchema},
+		{"运维监控导航表", opsMonitorRepository.EnsureSchema},
+		{"月度趋势快照表", analyticsRepository.EnsureSchema},
+		{"状态治理 FSM 表", statusGovernanceRepository.EnsureSchema},
+		{"软件授权合规表", softwareAuditRepository.EnsureSchema},
+		{"USB 防泄密取证表", usbAuditRepository.EnsureSchema},
+		{"CMDB 分类与网段表", classificationRepository.EnsureSchema},
+	}
+	for _, checkItem := range schemaChecks {
+		if schemaErr := checkItem.ensureFunc(shutdownCtx); schemaErr != nil {
+			log.Printf("警告：校验 %s 失败（服务继续启动）: %v", checkItem.moduleName, schemaErr)
+		}
+	}
 
 	// 3. 初始化 JWT 令牌管理器与 HTTP 业务处理器（Handler）
 	tokenManager := auth.NewTokenManager(appConfig.Security.JWTSecret, appConfig.Security.JWTExpireHours)

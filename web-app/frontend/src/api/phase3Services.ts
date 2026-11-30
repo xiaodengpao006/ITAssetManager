@@ -19,10 +19,14 @@ import type {
 // ==================== 1. 局域网主动扫描 ====================
 
 export async function runSubnetScan(targetRange: string, concurrency = 32): Promise<SubnetScanResponse> {
-  const response = await httpClient.post<SubnetScanResponse>('/discovery/scan', {
-    targetRange,
-    concurrency,
-  });
+  const response = await httpClient.post<SubnetScanResponse>(
+    '/discovery/scan',
+    {
+      targetRange,
+      concurrency,
+    },
+    { timeout: 120000 },
+  );
   return response.data;
 }
 

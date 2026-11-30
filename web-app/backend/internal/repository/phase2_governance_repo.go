@@ -317,6 +317,32 @@ func NewAnalyticsRepository(database *sqlx.DB) *AnalyticsRepository {
 	return &AnalyticsRepository{database: database}
 }
 
+// EnsureSchema 幂等确保月度资产趋势归档表存在。
+func (repo *AnalyticsRepository) EnsureSchema(ctx context.Context) error {
+	const ddl = `
+IF OBJECT_ID(N'dbo.Asset_Monthly_Snapshots') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Monthly_Snapshots (
+        Snapshot_ID     INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Monthly_Snapshots PRIMARY KEY,
+        Snapshot_Month  NVARCHAR(7) NOT NULL,
+        Total_Count     INT NOT NULL,
+        In_Use_Count    INT NOT NULL,
+        Idle_Count      INT NOT NULL,
+        Retired_Count   INT NOT NULL,
+        Total_Buy_Price DECIMAL(18,2) NOT NULL,
+        Total_Net_Value DECIMAL(18,2) NOT NULL,
+        Win11_Count     INT NOT NULL DEFAULT(0),
+        Win10_Count     INT NOT NULL DEFAULT(0),
+        Legacy_OS_Count INT NOT NULL DEFAULT(0),
+        Created_At      DATETIME2 NOT NULL CONSTRAINT DF_Snapshots_Time DEFAULT(GETDATE()),
+        Operator        NVARCHAR(50) NOT NULL
+    );
+    CREATE UNIQUE INDEX IX_Snapshots_Month ON dbo.Asset_Monthly_Snapshots(Snapshot_Month);
+END;`
+	_, err := repo.database.ExecContext(ctx, ddl)
+	return err
+}
+
 // AllowedPivotDimensions 定义透视表允许分组的白名单字段，防止非法列名拼接。
 var AllowedPivotDimensions = map[string]string{
 	"site":        "ISNULL(NULLIF(Site, N''), N'未分配')",
@@ -367,6 +393,9 @@ func BuildPivotMatrix(rowDim, colDim, metric string, cells []PivotCell) *model.P
 		})
 	}
 	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Total == rows[j].Total {
+			return rows[i].RowKey < rows[j].RowKey
+		}
 		return rows[i].Total > rows[j].Total
 	})
 
@@ -521,6 +550,82 @@ func NewStatusGovernanceRepository(database *sqlx.DB) *StatusGovernanceRepositor
 	return &StatusGovernanceRepository{database: database}
 }
 
+// EnsureSchema 幂等确保状态治理策略表、建议池、审计流水表及默认策略种子存在。
+func (repo *StatusGovernanceRepository) EnsureSchema(ctx context.Context) error {
+	const ddl = `
+IF OBJECT_ID(N'dbo.Asset_Status_Policies') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Policies (
+        Policy_Key   NVARCHAR(50)  NOT NULL CONSTRAINT PK_Asset_Status_Policies PRIMARY KEY,
+        Policy_Value NVARCHAR(200) NOT NULL,
+        Description  NVARCHAR(200) NULL,
+        Updated_At   DATETIME2     NOT NULL CONSTRAINT DF_Asset_Status_Policies_Updated_At DEFAULT(GETDATE())
+    );
+    INSERT INTO dbo.Asset_Status_Policies (Policy_Key, Policy_Value, Description) VALUES
+        (N'ZombieDaysThreshold', N'90', N'办公网在线设备连续无心跳判定为僵尸/闲置天数阈值'),
+        (N'OverdueLoanGraceDays', N'7', N'借出设备超出预计归还日的宽限预警天数'),
+        (N'EnableZeroTouchActivation', N'1', N'是否开启闲置/备用机联网通电自愈激活为在用'),
+        (N'AutoAssignLoggedInUser', N'1', N'通电自愈激活时是否自动将检测到的活动域账号设置为使用人'),
+        (N'EnableZombieSuggestion', N'1', N'是否开启失联超期设备生成智能建议审核池'),
+        (N'EnableRepairClosureSync', N'1', N'是否开启服务台工单办结时自动将维修中资产恢复为备用/在用'),
+        (N'EnableRogueRetiredAlert', N'1', N'是否开启已报废资产非法复活连网最高级安全拦截与警报');
+END;
+IF OBJECT_ID(N'dbo.Asset_Status_Recommendations') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Recommendations (
+        Recommendation_Id  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Status_Recommendations PRIMARY KEY,
+        SW_No              NVARCHAR(50)  NOT NULL,
+        Asset_Name         NVARCHAR(100) NULL,
+        Device_Type        NVARCHAR(50)  NULL,
+        Brand              NVARCHAR(50)  NULL,
+        Model              NVARCHAR(100) NULL,
+        Current_Status     NVARCHAR(50)  NOT NULL,
+        Recommended_Status NVARCHAR(50)  NOT NULL,
+        Trigger_Type       NVARCHAR(50)  NOT NULL,
+        Reason             NVARCHAR(500) NOT NULL,
+        Risk_Level         NVARCHAR(20)  NOT NULL CONSTRAINT DF_Asset_Status_Recs_Risk DEFAULT(N'中风险'),
+        Confidence         INT           NOT NULL CONSTRAINT DF_Asset_Status_Recs_Confidence DEFAULT(90),
+        Days_Inactive      INT           NOT NULL CONSTRAINT DF_Asset_Status_Recs_Days DEFAULT(0),
+        Department         NVARCHAR(100) NULL,
+        Owner_Name         NVARCHAR(100) NULL,
+        IP_Address         NVARCHAR(50)  NULL,
+        Last_Seen_Date     DATETIME2     NULL,
+        Review_Status      NVARCHAR(20)  NOT NULL CONSTRAINT DF_Asset_Status_Recs_Status DEFAULT(N'待审核'),
+        Created_At         DATETIME2     NOT NULL CONSTRAINT DF_Asset_Status_Recs_Created DEFAULT(GETDATE()),
+        Processed_At       DATETIME2     NULL,
+        Processed_By       NVARCHAR(50)  NULL
+    );
+END;
+IF OBJECT_ID(N'dbo.Asset_Status_Audit_Logs') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Audit_Logs (
+        Log_Id       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Status_Audit_Logs PRIMARY KEY,
+        SW_No        NVARCHAR(50)  NOT NULL,
+        Old_Status   NVARCHAR(50)  NOT NULL,
+        New_Status   NVARCHAR(50)  NOT NULL,
+        Trigger_Type NVARCHAR(50)  NOT NULL,
+        Reason       NVARCHAR(500) NOT NULL,
+        Confidence   INT           NOT NULL CONSTRAINT DF_Asset_Status_Logs_Confidence DEFAULT(100),
+        Operator     NVARCHAR(50)  NOT NULL CONSTRAINT DF_Asset_Status_Logs_Op DEFAULT(N'系统状态引擎'),
+        Details      NVARCHAR(1000) NULL,
+        Created_At   DATETIME2     NOT NULL CONSTRAINT DF_Asset_Status_Logs_Created DEFAULT(GETDATE())
+    );
+END;
+IF OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NULL
+BEGIN
+    CREATE TABLE dbo.Asset_Status_Policy_Audit (
+        Audit_Id   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Asset_Status_Policy_Audit PRIMARY KEY,
+        Policy_Key NVARCHAR(50)  NOT NULL,
+        Old_Value  NVARCHAR(200) NULL,
+        New_Value  NVARCHAR(200) NOT NULL,
+        Changed_By NVARCHAR(50)  NOT NULL CONSTRAINT DF_Status_Policy_Audit_By DEFAULT(N'系统'),
+        Changed_At DATETIME2     NOT NULL CONSTRAINT DF_Status_Policy_Audit_At DEFAULT(GETDATE())
+    );
+END;`
+	_, err := repo.database.ExecContext(ctx, ddl)
+	return err
+}
+
 func (repo *StatusGovernanceRepository) ListPolicies(ctx context.Context) ([]model.StatusPolicy, error) {
 	const querySQL = `
 SELECT Policy_Key, Policy_Value, ISNULL(Description, N'') AS Description, Updated_At
@@ -537,26 +642,39 @@ ORDER BY Policy_Key ASC`
 }
 
 func (repo *StatusGovernanceRepository) UpdatePolicy(ctx context.Context, policyKey, policyValue, operatorName string) error {
-	var oldValue string
-	_ = repo.database.GetContext(ctx, &oldValue, `SELECT Policy_Value FROM dbo.Asset_Status_Policies WHERE Policy_Key = @k`, sql.Named("k", policyKey))
+	trimmedKey := strings.TrimSpace(policyKey)
+	trimmedVal := strings.TrimSpace(policyValue)
 
-	_, err := repo.database.ExecContext(ctx, `
+	var oldValue string
+	_ = repo.database.GetContext(ctx, &oldValue, `SELECT Policy_Value FROM dbo.Asset_Status_Policies WHERE Policy_Key = @k`, sql.Named("k", trimmedKey))
+
+	execResult, err := repo.database.ExecContext(ctx, `
 UPDATE dbo.Asset_Status_Policies SET Policy_Value = @v, Updated_At = GETDATE() WHERE Policy_Key = @k`,
-		sql.Named("v", strings.TrimSpace(policyValue)),
-		sql.Named("k", strings.TrimSpace(policyKey)),
+		sql.Named("v", trimmedVal),
+		sql.Named("k", trimmedKey),
 	)
 	if err != nil {
 		return err
 	}
+	if affectedRows, _ := execResult.RowsAffected(); affectedRows == 0 {
+		return errors.New("未找到指定的治理策略键")
+	}
 	_, _ = repo.database.ExecContext(ctx, `
 INSERT INTO dbo.Asset_Status_Policy_Audit (Policy_Key, Old_Value, New_Value, Changed_By, Changed_At)
 VALUES (@k, @oldV, @newV, @op, GETDATE())`,
-		sql.Named("k", policyKey),
+		sql.Named("k", trimmedKey),
 		sql.Named("oldV", oldValue),
-		sql.Named("newV", policyValue),
+		sql.Named("newV", trimmedVal),
 		sql.Named("op", operatorName),
 	)
 	return nil
+}
+
+// CountPendingRecommendations 独立统计全库处于「待审核」状态的建议总数，避免受页面筛选下拉框影响。
+func (repo *StatusGovernanceRepository) CountPendingRecommendations(ctx context.Context) (int, error) {
+	var pendingTotal int
+	err := repo.database.GetContext(ctx, &pendingTotal, `SELECT COUNT(1) FROM dbo.Asset_Status_Recommendations WHERE Review_Status = N'待审核'`)
+	return pendingTotal, err
 }
 
 func (repo *StatusGovernanceRepository) ListRecommendations(ctx context.Context, reviewStatus string) ([]model.StatusRecommendation, error) {
@@ -641,7 +759,8 @@ WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
 	return int(affected), nil
 }
 
-// ProcessRecommendation 审批通过或驳回一条状态治理建议；通过时自动变更主表状态并记录 FSM 审计流水。
+// ProcessRecommendation 审批通过或驳回一条状态治理建议；
+// 使用行锁防止重复审批，通过时保护「报废」终态并同步写入 FSM 审计流水与资产操作履历。
 func (repo *StatusGovernanceRepository) ProcessRecommendation(ctx context.Context, recID int, approve bool, operatorName string) error {
 	dbTx, txErr := repo.database.BeginTxx(ctx, nil)
 	if txErr != nil {
@@ -652,20 +771,30 @@ func (repo *StatusGovernanceRepository) ProcessRecommendation(ctx context.Contex
 	var rec model.StatusRecommendation
 	if err := dbTx.GetContext(ctx, &rec, `
 SELECT Recommendation_Id, SW_No, Current_Status, Recommended_Status, Trigger_Type, Reason, Confidence, Review_Status
-FROM dbo.Asset_Status_Recommendations WHERE Recommendation_Id = @id`, sql.Named("id", recID)); err != nil {
+FROM dbo.Asset_Status_Recommendations WITH (UPDLOCK, ROWLOCK)
+WHERE Recommendation_Id = @id`, sql.Named("id", recID)); err != nil {
 		return errors.New("未找到该状态治理建议")
+	}
+	if rec.ReviewStatus != "待审核" {
+		return errors.New("该状态治理建议已处理，禁止重复审批")
 	}
 
 	newReviewStatus := "已驳回"
 	if approve {
 		newReviewStatus = "已采纳"
-		if _, err := dbTx.ExecContext(ctx, `
+		updateAssetRes, err := dbTx.ExecContext(ctx, `
 UPDATE dbo.Assets_Master SET Status = @newStatus, UpdatedAt = GETDATE()
-WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`,
+WHERE SW_No = @swNo
+  AND (IsDeleted IS NULL OR IsDeleted = 0)
+  AND ISNULL(Status, N'') NOT IN (N'报废', N'Retired')`,
 			sql.Named("newStatus", rec.RecommendedStatus),
 			sql.Named("swNo", rec.SwNo),
-		); err != nil {
+		)
+		if err != nil {
 			return err
+		}
+		if affectedRows, _ := updateAssetRes.RowsAffected(); affectedRows == 0 {
+			return errors.New("关联资产不存在、已删除或处于【报废】终态，无法执行状态变更")
 		}
 		_, _ = dbTx.ExecContext(ctx, `
 INSERT INTO dbo.Asset_Status_Audit_Logs (SW_No, Old_Status, New_Status, Trigger_Type, Reason, Confidence, Operator, Created_At)
@@ -678,17 +807,28 @@ VALUES (@swNo, @oldSt, @newSt, @trig, @reason, @conf, @op, GETDATE())`,
 			sql.Named("conf", rec.Confidence),
 			sql.Named("op", operatorName),
 		)
+		_, _ = dbTx.ExecContext(ctx, `
+INSERT INTO dbo.Asset_Logs (SW_No, Action_Type, Change_Details, Operator, Log_Time)
+VALUES (@swNo, N'状态治理', @details, @op, GETDATE())`,
+			sql.Named("swNo", rec.SwNo),
+			sql.Named("details", fmt.Sprintf("采纳 FSM 建议 #%d：%s → %s（%s）", recID, rec.CurrentStatus, rec.RecommendedStatus, rec.Reason)),
+			sql.Named("op", operatorName),
+		)
 	}
 
-	if _, err := dbTx.ExecContext(ctx, `
+	updateRecRes, err := dbTx.ExecContext(ctx, `
 UPDATE dbo.Asset_Status_Recommendations
 SET Review_Status = @st, Processed_By = @op, Processed_At = GETDATE()
-WHERE Recommendation_Id = @id`,
+WHERE Recommendation_Id = @id AND Review_Status = N'待审核'`,
 		sql.Named("st", newReviewStatus),
 		sql.Named("op", operatorName),
 		sql.Named("id", recID),
-	); err != nil {
+	)
+	if err != nil {
 		return err
+	}
+	if affectedRows, _ := updateRecRes.RowsAffected(); affectedRows == 0 {
+		return errors.New("该状态治理建议已被他人处理")
 	}
 
 	return dbTx.Commit()

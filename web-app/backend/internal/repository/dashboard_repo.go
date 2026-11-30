@@ -74,7 +74,22 @@ GROUP BY ISNULL(NULLIF(Status, N''), N'未知')
 ORDER BY Cnt DESC`, whereClause), queryArgs...)
 
 	recentAuditLogs := []model.AssetLog{}
-	_ = repo.database.SelectContext(ctx, &recentAuditLogs, `
+	if scopedSite != "" {
+		// 单厂区管理员仅允许查看本厂区资产的操作变更流水，防止跨厂区信息泄露
+		_ = repo.database.SelectContext(ctx, &recentAuditLogs, `
+SELECT TOP 12
+    l.Log_ID,
+    ISNULL(l.SW_No, N'') AS SW_No,
+    ISNULL(l.Action_Type, N'') AS Action_Type,
+    ISNULL(l.Change_Details, N'') AS Change_Details,
+    ISNULL(l.Operator, N'') AS Operator,
+    l.Log_Time
+FROM dbo.Asset_Logs l
+INNER JOIN dbo.Assets_Master a ON l.SW_No = a.SW_No
+WHERE a.Site = @site
+ORDER BY l.Log_Time DESC, l.Log_ID DESC`, sql.Named("site", scopedSite))
+	} else {
+		_ = repo.database.SelectContext(ctx, &recentAuditLogs, `
 SELECT TOP 12
     Log_ID,
     ISNULL(SW_No, N'') AS SW_No,
@@ -84,6 +99,7 @@ SELECT TOP 12
     Log_Time
 FROM dbo.Asset_Logs
 ORDER BY Log_Time DESC, Log_ID DESC`)
+	}
 
 	return &model.DashboardData{
 		KPI:           *assetKpi,

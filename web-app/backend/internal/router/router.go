@@ -120,7 +120,6 @@ func NewWebRouter(
 				editableGroup.POST("/inventory/scan", phase2Handler.ScanInventoryAsset)
 				editableGroup.PUT("/inventory/tasks/:taskId/detail-status", phase2Handler.UpdateInventoryDetailStatus)
 				editableGroup.POST("/inventory/tasks/:taskId/complete", phase2Handler.CompleteInventoryTask)
-				editableGroup.DELETE("/inventory/tasks/:taskId", phase2Handler.DeleteInventoryTask)
 
 				editableGroup.POST("/offboarding/return", phase2Handler.ExecuteOffboardingReturn)
 
@@ -162,6 +161,7 @@ func NewWebRouter(
 			adminGroup.Use(auth.RequireAdmin())
 			{
 				adminGroup.POST("/recycle-bin/purge", apiHandler.PurgeRecycleBin)
+				adminGroup.DELETE("/inventory/tasks/:taskId", phase2Handler.DeleteInventoryTask)
 				adminGroup.PUT("/status-governance/policies/:key", phase2Handler.UpdateStatusPolicy)
 				adminGroup.GET("/users", apiHandler.ListUsers)
 				adminGroup.POST("/users", apiHandler.CreateUser)

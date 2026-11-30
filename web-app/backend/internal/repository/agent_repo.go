@@ -250,61 +250,81 @@ FROM dbo.Agent_Reports WHERE Report_ID = @id`, sql.Named("id", reportID)); findE
 		var discoveryPayload model.MachineDiscoveryPayload
 		_ = json.Unmarshal([]byte(rawRecord.Payload), &discoveryPayload)
 
+		// 先按序列号/主机名检查该设备是否已在正式台账中存在，避免重复建档
+		knownSwNo, _ := repo.findKnownSwNo(ctx,
+			defaultString(discoveryPayload.HostSN, rawRecord.HostSN),
+			defaultString(discoveryPayload.HostName, rawRecord.HostName),
+		)
+		if knownSwNo != "" {
+			_, _ = repo.database.ExecContext(ctx, `
+UPDATE dbo.Agent_Reports
+SET Ingested = 1, Ingested_At = GETDATE(), Ingested_By = @op
+WHERE Report_ID = @id`, sql.Named("op", operatorName), sql.Named("id", reportID))
+			continue
+		}
+
 		assetSwNo := defaultString(discoveryPayload.SwNo, defaultString(discoveryPayload.HostName, rawRecord.HostName))
 		if assetSwNo == "" {
 			assetSwNo = fmt.Sprintf("AG-%d", reportID)
 		}
 		assetSwNo = truncateRunes(assetSwNo, 20)
 
-		existingAsset, _ := repo.assetRepo.GetBySwNo(ctx, assetSwNo)
-		if existingAsset == nil {
-			resolvedOwner := defaultString(discoveryPayload.AdDisplayName, discoveryPayload.OwnerName)
-			resolvedSite := defaultString(defaultSite, discoveryPayload.Site)
-			newAsset := &model.Asset{
-				SwNo:                    assetSwNo,
-				Site:                    resolvedSite,
-				Department:              discoveryPayload.AdDepartment,
-				DeviceType:              defaultString(discoveryPayload.DeviceType, "台式电脑"),
-				Status:                  "在用",
-				OwnerName:               resolvedOwner,
-				HostName:                defaultString(discoveryPayload.HostName, rawRecord.HostName),
-				HostSN:                  defaultString(discoveryPayload.HostSN, rawRecord.HostSN),
-				Brand:                   discoveryPayload.Brand,
-				Model:                   discoveryPayload.Model,
-				Processor:               discoveryPayload.Processor,
-				RAM:                     discoveryPayload.RAM,
-				MemoryType:              discoveryPayload.MemoryType,
-				MemoryDetail:            discoveryPayload.MemoryDetail,
-				MemorySlots:             discoveryPayload.MemorySlots,
-				HardDisk:                discoveryPayload.HardDisk,
-				DiskType:                discoveryPayload.DiskInterfaceType,
-				DiskModel:               discoveryPayload.DiskModel,
-				OS:                      discoveryPayload.OS,
-				Antivirus:               discoveryPayload.Antivirus,
-				IPAddress:               discoveryPayload.IPAddress,
-				MacAddress:              discoveryPayload.MacAddress,
-				Monitor:                 discoveryPayload.Monitor,
-				Battery:                 discoveryPayload.BatteryHealth,
-				LastBoot:                discoveryPayload.LastBootTime,
-				NetStatus:               "在线",
-				NetworkMode:             "办公网在线",
-				SsdRemainingLifePercent: discoveryPayload.SsdRemainingLifePercent,
-				BsodCount30d:            discoveryPayload.BsodCount30d,
-				PrimaryUser14d:          discoveryPayload.PrimaryUser14d,
+		// 若截断后的 SW_No 与其他资产（含回收站记录）主键冲突，自动改用无冲突的 AG-<ReportID> 编号
+		if collidingAsset, _ := repo.assetRepo.GetBySwNo(ctx, assetSwNo); collidingAsset != nil {
+			assetSwNo = truncateRunes(fmt.Sprintf("AG-%d", reportID), 20)
+			if secondCheck, _ := repo.assetRepo.GetBySwNo(ctx, assetSwNo); secondCheck != nil {
+				continue
 			}
-			if createErr := repo.assetRepo.Create(ctx, newAsset, operatorName); createErr != nil {
-				return ingestedCount, createErr
-			}
-			_, _ = repo.database.ExecContext(ctx, `
+		}
+
+		resolvedOwner := defaultString(discoveryPayload.AdDisplayName, discoveryPayload.OwnerName)
+		resolvedSite := defaultString(defaultSite, discoveryPayload.Site)
+		newAsset := &model.Asset{
+			SwNo:                    assetSwNo,
+			Site:                    resolvedSite,
+			Department:              discoveryPayload.AdDepartment,
+			DeviceType:              defaultString(discoveryPayload.DeviceType, "台式电脑"),
+			Status:                  "在用",
+			OwnerName:               resolvedOwner,
+			HostName:                defaultString(discoveryPayload.HostName, rawRecord.HostName),
+			HostSN:                  defaultString(discoveryPayload.HostSN, rawRecord.HostSN),
+			Brand:                   discoveryPayload.Brand,
+			Model:                   discoveryPayload.Model,
+			Processor:               discoveryPayload.Processor,
+			RAM:                     discoveryPayload.RAM,
+			MemoryType:              discoveryPayload.MemoryType,
+			MemoryDetail:            discoveryPayload.MemoryDetail,
+			MemorySlots:             discoveryPayload.MemorySlots,
+			HardDisk:                discoveryPayload.HardDisk,
+			DiskType:                discoveryPayload.DiskInterfaceType,
+			DiskModel:               discoveryPayload.DiskModel,
+			DiskSerials:             discoveryPayload.DiskSerials,
+			VideoController:         discoveryPayload.VideoController,
+			OS:                      discoveryPayload.OS,
+			Antivirus:               discoveryPayload.Antivirus,
+			IPAddress:               discoveryPayload.IPAddress,
+			MacAddress:              discoveryPayload.MacAddress,
+			Monitor:                 discoveryPayload.Monitor,
+			Battery:                 discoveryPayload.BatteryHealth,
+			LastBoot:                discoveryPayload.LastBootTime,
+			NetStatus:               "在线",
+			NetworkMode:             "办公网在线",
+			SsdRemainingLifePercent: discoveryPayload.SsdRemainingLifePercent,
+			BsodCount30d:            discoveryPayload.BsodCount30d,
+			PrimaryUser14d:          discoveryPayload.PrimaryUser14d,
+		}
+		if createErr := repo.assetRepo.Create(ctx, newAsset, operatorName); createErr != nil {
+			return ingestedCount, createErr
+		}
+		_, _ = repo.database.ExecContext(ctx, `
 UPDATE dbo.Assets_Master
 SET Ssd_Wear_Life = @ssd, Bsod_Count_30d = @bsod, Primary_User_14d = @pu, Agent_LastSeen = GETDATE(), Last_Network_Seen = GETDATE()
 WHERE SW_No = @swNo`,
-				sql.Named("ssd", discoveryPayload.SsdRemainingLifePercent),
-				sql.Named("bsod", discoveryPayload.BsodCount30d),
-				sql.Named("pu", truncateRunes(discoveryPayload.PrimaryUser14d, 100)),
-				sql.Named("swNo", assetSwNo),
-			)
-		}
+			sql.Named("ssd", discoveryPayload.SsdRemainingLifePercent),
+			sql.Named("bsod", discoveryPayload.BsodCount30d),
+			sql.Named("pu", truncateRunes(discoveryPayload.PrimaryUser14d, 100)),
+			sql.Named("swNo", assetSwNo),
+		)
 
 		_, _ = repo.database.ExecContext(ctx, `
 UPDATE dbo.Agent_Reports

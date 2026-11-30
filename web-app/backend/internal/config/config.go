@@ -53,6 +53,9 @@ type Config struct {
 	BaseDir  string         `yaml:"-"`
 }
 
+// DefaultJWTSecret 是示例默认 JWT 密钥；生产部署必须在 config.yaml 或环境变量中替换。
+const DefaultJWTSecret = "Replace-With-32Byte-Random-Secret-Key-2026!"
+
 // Default 返回一套安全的默认配置，避免配置文件缺失部分字段时出现零值异常。
 func Default() *Config {
 	return &Config{
@@ -68,7 +71,7 @@ func Default() *Config {
 			MaxIdleConns:     10,
 		},
 		Security: SecurityConfig{
-			JWTSecret:      "Replace-With-32Byte-Random-Secret-Key-2026!",
+			JWTSecret:      DefaultJWTSecret,
 			JWTExpireHours: 12,
 			AgentToken:     "ChangeMe-ITAsset-Agent-2026",
 		},
@@ -81,6 +84,7 @@ func Default() *Config {
 }
 
 // Load 读取配置文件并合并环境变量。
+// 若显式传入 -config 路径但无法读取，直接返回错误以防止误用默认弱密钥启动。
 // 若数据库 DSN 留空，自动按顺序查找同目录或发布目录中的 DbConnStr.local.txt。
 func Load(explicitConfigPath string) (*Config, error) {
 	appConfig := Default()
@@ -90,24 +94,30 @@ func Load(explicitConfigPath string) (*Config, error) {
 	workingDir, _ := os.Getwd()
 	appConfig.BaseDir = executableDir
 
-	candidatePaths := []string{}
-	if explicitConfigPath != "" {
-		candidatePaths = append(candidatePaths, explicitConfigPath)
+	trimmedExplicitPath := strings.TrimSpace(explicitConfigPath)
+	if trimmedExplicitPath != "" {
+		rawBytes, readErr := os.ReadFile(trimmedExplicitPath)
+		if readErr != nil {
+			return nil, fmt.Errorf("读取指定配置文件 %s 失败: %w", trimmedExplicitPath, readErr)
+		}
+		if unmarshalErr := yaml.Unmarshal(rawBytes, appConfig); unmarshalErr != nil {
+			return nil, fmt.Errorf("解析配置文件 %s 失败: %w", trimmedExplicitPath, unmarshalErr)
+		}
+		appConfig.BaseDir = filepath.Dir(trimmedExplicitPath)
 	} else {
-		candidatePaths = append(candidatePaths,
+		candidatePaths := []string{
 			filepath.Join(workingDir, "config.yaml"),
 			filepath.Join(executableDir, "config.yaml"),
-		)
-	}
-
-	for _, filePath := range candidatePaths {
-		rawBytes, readErr := os.ReadFile(filePath)
-		if readErr == nil {
-			if unmarshalErr := yaml.Unmarshal(rawBytes, appConfig); unmarshalErr != nil {
-				return nil, fmt.Errorf("解析配置文件 %s 失败: %w", filePath, unmarshalErr)
+		}
+		for _, filePath := range candidatePaths {
+			rawBytes, readErr := os.ReadFile(filePath)
+			if readErr == nil {
+				if unmarshalErr := yaml.Unmarshal(rawBytes, appConfig); unmarshalErr != nil {
+					return nil, fmt.Errorf("解析配置文件 %s 失败: %w", filePath, unmarshalErr)
+				}
+				appConfig.BaseDir = filepath.Dir(filePath)
+				break
 			}
-			appConfig.BaseDir = filepath.Dir(filePath)
-			break
 		}
 	}
 

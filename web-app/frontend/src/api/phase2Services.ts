@@ -194,7 +194,9 @@ export async function deleteOpsMonitorItem(navId: number): Promise<{ message: st
 }
 
 export async function checkAllOpsMonitorItems(): Promise<{ online: number; offline: number; message: string }> {
-  const response = await httpClient.post<{ online: number; offline: number; message: string }>('/monitor/check-all');
+  const response = await httpClient.post<{ online: number; offline: number; message: string }>('/monitor/check-all', null, {
+    timeout: 120000,
+  });
   return response.data;
 }
 

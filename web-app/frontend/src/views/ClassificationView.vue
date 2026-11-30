@@ -158,16 +158,24 @@ async function handleSaveRule(): Promise<void> {
     message.warning('请填写规则名称');
     return;
   }
-  await createClassificationRule(newRule.value);
-  message.success('分类规则已新增');
-  showRuleModal.value = false;
-  await loadData();
+  try {
+    await createClassificationRule(newRule.value);
+    message.success('分类规则已新增');
+    showRuleModal.value = false;
+    await loadData();
+  } catch (error) {
+    message.error((error as Error).message);
+  }
 }
 
 async function handleDeleteRule(id: number): Promise<void> {
-  await deleteClassificationRule(id);
-  message.success('规则已删除');
-  await loadData();
+  try {
+    await deleteClassificationRule(id);
+    message.success('规则已删除');
+    await loadData();
+  } catch (error) {
+    message.error((error as Error).message);
+  }
 }
 
 async function handleSaveSubnet(): Promise<void> {
@@ -175,16 +183,24 @@ async function handleSaveSubnet(): Promise<void> {
     message.warning('请填写 CIDR 网段和区域名称');
     return;
   }
-  await createSubnetZone(newSubnet.value);
-  message.success('网段策略已新增');
-  showSubnetModal.value = false;
-  await loadData();
+  try {
+    await createSubnetZone(newSubnet.value);
+    message.success('网段策略已新增');
+    showSubnetModal.value = false;
+    await loadData();
+  } catch (error) {
+    message.error((error as Error).message);
+  }
 }
 
 async function handleDeleteSubnet(id: number): Promise<void> {
-  await deleteSubnetZone(id);
-  message.success('网段策略已删除');
-  await loadData();
+  try {
+    await deleteSubnetZone(id);
+    message.success('网段策略已删除');
+    await loadData();
+  } catch (error) {
+    message.error((error as Error).message);
+  }
 }
 
 onMounted(loadData);

@@ -58,7 +58,12 @@ const adjustDept = ref<string>('');
 const adjustSwNo = ref<string>('');
 const adjustRemark = ref<string>('');
 
-const actionOptions = ['领用出库', '采购入库', '退还入库'].map((v) => ({ label: v, value: v }));
+const actionOptions = ['领用出库', '采购入库', '退还入库', '损耗报废'].map((v) => ({ label: v, value: v }));
+
+/** 兼容原 C# 正数出库流水与历史负数流水，统一识别出库/损耗方向 */
+function isOutboundConsumableLog(row: ConsumableLog): boolean {
+  return /出库|领用|损耗|报废/.test(row.actionType) || row.quantity < 0;
+}
 
 const stockColumns: DataTableColumns<ConsumableItem> = [
   { title: '品类', key: 'category', width: 100 },
@@ -129,7 +134,7 @@ const logColumns: DataTableColumns<ConsumableLog> = [
     render: (row) =>
       h(
         NTag,
-        { size: 'small', bordered: false, type: row.quantity < 0 ? 'warning' : 'success' },
+        { size: 'small', bordered: false, type: isOutboundConsumableLog(row) ? 'warning' : 'success' },
         { default: () => row.actionType },
       ),
   },
@@ -137,7 +142,10 @@ const logColumns: DataTableColumns<ConsumableLog> = [
     title: '变动 / 结余',
     key: 'quantity',
     width: 115,
-    render: (row) => h('span', { class: 'tabular-nums-mono text-xs font-semibold' }, `${row.quantity > 0 ? '+' : ''}${row.quantity} → ${row.balanceAfter}`),
+    render: (row) => {
+      const sign = isOutboundConsumableLog(row) ? '-' : '+';
+      return h('span', { class: 'tabular-nums-mono text-xs font-semibold' }, `${sign}${Math.abs(row.quantity)} → ${row.balanceAfter}`);
+    },
   },
   { title: '领用人 / 部门', key: 'recipientName', width: 150, render: (row) => `${row.recipientName || '-'} ${row.department || ''}` },
   { title: '关联资产', key: 'relatedSwNo', width: 110 },

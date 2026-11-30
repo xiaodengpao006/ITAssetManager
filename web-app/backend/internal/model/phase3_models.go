@@ -151,9 +151,14 @@ type ClassificationRule struct {
 	Priority            int    `db:"Priority" json:"priority"`
 	IsEnabled           bool   `db:"Is_Enabled" json:"isEnabled"`
 	Description         string `db:"Description" json:"description"`
+	SubnetCIDR          string `db:"Subnet_Cidr" json:"subnetCidr"`
 	ManufacturerPattern string `db:"Manufacturer_Pattern" json:"manufacturerPattern"`
 	ModelPattern        string `db:"Model_Pattern" json:"modelPattern"`
 	HostnamePattern     string `db:"Hostname_Pattern" json:"hostnamePattern"`
+	MacOuiPattern       string `db:"Mac_Oui_Pattern" json:"macOuiPattern"`
+	PortsPattern        string `db:"Ports_Pattern" json:"portsPattern"`
+	ChassisTypesPattern string `db:"Chassis_Types_Pattern" json:"chassisTypesPattern"`
+	SnmpDescrPattern    string `db:"Snmp_Descr_Pattern" json:"snmpDescrPattern"`
 	TargetDeviceType    string `db:"Target_Device_Type" json:"targetDeviceType"`
 	TargetNetworkMode   string `db:"Target_Network_Mode" json:"targetNetworkMode"`
 	Confidence          int    `db:"Confidence" json:"confidence"`

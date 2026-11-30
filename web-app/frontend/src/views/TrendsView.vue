@@ -104,10 +104,19 @@ async function handleCapture(): Promise<void> {
   }
 }
 
+function handleResize(): void {
+  trendChartInstance?.resize();
+  osChartInstance?.resize();
+}
+
 watch(() => themeStore.themeMode, renderCharts);
 
-onMounted(loadTrends);
+onMounted(() => {
+  void loadTrends();
+  window.addEventListener('resize', handleResize);
+});
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize);
   trendChartInstance?.dispose();
   osChartInstance?.dispose();
 });

@@ -2,6 +2,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net"
@@ -25,14 +26,41 @@ type ProbeResult struct {
 // commonProbePorts 覆盖常见办公终端、网络设备与打印机管理端口。
 var commonProbePorts = []int{80, 443, 22, 3389, 445, 9100, 161}
 
-// pingOutputTimeRegex 从中/英文 Windows ping 输出中提取毫秒延迟数字（例如 "时间=2ms" 或 "time<1ms"）。
-var pingOutputTimeRegex = regexp.MustCompile(`(?i)(?:time|时间)[=<]\s*(\d+)\s*ms`)
+// pingOutputTimeRegex 使用纯 ASCII 匹配延迟数字（如 "=2ms"、"<1ms"），
+// 兼容英文 UTF-8 与中文 GBK 编码下的 Windows ping.exe 输出。
+var pingOutputTimeRegex = regexp.MustCompile(`(?i)[=<]\s*(\d+)\s*ms`)
+
+// safeHostRegex 限制探测目标为合法 IP 或域名字符，防止前导 "-" / "/" 被 ping.exe 解释为参数。
+var safeHostRegex = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$`)
+
+// ParseWindowsPingOutput 解析 Windows ping.exe 原始字节输出。
+// 必须同时包含 "TTL=" 才判定主机真正可达，防止网关返回 "无法访问目标主机"（退出码仍为 0）造成误报。
+func ParseWindowsPingOutput(rawOutput []byte) (isReachable bool, latencyMs int) {
+	if !bytes.Contains(bytes.ToUpper(rawOutput), []byte("TTL=")) {
+		return false, 0
+	}
+	latencyMs = 1
+	if matches := pingOutputTimeRegex.FindSubmatch(rawOutput); len(matches) == 2 {
+		if parsedMs, parseErr := strconv.Atoi(string(matches[1])); parseErr == nil {
+			if parsedMs < 1 {
+				parsedMs = 1
+			}
+			latencyMs = parsedMs
+		}
+	}
+	return true, latencyMs
+}
+
+// IsSafeProbeHost 检查探测目标是否安全（禁止 "-" / "/" 开头及非法字符）。
+func IsSafeProbeHost(targetHost string) bool {
+	return safeHostRegex.MatchString(targetHost)
+}
 
 // ProbeHost 对目标主机执行“并发 TCP 常见端口探测 + Windows 原生 ICMP Ping 兜底”。
 // 说明：Go 使用 goroutine + sync.WaitGroup 同时探测多个端口，比串行检测快 6~7 倍。
 func ProbeHost(parentCtx context.Context, rawTarget string) ProbeResult {
 	primaryTarget := extractPrimaryIP(rawTarget)
-	if primaryTarget == "" {
+	if primaryTarget == "" || !IsSafeProbeHost(primaryTarget) {
 		return ProbeResult{Target: rawTarget, Online: false, NetStatus: "未知"}
 	}
 
@@ -85,18 +113,14 @@ func ProbeHost(parentCtx context.Context, rawTarget string) ProbeResult {
 	pingCommand := exec.CommandContext(pingCtx, "ping", "-n", "1", "-w", "900", primaryTarget)
 	pingOutput, pingErr := pingCommand.CombinedOutput()
 	if pingErr == nil {
-		latencyMs := 1
-		if matches := pingOutputTimeRegex.FindStringSubmatch(string(pingOutput)); len(matches) == 2 {
-			if parsedMs, parseErr := strconv.Atoi(matches[1]); parseErr == nil {
-				latencyMs = parsedMs
+		if reachable, latencyMs := ParseWindowsPingOutput(pingOutput); reachable {
+			return ProbeResult{
+				Target:    primaryTarget,
+				Online:    true,
+				NetStatus: "在线",
+				LatencyMs: &latencyMs,
+				OpenPorts: "ICMP:通",
 			}
-		}
-		return ProbeResult{
-			Target:    primaryTarget,
-			Online:    true,
-			NetStatus: "在线",
-			LatencyMs: &latencyMs,
-			OpenPorts: "ICMP:通",
 		}
 	}
 

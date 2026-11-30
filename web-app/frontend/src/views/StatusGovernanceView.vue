@@ -89,7 +89,7 @@ const recColumns: DataTableColumns<StatusRecommendation> = [
             h(
               NButton,
               { size: 'tiny', quaternary: true, onClick: () => handleProcessRec(row.recommendationId, false) },
-              { default: () => '驳回' },
+              { default: () => '驳回建议' },
             ),
           ])
         : null,

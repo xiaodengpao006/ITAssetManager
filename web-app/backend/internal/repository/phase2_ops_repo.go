@@ -61,6 +61,7 @@ SELECT
     ISNULL(t.Task_Name, N'') AS Task_Name,
     ISNULL(t.STATUS, N'进行中') AS STATUS,
     ISNULL(t.Created_By, N'') AS Created_By,
+    t.Created_Date AS Created_At,
     (SELECT COUNT(1) FROM dbo.Inventory_Details d WHERE d.Task_ID = t.Task_ID) AS Total_Assets,
     (SELECT COUNT(1) FROM dbo.Inventory_Details d WHERE d.Task_ID = t.Task_ID AND d.Scan_Status = N'已盘点') AS Checked_Assets,
     (SELECT COUNT(1) FROM dbo.Inventory_Details d WHERE d.Task_ID = t.Task_ID AND ISNULL(d.Scan_Status, N'待盘点') <> N'已盘点') AS Pending_Assets
@@ -174,7 +175,8 @@ func (repo *InventoryRepository) RecordScan(ctx context.Context, scanReq *model.
 		return false, "", err
 	}
 
-	if scanReq.IsProfit || existsCount == 0 {
+	// 仅当该资产不在当前盘点任务清单中时才新增【盘盈】行；清单内已有记录一律更新，杜绝重复插入污染统计
+	if existsCount == 0 {
 		if _, err = repo.database.ExecContext(ctx, `
 INSERT INTO dbo.Inventory_Details (Task_ID, SW_No, Scan_Status, Scan_Time, Operator)
 VALUES (@taskId, @swNo, N'已盘点', GETDATE(), @operator)`,
@@ -223,20 +225,30 @@ WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`,
 }
 
 func (repo *InventoryRepository) UpdateDetailStatus(ctx context.Context, taskID int, swNo, scanStatus string) error {
+	trimmedStatus := strings.TrimSpace(scanStatus)
+	if trimmedStatus != "待盘点" && trimmedStatus != "已盘点" && trimmedStatus != "疑丢失" {
+		return errors.New("盘点状态无效，仅支持：待盘点 / 已盘点 / 疑丢失")
+	}
 	var scanTimeExpr = "GETDATE()"
-	if scanStatus == "待盘点" {
+	if trimmedStatus == "待盘点" {
 		scanTimeExpr = "NULL"
 	}
 	querySQL := fmt.Sprintf(`
 UPDATE dbo.Inventory_Details
 SET Scan_Status = @status, Scan_Time = %s
 WHERE Task_ID = @taskId AND SW_No = @swNo`, scanTimeExpr)
-	_, err := repo.database.ExecContext(ctx, querySQL,
-		sql.Named("status", scanStatus),
+	execResult, err := repo.database.ExecContext(ctx, querySQL,
+		sql.Named("status", trimmedStatus),
 		sql.Named("taskId", taskID),
 		sql.Named("swNo", strings.TrimSpace(swNo)),
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if affectedRows, _ := execResult.RowsAffected(); affectedRows == 0 {
+		return errors.New("未找到对应的盘点明细记录")
+	}
+	return nil
 }
 
 func (repo *InventoryRepository) CompleteTask(ctx context.Context, taskID int) error {
@@ -296,8 +308,11 @@ func (repo *OffboardingRepository) FindAssetsByEmployee(ctx context.Context, emp
 }
 
 // ExecuteOffboardingReturn 在事务中批量执行离职资产退库：置为「闲置/备用」、清空原领用人、写转移流水与审计日志。
-func (repo *OffboardingRepository) ExecuteOffboardingReturn(ctx context.Context, req *model.OffboardingReturnRequest, operatorName string) (int, error) {
+// 若调用方为单厂区管理员（scopedSite 非空），强制限定仅可退库本厂区资产。
+func (repo *OffboardingRepository) ExecuteOffboardingReturn(ctx context.Context, req *model.OffboardingReturnRequest, scopedSite, operatorName string) (int, error) {
 	targetStatus := defaultString(req.TargetStatus, "闲置")
+	trimmedSite := strings.TrimSpace(scopedSite)
+
 	dbTx, txErr := repo.database.BeginTxx(ctx, nil)
 	if txErr != nil {
 		return 0, txErr
@@ -311,27 +326,44 @@ func (repo *OffboardingRepository) ExecuteOffboardingReturn(ctx context.Context,
 			continue
 		}
 
+		selectSQL := `
+SELECT ISNULL(Host_Name, N'') AS Host_Name, ISNULL(Owner_Chinese_Name, N'') AS Owner_Chinese_Name, ISNULL(Department, N'') AS Department
+FROM dbo.Assets_Master WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`
+		selectArgs := []any{sql.Named("swNo", assetSwNo)}
+		if trimmedSite != "" {
+			selectSQL += " AND Site = @scopedSite"
+			selectArgs = append(selectArgs, sql.Named("scopedSite", trimmedSite))
+		}
+
 		var prevInfo struct {
 			HostName   string `db:"Host_Name"`
 			OwnerName  string `db:"Owner_Chinese_Name"`
 			Department string `db:"Department"`
 		}
-		if err := dbTx.GetContext(ctx, &prevInfo, `
-SELECT ISNULL(Host_Name, N'') AS Host_Name, ISNULL(Owner_Chinese_Name, N'') AS Owner_Chinese_Name, ISNULL(Department, N'') AS Department
-FROM dbo.Assets_Master WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`, sql.Named("swNo", assetSwNo)); err != nil {
+		if err := dbTx.GetContext(ctx, &prevInfo, selectSQL, selectArgs...); err != nil {
 			continue
 		}
 
-		if _, err := dbTx.ExecContext(ctx, `
+		updateSQL := `
 UPDATE dbo.Assets_Master
 SET Status = @targetStatus,
     Owner_Chinese_Name = N'',
     UpdatedAt = GETDATE()
-WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`,
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`
+		updateArgs := []any{
 			sql.Named("targetStatus", targetStatus),
 			sql.Named("swNo", assetSwNo),
-		); err != nil {
+		}
+		if trimmedSite != "" {
+			updateSQL += " AND Site = @scopedSite"
+			updateArgs = append(updateArgs, sql.Named("scopedSite", trimmedSite))
+		}
+		updateRes, err := dbTx.ExecContext(ctx, updateSQL, updateArgs...)
+		if err != nil {
 			return 0, err
+		}
+		if affectedRows, _ := updateRes.RowsAffected(); affectedRows == 0 {
+			continue
 		}
 
 		_, _ = dbTx.ExecContext(ctx, `
@@ -368,6 +400,47 @@ type ConsumableRepository struct {
 
 func NewConsumableRepository(database *sqlx.DB) *ConsumableRepository {
 	return &ConsumableRepository{database: database}
+}
+
+// EnsureSchema 幂等确保耗材主表与出入库流水表存在。
+func (repo *ConsumableRepository) EnsureSchema(ctx context.Context) error {
+	const ddl = `
+IF OBJECT_ID(N'dbo.Consumables') IS NULL
+BEGIN
+    CREATE TABLE dbo.Consumables (
+        Consumable_ID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables PRIMARY KEY,
+        Category      NVARCHAR(50)  NOT NULL,
+        Name          NVARCHAR(100) NOT NULL,
+        Model         NVARCHAR(100) NULL,
+        Unit          NVARCHAR(20)  NOT NULL CONSTRAINT DF_Consumables_Unit DEFAULT(N'个'),
+        Current_Stock INT           NOT NULL CONSTRAINT DF_Consumables_Current_Stock DEFAULT(0),
+        Safe_Stock    INT           NOT NULL CONSTRAINT DF_Consumables_Safe_Stock DEFAULT(5),
+        Location      NVARCHAR(100) NULL,
+        Unit_Price    DECIMAL(18,2) NULL,
+        Supplier      NVARCHAR(100) NULL,
+        Remark        NVARCHAR(200) NULL,
+        Created_At    DATETIME2     NOT NULL CONSTRAINT DF_Consumables_Created_At DEFAULT(GETDATE()),
+        Updated_At    DATETIME2     NOT NULL CONSTRAINT DF_Consumables_Updated_At DEFAULT(GETDATE())
+    );
+END;
+IF OBJECT_ID(N'dbo.Consumables_Logs') IS NULL
+BEGIN
+    CREATE TABLE dbo.Consumables_Logs (
+        Log_ID          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consumables_Logs PRIMARY KEY,
+        Consumable_ID   INT NOT NULL,
+        Action_Type     NVARCHAR(20) NOT NULL,
+        Quantity        INT NOT NULL,
+        Balance_After   INT NOT NULL,
+        Recipient_Name  NVARCHAR(50) NULL,
+        Department      NVARCHAR(100) NULL,
+        Related_SW_No   NVARCHAR(50) NULL,
+        Operator        NVARCHAR(50) NOT NULL,
+        Log_Time        DATETIME2 NOT NULL CONSTRAINT DF_Consumables_Logs_Log_Time DEFAULT(GETDATE()),
+        Remark          NVARCHAR(200) NULL
+    );
+END;`
+	_, err := repo.database.ExecContext(ctx, ddl)
+	return err
 }
 
 func (repo *ConsumableRepository) List(ctx context.Context, category, search string, lowStockOnly bool) ([]model.ConsumableItem, error) {
@@ -448,15 +521,17 @@ func (repo *ConsumableRepository) AdjustStock(ctx context.Context, consumableID 
 		return 0, errors.New("未找到该耗材品类")
 	}
 
-	isOutbound := strings.Contains(req.ActionType, "出库") || strings.Contains(req.ActionType, "领用")
+	// 出库/领用/损耗/报废均视为库存扣减；与原 C# ConsumableRepository 保持一致，流水表 Quantity 统一存正数绝对值
+	isOutbound := strings.Contains(req.ActionType, "出库") ||
+		strings.Contains(req.ActionType, "领用") ||
+		strings.Contains(req.ActionType, "损耗") ||
+		strings.Contains(req.ActionType, "报废")
 	newBalance := currentBalance + req.Quantity
-	signedDelta := req.Quantity
 	if isOutbound {
 		if currentBalance < req.Quantity {
-			return 0, fmt.Errorf("库存不足：当前库存 %d，申请出库 %d", currentBalance, req.Quantity)
+			return 0, fmt.Errorf("库存不足：当前库存 %d，申请扣减 %d", currentBalance, req.Quantity)
 		}
 		newBalance = currentBalance - req.Quantity
-		signedDelta = -req.Quantity
 	}
 
 	if _, err := dbTx.ExecContext(ctx, `
@@ -472,7 +547,7 @@ INSERT INTO dbo.Consumables_Logs (Consumable_ID, Action_Type, Quantity, Balance_
 VALUES (@id, @action, @qty, @balance, @recipient, @dept, @swNo, @operator, GETDATE(), @remark)`,
 		sql.Named("id", consumableID),
 		sql.Named("action", req.ActionType),
-		sql.Named("qty", signedDelta),
+		sql.Named("qty", req.Quantity),
 		sql.Named("balance", newBalance),
 		sql.Named("recipient", req.RecipientName),
 		sql.Named("dept", req.Department),
@@ -528,6 +603,28 @@ type WorkOrderRepository struct {
 
 func NewWorkOrderRepository(database *sqlx.DB) *WorkOrderRepository {
 	return &WorkOrderRepository{database: database}
+}
+
+// EnsureSchema 幂等确保 ITSM 报修工单表存在。
+func (repo *WorkOrderRepository) EnsureSchema(ctx context.Context) error {
+	const ddl = `
+IF OBJECT_ID(N'dbo.IT_Troubleshooting_Logs') IS NULL
+BEGIN
+    CREATE TABLE dbo.IT_Troubleshooting_Logs (
+        Ticket_ID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_IT_Troubleshooting_Logs PRIMARY KEY,
+        SW_No          NVARCHAR(100) NULL,
+        Repair_Date    DATETIME2     NOT NULL CONSTRAINT DF_IT_Trouble_RepairDate DEFAULT(GETDATE()),
+        Requester      NVARCHAR(100) NOT NULL,
+        Issue_Category NVARCHAR(50)  NOT NULL,
+        Symptom        NVARCHAR(MAX) NOT NULL,
+        Is_Resolved    BIT           NOT NULL CONSTRAINT DF_IT_Trouble_IsResolved DEFAULT(0),
+        Solution       NVARCHAR(MAX) NULL,
+        Keywords       NVARCHAR(200) NULL,
+        Handler        NVARCHAR(100) NULL
+    );
+END;`
+	_, err := repo.database.ExecContext(ctx, ddl)
+	return err
 }
 
 func (repo *WorkOrderRepository) List(ctx context.Context, statusFilter, category, search string) ([]model.WorkOrderTicket, error) {

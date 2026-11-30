@@ -43,13 +43,19 @@ func ExpandTargetIPRange(rawRange string) ([]string, error) {
 		}
 		startUint := binary.BigEndian.Uint32(ipv4)
 		ipList := make([]string, 0, hostCount)
-		for offset := 1; offset < hostCount-1 && len(ipList) < maxScanHostCount; offset++ {
-			ipBytes := make([]byte, 4)
-			binary.BigEndian.PutUint32(ipBytes, startUint+uint32(offset))
-			ipList = append(ipList, net.IP(ipBytes).String())
-		}
-		if len(ipList) == 0 {
-			ipList = append(ipList, ipv4.String())
+		if hostCount <= 2 {
+			// 兼容 /32 单主机与 /31 点对点链路，全部地址均纳入扫描
+			for offset := 0; offset < hostCount; offset++ {
+				ipBytes := make([]byte, 4)
+				binary.BigEndian.PutUint32(ipBytes, startUint+uint32(offset))
+				ipList = append(ipList, net.IP(ipBytes).String())
+			}
+		} else {
+			for offset := 1; offset < hostCount-1 && len(ipList) < maxScanHostCount; offset++ {
+				ipBytes := make([]byte, 4)
+				binary.BigEndian.PutUint32(ipBytes, startUint+uint32(offset))
+				ipList = append(ipList, net.IP(ipBytes).String())
+			}
 		}
 		return ipList, nil
 	}
@@ -120,36 +126,54 @@ func ScanSubnetConcurrent(
 	var resultMutex sync.Mutex
 	discoveredList := make([]model.DiscoveredHostResult, 0)
 
+scanLoop:
 	for _, candidateIP := range targetIPs {
+		// 监听上游请求取消信号，避免客户端断开后协程池空转
+		select {
+		case <-parentCtx.Done():
+			break scanLoop
+		case semaphore <- struct{}{}:
+		}
+
 		waitGroup.Add(1)
 		go func(ipAddr string) {
 			defer waitGroup.Done()
-			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
 
+			// 单台主机内部并发探测 7 个重点端口，把离线 IP 耗时从 1.8 秒压缩到约 260 毫秒
 			openPorts := []int{}
 			bestLatencyMs := 9999
+			var portMutex sync.Mutex
+			var portWG sync.WaitGroup
 
 			for _, portNum := range scanPorts {
-				startTime := time.Now()
-				dialer := net.Dialer{Timeout: 260 * time.Millisecond}
-				conn, err := dialer.DialContext(parentCtx, "tcp", net.JoinHostPort(ipAddr, strconv.Itoa(portNum)))
-				if err == nil {
-					_ = conn.Close()
-					ms := int(time.Since(startTime).Milliseconds())
-					if ms < 1 {
-						ms = 1
+				portWG.Add(1)
+				go func(targetPort int) {
+					defer portWG.Done()
+					startTime := time.Now()
+					dialer := net.Dialer{Timeout: 260 * time.Millisecond}
+					conn, err := dialer.DialContext(parentCtx, "tcp", net.JoinHostPort(ipAddr, strconv.Itoa(targetPort)))
+					if err == nil {
+						_ = conn.Close()
+						ms := int(time.Since(startTime).Milliseconds())
+						if ms < 1 {
+							ms = 1
+						}
+						portMutex.Lock()
+						if ms < bestLatencyMs {
+							bestLatencyMs = ms
+						}
+						openPorts = append(openPorts, targetPort)
+						portMutex.Unlock()
 					}
-					if ms < bestLatencyMs {
-						bestLatencyMs = ms
-					}
-					openPorts = append(openPorts, portNum)
-				}
+				}(portNum)
 			}
+			portWG.Wait()
 
 			if len(openPorts) == 0 {
 				return
 			}
+			sort.Ints(openPorts)
 
 			// 反查内网 DNS 主机名（设置短超时避免无 PTR 记录时阻塞）
 			hostName := ""
@@ -180,10 +204,20 @@ func ScanSubnetConcurrent(
 	}
 	waitGroup.Wait()
 
+	// 按 IPv4 32 位数值升序排列（保证 .2 排在 .10 前面）
 	sort.Slice(discoveredList, func(i, j int) bool {
-		return discoveredList[i].IPAddress < discoveredList[j].IPAddress
+		return ipv4ToUint32(discoveredList[i].IPAddress) < ipv4ToUint32(discoveredList[j].IPAddress)
 	})
 	return discoveredList
+}
+
+// ipv4ToUint32 将点分十进制 IPv4 字符串转为 32 位无符号整数以便正确排序。
+func ipv4ToUint32(ipText string) uint32 {
+	parsedIP := net.ParseIP(strings.TrimSpace(ipText)).To4()
+	if parsedIP == nil {
+		return 0
+	}
+	return binary.BigEndian.Uint32(parsedIP)
 }
 
 // InferDeviceTypeByPorts 根据开放端口组合启发式推断设备类别。

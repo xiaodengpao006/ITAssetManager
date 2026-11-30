@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -83,11 +84,31 @@ func NewAssetRepository(database *sqlx.DB) *AssetRepository {
 	return &AssetRepository{database: database}
 }
 
-// EnsureExtendedColumns 在服务启动时幂等检查并补齐实机遥测与治理扩展列，兼容历史数据库。
+// EnsureExtendedColumns 在服务启动时幂等检查并补齐实机遥测、硬件扩展与治理列，兼容纯 ITAssetDb_init.sql 新库与历史库。
 func (repo *AssetRepository) EnsureExtendedColumns(ctx context.Context) error {
 	const alterTableDDL = `
 IF OBJECT_ID(N'dbo.Assets_Master') IS NOT NULL
 BEGIN
+    IF COL_LENGTH(N'dbo.Assets_Master', N'MAC_Address') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD MAC_Address NVARCHAR(100) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'Disk_Serials') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD Disk_Serials NVARCHAR(500) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'Video_Controller') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD Video_Controller NVARCHAR(500) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'Battery') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD Battery NVARCHAR(100) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'Last_Boot') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD Last_Boot NVARCHAR(100) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'InTune') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD InTune NVARCHAR(50) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'Automox') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD Automox NVARCHAR(50) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'CanupgradeToWin11') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD CanupgradeToWin11 NVARCHAR(50) NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'Last_Audit_Date') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD Last_Audit_Date DATETIME2 NULL;
+    IF COL_LENGTH(N'dbo.Assets_Master', N'Audit_Operator') IS NULL
+        ALTER TABLE dbo.Assets_Master ADD Audit_Operator NVARCHAR(50) NULL;
     IF COL_LENGTH(N'dbo.Assets_Master', N'Ssd_Wear_Life') IS NULL
         ALTER TABLE dbo.Assets_Master ADD Ssd_Wear_Life INT NULL;
     IF COL_LENGTH(N'dbo.Assets_Master', N'Bsod_Count_30d') IS NULL
@@ -310,7 +331,19 @@ VALUES (@swNo, @actionType, @details, @operator, GETDATE())`
 	return execErr
 }
 
-// Create 新增资产记录，并同步写入操作审计日志。
+// parseOptionalBuyDate 校验购买日期格式（YYYY-MM-DD）；空字符串返回 nil 表示写入 SQL NULL。
+func parseOptionalBuyDate(rawBuyDate string) (any, error) {
+	trimmedDate := strings.TrimSpace(rawBuyDate)
+	if trimmedDate == "" {
+		return nil, nil
+	}
+	if _, parseErr := time.Parse("2006-01-02", trimmedDate); parseErr != nil {
+		return nil, errors.New("购买日期格式无效，请使用 YYYY-MM-DD（例如 2026-05-01）")
+	}
+	return trimmedDate, nil
+}
+
+// Create 新增资产记录（含全部硬件扩展列），并同步写入操作审计日志。
 func (repo *AssetRepository) Create(ctx context.Context, newAsset *model.Asset, operatorName string) error {
 	if strings.TrimSpace(newAsset.Status) == "" {
 		newAsset.Status = "在用"
@@ -319,23 +352,25 @@ func (repo *AssetRepository) Create(ctx context.Context, newAsset *model.Asset, 
 		newAsset.NetworkMode = "办公网在线"
 	}
 
-	var buyDateValue any = nil
-	if strings.TrimSpace(newAsset.BuyDate) != "" {
-		buyDateValue = strings.TrimSpace(newAsset.BuyDate)
+	buyDateValue, dateErr := parseOptionalBuyDate(newAsset.BuyDate)
+	if dateErr != nil {
+		return dateErr
 	}
 
 	const insertSQL = `
 INSERT INTO dbo.Assets_Master (
     SW_No, Site, Department, Device_Type, Status, Owner_Chinese_Name,
     Host_Name, Host_SN, Brand, Model, Processor, RAM, Hard_disk,
-    Disk_Type, Disk_Model, Memory_Type, Memory_Slots, OS, Antivirus,
+    Disk_Type, Disk_Model, Disk_Serials, Video_Controller, Monitor, Battery, Last_Boot,
+    Memory_Type, Memory_Detail, Memory_Slots, OS, Antivirus,
     Buy_Date, Buy_Price, Warranty, Warranty_Level, Vendor, PO_Number, Invoice_No, Remark,
     Asset_Name, IP_Address, MAC_Address, Floor, Cabinet, VLAN, Gateway,
     Net_Status, Network_Mode, IsDeleted, UpdatedAt
 ) VALUES (
     @swNo, @site, @dept, @deviceType, @status, @ownerName,
     @hostName, @hostSN, @brand, @model, @cpu, @ram, @disk,
-    @diskType, @diskModel, @memType, @memSlots, @os, @av,
+    @diskType, @diskModel, @diskSerials, @gpu, @monitor, @battery, @lastBoot,
+    @memType, @memDetail, @memSlots, @os, @av,
     @buyDate, @buyPrice, @warranty, @warrantyLevel, @vendor, @po, @invoice, @remark,
     @assetName, @ip, @mac, @floor, @cabinet, @vlan, @gateway,
     @netStatus, @networkMode, 0, GETDATE()
@@ -356,7 +391,13 @@ INSERT INTO dbo.Assets_Master (
 		sql.Named("disk", newAsset.HardDisk),
 		sql.Named("diskType", newAsset.DiskType),
 		sql.Named("diskModel", newAsset.DiskModel),
+		sql.Named("diskSerials", newAsset.DiskSerials),
+		sql.Named("gpu", newAsset.VideoController),
+		sql.Named("monitor", newAsset.Monitor),
+		sql.Named("battery", newAsset.Battery),
+		sql.Named("lastBoot", newAsset.LastBoot),
 		sql.Named("memType", newAsset.MemoryType),
+		sql.Named("memDetail", newAsset.MemoryDetail),
 		sql.Named("memSlots", newAsset.MemorySlots),
 		sql.Named("os", newAsset.OS),
 		sql.Named("av", newAsset.Antivirus),
@@ -385,14 +426,63 @@ INSERT INTO dbo.Assets_Master (
 	return nil
 }
 
-// Update 更新资产属性（包含状态机保护：已「报废」资产禁止改回其他状态）。
-func (repo *AssetRepository) Update(ctx context.Context, assetSwNo string, updatedAsset *model.Asset, operatorName string) error {
-	var buyDateValue any = nil
-	if strings.TrimSpace(updatedAsset.BuyDate) != "" {
-		buyDateValue = strings.TrimSpace(updatedAsset.BuyDate)
+// Update 更新资产属性（包含厂区隔离校验与状态机保护：已「报废」资产禁止改回其他状态）。
+func (repo *AssetRepository) Update(ctx context.Context, assetSwNo string, updatedAsset *model.Asset, scopedSite, operatorName string) error {
+	buyDateValue, dateErr := parseOptionalBuyDate(updatedAsset.BuyDate)
+	if dateErr != nil {
+		return dateErr
 	}
 
-	const updateSQL = `
+	siteCondition := ""
+	queryArgs := []any{
+		sql.Named("swNo", strings.TrimSpace(assetSwNo)),
+		sql.Named("site", updatedAsset.Site),
+		sql.Named("dept", updatedAsset.Department),
+		sql.Named("deviceType", updatedAsset.DeviceType),
+		sql.Named("status", updatedAsset.Status),
+		sql.Named("ownerName", updatedAsset.OwnerName),
+		sql.Named("hostName", updatedAsset.HostName),
+		sql.Named("hostSN", updatedAsset.HostSN),
+		sql.Named("brand", updatedAsset.Brand),
+		sql.Named("model", updatedAsset.Model),
+		sql.Named("cpu", updatedAsset.Processor),
+		sql.Named("ram", updatedAsset.RAM),
+		sql.Named("disk", updatedAsset.HardDisk),
+		sql.Named("diskType", updatedAsset.DiskType),
+		sql.Named("diskModel", updatedAsset.DiskModel),
+		sql.Named("diskSerials", updatedAsset.DiskSerials),
+		sql.Named("gpu", updatedAsset.VideoController),
+		sql.Named("monitor", updatedAsset.Monitor),
+		sql.Named("battery", updatedAsset.Battery),
+		sql.Named("lastBoot", updatedAsset.LastBoot),
+		sql.Named("memType", updatedAsset.MemoryType),
+		sql.Named("memDetail", updatedAsset.MemoryDetail),
+		sql.Named("memSlots", updatedAsset.MemorySlots),
+		sql.Named("os", updatedAsset.OS),
+		sql.Named("av", updatedAsset.Antivirus),
+		sql.Named("buyDate", buyDateValue),
+		sql.Named("buyPrice", updatedAsset.BuyPrice),
+		sql.Named("warranty", updatedAsset.Warranty),
+		sql.Named("warrantyLevel", updatedAsset.WarrantyLevel),
+		sql.Named("vendor", updatedAsset.Vendor),
+		sql.Named("po", updatedAsset.PoNumber),
+		sql.Named("invoice", updatedAsset.InvoiceNo),
+		sql.Named("remark", updatedAsset.Remark),
+		sql.Named("assetName", updatedAsset.AssetName),
+		sql.Named("ip", updatedAsset.IPAddress),
+		sql.Named("mac", updatedAsset.MacAddress),
+		sql.Named("floor", updatedAsset.Floor),
+		sql.Named("cabinet", updatedAsset.Cabinet),
+		sql.Named("vlan", updatedAsset.VLAN),
+		sql.Named("gateway", updatedAsset.Gateway),
+		sql.Named("networkMode", defaultString(updatedAsset.NetworkMode, "办公网在线")),
+	}
+	if strings.TrimSpace(scopedSite) != "" {
+		siteCondition = " AND Site = @scopedSite"
+		queryArgs = append(queryArgs, sql.Named("scopedSite", strings.TrimSpace(scopedSite)))
+	}
+
+	updateSQL := fmt.Sprintf(`
 UPDATE dbo.Assets_Master
 SET Site = @site,
     Department = @dept,
@@ -408,7 +498,13 @@ SET Site = @site,
     Hard_disk = @disk,
     Disk_Type = @diskType,
     Disk_Model = @diskModel,
+    Disk_Serials = @diskSerials,
+    Video_Controller = @gpu,
+    Monitor = @monitor,
+    Battery = @battery,
+    Last_Boot = @lastBoot,
     Memory_Type = @memType,
+    Memory_Detail = @memDetail,
     Memory_Slots = @memSlots,
     OS = @os,
     Antivirus = @av,
@@ -431,58 +527,23 @@ SET Site = @site,
     UpdatedAt = GETDATE()
 WHERE SW_No = @swNo
   AND (IsDeleted IS NULL OR IsDeleted = 0)
-  AND NOT (Status IN (N'报废', N'Retired') AND @status NOT IN (N'报废', N'Retired'))`
+  AND NOT (Status IN (N'报废', N'Retired') AND @status NOT IN (N'报废', N'Retired'))%s`, siteCondition)
 
-	execResult, execErr := repo.database.ExecContext(ctx, updateSQL,
-		sql.Named("swNo", strings.TrimSpace(assetSwNo)),
-		sql.Named("site", updatedAsset.Site),
-		sql.Named("dept", updatedAsset.Department),
-		sql.Named("deviceType", updatedAsset.DeviceType),
-		sql.Named("status", updatedAsset.Status),
-		sql.Named("ownerName", updatedAsset.OwnerName),
-		sql.Named("hostName", updatedAsset.HostName),
-		sql.Named("hostSN", updatedAsset.HostSN),
-		sql.Named("brand", updatedAsset.Brand),
-		sql.Named("model", updatedAsset.Model),
-		sql.Named("cpu", updatedAsset.Processor),
-		sql.Named("ram", updatedAsset.RAM),
-		sql.Named("disk", updatedAsset.HardDisk),
-		sql.Named("diskType", updatedAsset.DiskType),
-		sql.Named("diskModel", updatedAsset.DiskModel),
-		sql.Named("memType", updatedAsset.MemoryType),
-		sql.Named("memSlots", updatedAsset.MemorySlots),
-		sql.Named("os", updatedAsset.OS),
-		sql.Named("av", updatedAsset.Antivirus),
-		sql.Named("buyDate", buyDateValue),
-		sql.Named("buyPrice", updatedAsset.BuyPrice),
-		sql.Named("warranty", updatedAsset.Warranty),
-		sql.Named("warrantyLevel", updatedAsset.WarrantyLevel),
-		sql.Named("vendor", updatedAsset.Vendor),
-		sql.Named("po", updatedAsset.PoNumber),
-		sql.Named("invoice", updatedAsset.InvoiceNo),
-		sql.Named("remark", updatedAsset.Remark),
-		sql.Named("assetName", updatedAsset.AssetName),
-		sql.Named("ip", updatedAsset.IPAddress),
-		sql.Named("mac", updatedAsset.MacAddress),
-		sql.Named("floor", updatedAsset.Floor),
-		sql.Named("cabinet", updatedAsset.Cabinet),
-		sql.Named("vlan", updatedAsset.VLAN),
-		sql.Named("gateway", updatedAsset.Gateway),
-		sql.Named("networkMode", defaultString(updatedAsset.NetworkMode, "办公网在线")),
-	)
+	execResult, execErr := repo.database.ExecContext(ctx, updateSQL, queryArgs...)
 	if execErr != nil {
 		return execErr
 	}
 	affectedRows, _ := execResult.RowsAffected()
 	if affectedRows == 0 {
-		return errors.New("资产不存在、已删除，或处于【报废】终态禁止回退")
+		return errors.New("资产不存在、无权修改其他厂区资产、已删除，或处于【报废】终态禁止回退")
 	}
 	_ = repo.WriteLog(ctx, assetSwNo, "修改设备", fmt.Sprintf("Web 端更新资产信息（责任人:%s / 部门:%s / 状态:%s）", updatedAsset.OwnerName, updatedAsset.Department, updatedAsset.Status), operatorName)
 	return nil
 }
 
 // Transfer 在单个数据库事务中完成“更新主表归属 + 写入转移明细 + 写入操作审计日志”。
-func (repo *AssetRepository) Transfer(ctx context.Context, assetSwNo string, transferReq *model.TransferRequest, operatorName string) error {
+// 同时校验厂区数据范围与 RowsAffected，杜绝跨厂区越权与软删除资产幽灵流水。
+func (repo *AssetRepository) Transfer(ctx context.Context, assetSwNo string, transferReq *model.TransferRequest, scopedSite, operatorName string) error {
 	existingAsset, findErr := repo.GetBySwNo(ctx, assetSwNo)
 	if findErr != nil {
 		return findErr
@@ -490,12 +551,19 @@ func (repo *AssetRepository) Transfer(ctx context.Context, assetSwNo string, tra
 	if existingAsset == nil {
 		return sql.ErrNoRows
 	}
+	if strings.TrimSpace(scopedSite) != "" && !strings.EqualFold(existingAsset.Site, strings.TrimSpace(scopedSite)) {
+		return errors.New("无权办理其他厂区资产的转移")
+	}
 	if existingAsset.Status == "报废" || existingAsset.Status == "Retired" {
 		return errors.New("报废资产禁止办理转移")
 	}
 
 	targetDept := defaultString(transferReq.ToDept, existingAsset.Department)
 	targetSite := defaultString(transferReq.ToSite, existingAsset.Site)
+	if strings.TrimSpace(scopedSite) != "" {
+		// 单厂区管理员不允许将资产跨厂区移出管辖范围
+		targetSite = strings.TrimSpace(scopedSite)
+	}
 	targetStatus := defaultString(transferReq.ToStatus, "在用")
 
 	// 开启事务：defer Rollback() 确保任意一步失败都自动回滚，Commit() 成功后 Rollback() 为空操作
@@ -505,22 +573,35 @@ func (repo *AssetRepository) Transfer(ctx context.Context, assetSwNo string, tra
 	}
 	defer func() { _ = dbTx.Rollback() }()
 
-	const updateAssetSQL = `
+	siteCondition := ""
+	updateArgs := []any{
+		sql.Named("toOwner", strings.TrimSpace(transferReq.ToOwner)),
+		sql.Named("toDept", targetDept),
+		sql.Named("toSite", targetSite),
+		sql.Named("toStatus", targetStatus),
+		sql.Named("swNo", strings.TrimSpace(assetSwNo)),
+	}
+	if strings.TrimSpace(scopedSite) != "" {
+		siteCondition = " AND Site = @scopedSite"
+		updateArgs = append(updateArgs, sql.Named("scopedSite", strings.TrimSpace(scopedSite)))
+	}
+
+	updateAssetSQL := fmt.Sprintf(`
 UPDATE dbo.Assets_Master
 SET Owner_Chinese_Name = @toOwner,
     Department = @toDept,
     Site = @toSite,
     Status = @toStatus,
     UpdatedAt = GETDATE()
-WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`
-	if _, err := dbTx.ExecContext(ctx, updateAssetSQL,
-		sql.Named("toOwner", strings.TrimSpace(transferReq.ToOwner)),
-		sql.Named("toDept", targetDept),
-		sql.Named("toSite", targetSite),
-		sql.Named("toStatus", targetStatus),
-		sql.Named("swNo", assetSwNo),
-	); err != nil {
-		return err
+WHERE SW_No = @swNo
+  AND (IsDeleted IS NULL OR IsDeleted = 0)
+  AND ISNULL(Status, N'') NOT IN (N'报废', N'Retired')%s`, siteCondition)
+	updateResult, updateErr := dbTx.ExecContext(ctx, updateAssetSQL, updateArgs...)
+	if updateErr != nil {
+		return updateErr
+	}
+	if affectedRows, _ := updateResult.RowsAffected(); affectedRows == 0 {
+		return errors.New("资产不存在、已移入回收站或处于报废终态，无法办理转移")
 	}
 
 	const insertTransferSQL = `
@@ -529,7 +610,7 @@ INSERT INTO dbo.Assets_Transfer_Logs
 VALUES
     (@swNo, @hostName, @fromOwner, @fromDept, GETDATE(), @toOwner, @toEmpNo, @toTitle, @toDept, GETDATE(), @remark)`
 	if _, err := dbTx.ExecContext(ctx, insertTransferSQL,
-		sql.Named("swNo", assetSwNo),
+		sql.Named("swNo", strings.TrimSpace(assetSwNo)),
 		sql.Named("hostName", existingAsset.HostName),
 		sql.Named("fromOwner", existingAsset.OwnerName),
 		sql.Named("fromDept", existingAsset.Department),
@@ -548,7 +629,7 @@ VALUES
 INSERT INTO dbo.Asset_Logs (SW_No, Action_Type, Change_Details, Operator, Log_Time)
 VALUES (@swNo, N'设备转移', @details, @operator, GETDATE())`
 	if _, err := dbTx.ExecContext(ctx, insertLogSQL,
-		sql.Named("swNo", assetSwNo),
+		sql.Named("swNo", strings.TrimSpace(assetSwNo)),
 		sql.Named("details", changeSummary),
 		sql.Named("operator", operatorName),
 	); err != nil {
@@ -558,18 +639,25 @@ VALUES (@swNo, N'设备转移', @details, @operator, GETDATE())`
 	return dbTx.Commit()
 }
 
-// SoftDelete 批量软删除资产（移入回收站，IsDeleted = 1）。
-func (repo *AssetRepository) SoftDelete(ctx context.Context, assetSwNos []string, operatorName string) (int, error) {
+// SoftDelete 批量软删除资产（移入回收站，IsDeleted = 1），支持厂区数据隔离。
+func (repo *AssetRepository) SoftDelete(ctx context.Context, assetSwNos []string, scopedSite, operatorName string) (int, error) {
 	deletedCount := 0
+	trimmedSite := strings.TrimSpace(scopedSite)
 	for _, assetSwNo := range assetSwNos {
 		trimmedSwNo := strings.TrimSpace(assetSwNo)
 		if trimmedSwNo == "" {
 			continue
 		}
-		execResult, execErr := repo.database.ExecContext(ctx, `
+		deleteSQL := `
 UPDATE dbo.Assets_Master
 SET IsDeleted = 1, DeletedAt = GETDATE(), UpdatedAt = GETDATE()
-WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`, sql.Named("swNo", trimmedSwNo))
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`
+		queryArgs := []any{sql.Named("swNo", trimmedSwNo)}
+		if trimmedSite != "" {
+			deleteSQL += " AND Site = @scopedSite"
+			queryArgs = append(queryArgs, sql.Named("scopedSite", trimmedSite))
+		}
+		execResult, execErr := repo.database.ExecContext(ctx, deleteSQL, queryArgs...)
 		if execErr != nil {
 			return deletedCount, execErr
 		}
@@ -581,18 +669,25 @@ WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`, sql.Named("swNo",
 	return deletedCount, nil
 }
 
-// Restore 从回收站恢复资产到正式台账（IsDeleted = 0）。
-func (repo *AssetRepository) Restore(ctx context.Context, assetSwNos []string, operatorName string) (int, error) {
+// Restore 从回收站恢复资产到正式台账（IsDeleted = 0），支持厂区数据隔离。
+func (repo *AssetRepository) Restore(ctx context.Context, assetSwNos []string, scopedSite, operatorName string) (int, error) {
 	restoredCount := 0
+	trimmedSite := strings.TrimSpace(scopedSite)
 	for _, assetSwNo := range assetSwNos {
 		trimmedSwNo := strings.TrimSpace(assetSwNo)
 		if trimmedSwNo == "" {
 			continue
 		}
-		execResult, execErr := repo.database.ExecContext(ctx, `
+		restoreSQL := `
 UPDATE dbo.Assets_Master
 SET IsDeleted = 0, DeletedAt = NULL, UpdatedAt = GETDATE()
-WHERE SW_No = @swNo AND IsDeleted = 1`, sql.Named("swNo", trimmedSwNo))
+WHERE SW_No = @swNo AND IsDeleted = 1`
+		queryArgs := []any{sql.Named("swNo", trimmedSwNo)}
+		if trimmedSite != "" {
+			restoreSQL += " AND Site = @scopedSite"
+			queryArgs = append(queryArgs, sql.Named("scopedSite", trimmedSite))
+		}
+		execResult, execErr := repo.database.ExecContext(ctx, restoreSQL, queryArgs...)
 		if execErr != nil {
 			return restoredCount, execErr
 		}

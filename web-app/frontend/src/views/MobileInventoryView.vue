@@ -5,6 +5,7 @@ import { NButton, NInput, NSelect, NTag, useMessage } from 'naive-ui';
 import { ArrowLeft, Camera, CheckCircle2, Search, X } from 'lucide-vue-next';
 import { fetchAssetDetail } from '@/api/services';
 import { fetchInventoryTasks, submitInventoryScan } from '@/api/phase2Services';
+import { useAuthStore } from '@/stores/auth';
 import type { Asset } from '@/types/api';
 import type { InventoryTask } from '@/types/phase2';
 
@@ -15,6 +16,7 @@ import type { InventoryTask } from '@/types/phase2';
  */
 const router = useRouter();
 const message = useMessage();
+const authStore = useAuthStore();
 
 const taskList = ref<InventoryTask[]>([]);
 const selectedTaskId = ref<number | null>(null);
@@ -182,7 +184,7 @@ onBeforeUnmount(stopCameraScanner);
           />
           <NButton type="info" secondary @click="startCameraScanner">
             <template #icon><Camera :size="16" /></template>
-            扫码
+            扫码识别
           </NButton>
         </div>
       </div>
@@ -228,19 +230,22 @@ onBeforeUnmount(stopCameraScanner);
         台账未找到编号【{{ swNoInput }}】，可直接登记为现场盘盈资产。
       </div>
 
-      <div class="pt-2 border-t border-[var(--border-modern)] space-y-2">
+      <div v-if="authStore.canEditAssets" class="pt-2 border-t border-[var(--border-modern)] space-y-2">
         <NInput v-model:value="actualOwner" size="small" placeholder="现场实际使用人（留空保持不变）" />
         <NInput v-model:value="actualDept" size="small" placeholder="现场实际部门（留空保持不变）" />
       </div>
 
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <NButton type="primary" :loading="submitting" @click="handleSubmitScan(false)">
+      <div v-if="authStore.canEditAssets" class="grid grid-cols-1 gap-2 pt-1">
+        <NButton v-if="queriedAsset" type="primary" :loading="submitting" @click="handleSubmitScan(false)">
           <template #icon><CheckCircle2 :size="15" /></template>
           确认已盘
         </NButton>
-        <NButton type="warning" secondary :loading="submitting" @click="handleSubmitScan(true)">
+        <NButton v-else type="warning" secondary :loading="submitting" @click="handleSubmitScan(true)">
           登记盘盈
         </NButton>
+      </div>
+      <div v-else class="text-xs text-[var(--text-muted)] pt-1">
+        当前账号仅具只读权限，无法提交盘点打卡。
       </div>
     </div>
   </div>

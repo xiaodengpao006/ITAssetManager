@@ -15,6 +15,6 @@ func runAsWindowsService(_ string, _ func(ctx context.Context) error) error {
 	return errors.New("windows service mode is only supported on Windows")
 }
 
-func handleServiceControlCommand(_ string, _ *config.Config) (bool, error) {
+func handleServiceControlCommand(_ string, _ *config.Config, _ string) (bool, error) {
 	return false, nil
 }

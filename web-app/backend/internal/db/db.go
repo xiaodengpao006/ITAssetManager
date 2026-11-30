@@ -74,11 +74,15 @@ func NormalizeSQLServerDSN(rawConnectionString string) string {
 	queryParams.Set("database", databaseName)
 	queryParams.Set("app name", "ITAssetManager.Web.Go")
 
-	// 兼容内网未部署受信任 TLS 证书的 SQL Server 实例
-	if strings.EqualFold(connOptions["trustservercertificate"], "true") ||
-		strings.EqualFold(connOptions["encrypt"], "false") ||
-		strings.EqualFold(connOptions["encrypt"], "no") {
+	// 兼容内网未部署受信任 TLS 证书的 SQL Server 实例：
+	// 仅当显式设置 Encrypt=False/No 时关闭加密；当 TrustServerCertificate=True 且未禁用加密时保留加密并跳过自签校验。
+	encryptSetting := strings.ToLower(strings.TrimSpace(connOptions["encrypt"]))
+	if encryptSetting == "false" || encryptSetting == "no" || encryptSetting == "disable" {
 		queryParams.Set("encrypt", "disable")
+	} else if encryptSetting == "true" || encryptSetting == "yes" {
+		queryParams.Set("encrypt", "true")
+	}
+	if strings.EqualFold(connOptions["trustservercertificate"], "true") {
 		queryParams.Set("TrustServerCertificate", "true")
 	}
 

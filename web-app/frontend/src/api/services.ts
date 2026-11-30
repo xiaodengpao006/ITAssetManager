@@ -148,7 +148,7 @@ export async function runNetworkDevicesBatchCheck(
   const response = await httpClient.post<{ checked: number; online: number; offline: number; message: string }>(
     '/network-devices/check-all',
     null,
-    { params: queryParams },
+    { params: queryParams, timeout: 120000 },
   );
   return response.data;
 }

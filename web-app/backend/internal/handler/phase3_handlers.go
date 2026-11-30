@@ -141,9 +141,11 @@ func (phase3 *Phase3Handler) IngestDiscoveredHosts(ginCtx *gin.Context) {
 // ==================== 2. 软件与商业授权合规 ====================
 
 func (phase3 *Phase3Handler) GetSoftwareAuditOverview(ginCtx *gin.Context) {
+	currentUser := auth.CurrentUser(ginCtx)
 	softwareList, policies, licenses, err := phase3.softwareAuditRepo.ListAggregatedSoftware(
 		ginCtx.Request.Context(),
 		ginCtx.Query("search"),
+		currentUser.ScopedSite(),
 	)
 	if err != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -464,7 +466,12 @@ func (phase3 *Phase3Handler) ApplyClassificationBatch(ginCtx *gin.Context) {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "没有待生效的分类差异项"})
 		return
 	}
-	applied, err := phase3.classificationRepo.ApplyClassificationDiffs(ginCtx.Request.Context(), payload.Diffs, currentUser.DisplayOperator())
+	applied, err := phase3.classificationRepo.ApplyClassificationDiffs(
+		ginCtx.Request.Context(),
+		payload.Diffs,
+		currentUser.ScopedSite(),
+		currentUser.DisplayOperator(),
+	)
 	if err != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

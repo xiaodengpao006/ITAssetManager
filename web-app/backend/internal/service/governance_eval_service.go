@@ -17,7 +17,8 @@ import (
 	"itassetmanager-web/internal/model"
 )
 
-var ramGbRegex = regexp.MustCompile(`(?i)(\d+)\s*GB`)
+// ramGbRegex 同时兼容 "16 GB"、"16GB"、"8G" 等常见台账内存写法。
+var ramGbRegex = regexp.MustCompile(`(?i)(\d+)\s*GB?`)
 var intelCoreGenRegex = regexp.MustCompile(`(?i)i[3579]-(\d{4,5})`)
 
 // EvaluateAssetAnomalies 对全量在管资产执行 6 维真实风险巡检，绝不伪造随机告警。
@@ -154,7 +155,7 @@ func EvaluateOsMigration(assets []model.Asset) ([]model.OsMigrationItem, map[str
 		if assetItem.Status == "报废" || assetItem.Status == "Retired" || isNetworkDeviceType(assetItem.DeviceType) {
 			continue
 		}
-		if strings.Contains(assetItem.DeviceType, "显示器") || strings.Contains(assetItem.DeviceType, "手机") || strings.Contains(assetItem.DeviceType, "平板") {
+		if isNonDesktopWorkstation(assetItem.DeviceType, assetItem.OS) {
 			continue
 		}
 
@@ -286,6 +287,10 @@ func MatchIdleAssetForDemand(idleAssets []model.Asset, req model.ReutilizationMa
 }
 
 // SimulateClassificationDryRun 仿真试跑分类规则与 IPAM 网段策略，返回拟变更列表（不修改数据库）。
+// 评估顺序与原 C# AssetClassificationEngine 严格对齐：
+// 1. 先按 IPAM 子网策略判定基础网络模式（生产网隔离具备最高隔离优先级）；
+// 2. 再按 Priority 升序使用 AND 逻辑匹配分类规则（所有非空条件必须同时满足）；
+// 3. 保留未变动的字段，仅输出真实存在变更的差异项。
 func SimulateClassificationDryRun(
 	assets []model.Asset,
 	rules []model.ClassificationRule,
@@ -302,26 +307,9 @@ func SimulateClassificationDryRun(
 		proposedMode := assetItem.NetworkMode
 		matchedRuleName := ""
 		matchedConfidence := 0
+		matchedSubnetMode := ""
 
-		// 1. 按 Priority 升序匹配分类规则
-		for _, rule := range rules {
-			if !rule.IsEnabled {
-				continue
-			}
-			if ruleMatchesAsset(rule, assetItem) {
-				if rule.TargetDeviceType != "" {
-					proposedType = rule.TargetDeviceType
-				}
-				if rule.TargetNetworkMode != "" {
-					proposedMode = rule.TargetNetworkMode
-				}
-				matchedRuleName = rule.RuleName
-				matchedConfidence = rule.Confidence
-				break
-			}
-		}
-
-		// 2. 按 IPAM 网段规则叠加网络模式（若尚未指定）
+		// 1. 先评估 IPAM 网段安全策略
 		primaryIP := net.ParseIP(extractPrimaryIP(assetItem.IPAddress))
 		if primaryIP != nil {
 			for _, subnet := range subnets {
@@ -331,13 +319,33 @@ func SimulateClassificationDryRun(
 				if _, ipNet, err := net.ParseCIDR(strings.TrimSpace(subnet.SubnetCIDR)); err == nil && ipNet.Contains(primaryIP) {
 					if subnet.NetworkMode != "" {
 						proposedMode = subnet.NetworkMode
+						matchedSubnetMode = subnet.NetworkMode
 					}
-					if matchedRuleName == "" {
-						matchedRuleName = "网段策略: " + subnet.ZoneName
-						matchedConfidence = 92
-					}
+					matchedRuleName = "网段策略: " + subnet.ZoneName
+					matchedConfidence = 92
 					break
 				}
+			}
+		}
+
+		// 2. 按 Priority 升序匹配分类规则（严格 AND 关系）
+		for _, rule := range rules {
+			if !rule.IsEnabled {
+				continue
+			}
+			if ruleMatchesAsset(rule, assetItem) {
+				if rule.TargetDeviceType != "" {
+					proposedType = rule.TargetDeviceType
+				}
+				if rule.TargetNetworkMode != "" {
+					// 物理隔离红线：若设备已处于「生产网隔离」子网，不允许普通办公规则覆盖为「办公网在线」
+					if matchedSubnetMode != "生产网隔离" || rule.TargetNetworkMode == "生产网隔离" {
+						proposedMode = rule.TargetNetworkMode
+					}
+				}
+				matchedRuleName = rule.RuleName
+				matchedConfidence = rule.Confidence
+				break
 			}
 		}
 
@@ -372,27 +380,146 @@ func SimulateClassificationDryRun(
 	return diffs
 }
 
+// ruleMatchesAsset 使用严格 AND 逻辑检验资产是否同时满足分类规则的全部非空条件，
+// 与原 C# AssetClassificationEngine.IsRuleMatch 语义完全一致，防止仅凭厂商名误判所有电脑。
 func ruleMatchesAsset(rule model.ClassificationRule, assetItem model.Asset) bool {
-	hasCondition := false
-	if strings.TrimSpace(rule.ManufacturerPattern) != "" {
-		hasCondition = true
-		if matchPatternIgnoreCase(rule.ManufacturerPattern, assetItem.Brand) {
+	hasAnyCondition := false
+
+	// 仅依赖实时探测端口的规则在离线台账仿真中无端口上下文，直接跳过避免误判
+	if strings.TrimSpace(rule.PortsPattern) != "" {
+		return false
+	}
+
+	// 纯 SNMP 规则（无厂商/型号条件）在离线台账仿真中无 SNMP 上下文，直接跳过
+	if strings.TrimSpace(rule.SnmpDescrPattern) != "" &&
+		strings.TrimSpace(rule.ManufacturerPattern) == "" &&
+		strings.TrimSpace(rule.ModelPattern) == "" {
+		return false
+	}
+
+	if cidr := strings.TrimSpace(rule.SubnetCIDR); cidr != "" {
+		hasAnyCondition = true
+		primaryIP := net.ParseIP(extractPrimaryIP(assetItem.IPAddress))
+		if primaryIP == nil {
+			return false
+		}
+		_, ipNet, parseErr := net.ParseCIDR(cidr)
+		if parseErr != nil || !ipNet.Contains(primaryIP) {
+			return false
+		}
+	}
+
+	if mfgPattern := strings.TrimSpace(rule.ManufacturerPattern); mfgPattern != "" {
+		hasAnyCondition = true
+		combinedBrandModel := strings.TrimSpace(assetItem.Brand + " " + assetItem.Model)
+		if !matchPatternIgnoreCase(mfgPattern, assetItem.Brand) && !matchPatternIgnoreCase(mfgPattern, combinedBrandModel) {
+			return false
+		}
+	}
+
+	// 防误判护栏：ThinkPad / IdeaPad 属于笔记本电脑型号，禁止被含 "Pad" 子串的平板规则误判为平板电脑
+	if strings.Contains(rule.TargetDeviceType, "平板") {
+		lowerModel := strings.ToLower(assetItem.Model)
+		if strings.Contains(lowerModel, "thinkpad") || strings.Contains(lowerModel, "ideapad") {
+			return false
+		}
+	}
+
+	if modelPattern := strings.TrimSpace(rule.ModelPattern); modelPattern != "" {
+		hasAnyCondition = true
+		if !matchPatternIgnoreCase(modelPattern, assetItem.Model) {
+			return false
+		}
+	}
+
+	if hostPattern := strings.TrimSpace(rule.HostnamePattern); hostPattern != "" {
+		hasAnyCondition = true
+		if !matchPatternIgnoreCase(hostPattern, assetItem.HostName) {
+			return false
+		}
+	}
+
+	if ouiPattern := strings.TrimSpace(rule.MacOuiPattern); ouiPattern != "" {
+		hasAnyCondition = true
+		if !matchMacOuiPrefix(assetItem.MacAddress, ouiPattern) {
+			return false
+		}
+	}
+
+	if chassisPattern := strings.TrimSpace(rule.ChassisTypesPattern); chassisPattern != "" {
+		hasAnyCondition = true
+		if !matchGuessedChassisType(assetItem.DeviceType, chassisPattern) {
+			return false
+		}
+	}
+
+	return hasAnyCondition
+}
+
+// matchMacOuiPrefix 校验 MAC 地址是否命中竖线/逗号分隔的 OUI 前缀清单。
+func matchMacOuiPrefix(rawMacAddress, ouiPattern string) bool {
+	normalizedMac := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(rawMacAddress), "-", ":"))
+	if normalizedMac == "" {
+		return false
+	}
+	for _, token := range strings.FieldsFunc(ouiPattern, func(r rune) bool { return r == '|' || r == ',' || r == ';' }) {
+		cleanPrefix := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(token), "-", ":"))
+		if cleanPrefix != "" && strings.HasPrefix(normalizedMac, cleanPrefix) {
 			return true
 		}
 	}
-	if strings.TrimSpace(rule.ModelPattern) != "" {
-		hasCondition = true
-		if matchPatternIgnoreCase(rule.ModelPattern, assetItem.Model) {
+	return false
+}
+
+// matchGuessedChassisType 依据资产现有设备类型映射常见 SMBIOS 机箱码（与 C# GuessChassisTypes 对齐）。
+func matchGuessedChassisType(deviceType, chassisPattern string) bool {
+	var guessedCodes []string
+	switch {
+	case strings.Contains(deviceType, "笔记本"):
+		guessedCodes = []string{"8", "9", "10", "14"}
+	case strings.Contains(deviceType, "台式"):
+		guessedCodes = []string{"3", "4", "5", "6", "7"}
+	case strings.Contains(deviceType, "平板"):
+		guessedCodes = []string{"11", "30", "31", "32"}
+	case strings.Contains(deviceType, "服务器"):
+		guessedCodes = []string{"17", "23", "28"}
+	default:
+		return false
+	}
+	allowedSet := make(map[string]bool)
+	for _, code := range strings.FieldsFunc(chassisPattern, func(r rune) bool { return r == '|' || r == ',' || r == ';' }) {
+		if trimmed := strings.TrimSpace(code); trimmed != "" {
+			allowedSet[trimmed] = true
+		}
+	}
+	for _, code := range guessedCodes {
+		if allowedSet[code] {
 			return true
 		}
 	}
-	if strings.TrimSpace(rule.HostnamePattern) != "" {
-		hasCondition = true
-		if matchPatternIgnoreCase(rule.HostnamePattern, assetItem.HostName) {
+	return false
+}
+
+// isNonDesktopWorkstation 判断设备是否属于不参与 Windows 11 桌面迁移评估的外设、服务器或非 Windows 系统。
+func isNonDesktopWorkstation(deviceType, osName string) bool {
+	nonDesktopKeywords := []string{"显示器", "手机", "平板", "服务器", "虚拟机", "工控机", "安防", "监控"}
+	for _, kw := range nonDesktopKeywords {
+		if strings.Contains(deviceType, kw) {
 			return true
 		}
 	}
-	return hasCondition && false
+	osLower := strings.ToLower(strings.TrimSpace(osName))
+	nonDesktopOSKeywords := []string{
+		"windows server", "server 20", "linux", "ubuntu", "centos",
+		"debian", "redhat", "rocky", "macos", "mac os", "os x",
+		"esxi", "vmware", "android", "ios", "harmonyos",
+	}
+	for _, kw := range nonDesktopOSKeywords {
+		if strings.Contains(osLower, kw) {
+			return true
+		}
+	}
+	return false
 }
 
 func matchPatternIgnoreCase(pattern, targetText string) bool {
@@ -415,6 +542,10 @@ func ParseRamGB(ramText string) int {
 	return 0
 }
 
+// ParseIntelCpuGen 从处理器字符串提取 Intel 酷睿代际：
+// - 5 位型号（如 i5-12400 / i7-13700）：前两位即代际（10~14 代）；
+// - 4 位型号且以 10~19 开头（如 i5-1135G7 / i5-1240P / i5-1335U 移动版）：前两位即代际；
+// - 其余 4 位型号（如 i5-7200U / i5-8250U）：第 1 位即代际（2~9 代）。
 func ParseIntelCpuGen(cpuText string) int {
 	if matches := intelCoreGenRegex.FindStringSubmatch(cpuText); len(matches) == 2 {
 		modelNum := matches[1]
@@ -423,6 +554,11 @@ func ParseIntelCpuGen(cpuText string) int {
 				return gen
 			}
 		} else if len(modelNum) == 4 {
+			if strings.HasPrefix(modelNum, "1") {
+				if gen, err := strconv.Atoi(modelNum[:2]); err == nil {
+					return gen
+				}
+			}
 			if gen, err := strconv.Atoi(modelNum[:1]); err == nil {
 				return gen
 			}

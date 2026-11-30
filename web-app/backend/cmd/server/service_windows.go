@@ -84,10 +84,10 @@ func runAsWindowsService(serviceName string, runServersFunc func(serviceCtx cont
 }
 
 // handleServiceControlCommand 处理 install / uninstall / start / stop 命令行动作。
-func handleServiceControlCommand(subCommand string, appConfig *config.Config) (bool, error) {
+func handleServiceControlCommand(subCommand string, appConfig *config.Config, explicitConfigPath string) (bool, error) {
 	switch subCommand {
 	case "install":
-		return true, installWindowsService(appConfig)
+		return true, installWindowsService(appConfig, explicitConfigPath)
 	case "uninstall":
 		return true, uninstallWindowsService(appConfig.Service.Name)
 	case "start":
@@ -100,7 +100,8 @@ func handleServiceControlCommand(subCommand string, appConfig *config.Config) (b
 }
 
 // installWindowsService 将当前 exe 注册为开机自动启动的 Windows 系统服务，并配置崩溃自动重启策略。
-func installWindowsService(appConfig *config.Config) error {
+// 若安装时传入了 -config 参数，将其绝对路径持久化写入服务启动参数。
+func installWindowsService(appConfig *config.Config, explicitConfigPath string) error {
 	executablePath, pathErr := os.Executable()
 	if pathErr != nil {
 		return pathErr
@@ -118,11 +119,18 @@ func installWindowsService(appConfig *config.Config) error {
 		return fmt.Errorf("服务 %s 已存在，如需重装请先执行 uninstall", appConfig.Service.Name)
 	}
 
+	var serviceStartArgs []string
+	if explicitConfigPath != "" {
+		if absConfigPath, absErr := filepath.Abs(explicitConfigPath); absErr == nil {
+			serviceStartArgs = []string{"-config", absConfigPath}
+		}
+	}
+
 	createdService, createErr := serviceManager.CreateService(appConfig.Service.Name, executablePath, mgr.Config{
 		DisplayName: appConfig.Service.DisplayName,
 		Description: appConfig.Service.Description,
 		StartType:   mgr.StartAutomatic,
-	})
+	}, serviceStartArgs...)
 	if createErr != nil {
 		return createErr
 	}
@@ -139,7 +147,24 @@ func installWindowsService(appConfig *config.Config) error {
 	return nil
 }
 
-// uninstallWindowsService 先尝试停止服务，再从 Windows 服务管理器中移除。
+// waitForServiceStopped 轮询 Windows SCM 状态直到服务完全停止（最多等待 maxWait），
+// 防止升级覆盖 ITAssetWeb.exe 时发生“文件正被使用”错误。
+func waitForServiceStopped(targetService *mgr.Service, maxWait time.Duration) error {
+	deadline := time.Now().Add(maxWait)
+	for time.Now().Before(deadline) {
+		currentStatus, queryErr := targetService.Query()
+		if queryErr != nil {
+			return queryErr
+		}
+		if currentStatus.State == svc.Stopped {
+			return nil
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	return fmt.Errorf("等待服务完全停止超时（超过 %v），请稍后检查服务状态", maxWait)
+}
+
+// uninstallWindowsService 先停止服务并等待进程完全退出，再从 Windows 服务管理器中移除。
 func uninstallWindowsService(serviceName string) error {
 	serviceManager, connectErr := mgr.Connect()
 	if connectErr != nil {
@@ -153,7 +178,10 @@ func uninstallWindowsService(serviceName string) error {
 	}
 	defer func() { _ = targetService.Close() }()
 
-	_, _ = targetService.Control(svc.Stop)
+	if currentStatus, queryErr := targetService.Query(); queryErr == nil && currentStatus.State != svc.Stopped {
+		_, _ = targetService.Control(svc.Stop)
+		_ = waitForServiceStopped(targetService, 15*time.Second)
+	}
 	if deleteErr := targetService.Delete(); deleteErr != nil {
 		return deleteErr
 	}
@@ -182,7 +210,7 @@ func startWindowsService(serviceName string) error {
 	return nil
 }
 
-// stopWindowsService 向已安装的 Windows 系统服务发送停止指令。
+// stopWindowsService 向已安装的 Windows 系统服务发送停止指令，并等待服务完全退出。
 func stopWindowsService(serviceName string) error {
 	serviceManager, connectErr := mgr.Connect()
 	if connectErr != nil {
@@ -196,9 +224,18 @@ func stopWindowsService(serviceName string) error {
 	}
 	defer func() { _ = targetService.Close() }()
 
+	currentStatus, queryErr := targetService.Query()
+	if queryErr == nil && currentStatus.State == svc.Stopped {
+		fmt.Printf("Windows 服务 [%s] 当前已处于停止状态。\n", serviceName)
+		return nil
+	}
+
 	if _, stopErr := targetService.Control(svc.Stop); stopErr != nil {
 		return stopErr
 	}
-	fmt.Printf("Windows 服务 [%s] 已停止。\n", serviceName)
+	if waitErr := waitForServiceStopped(targetService, 15*time.Second); waitErr != nil {
+		return waitErr
+	}
+	fmt.Printf("Windows 服务 [%s] 已完全停止。\n", serviceName)
 	return nil
 }

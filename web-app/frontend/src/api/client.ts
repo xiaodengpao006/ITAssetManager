@@ -23,12 +23,28 @@ httpClient.interceptors.request.use((requestConfig) => {
 
 httpClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<{ error?: string }>) => {
+  async (error: AxiosError<{ error?: string } | Blob>) => {
     if (error.response?.status === 401 && !window.location.pathname.startsWith('/login')) {
       localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
       window.location.href = '/login';
     }
-    const serverMessage = error.response?.data?.error || error.message || '网络请求失败';
+
+    let serverMessage = error.message || '网络请求失败';
+    const responseData = error.response?.data;
+    if (responseData instanceof Blob) {
+      // 下载类接口（responseType: 'blob'）报错时，尝试解析后端返回的 JSON 错误消息
+      try {
+        const rawText = await responseData.text();
+        const parsedJson = JSON.parse(rawText) as { error?: string };
+        if (parsedJson.error) {
+          serverMessage = parsedJson.error;
+        }
+      } catch {
+        // 非 JSON 载荷保持默认错误文案
+      }
+    } else if (responseData && typeof responseData === 'object' && 'error' in responseData && responseData.error) {
+      serverMessage = responseData.error;
+    }
     return Promise.reject(new Error(serverMessage));
   },
 );

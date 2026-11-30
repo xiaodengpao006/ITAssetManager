@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -45,12 +46,18 @@ func RegisterSPA(webEngine *gin.Engine, externalWebDir string) {
 			return
 		}
 
-		relativeAssetPath := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(requestPath)), "/")
+		// 使用标准 URL path.Clean 规范化路径，避免 Windows 反斜杠歧义
+		cleanedURLPath := path.Clean("/" + requestPath)
+		relativeAssetPath := strings.TrimPrefix(cleanedURLPath, "/")
 		if relativeAssetPath != "" && relativeAssetPath != "." {
 			if assetFile, openErr := staticRootFS.Open(relativeAssetPath); openErr == nil {
+				fileInfo, statErr := assetFile.Stat()
 				_ = assetFile.Close()
-				staticFileServer.ServeHTTP(ginCtx.Writer, ginCtx.Request)
-				return
+				// 仅放行真实静态文件，严禁对目录（例如 /assets）输出文件清单
+				if statErr == nil && !fileInfo.IsDir() {
+					staticFileServer.ServeHTTP(ginCtx.Writer, ginCtx.Request)
+					return
+				}
 			}
 		}
 

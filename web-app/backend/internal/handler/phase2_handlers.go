@@ -2,6 +2,7 @@
 package handler
 
 import (
+	"crypto/tls"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -174,7 +175,12 @@ func (phase2 *Phase2Handler) ExecuteOffboardingReturn(ginCtx *gin.Context) {
 		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "请填写离职员工姓名并勾选待退库设备"})
 		return
 	}
-	returnedCount, err := phase2.offboardingRepo.ExecuteOffboardingReturn(ginCtx.Request.Context(), &req, currentUser.DisplayOperator())
+	returnedCount, err := phase2.offboardingRepo.ExecuteOffboardingReturn(
+		ginCtx.Request.Context(),
+		&req,
+		currentUser.ScopedSite(),
+		currentUser.DisplayOperator(),
+	)
 	if err != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -403,50 +409,75 @@ func (phase2 *Phase2Handler) DeleteOpsMonitorItem(ginCtx *gin.Context) {
 	ginCtx.JSON(http.StatusOK, gin.H{"message": "监控项已移除"})
 }
 
-// CheckAllOpsMonitorItems 并发探测全部监控导航项（优先 HTTP HEAD 探测 URL，其次 TCP/ICMP 探测 IP）。
+// CheckAllOpsMonitorItems 并发探测全部监控导航项（优先 HTTP 探测 URL，其次 TCP/ICMP 探测 IP）。
+// 内网管理台（如 vCenter、交换机、防火墙）普遍使用自签名证书，因此拨测专用 Transport 允许跳过自签证书校验；
+// 同时将 HTTP 5xx 服务端异常判定为离线，避免业务崩溃被误报在线。
 func (phase2 *Phase2Handler) CheckAllOpsMonitorItems(ginCtx *gin.Context) {
-	items, err := phase2.opsMonitorRepo.List(ginCtx.Request.Context())
+	requestCtx := ginCtx.Request.Context()
+	items, err := phase2.opsMonitorRepo.List(requestCtx)
 	if err != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	httpProbeClient := &http.Client{Timeout: 2500 * time.Millisecond}
+	probeTransport := &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+	}
+	defer probeTransport.CloseIdleConnections()
+
+	httpProbeClient := &http.Client{
+		Timeout:   2500 * time.Millisecond,
+		Transport: probeTransport,
+	}
 	concurrencySem := make(chan struct{}, 12)
 	var probeWaitGroup sync.WaitGroup
 	var counterMutex sync.Mutex
 	onlineCount, offlineCount := 0, 0
 
+monitorLoop:
 	for _, navItem := range items {
+		select {
+		case <-requestCtx.Done():
+			break monitorLoop
+		case concurrencySem <- struct{}{}:
+		}
 		probeWaitGroup.Add(1)
 		go func(target model.OpsNavItem) {
 			defer probeWaitGroup.Done()
-			concurrencySem <- struct{}{}
 			defer func() { <-concurrencySem }()
 
 			isOnline := false
 			var latencyMs *int
 			errorReason := ""
+			httpReturnedServerError := false
 
-			// 若配置了 http/https 地址，先发轻量 HTTP 探测
-			if strings.HasPrefix(strings.ToLower(target.URL), "http://") || strings.HasPrefix(strings.ToLower(target.URL), "https://") {
+			// 若配置了 http/https 地址，使用带 Context 的轻量 HTTP 探测
+			lowerURL := strings.ToLower(strings.TrimSpace(target.URL))
+			if strings.HasPrefix(lowerURL, "http://") || strings.HasPrefix(lowerURL, "https://") {
 				startTime := time.Now()
-				resp, reqErr := httpProbeClient.Get(target.URL)
-				if reqErr == nil {
+				probeReq, buildErr := http.NewRequestWithContext(requestCtx, http.MethodGet, strings.TrimSpace(target.URL), nil)
+				if buildErr != nil {
+					errorReason = buildErr.Error()
+				} else if resp, reqErr := httpProbeClient.Do(probeReq); reqErr == nil {
 					_ = resp.Body.Close()
 					ms := int(time.Since(startTime).Milliseconds())
 					if ms < 1 {
 						ms = 1
 					}
 					latencyMs = &ms
-					isOnline = true
+					if resp.StatusCode >= http.StatusInternalServerError {
+						httpReturnedServerError = true
+						errorReason = fmt.Sprintf("HTTP %d 服务端异常", resp.StatusCode)
+					} else {
+						isOnline = true
+					}
 				} else {
 					errorReason = reqErr.Error()
 				}
 			}
 
-			// 若 HTTP 未通但存在 IP 或主机名，回退到 TCP/ICMP 探测
-			if !isOnline {
+			// 若 HTTP 未收到响应（非 5xx 明确故障）且存在 IP 或主机名，回退到 TCP/ICMP 探测
+			if !isOnline && !httpReturnedServerError {
 				probeHost := strings.TrimSpace(target.IPAddress)
 				if probeHost == "" && target.URL != "" {
 					if parsedURL, parseErr := url.Parse(target.URL); parseErr == nil {
@@ -454,7 +485,7 @@ func (phase2 *Phase2Handler) CheckAllOpsMonitorItems(ginCtx *gin.Context) {
 					}
 				}
 				if probeHost != "" {
-					probeRes := service.ProbeHost(ginCtx.Request.Context(), probeHost)
+					probeRes := service.ProbeHost(requestCtx, probeHost)
 					isOnline = probeRes.Online
 					latencyMs = probeRes.LatencyMs
 					if !isOnline && errorReason == "" {
@@ -463,7 +494,7 @@ func (phase2 *Phase2Handler) CheckAllOpsMonitorItems(ginCtx *gin.Context) {
 				}
 			}
 
-			_ = phase2.opsMonitorRepo.RecordProbeResult(ginCtx.Request.Context(), target.NavID, isOnline, latencyMs, errorReason)
+			_ = phase2.opsMonitorRepo.RecordProbeResult(requestCtx, target.NavID, isOnline, latencyMs, errorReason)
 
 			counterMutex.Lock()
 			if isOnline {
@@ -521,16 +552,29 @@ func (phase2 *Phase2Handler) CaptureMonthlySnapshot(ginCtx *gin.Context) {
 // ==================== 8. 状态治理 (FSM) ====================
 
 func (phase2 *Phase2Handler) GetStatusGovernanceOverview(ginCtx *gin.Context) {
+	requestCtx := ginCtx.Request.Context()
 	reviewStatus := ginCtx.DefaultQuery("reviewStatus", "待审核")
-	policies, _ := phase2.statusGovRepo.ListPolicies(ginCtx.Request.Context())
-	recommendations, _ := phase2.statusGovRepo.ListRecommendations(ginCtx.Request.Context(), reviewStatus)
-	auditLogs, _ := phase2.statusGovRepo.ListAuditLogs(ginCtx.Request.Context())
 
-	pendingCount := 0
-	for _, rec := range recommendations {
-		if rec.ReviewStatus == "待审核" {
-			pendingCount++
-		}
+	policies, polErr := phase2.statusGovRepo.ListPolicies(requestCtx)
+	if polErr != nil {
+		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": "查询治理策略失败: " + polErr.Error()})
+		return
+	}
+	recommendations, recErr := phase2.statusGovRepo.ListRecommendations(requestCtx, reviewStatus)
+	if recErr != nil {
+		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": "查询待审建议失败: " + recErr.Error()})
+		return
+	}
+	auditLogs, logErr := phase2.statusGovRepo.ListAuditLogs(requestCtx)
+	if logErr != nil {
+		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": "查询跃迁日志失败: " + logErr.Error()})
+		return
+	}
+	// 独立统计全库待审核总数，避免切换「已采纳/已驳回」筛选时 KPI 被错误归零
+	pendingCount, countErr := phase2.statusGovRepo.CountPendingRecommendations(requestCtx)
+	if countErr != nil {
+		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": "统计待审核数量失败: " + countErr.Error()})
+		return
 	}
 
 	ginCtx.JSON(http.StatusOK, gin.H{
