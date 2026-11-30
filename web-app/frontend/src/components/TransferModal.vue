@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { NButton, NForm, NFormItem, NInput, NModal, NSelect, useMessage } from 'naive-ui';
 import { transferAssetRecord } from '@/api/services';
-import type { Asset } from '@/types/api';
+import type { Asset, TransferCompletedDetail } from '@/types/api';
 
 interface TransferModalProps {
   show: boolean;
@@ -12,7 +12,7 @@ interface TransferModalProps {
 const props = defineProps<TransferModalProps>();
 const emit = defineEmits<{
   (event: 'update:show', value: boolean): void;
-  (event: 'transferred'): void;
+  (event: 'transferred', detail: TransferCompletedDetail): void;
 }>();
 
 const message = useMessage();
@@ -46,16 +46,24 @@ async function handleSubmit(): Promise<void> {
   }
   submitting.value = true;
   try {
-    await transferAssetRecord(props.asset.swNo, {
+    const completedDetail: TransferCompletedDetail = {
+      asset: props.asset,
       toOwner: toOwner.value.trim(),
       toDept: toDept.value.trim(),
       toSite: toSite.value.trim(),
       toStatus: toStatus.value,
       remark: remark.value.trim(),
+    };
+    await transferAssetRecord(props.asset.swNo, {
+      toOwner: completedDetail.toOwner,
+      toDept: completedDetail.toDept,
+      toSite: completedDetail.toSite,
+      toStatus: completedDetail.toStatus,
+      remark: completedDetail.remark,
     });
     message.success('设备转移手续已登记并写入审计日志');
     emit('update:show', false);
-    emit('transferred');
+    emit('transferred', completedDetail);
   } catch (error) {
     message.error((error as Error).message);
   } finally {

@@ -43,14 +43,30 @@ type ServiceConfig struct {
 	Description string `yaml:"description"`
 }
 
+// LoggingConfig 定义持久化日志目录与按天保留周期（Windows 服务后台运行必备）。
+type LoggingConfig struct {
+	Dir        string `yaml:"dir"`
+	RetainDays int    `yaml:"retain_days"`
+}
+
+// SchedulerConfig 定义 Go 后台无人值守定时巡检任务开关与执行周期。
+type SchedulerConfig struct {
+	Enabled                 bool `yaml:"enabled"`
+	OpsProbeIntervalMinutes int  `yaml:"ops_probe_interval_minutes"`
+	FSMScanIntervalHours    int  `yaml:"fsm_scan_interval_hours"`
+	AutoMonthlySnapshot     bool `yaml:"auto_monthly_snapshot"`
+}
+
 // Config 是应用程序根配置结构体。
 // BaseDir 字段带有 yaml:"-" 标签，表示仅在运行时记录配置文件所在目录，不参与 YAML 读写。
 type Config struct {
-	Server   ServerConfig   `yaml:"server"`
-	Database DatabaseConfig `yaml:"database"`
-	Security SecurityConfig `yaml:"security"`
-	Service  ServiceConfig  `yaml:"service"`
-	BaseDir  string         `yaml:"-"`
+	Server    ServerConfig    `yaml:"server"`
+	Database  DatabaseConfig  `yaml:"database"`
+	Security  SecurityConfig  `yaml:"security"`
+	Service   ServiceConfig   `yaml:"service"`
+	Logging   LoggingConfig   `yaml:"logging"`
+	Scheduler SchedulerConfig `yaml:"scheduler"`
+	BaseDir   string          `yaml:"-"`
 }
 
 // DefaultJWTSecret 是示例默认 JWT 密钥；生产部署必须在 config.yaml 或环境变量中替换。
@@ -79,6 +95,16 @@ func Default() *Config {
 			Name:        "ITAssetWebService",
 			DisplayName: "ITAssetManager Web Server (Go+Vue3)",
 			Description: "IT 资产全生命周期管理 Web 服务与 Agent 上报接收中心",
+		},
+		Logging: LoggingConfig{
+			Dir:        "logs",
+			RetainDays: 14,
+		},
+		Scheduler: SchedulerConfig{
+			Enabled:                 true,
+			OpsProbeIntervalMinutes: 5,
+			FSMScanIntervalHours:    24,
+			AutoMonthlySnapshot:     true,
 		},
 	}
 }

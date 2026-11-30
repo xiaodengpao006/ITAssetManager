@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import * as echarts from 'echarts';
+import { echarts, type ECharts } from '@/utils/echarts';
 import { NButton, NSpin, NTag, useMessage } from 'naive-ui';
 import { RefreshCw } from 'lucide-vue-next';
 import { fetchDashboardData } from '@/api/services';
@@ -18,9 +18,9 @@ const typeChartRef = ref<HTMLElement | null>(null);
 const deptChartRef = ref<HTMLElement | null>(null);
 const siteChartRef = ref<HTMLElement | null>(null);
 
-let typeChartInstance: echarts.ECharts | null = null;
-let deptChartInstance: echarts.ECharts | null = null;
-let siteChartInstance: echarts.ECharts | null = null;
+let typeChartInstance: ECharts | null = null;
+let deptChartInstance: ECharts | null = null;
+let siteChartInstance: ECharts | null = null;
 
 function renderCharts(): void {
   if (!dashboardData.value) return;

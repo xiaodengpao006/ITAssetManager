@@ -32,3 +32,26 @@ func TestExportAssetsExcel(t *testing.T) {
 		t.Fatalf("expected valid xlsx zip header, got %d bytes", len(data))
 	}
 }
+
+func TestExcelFormulaSanitizationAndImportRoundTrip(t *testing.T) {
+	// 1. 验证公式注入转义
+	if got := sanitizeExcelCellValue("=CMD|' /C calc'!A0"); got != "'=CMD|' /C calc'!A0" {
+		t.Fatalf("expected formula cell to be prefixed with single quote, got %v", got)
+	}
+	if got := sanitizeExcelCellValue("正常文本"); got != "正常文本" {
+		t.Fatalf("normal string should remain unchanged, got %v", got)
+	}
+
+	// 2. 验证导入模板生成与解析回环
+	templateBytes, genErr := GenerateAssetImportTemplate()
+	if genErr != nil {
+		t.Fatalf("GenerateAssetImportTemplate failed: %v", genErr)
+	}
+	parsedAssets, warnings, parseErr := ParseAssetsExcelImport(templateBytes)
+	if parseErr != nil {
+		t.Fatalf("ParseAssetsExcelImport failed: %v (warnings=%v)", parseErr, warnings)
+	}
+	if len(parsedAssets) != 1 || parsedAssets[0].SwNo != "SW-2026001" || parsedAssets[0].BuyDate != "2026-03-15" {
+		t.Fatalf("unexpected parsed template assets: %+v", parsedAssets)
+	}
+}

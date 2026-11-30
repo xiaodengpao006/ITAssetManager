@@ -15,6 +15,7 @@ import { CheckCircle2, RefreshCw, Terminal } from 'lucide-vue-next';
 import { fetchAgentReports, ingestAgentReports } from '@/api/services';
 import type { AgentKpiSummary, AgentReport } from '@/types/api';
 import { useAuthStore } from '@/stores/auth';
+import { copyTextSafe } from '@/utils/clipboard';
 import WorkbenchLayout from '@/components/WorkbenchLayout.vue';
 
 const message = useMessage();
@@ -129,8 +130,12 @@ async function handleIngest(): Promise<void> {
 }
 
 async function copyDeployScript(): Promise<void> {
-  await navigator.clipboard.writeText(deployScriptText.value);
-  message.success('GPO 登录脚本已复制到剪贴板');
+  const copied = await copyTextSafe(deployScriptText.value);
+  if (copied) {
+    message.success('GPO 登录脚本已复制到剪贴板');
+  } else {
+    message.warning('自动复制受限，请手动选中下方脚本后按 Ctrl+C 复制');
+  }
 }
 
 onMounted(loadData);

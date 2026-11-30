@@ -101,7 +101,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
           </div>
           <div v-if="!themeStore.isSidebarCollapsed" class="min-w-0">
             <div class="text-sm font-bold tracking-tight truncate">AssetOS</div>
-            <div class="text-[10px] text-[var(--text-muted)] tabular-nums-mono">Web v3.0</div>
+            <div class="text-[10px] text-[var(--text-muted)] tabular-nums-mono">Web v3.1</div>
           </div>
         </div>
         <button

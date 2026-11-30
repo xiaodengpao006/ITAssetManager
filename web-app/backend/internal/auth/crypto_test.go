@@ -1,6 +1,9 @@
 package auth
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestPBKDF2HashAndVerify(t *testing.T) {
 	hash, err := HashPassword("Admin@2026!")
@@ -35,5 +38,27 @@ func TestJWTAndRBACScope(t *testing.T) {
 	}
 	if claims.ScopedSite() != "BGX" {
 		t.Fatalf("expected scoped site BGX, got %q", claims.ScopedSite())
+	}
+}
+
+func TestLoginRateLimiterLockoutAndReset(t *testing.T) {
+	limiter := NewLoginRateLimiter(3, 5*time.Minute, 2*time.Minute)
+	for i := 0; i < 3; i++ {
+		if ok, _, _ := limiter.CheckAllowed("10.0.0.1", "admin"); !ok {
+			t.Fatalf("expected attempt %d to be allowed before reaching threshold", i+1)
+		}
+		limiter.RecordFailure("10.0.0.1", "admin")
+	}
+	if ok, sec, _ := limiter.CheckAllowed("10.0.0.1", "admin"); ok || sec <= 0 {
+		t.Fatalf("expected account to be locked after 3 failures, got ok=%v sec=%d", ok, sec)
+	}
+	// 其他账号或 IP 不受影响
+	if ok, _, _ := limiter.CheckAllowed("10.0.0.2", "admin"); !ok {
+		t.Fatalf("expected different IP to remain allowed")
+	}
+	// 登录成功清空锁定
+	limiter.RecordSuccess("10.0.0.1", "admin")
+	if ok, _, _ := limiter.CheckAllowed("10.0.0.1", "admin"); !ok {
+		t.Fatalf("expected account to be unlocked after RecordSuccess")
 	}
 }

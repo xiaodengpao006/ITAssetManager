@@ -66,10 +66,11 @@ func NewWebRouter(
 			authenticatedGroup.GET("/meta/options", apiHandler.MetaOptions)
 			authenticatedGroup.GET("/dashboard", apiHandler.Dashboard)
 
-			// 终端主台账查询、导出与单机网络探测
+			// 终端主台账查询、模板下载、导出与单机网络探测
 			authenticatedGroup.GET("/assets", apiHandler.ListAssets)
 			authenticatedGroup.GET("/assets/kpi", apiHandler.AssetKpi)
 			authenticatedGroup.GET("/assets/export", apiHandler.ExportAssets)
+			authenticatedGroup.GET("/assets/import/template", apiHandler.DownloadAssetImportTemplate)
 			authenticatedGroup.GET("/assets/:swNo", apiHandler.GetAsset)
 			authenticatedGroup.POST("/assets/:swNo/probe", apiHandler.ProbeSingleAsset)
 
@@ -108,6 +109,7 @@ func NewWebRouter(
 			editableGroup.Use(auth.RequireCanEdit())
 			{
 				editableGroup.POST("/assets", apiHandler.CreateAsset)
+				editableGroup.POST("/assets/import", apiHandler.ImportAssetsExcel)
 				editableGroup.PUT("/assets/:swNo", apiHandler.UpdateAsset)
 				editableGroup.POST("/assets/:swNo/transfer", apiHandler.TransferAsset)
 				editableGroup.POST("/assets/batch-delete", apiHandler.BatchSoftDelete)

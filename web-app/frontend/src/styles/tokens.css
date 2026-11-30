@@ -128,6 +128,28 @@ body,
 
 /* Print Styles for QR Labels & Handover Sheets */
 @media print {
+  html,
+  body,
+  #app {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  .n-modal-container,
+  .n-modal-scroll-content,
+  .n-modal-body-wrapper,
+  .n-card,
+  .n-card__content,
+  .print-scroll-wrap {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
   body * {
     visibility: hidden;
   }
@@ -136,7 +158,7 @@ body,
     visibility: visible;
   }
   .print-area {
-    position: fixed;
+    position: absolute;
     left: 0;
     top: 0;
     width: 100%;
@@ -145,5 +167,10 @@ body,
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none !important;
+    border: none !important;
+  }
+  .print-label-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

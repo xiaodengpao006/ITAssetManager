@@ -181,39 +181,81 @@ type AgentKpiSummary struct {
 	DistinctHosts int `json:"distinctHosts"`
 }
 
+// AgentSoftwareItem 对应 C# SoftwareInfo，用于接收 ITAssetAgent.exe 上报的终端已装软件清单。
+type AgentSoftwareItem struct {
+	DisplayName    string `json:"DisplayName"`
+	DisplayVersion string `json:"DisplayVersion"`
+	Publisher      string `json:"Publisher"`
+}
+
+// AgentUsbRecord 对应 C# UsbHistoryRecord，用于接收 ITAssetAgent.exe 上报的移动存储插拔痕迹。
+type AgentUsbRecord struct {
+	DeviceName     string `json:"DeviceName"`
+	DeviceSerial   string `json:"DeviceSerial"`
+	VendorID       string `json:"VendorId"`
+	DriveLetter    string `json:"DriveLetter"`
+	VolumeLabel    string `json:"VolumeLabel"`
+	FirstConnected string `json:"FirstConnected"`
+	LastConnected  string `json:"LastConnected"`
+	LastUser       string `json:"LastUser"`
+}
+
+// AssetSoftwareItem 对应 dbo.Assets_Software 表，供单机资产详情抽屉展示已装软件清单。
+type AssetSoftwareItem struct {
+	SoftwareID     int    `db:"Software_ID" json:"softwareId"`
+	SwNo           string `db:"SW_No" json:"swNo"`
+	DisplayName    string `db:"Display_Name" json:"displayName"`
+	DisplayVersion string `db:"Display_Version" json:"displayVersion"`
+	Publisher      string `db:"Publisher" json:"publisher"`
+}
+
 // MachineDiscoveryPayload 与现有 C# ITAssetAgent.exe 上报的 MachineDiscoveryResult JSON 结构完全对齐。
 type MachineDiscoveryPayload struct {
-	Host                    string `json:"Host"`
-	SwNo                    string `json:"SwNo"`
-	Site                    string `json:"Site"`
-	DeviceType              string `json:"DeviceType"`
-	Brand                   string `json:"Brand"`
-	Model                   string `json:"Model"`
-	HostSN                  string `json:"HostSN"`
-	HostName                string `json:"HostName"`
-	Processor               string `json:"Processor"`
-	RAM                     string `json:"RAM"`
-	MemoryType              string `json:"MemoryType"`
-	MemoryDetail            string `json:"MemoryDetail"`
-	MemorySlots             string `json:"MemorySlots"`
-	HardDisk                string `json:"HardDisk"`
-	DiskInterfaceType       string `json:"DiskInterfaceType"`
-	DiskModel               string `json:"DiskModel"`
-	DiskSerials             string `json:"DiskSerials"`
-	VideoController         string `json:"VideoController"`
-	OS                      string `json:"OS"`
-	Antivirus               string `json:"Antivirus"`
-	OwnerName               string `json:"OwnerName"`
-	AdDisplayName           string `json:"AdDisplayName"`
-	AdDepartment            string `json:"AdDepartment"`
-	IPAddress               string `json:"IPAddress"`
-	MacAddress              string `json:"MacAddress"`
-	Monitor                 string `json:"Monitor"`
-	BatteryHealth           string `json:"BatteryHealth"`
-	LastBootTime            string `json:"LastBootTime"`
-	SsdRemainingLifePercent *int   `json:"SsdRemainingLifePercent"`
-	BsodCount30d            *int   `json:"BsodCount30d"`
-	PrimaryUser14d          string `json:"PrimaryUser14d"`
+	Host                    string              `json:"Host"`
+	SwNo                    string              `json:"SwNo"`
+	Site                    string              `json:"Site"`
+	DeviceType              string              `json:"DeviceType"`
+	Brand                   string              `json:"Brand"`
+	Model                   string              `json:"Model"`
+	HostSN                  string              `json:"HostSN"`
+	HostName                string              `json:"HostName"`
+	Processor               string              `json:"Processor"`
+	RAM                     string              `json:"RAM"`
+	MemoryType              string              `json:"MemoryType"`
+	MemoryDetail            string              `json:"MemoryDetail"`
+	MemorySlots             string              `json:"MemorySlots"`
+	HardDisk                string              `json:"HardDisk"`
+	DiskInterfaceType       string              `json:"DiskInterfaceType"`
+	DiskModel               string              `json:"DiskModel"`
+	DiskSerials             string              `json:"DiskSerials"`
+	VideoController         string              `json:"VideoController"`
+	OS                      string              `json:"OS"`
+	Antivirus               string              `json:"Antivirus"`
+	OwnerName               string              `json:"OwnerName"`
+	AdDisplayName           string              `json:"AdDisplayName"`
+	AdDepartment            string              `json:"AdDepartment"`
+	IPAddress               string              `json:"IPAddress"`
+	MacAddress              string              `json:"MacAddress"`
+	Monitor                 string              `json:"Monitor"`
+	BatteryHealth           string              `json:"BatteryHealth"`
+	LastBootTime            string              `json:"LastBootTime"`
+	SsdRemainingLifePercent *int                `json:"SsdRemainingLifePercent"`
+	BsodCount30d            *int                `json:"BsodCount30d"`
+	PrimaryUser14d          string              `json:"PrimaryUser14d"`
+	Software                []AgentSoftwareItem `json:"Software"`
+	UsbHistories            []AgentUsbRecord    `json:"UsbHistories"`
+}
+
+// AssetImportResult 表示 Excel 批量导入（试跑预览或正式入库）的汇总结果。
+type AssetImportResult struct {
+	DryRun      bool     `json:"dryRun"`
+	TotalRows   int      `json:"totalRows"`
+	Created     int      `json:"created"`
+	Updated     int      `json:"updated"`
+	Skipped     int      `json:"skipped"`
+	Warnings    []string `json:"warnings"`
+	PreviewRows []Asset  `json:"previewRows,omitempty"`
+	Message     string   `json:"message"`
 }
 
 // NameCount 是分组统计图表（如厂区、部门、类型分布）通用的名称-数量对。

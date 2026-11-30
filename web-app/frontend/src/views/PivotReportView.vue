@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import * as echarts from 'echarts';
+import { echarts, type ECharts } from '@/utils/echarts';
 import { NButton, NDataTable, NSelect, NSpin, useMessage, type DataTableColumns } from 'naive-ui';
 import { RefreshCw } from 'lucide-vue-next';
 import { fetchPivotTable } from '@/api/phase2Services';
@@ -18,7 +18,7 @@ const metricType = ref<'count' | 'buyPrice'>('count');
 const pivotData = ref<PivotTableResult | null>(null);
 
 const chartRef = ref<HTMLElement | null>(null);
-let chartInstance: echarts.ECharts | null = null;
+let chartInstance: ECharts | null = null;
 
 const dimensionOptions = [
   { label: '厂区 (Site)', value: 'site' },
@@ -116,10 +116,20 @@ async function loadPivot(): Promise<void> {
   }
 }
 
+function handleResize(): void {
+  chartInstance?.resize();
+}
+
 watch(() => themeStore.themeMode, renderChart);
 
-onMounted(loadPivot);
-onBeforeUnmount(() => chartInstance?.dispose());
+onMounted(() => {
+  void loadPivot();
+  window.addEventListener('resize', handleResize);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize);
+  chartInstance?.dispose();
+});
 </script>
 
 <template>

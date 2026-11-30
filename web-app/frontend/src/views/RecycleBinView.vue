@@ -67,6 +67,14 @@ async function loadData(): Promise<void> {
   }
 }
 
+function handleSearchOrPageChange(resetToFirstPage: boolean): void {
+  checkedRowKeys.value = [];
+  if (resetToFirstPage) {
+    currentPage.value = 1;
+  }
+  void loadData();
+}
+
 async function handleRestore(): Promise<void> {
   const swNos = checkedRowKeys.value.map(String);
   if (swNos.length === 0) {
@@ -119,8 +127,8 @@ onMounted(loadData);
         clearable
         placeholder="检索已删除资产编号/责任人/主机名..."
         class="w-[260px]"
-        @keyup.enter="currentPage = 1; loadData()"
-        @clear="currentPage = 1; loadData()"
+        @keyup.enter="handleSearchOrPageChange(true)"
+        @clear="handleSearchOrPageChange(true)"
       >
         <template #prefix><Search :size="14" class="text-[var(--text-muted)]" /></template>
       </NInput>
@@ -173,7 +181,7 @@ onMounted(loadData);
         v-model:page-size="pageSize"
         :item-count="totalCount"
         size="small"
-        @update:page="loadData"
+        @update:page="handleSearchOrPageChange(false)"
       />
     </template>
   </WorkbenchLayout>

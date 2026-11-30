@@ -23,8 +23,12 @@ async function handleLogin(): Promise<void> {
   try {
     await authStore.login(username.value.trim(), password.value);
     message.success(`欢迎回来，${authStore.currentUser?.realName || authStore.currentUser?.username}`);
-    const redirectPath = (route.query.redirect as string) || '/ledger';
-    await router.replace(redirectPath);
+    const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect.trim() : '';
+    const safeRedirectPath =
+      rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.includes('://')
+        ? rawRedirect
+        : '/ledger';
+    await router.replace(safeRedirectPath);
   } catch (error) {
     message.error((error as Error).message);
   } finally {

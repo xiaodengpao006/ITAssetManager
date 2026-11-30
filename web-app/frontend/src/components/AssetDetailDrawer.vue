@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
   NButton,
   NDescriptions,
   NDescriptionsItem,
   NDrawer,
   NDrawerContent,
+  NInput,
   NSpin,
   NTabs,
   NTabPane,
@@ -15,7 +16,8 @@ import {
   useMessage,
 } from 'naive-ui';
 import { fetchAssetDetail, probeSingleAssetNetwork } from '@/api/services';
-import type { Asset, AssetLog } from '@/types/api';
+import type { Asset, AssetLog, AssetSoftwareItem } from '@/types/api';
+import type { WorkOrderTicket } from '@/types/phase2';
 import { useAuthStore } from '@/stores/auth';
 
 interface AssetDetailDrawerProps {
@@ -38,6 +40,20 @@ const loading = ref<boolean>(false);
 const probing = ref<boolean>(false);
 const assetDetail = ref<Asset | null>(null);
 const auditLogs = ref<AssetLog[]>([]);
+const softwareList = ref<AssetSoftwareItem[]>([]);
+const workOrderList = ref<WorkOrderTicket[]>([]);
+const softwareFilter = ref<string>('');
+
+const filteredSoftwareList = computed<AssetSoftwareItem[]>(() => {
+  const keyword = softwareFilter.value.trim().toLowerCase();
+  if (!keyword) return softwareList.value;
+  return softwareList.value.filter(
+    (item) =>
+      item.displayName.toLowerCase().includes(keyword) ||
+      item.publisher.toLowerCase().includes(keyword) ||
+      item.displayVersion.toLowerCase().includes(keyword),
+  );
+});
 
 async function loadAssetDetail(): Promise<void> {
   if (!props.swNo) return;
@@ -45,7 +61,10 @@ async function loadAssetDetail(): Promise<void> {
   try {
     const result = await fetchAssetDetail(props.swNo);
     assetDetail.value = result.asset;
-    auditLogs.value = result.logs;
+    auditLogs.value = result.logs || [];
+    softwareList.value = result.software || [];
+    workOrderList.value = result.workOrders || [];
+    softwareFilter.value = '';
   } catch (error) {
     message.error((error as Error).message);
   } finally {
@@ -76,7 +95,7 @@ watch(
   () => [props.show, props.swNo],
   ([visible]) => {
     if (visible && props.swNo) {
-      loadAssetDetail();
+      void loadAssetDetail();
     }
   },
 );
@@ -85,7 +104,7 @@ watch(
 <template>
   <NDrawer
     :show="props.show"
-    :width="560"
+    :width="600"
     placement="right"
     @update:show="emit('update:show', $event)"
   >
@@ -154,7 +173,7 @@ watch(
             </div>
           </div>
 
-          <NTabs type="line" animated>
+          <NTabs type="line" animated size="small">
             <NTabPane name="base" tab="核心档案">
               <NDescriptions :column="2" label-placement="left" bordered size="small">
                 <NDescriptionsItem label="资产编号">
@@ -210,6 +229,70 @@ watch(
                 </NDescriptionsItem>
                 <NDescriptionsItem label="备注">{{ assetDetail.remark || '-' }}</NDescriptionsItem>
               </NDescriptions>
+            </NTabPane>
+
+            <NTabPane name="software" :tab="`已装软件 (${softwareList.length})`">
+              <div v-if="softwareList.length > 0" class="space-y-2.5">
+                <NInput
+                  v-model:value="softwareFilter"
+                  size="small"
+                  clearable
+                  placeholder="快速筛选软件名称、发布商或版本号..."
+                />
+                <div class="divide-y divide-[var(--border-modern)] border border-[var(--border-modern)] rounded-lg max-h-[420px] overflow-y-auto">
+                  <div
+                    v-for="sw in filteredSoftwareList"
+                    :key="sw.softwareId"
+                    class="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div class="min-w-0">
+                      <div class="font-medium truncate">{{ sw.displayName }}</div>
+                      <div class="text-[11px] text-[var(--text-muted)] truncate">{{ sw.publisher || '未知发布商' }}</div>
+                    </div>
+                    <NTag size="tiny" :bordered="false" class="shrink-0 tabular-nums-mono">
+                      {{ sw.displayVersion || '-' }}
+                    </NTag>
+                  </div>
+                  <div
+                    v-if="filteredSoftwareList.length === 0"
+                    class="py-6 text-center text-xs text-[var(--text-muted)]"
+                  >
+                    无匹配的软件记录
+                  </div>
+                </div>
+              </div>
+              <div v-else class="py-8 text-center text-xs text-[var(--text-muted)]">
+                该终端暂无 Agent 上报的已装软件记录
+              </div>
+            </NTabPane>
+
+            <NTabPane name="workOrders" :tab="`关联工单 (${workOrderList.length})`">
+              <div v-if="workOrderList.length > 0" class="space-y-2.5">
+                <div
+                  v-for="ticket in workOrderList"
+                  :key="ticket.ticketId"
+                  class="p-3 rounded-lg border border-[var(--border-modern)] bg-[var(--bg-subtle)] space-y-1.5 text-xs"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <NTag size="tiny" :bordered="false" :type="ticket.isResolved ? 'success' : 'warning'">
+                        {{ ticket.isResolved ? '已解决' : '待处理' }}
+                      </NTag>
+                      <span class="font-semibold truncate">{{ ticket.issueCategory || '常规报修' }}</span>
+                    </div>
+                    <span class="text-[11px] text-[var(--text-muted)] tabular-nums-mono shrink-0">
+                      {{ ticket.repairDate ? ticket.repairDate.replace('T', ' ').slice(0, 16) : '-' }}
+                    </span>
+                  </div>
+                  <div class="text-[var(--text-medium)]">故障现象：{{ ticket.symptom || '-' }}</div>
+                  <div v-if="ticket.solution" class="text-[var(--text-muted)]">处理方案：{{ ticket.solution }}</div>
+                  <div class="text-[11px] text-[var(--text-muted)] flex justify-between pt-1">
+                    <span>报修人：{{ ticket.requester || '-' }}</span>
+                    <span>处理人：{{ ticket.handler || '待分配' }}</span>
+                  </div>
+                </div>
+              </div>
+              <div v-else class="py-8 text-center text-xs text-[var(--text-muted)]">暂无关联报修工单</div>
             </NTabPane>
 
             <NTabPane name="logs" :tab="`变更履历 (${auditLogs.length})`">

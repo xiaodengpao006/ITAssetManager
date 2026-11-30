@@ -219,10 +219,14 @@ function handleDeleteTask(): void {
     negativeText: '取消操作',
     onPositiveClick: async () => {
       if (!activeTaskId.value) return;
-      await deleteInventoryTask(activeTaskId.value);
-      message.success('盘点任务已删除');
-      activeTaskId.value = null;
-      await loadTasksAndDetails();
+      try {
+        await deleteInventoryTask(activeTaskId.value);
+        message.success('盘点任务已删除');
+        activeTaskId.value = null;
+        await loadTasksAndDetails();
+      } catch (error) {
+        message.error((error as Error).message);
+      }
     },
   });
 }

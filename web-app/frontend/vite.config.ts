@@ -25,7 +25,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'naive-ui': ['naive-ui'],
-          echarts: ['echarts'],
+          echarts: ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers'],
           vue: ['vue', 'vue-router', 'pinia'],
         },
       },

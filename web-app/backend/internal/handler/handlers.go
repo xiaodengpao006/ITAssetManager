@@ -25,6 +25,7 @@ type APIHandler struct {
 	agentRepo     *repository.AgentRepository
 	dashboardRepo *repository.DashboardRepository
 	tokenManager  *auth.TokenManager
+	loginLimiter  *auth.LoginRateLimiter
 	agentToken    string
 	webAddr       string
 	agentAddr     string
@@ -47,6 +48,7 @@ func NewAPIHandler(
 		agentRepo:     agentRepo,
 		dashboardRepo: dashboardRepo,
 		tokenManager:  tokenManager,
+		loginLimiter:  auth.NewLoginRateLimiter(10, 5*time.Minute, 10*time.Minute),
 		agentToken:    agentToken,
 		webAddr:       webAddr,
 		agentAddr:     agentAddr,
@@ -60,7 +62,7 @@ func (apiHandler *APIHandler) Health(ginCtx *gin.Context) {
 	ginCtx.JSON(http.StatusOK, gin.H{
 		"status":  "ok",
 		"service": "ITAssetManager.Web.Go",
-		"version": "3.0.1",
+		"version": "3.1.0",
 		"time":    time.Now().Format("2006-01-02 15:04:05"),
 	})
 }
@@ -89,21 +91,30 @@ func (apiHandler *APIHandler) Login(ginCtx *gin.Context) {
 		return
 	}
 
+	clientIP := ginCtx.ClientIP()
+	if allowed, _, lockHint := apiHandler.loginLimiter.CheckAllowed(clientIP, loginPayload.Username); !allowed {
+		ginCtx.JSON(http.StatusTooManyRequests, gin.H{"error": lockHint})
+		return
+	}
+
 	userRecord, findErr := apiHandler.userRepo.FindByUsername(ginCtx.Request.Context(), loginPayload.Username)
 	if findErr != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": "查询账号失败: " + findErr.Error()})
 		return
 	}
 	if userRecord == nil {
+		apiHandler.loginLimiter.RecordFailure(clientIP, loginPayload.Username)
 		ginCtx.JSON(http.StatusUnauthorized, gin.H{"error": "账号或密码错误"})
 		return
 	}
 
 	isMatched, needsHashUpgrade := auth.VerifyPassword(loginPayload.Password, userRecord.Password)
 	if !isMatched {
+		apiHandler.loginLimiter.RecordFailure(clientIP, loginPayload.Username)
 		ginCtx.JSON(http.StatusUnauthorized, gin.H{"error": "账号或密码错误"})
 		return
 	}
+	apiHandler.loginLimiter.RecordSuccess(clientIP, loginPayload.Username)
 	if needsHashUpgrade {
 		if upgradedHash, hashErr := auth.HashPassword(loginPayload.Password); hashErr == nil {
 			_ = apiHandler.userRepo.UpdatePassword(ginCtx.Request.Context(), userRecord.Username, upgradedHash)
@@ -280,7 +291,14 @@ func (apiHandler *APIHandler) GetAsset(ginCtx *gin.Context) {
 	}
 
 	auditLogs, _ := apiHandler.assetRepo.GetLogs(ginCtx.Request.Context(), assetSwNo, 50)
-	ginCtx.JSON(http.StatusOK, gin.H{"asset": assetRecord, "logs": auditLogs})
+	softwareItems, _ := apiHandler.assetRepo.GetAssetSoftware(ginCtx.Request.Context(), assetSwNo)
+	workOrders, _ := apiHandler.assetRepo.GetAssetWorkOrders(ginCtx.Request.Context(), assetSwNo)
+	ginCtx.JSON(http.StatusOK, gin.H{
+		"asset":      assetRecord,
+		"logs":       auditLogs,
+		"software":   softwareItems,
+		"workOrders": workOrders,
+	})
 }
 
 func (apiHandler *APIHandler) CreateAsset(ginCtx *gin.Context) {
@@ -371,6 +389,88 @@ func (apiHandler *APIHandler) ExportAssets(ginCtx *gin.Context) {
 	downloadFileName := fmt.Sprintf("ITAsset_Ledger_%s.xlsx", time.Now().Format("20060102_1504"))
 	ginCtx.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, downloadFileName))
 	ginCtx.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", excelBytes)
+}
+
+// DownloadAssetImportTemplate 下载带示范行的标准 Excel 批量导入模板。
+func (apiHandler *APIHandler) DownloadAssetImportTemplate(ginCtx *gin.Context) {
+	templateBytes, genErr := service.GenerateAssetImportTemplate()
+	if genErr != nil {
+		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": "生成导入模板失败: " + genErr.Error()})
+		return
+	}
+	ginCtx.Header("Content-Disposition", `attachment; filename="ITAsset_Import_Template.xlsx"`)
+	ginCtx.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", templateBytes)
+}
+
+// ImportAssetsExcel 接收用户上传的 .xlsx 文件，支持 dryRun=true 预检预览与正式事务入库。
+func (apiHandler *APIHandler) ImportAssetsExcel(ginCtx *gin.Context) {
+	currentUser := auth.CurrentUser(ginCtx)
+	isDryRun := ginCtx.Query("dryRun") == "true" || ginCtx.Query("dryRun") == "1"
+
+	fileHeader, fileErr := ginCtx.FormFile("file")
+	if fileErr != nil {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "请上传 .xlsx 格式的 Excel 文件"})
+		return
+	}
+	if fileHeader.Size > 15<<20 {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "单个 Excel 文件不能超过 15 MB"})
+		return
+	}
+	openedFile, openErr := fileHeader.Open()
+	if openErr != nil {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "读取上传文件失败"})
+		return
+	}
+	defer func() { _ = openedFile.Close() }()
+
+	rawFileBytes, readErr := io.ReadAll(io.LimitReader(openedFile, 15<<20))
+	if readErr != nil {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "读取文件内容失败"})
+		return
+	}
+
+	parsedAssets, parseWarnings, parseErr := service.ParseAssetsExcelImport(rawFileBytes)
+	if parseErr != nil {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": parseErr.Error(), "warnings": parseWarnings})
+		return
+	}
+
+	if isDryRun {
+		previewLimit := len(parsedAssets)
+		if previewLimit > 30 {
+			previewLimit = 30
+		}
+		ginCtx.JSON(http.StatusOK, model.AssetImportResult{
+			DryRun:      true,
+			TotalRows:   len(parsedAssets),
+			Warnings:    parseWarnings,
+			PreviewRows: parsedAssets[:previewLimit],
+			Message:     fmt.Sprintf("预检完成：共解析 %d 条有效资产（告警 %d 条），确认无误后点击开始导入", len(parsedAssets), len(parseWarnings)),
+		})
+		return
+	}
+
+	created, updated, skipped, dbWarnings, importErr := apiHandler.assetRepo.BatchUpsertFromImport(
+		ginCtx.Request.Context(),
+		parsedAssets,
+		currentUser.ScopedSite(),
+		currentUser.DisplayOperator(),
+	)
+	if importErr != nil {
+		ginCtx.JSON(http.StatusBadRequest, gin.H{"error": "批量导入失败（事务已全部回滚）: " + importErr.Error()})
+		return
+	}
+
+	allWarnings := append(parseWarnings, dbWarnings...)
+	ginCtx.JSON(http.StatusOK, model.AssetImportResult{
+		DryRun:    false,
+		TotalRows: len(parsedAssets),
+		Created:   created,
+		Updated:   updated,
+		Skipped:   skipped,
+		Warnings:  allWarnings,
+		Message:   fmt.Sprintf("批量导入完成：新增 %d 台，更新 %d 台，跳过 %d 台", created, updated, skipped),
+	})
 }
 
 func (apiHandler *APIHandler) ProbeSingleAsset(ginCtx *gin.Context) {

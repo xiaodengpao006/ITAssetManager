@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import * as echarts from 'echarts';
+import { echarts, type ECharts } from '@/utils/echarts';
 import { NButton, NDataTable, NSpin, useMessage, type DataTableColumns } from 'naive-ui';
 import { Camera, RefreshCw } from 'lucide-vue-next';
 import { captureMonthlySnapshot, fetchMonthlyTrends } from '@/api/phase2Services';
@@ -19,8 +19,8 @@ const snapshotList = ref<MonthlySnapshot[]>([]);
 
 const trendChartRef = ref<HTMLElement | null>(null);
 const osChartRef = ref<HTMLElement | null>(null);
-let trendChartInstance: echarts.ECharts | null = null;
-let osChartInstance: echarts.ECharts | null = null;
+let trendChartInstance: ECharts | null = null;
+let osChartInstance: ECharts | null = null;
 
 const columns: DataTableColumns<MonthlySnapshot> = [
   { title: '快照月份', key: 'snapshotMonth', width: 105 },

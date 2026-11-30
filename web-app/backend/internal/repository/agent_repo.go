@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -102,7 +103,103 @@ WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)`
 		return "", updateErr
 	}
 
-	return fmt.Sprintf("已知资产 %s 已自动刷新硬件与实机遥测心跳", matchedSwNo), nil
+	// 同步落库该终端本次上报的已装软件清单与 USB 移动存储取证痕迹，确保「授权」与「取证」工作台持续更新
+	repo.syncAgentSoftwareAndUsb(ctx, matchedSwNo, defaultString(discoveryPayload.HostName, matchedSwNo), &discoveryPayload)
+
+	return fmt.Sprintf("已知资产 %s 已自动刷新硬件、软件与实机遥测心跳", matchedSwNo), nil
+}
+
+// syncAgentSoftwareAndUsb 将 Agent 采集的软件清单（Assets_Software）与移动存储记录（Asset_Usb_Logs）幂等写入数据库。
+func (repo *AgentRepository) syncAgentSoftwareAndUsb(
+	ctx context.Context,
+	assetSwNo string,
+	hostName string,
+	payload *model.MachineDiscoveryPayload,
+) {
+	// 1. 事务全量替换该机器的已装软件清单（仅当载荷包含软件数据时执行，防止心跳包清空既有软件）
+	if len(payload.Software) > 0 {
+		if dbTx, txErr := repo.database.BeginTxx(ctx, nil); txErr == nil {
+			defer func() { _ = dbTx.Rollback() }()
+			if _, delErr := dbTx.ExecContext(ctx, `DELETE FROM dbo.Assets_Software WHERE SW_No = @swNo`, sql.Named("swNo", assetSwNo)); delErr == nil {
+				for _, sw := range payload.Software {
+					cleanName := truncateRunes(sw.DisplayName, 255)
+					if cleanName == "" {
+						continue
+					}
+					_, _ = dbTx.ExecContext(ctx, `
+INSERT INTO dbo.Assets_Software (SW_No, Display_Name, Display_Version, Publisher)
+VALUES (@swNo, @name, @ver, @pub)`,
+						sql.Named("swNo", assetSwNo),
+						sql.Named("name", cleanName),
+						sql.Named("ver", truncateRunes(sw.DisplayVersion, 100)),
+						sql.Named("pub", truncateRunes(sw.Publisher, 255)),
+					)
+				}
+				_ = dbTx.Commit()
+			}
+		}
+	}
+
+	// 2. 按 (SW_No, Device_Serial) 幂等写入或刷新 USB 插拔取证记录
+	for _, usbRec := range payload.UsbHistories {
+		serial := truncateRunes(usbRec.DeviceSerial, 150)
+		if serial == "" {
+			continue
+		}
+		firstTime := parseOptionalTimestamp(usbRec.FirstConnected)
+		lastTime := parseOptionalTimestamp(usbRec.LastConnected)
+		_, _ = repo.database.ExecContext(ctx, `
+IF EXISTS (SELECT 1 FROM dbo.Asset_Usb_Logs WHERE SW_No = @swNo AND Device_Serial = @serial)
+BEGIN
+    UPDATE dbo.Asset_Usb_Logs
+    SET Host_Name = CASE WHEN @hostName <> N'' THEN @hostName ELSE Host_Name END,
+        Device_Name = CASE WHEN @name <> N'' THEN @name ELSE Device_Name END,
+        Vendor_ID = CASE WHEN @vid <> N'' THEN @vid ELSE Vendor_ID END,
+        Drive_Letter = CASE WHEN @letter <> N'' THEN @letter ELSE Drive_Letter END,
+        Volume_Label = CASE WHEN @vol <> N'' THEN @vol ELSE Volume_Label END,
+        First_Connected = CASE WHEN First_Connected IS NULL THEN @first ELSE First_Connected END,
+        Last_Connected = COALESCE(@last, Last_Connected, GETDATE()),
+        Last_User = CASE WHEN @lastUser <> N'' THEN @lastUser ELSE Last_User END
+    WHERE SW_No = @swNo AND Device_Serial = @serial;
+END
+ELSE
+BEGIN
+    INSERT INTO dbo.Asset_Usb_Logs
+        (SW_No, Host_Name, Device_Name, Device_Serial, Vendor_ID, Drive_Letter, Volume_Label, First_Connected, Last_Connected, Last_User)
+    VALUES
+        (@swNo, @hostName, @name, @serial, @vid, @letter, @vol, COALESCE(@first, GETDATE()), COALESCE(@last, GETDATE()), @lastUser);
+END`,
+			sql.Named("swNo", assetSwNo),
+			sql.Named("hostName", truncateRunes(hostName, 100)),
+			sql.Named("name", truncateRunes(usbRec.DeviceName, 255)),
+			sql.Named("serial", serial),
+			sql.Named("vid", truncateRunes(usbRec.VendorID, 100)),
+			sql.Named("letter", truncateRunes(usbRec.DriveLetter, 10)),
+			sql.Named("vol", truncateRunes(usbRec.VolumeLabel, 100)),
+			sql.Named("first", firstTime),
+			sql.Named("last", lastTime),
+			sql.Named("lastUser", truncateRunes(usbRec.LastUser, 100)),
+		)
+	}
+}
+
+func parseOptionalTimestamp(rawText string) any {
+	trimmed := strings.TrimSpace(rawText)
+	if trimmed == "" {
+		return nil
+	}
+	layouts := []string{
+		time.RFC3339,
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04:05",
+		"2006-01-02",
+	}
+	for _, layout := range layouts {
+		if parsed, err := time.Parse(layout, trimmed); err == nil {
+			return parsed
+		}
+	}
+	return nil
 }
 
 // findKnownSwNo 按序列号优先、主机名次之的顺序在正式台账中检索已有资产编号。
@@ -325,6 +422,7 @@ WHERE SW_No = @swNo`,
 			sql.Named("pu", truncateRunes(discoveryPayload.PrimaryUser14d, 100)),
 			sql.Named("swNo", assetSwNo),
 		)
+		repo.syncAgentSoftwareAndUsb(ctx, assetSwNo, defaultString(discoveryPayload.HostName, rawRecord.HostName), &discoveryPayload)
 
 		_, _ = repo.database.ExecContext(ctx, `
 UPDATE dbo.Agent_Reports

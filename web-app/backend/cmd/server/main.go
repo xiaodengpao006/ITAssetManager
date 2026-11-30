@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -20,8 +21,10 @@ import (
 	"itassetmanager-web/internal/config"
 	"itassetmanager-web/internal/db"
 	"itassetmanager-web/internal/handler"
+	"itassetmanager-web/internal/logging"
 	"itassetmanager-web/internal/repository"
 	"itassetmanager-web/internal/router"
+	"itassetmanager-web/internal/service"
 )
 
 // main 是整个 Go Web 服务的主入口函数。
@@ -72,9 +75,26 @@ func main() {
 	}
 }
 
-// startHTTPServers 负责装配依赖（数据库、仓储、鉴权器、路由）并启动 Web 门户端口与 Agent 兼容端口。
-// 参数 shutdownCtx 在收到系统停机信号时取消，触发所有 HTTP 服务平滑关闭。
+// startHTTPServers 负责初始化持久化日志、装配依赖、启动后台定时巡检与双端口 HTTP 服务。
+// 参数 shutdownCtx 在收到系统停机信号时取消，触发后台任务与所有 HTTP 服务平滑关闭。
 func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) error {
+	// 0. 初始化按天滚动的持久化文件日志（确保 Windows 服务后台运行时有完整故障与访问日志）
+	logDir := strings.TrimSpace(appConfig.Logging.Dir)
+	if logDir == "" {
+		logDir = "logs"
+	}
+	if !filepath.IsAbs(logDir) {
+		logDir = filepath.Join(appConfig.BaseDir, logDir)
+	}
+	logOutput, closeLogFile, logErr := logging.SetupGlobalLogging(logDir, appConfig.Logging.RetainDays, !isWindowsService())
+	if logErr != nil {
+		log.Printf("警告：初始化持久化文件日志失败，回退至标准输出: %v", logErr)
+	} else {
+		defer closeLogFile()
+		gin.DefaultWriter = logOutput
+		gin.DefaultErrorWriter = logOutput
+	}
+
 	// 使用 Gin 生产模式，减少无用的调试路由日志输出
 	gin.SetMode(gin.ReleaseMode)
 
@@ -167,12 +187,25 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 		classificationRepository,
 	)
 
-	// 4. 构建主 Web 服务（托管 Vue 3 前端静态页面 + REST API）
+	// 4. 启动 Go 后台无人值守定时巡检协程（服务心跳拨测 / FSM 失联扫描 / 月度快照自动归档）
+	service.StartBackgroundScheduler(
+		shutdownCtx,
+		appConfig.Scheduler,
+		opsMonitorRepository,
+		statusGovernanceRepository,
+		analyticsRepository,
+	)
+
+	// 5. 构建主 Web 服务（托管 Vue 3 前端静态页面 + REST API），配置生产级连接超时与头部大小上限
 	webRouter := router.NewWebRouter(appConfig, apiHandler, phase2Handler, phase3Handler, tokenManager)
 	webHTTPServer := &http.Server{
 		Addr:              appConfig.Server.WebAddr,
 		Handler:           webRouter,
-		ReadHeaderTimeout: 15 * time.Second, // 防止慢速 HTTP 请求头攻击
+		ReadHeaderTimeout: 15 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      150 * time.Second,
+		IdleTimeout:       90 * time.Second,
+		MaxHeaderBytes:    1 << 20, // 1 MB
 	}
 
 	// 使用带缓冲的 channel 接收两个并发协程（goroutine）的监听错误
@@ -189,7 +222,7 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 		listenErrorChan <- webHTTPServer.ListenAndServe()
 	}()
 
-	// 5. 若配置了独立的 Agent 兼容端口（默认 :5188），同时启动兼容接收端口，避免改动域内客户端 GPO 脚本
+	// 6. 若配置了独立的 Agent 兼容端口（默认 :5188），同时启动兼容接收端口，避免改动域内客户端 GPO 脚本
 	var agentHTTPServer *http.Server
 	trimmedAgentAddr := strings.TrimSpace(appConfig.Server.AgentAddr)
 	if trimmedAgentAddr != "" && trimmedAgentAddr != appConfig.Server.WebAddr {
@@ -198,6 +231,10 @@ func startHTTPServers(shutdownCtx context.Context, appConfig *config.Config) err
 			Addr:              trimmedAgentAddr,
 			Handler:           agentCompatRouter,
 			ReadHeaderTimeout: 15 * time.Second,
+			ReadTimeout:       60 * time.Second,
+			WriteTimeout:      60 * time.Second,
+			IdleTimeout:       90 * time.Second,
+			MaxHeaderBytes:    1 << 20,
 		}
 		go func() {
 			log.Printf("Agent 兼容上报端口已启动: http://0.0.0.0%s/api/agent/report", trimmedAgentAddr)

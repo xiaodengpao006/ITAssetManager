@@ -170,7 +170,7 @@ func buildAssetWhere(assetFilter model.AssetFilter, onlyDeleted bool) (string, [
 		queryArgs = append(queryArgs, sql.Named("networkMode", networkModeValue))
 	}
 	if keyword := strings.TrimSpace(assetFilter.Search); keyword != "" {
-		likePattern := "%" + keyword + "%"
+		likePattern := "%" + escapeSQLLikeLiteral(keyword) + "%"
 		whereClauses = append(whereClauses, `(
 			SW_No LIKE @searchPattern OR
 			ISNULL(Owner_Chinese_Name, N'') LIKE @searchPattern OR
@@ -871,6 +871,238 @@ ORDER BY Site`)
 	_ = repo.database.SelectContext(ctx, &metaOptions.Brands, "SELECT DISTINCT Brand FROM dbo.Assets_Master WHERE (IsDeleted IS NULL OR IsDeleted = 0) AND ISNULL(Brand, N'') <> N'' ORDER BY Brand")
 
 	return metaOptions, nil
+}
+
+// GetAssetSoftware 查询单台设备已采集的软件清单（上限 200 条），供详情抽屉展示。
+func (repo *AssetRepository) GetAssetSoftware(ctx context.Context, assetSwNo string) ([]model.AssetSoftwareItem, error) {
+	const querySQL = `
+SELECT TOP 200
+    Software_ID,
+    ISNULL(SW_No, N'') AS SW_No,
+    ISNULL(Display_Name, N'') AS Display_Name,
+    ISNULL(Display_Version, N'') AS Display_Version,
+    ISNULL(Publisher, N'') AS Publisher
+FROM dbo.Assets_Software
+WHERE SW_No = @swNo
+ORDER BY Display_Name ASC`
+	var items []model.AssetSoftwareItem
+	if err := repo.database.SelectContext(ctx, &items, querySQL, sql.Named("swNo", strings.TrimSpace(assetSwNo))); err != nil {
+		return []model.AssetSoftwareItem{}, err
+	}
+	if items == nil {
+		items = []model.AssetSoftwareItem{}
+	}
+	return items, nil
+}
+
+// GetAssetWorkOrders 查询单台设备关联的最近 30 条 ITSM 报修工单记录。
+func (repo *AssetRepository) GetAssetWorkOrders(ctx context.Context, assetSwNo string) ([]model.WorkOrderTicket, error) {
+	const querySQL = `
+SELECT TOP 30
+    Ticket_ID,
+    ISNULL(SW_No, N'') AS SW_No,
+    Repair_Date,
+    ISNULL(Requester, N'') AS Requester,
+    ISNULL(Issue_Category, N'其他') AS Issue_Category,
+    ISNULL(Symptom, N'') AS Symptom,
+    ISNULL(Is_Resolved, 0) AS Is_Resolved,
+    ISNULL(Solution, N'') AS Solution,
+    ISNULL(Keywords, N'') AS Keywords,
+    ISNULL(Handler, N'') AS Handler
+FROM dbo.IT_Troubleshooting_Logs
+WHERE SW_No = @swNo
+ORDER BY Repair_Date DESC, Ticket_ID DESC`
+	var tickets []model.WorkOrderTicket
+	if err := repo.database.SelectContext(ctx, &tickets, querySQL, sql.Named("swNo", strings.TrimSpace(assetSwNo))); err != nil {
+		return []model.WorkOrderTicket{}, err
+	}
+	if tickets == nil {
+		tickets = []model.WorkOrderTicket{}
+	}
+	return tickets, nil
+}
+
+// BatchUpsertFromImport 在单个事务中批量导入 Excel 资产：
+// - 不存在的 SW_No 执行新增入库；
+// - 已存在且未删除、未报废（且符合厂区隔离范围）的 SW_No 执行字段增量更新；
+// - 任一行数据库失败自动整体回滚。
+func (repo *AssetRepository) BatchUpsertFromImport(
+	ctx context.Context,
+	importAssets []model.Asset,
+	scopedSite string,
+	operatorName string,
+) (createdCount, updatedCount, skippedCount int, warnings []string, err error) {
+	dbTx, txErr := repo.database.BeginTxx(ctx, nil)
+	if txErr != nil {
+		return 0, 0, 0, nil, txErr
+	}
+	defer func() { _ = dbTx.Rollback() }()
+
+	trimmedScopedSite := strings.TrimSpace(scopedSite)
+	warnings = []string{}
+
+	for rowIdx, rawAsset := range importAssets {
+		swNo := strings.TrimSpace(rawAsset.SwNo)
+		if swNo == "" {
+			skippedCount++
+			continue
+		}
+		if trimmedScopedSite != "" {
+			rawAsset.Site = trimmedScopedSite
+		}
+		if strings.TrimSpace(rawAsset.Status) == "" {
+			rawAsset.Status = "在用"
+		}
+		if strings.TrimSpace(rawAsset.NetworkMode) == "" {
+			rawAsset.NetworkMode = "办公网在线"
+		}
+		buyDateVal, dateErr := parseOptionalBuyDate(rawAsset.BuyDate)
+		if dateErr != nil {
+			skippedCount++
+			warnings = append(warnings, fmt.Sprintf("第 %d 项 [%s] 购买日期无效已跳过：%s", rowIdx+1, swNo, rawAsset.BuyDate))
+			continue
+		}
+
+		var existingMeta struct {
+			Site      string `db:"Site"`
+			Status    string `db:"Status"`
+			IsDeleted int    `db:"IsDeleted"`
+		}
+		findErr := dbTx.GetContext(ctx, &existingMeta, `
+SELECT ISNULL(Site, N'') AS Site, ISNULL(Status, N'') AS Status, ISNULL(IsDeleted, 0) AS IsDeleted
+FROM dbo.Assets_Master WHERE SW_No = @swNo`, sql.Named("swNo", swNo))
+
+		if errors.Is(findErr, sql.ErrNoRows) {
+			if _, insErr := dbTx.ExecContext(ctx, `
+INSERT INTO dbo.Assets_Master (
+    SW_No, Site, Department, Device_Type, Status, Owner_Chinese_Name,
+    Host_Name, Host_SN, Brand, Model, Processor, RAM, Hard_disk, OS,
+    IP_Address, MAC_Address, Buy_Date, Buy_Price, Warranty, Vendor,
+    Network_Mode, Remark, Net_Status, IsDeleted, UpdatedAt
+) VALUES (
+    @swNo, @site, @dept, @devType, @status, @owner,
+    @hostName, @hostSN, @brand, @model, @cpu, @ram, @disk, @os,
+    @ip, @mac, @buyDate, @buyPrice, @warranty, @vendor,
+    @netMode, @remark, N'未知', 0, GETDATE()
+)`,
+				sql.Named("swNo", swNo),
+				sql.Named("site", rawAsset.Site),
+				sql.Named("dept", rawAsset.Department),
+				sql.Named("devType", defaultString(rawAsset.DeviceType, "台式电脑")),
+				sql.Named("status", rawAsset.Status),
+				sql.Named("owner", rawAsset.OwnerName),
+				sql.Named("hostName", rawAsset.HostName),
+				sql.Named("hostSN", rawAsset.HostSN),
+				sql.Named("brand", rawAsset.Brand),
+				sql.Named("model", rawAsset.Model),
+				sql.Named("cpu", rawAsset.Processor),
+				sql.Named("ram", rawAsset.RAM),
+				sql.Named("disk", rawAsset.HardDisk),
+				sql.Named("os", rawAsset.OS),
+				sql.Named("ip", rawAsset.IPAddress),
+				sql.Named("mac", rawAsset.MacAddress),
+				sql.Named("buyDate", buyDateVal),
+				sql.Named("buyPrice", rawAsset.BuyPrice),
+				sql.Named("warranty", rawAsset.Warranty),
+				sql.Named("vendor", rawAsset.Vendor),
+				sql.Named("netMode", rawAsset.NetworkMode),
+				sql.Named("remark", rawAsset.Remark),
+			); insErr != nil {
+				return 0, 0, 0, warnings, fmt.Errorf("新增资产 %s 失败: %w", swNo, insErr)
+			}
+			_, _ = dbTx.ExecContext(ctx, `
+INSERT INTO dbo.Asset_Logs (SW_No, Action_Type, Change_Details, Operator, Log_Time)
+VALUES (@swNo, N'批量导入', N'Excel 批量导入新建资产', @op, GETDATE())`,
+				sql.Named("swNo", swNo), sql.Named("op", operatorName))
+			createdCount++
+			continue
+		}
+		if findErr != nil {
+			return 0, 0, 0, warnings, findErr
+		}
+
+		// 已存在记录：保护回收站、报废终态与跨厂区资产
+		if existingMeta.IsDeleted == 1 {
+			skippedCount++
+			warnings = append(warnings, fmt.Sprintf("[%s] 当前位于回收站，已跳过覆盖", swNo))
+			continue
+		}
+		if existingMeta.Status == "报废" || existingMeta.Status == "Retired" {
+			skippedCount++
+			warnings = append(warnings, fmt.Sprintf("[%s] 处于报废终态，已跳过覆盖", swNo))
+			continue
+		}
+		if trimmedScopedSite != "" && !strings.EqualFold(existingMeta.Site, trimmedScopedSite) {
+			skippedCount++
+			warnings = append(warnings, fmt.Sprintf("[%s] 属于其他厂区，无权覆盖", swNo))
+			continue
+		}
+
+		if _, updErr := dbTx.ExecContext(ctx, `
+UPDATE dbo.Assets_Master
+SET Site = CASE WHEN @site <> N'' THEN @site ELSE Site END,
+    Department = CASE WHEN @dept <> N'' THEN @dept ELSE Department END,
+    Device_Type = CASE WHEN @devType <> N'' THEN @devType ELSE Device_Type END,
+    Status = CASE WHEN @status <> N'' THEN @status ELSE Status END,
+    Owner_Chinese_Name = CASE WHEN @owner <> N'' THEN @owner ELSE Owner_Chinese_Name END,
+    Host_Name = CASE WHEN @hostName <> N'' THEN @hostName ELSE Host_Name END,
+    Host_SN = CASE WHEN @hostSN <> N'' THEN @hostSN ELSE Host_SN END,
+    Brand = CASE WHEN @brand <> N'' THEN @brand ELSE Brand END,
+    Model = CASE WHEN @model <> N'' THEN @model ELSE Model END,
+    Processor = CASE WHEN @cpu <> N'' THEN @cpu ELSE Processor END,
+    RAM = CASE WHEN @ram <> N'' THEN @ram ELSE RAM END,
+    Hard_disk = CASE WHEN @disk <> N'' THEN @disk ELSE Hard_disk END,
+    OS = CASE WHEN @os <> N'' THEN @os ELSE OS END,
+    IP_Address = CASE WHEN @ip <> N'' THEN @ip ELSE IP_Address END,
+    MAC_Address = CASE WHEN @mac <> N'' THEN @mac ELSE MAC_Address END,
+    Buy_Date = COALESCE(@buyDate, Buy_Date),
+    Buy_Price = COALESCE(@buyPrice, Buy_Price),
+    Warranty = CASE WHEN @warranty <> N'' THEN @warranty ELSE Warranty END,
+    Vendor = CASE WHEN @vendor <> N'' THEN @vendor ELSE Vendor END,
+    Remark = CASE WHEN @remark <> N'' THEN @remark ELSE Remark END,
+    UpdatedAt = GETDATE()
+WHERE SW_No = @swNo`,
+			sql.Named("site", rawAsset.Site),
+			sql.Named("dept", rawAsset.Department),
+			sql.Named("devType", rawAsset.DeviceType),
+			sql.Named("status", rawAsset.Status),
+			sql.Named("owner", rawAsset.OwnerName),
+			sql.Named("hostName", rawAsset.HostName),
+			sql.Named("hostSN", rawAsset.HostSN),
+			sql.Named("brand", rawAsset.Brand),
+			sql.Named("model", rawAsset.Model),
+			sql.Named("cpu", rawAsset.Processor),
+			sql.Named("ram", rawAsset.RAM),
+			sql.Named("disk", rawAsset.HardDisk),
+			sql.Named("os", rawAsset.OS),
+			sql.Named("ip", rawAsset.IPAddress),
+			sql.Named("mac", rawAsset.MacAddress),
+			sql.Named("buyDate", buyDateVal),
+			sql.Named("buyPrice", rawAsset.BuyPrice),
+			sql.Named("warranty", rawAsset.Warranty),
+			sql.Named("vendor", rawAsset.Vendor),
+			sql.Named("remark", rawAsset.Remark),
+			sql.Named("swNo", swNo),
+		); updErr != nil {
+			return 0, 0, 0, warnings, fmt.Errorf("更新资产 %s 失败: %w", swNo, updErr)
+		}
+		_, _ = dbTx.ExecContext(ctx, `
+INSERT INTO dbo.Asset_Logs (SW_No, Action_Type, Change_Details, Operator, Log_Time)
+VALUES (@swNo, N'批量导入', N'Excel 批量导入增量更新', @op, GETDATE())`,
+			sql.Named("swNo", swNo), sql.Named("op", operatorName))
+		updatedCount++
+	}
+
+	if commitErr := dbTx.Commit(); commitErr != nil {
+		return 0, 0, 0, warnings, commitErr
+	}
+	return createdCount, updatedCount, skippedCount, warnings, nil
+}
+
+// escapeSQLLikeLiteral 转义 SQL Server LIKE 子句中的通配符（[ / % / _），防止用户输入触发意外全表匹配。
+func escapeSQLLikeLiteral(rawKeyword string) string {
+	replacer := strings.NewReplacer("[", "[[]", "%", "[%]", "_", "[_]")
+	return replacer.Replace(rawKeyword)
 }
 
 func defaultString(value, fallback string) string {

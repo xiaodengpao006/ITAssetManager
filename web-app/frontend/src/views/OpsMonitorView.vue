@@ -173,9 +173,13 @@ function handleDelete(item: OpsNavItem): void {
     positiveText: '确认删除',
     negativeText: '取消操作',
     onPositiveClick: async () => {
-      await deleteOpsMonitorItem(item.navId);
-      message.success('监控项已移除');
-      await loadItems();
+      try {
+        await deleteOpsMonitorItem(item.navId);
+        message.success('监控项已移除');
+        await loadItems();
+      } catch (error) {
+        message.error((error as Error).message);
+      }
     },
   });
 }

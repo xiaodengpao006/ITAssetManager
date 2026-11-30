@@ -2,14 +2,10 @@
 package handler
 
 import (
-	"crypto/tls"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -409,104 +405,13 @@ func (phase2 *Phase2Handler) DeleteOpsMonitorItem(ginCtx *gin.Context) {
 	ginCtx.JSON(http.StatusOK, gin.H{"message": "监控项已移除"})
 }
 
-// CheckAllOpsMonitorItems 并发探测全部监控导航项（优先 HTTP 探测 URL，其次 TCP/ICMP 探测 IP）。
-// 内网管理台（如 vCenter、交换机、防火墙）普遍使用自签名证书，因此拨测专用 Transport 允许跳过自签证书校验；
-// 同时将 HTTP 5xx 服务端异常判定为离线，避免业务崩溃被误报在线。
+// CheckAllOpsMonitorItems 复用共享拨测服务并发探测全部监控导航项。
 func (phase2 *Phase2Handler) CheckAllOpsMonitorItems(ginCtx *gin.Context) {
-	requestCtx := ginCtx.Request.Context()
-	items, err := phase2.opsMonitorRepo.List(requestCtx)
+	onlineCount, offlineCount, err := service.RunOpsMonitorBatchProbe(ginCtx.Request.Context(), phase2.opsMonitorRepo)
 	if err != nil {
 		ginCtx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-
-	probeTransport := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-	}
-	defer probeTransport.CloseIdleConnections()
-
-	httpProbeClient := &http.Client{
-		Timeout:   2500 * time.Millisecond,
-		Transport: probeTransport,
-	}
-	concurrencySem := make(chan struct{}, 12)
-	var probeWaitGroup sync.WaitGroup
-	var counterMutex sync.Mutex
-	onlineCount, offlineCount := 0, 0
-
-monitorLoop:
-	for _, navItem := range items {
-		select {
-		case <-requestCtx.Done():
-			break monitorLoop
-		case concurrencySem <- struct{}{}:
-		}
-		probeWaitGroup.Add(1)
-		go func(target model.OpsNavItem) {
-			defer probeWaitGroup.Done()
-			defer func() { <-concurrencySem }()
-
-			isOnline := false
-			var latencyMs *int
-			errorReason := ""
-			httpReturnedServerError := false
-
-			// 若配置了 http/https 地址，使用带 Context 的轻量 HTTP 探测
-			lowerURL := strings.ToLower(strings.TrimSpace(target.URL))
-			if strings.HasPrefix(lowerURL, "http://") || strings.HasPrefix(lowerURL, "https://") {
-				startTime := time.Now()
-				probeReq, buildErr := http.NewRequestWithContext(requestCtx, http.MethodGet, strings.TrimSpace(target.URL), nil)
-				if buildErr != nil {
-					errorReason = buildErr.Error()
-				} else if resp, reqErr := httpProbeClient.Do(probeReq); reqErr == nil {
-					_ = resp.Body.Close()
-					ms := int(time.Since(startTime).Milliseconds())
-					if ms < 1 {
-						ms = 1
-					}
-					latencyMs = &ms
-					if resp.StatusCode >= http.StatusInternalServerError {
-						httpReturnedServerError = true
-						errorReason = fmt.Sprintf("HTTP %d 服务端异常", resp.StatusCode)
-					} else {
-						isOnline = true
-					}
-				} else {
-					errorReason = reqErr.Error()
-				}
-			}
-
-			// 若 HTTP 未收到响应（非 5xx 明确故障）且存在 IP 或主机名，回退到 TCP/ICMP 探测
-			if !isOnline && !httpReturnedServerError {
-				probeHost := strings.TrimSpace(target.IPAddress)
-				if probeHost == "" && target.URL != "" {
-					if parsedURL, parseErr := url.Parse(target.URL); parseErr == nil {
-						probeHost = parsedURL.Hostname()
-					}
-				}
-				if probeHost != "" {
-					probeRes := service.ProbeHost(requestCtx, probeHost)
-					isOnline = probeRes.Online
-					latencyMs = probeRes.LatencyMs
-					if !isOnline && errorReason == "" {
-						errorReason = "目标不可达"
-					}
-				}
-			}
-
-			_ = phase2.opsMonitorRepo.RecordProbeResult(requestCtx, target.NavID, isOnline, latencyMs, errorReason)
-
-			counterMutex.Lock()
-			if isOnline {
-				onlineCount++
-			} else {
-				offlineCount++
-			}
-			counterMutex.Unlock()
-		}(navItem)
-	}
-	probeWaitGroup.Wait()
-
 	ginCtx.JSON(http.StatusOK, gin.H{
 		"online":  onlineCount,
 		"offline": offlineCount,

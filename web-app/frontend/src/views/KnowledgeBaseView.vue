@@ -20,6 +20,7 @@ import {
 } from '@/api/phase2Services';
 import type { KnowledgeArticle, KnowledgeStep } from '@/types/phase2';
 import { useAuthStore } from '@/stores/auth';
+import { copyTextSafe } from '@/utils/clipboard';
 import WorkbenchLayout from '@/components/WorkbenchLayout.vue';
 
 const message = useMessage();
@@ -139,17 +140,25 @@ function handleDeleteCurrent(): void {
     positiveText: '删除手册',
     negativeText: '取消操作',
     onPositiveClick: async () => {
-      await deleteKnowledgeArticle(target.articleId);
-      message.success('手册已删除');
-      selectedArticle.value = null;
-      await loadArticles();
+      try {
+        await deleteKnowledgeArticle(target.articleId);
+        message.success('手册已删除');
+        selectedArticle.value = null;
+        await loadArticles();
+      } catch (error) {
+        message.error((error as Error).message);
+      }
     },
   });
 }
 
 async function copyCommand(commandText: string): Promise<void> {
-  await navigator.clipboard.writeText(commandText);
-  message.success('排障命令已复制到剪贴板');
+  const copied = await copyTextSafe(commandText);
+  if (copied) {
+    message.success('排障命令已复制到剪贴板');
+  } else {
+    message.warning('自动复制受限，请手动选中命令复制');
+  }
 }
 
 onMounted(loadArticles);

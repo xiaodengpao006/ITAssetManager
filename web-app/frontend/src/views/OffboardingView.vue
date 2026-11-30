@@ -11,11 +11,12 @@ import {
   type DataTableColumns,
   type DataTableRowKey,
 } from 'naive-ui';
-import { CheckCircle2, Search, UserMinus } from 'lucide-vue-next';
+import { CheckCircle2, Printer, Search, UserMinus } from 'lucide-vue-next';
 import { executeOffboardingReturn, searchOffboardingAssets } from '@/api/phase2Services';
-import type { Asset } from '@/types/api';
+import type { Asset, HandoverDocument } from '@/types/api';
 import { useAuthStore } from '@/stores/auth';
 import WorkbenchLayout from '@/components/WorkbenchLayout.vue';
+import HandoverSheetModal from '@/components/HandoverSheetModal.vue';
 
 const message = useMessage();
 const dialog = useDialog();
@@ -28,6 +29,8 @@ const matchedAssets = ref<Asset[]>([]);
 const checkedRowKeys = ref<DataTableRowKey[]>([]);
 const targetStatus = ref<string>('闲置');
 const returnRemark = ref<string>('');
+const showHandoverModal = ref<boolean>(false);
+const lastHandoverDoc = ref<HandoverDocument | null>(null);
 
 const targetStatusOptions = [
   { label: '转入闲置', value: '闲置' },
@@ -86,21 +89,42 @@ function handleConfirmReturn(): void {
     message.warning('请先勾选要退库的资产');
     return;
   }
+  const employeeName = employeeKeyword.value.trim();
+  const checkedSet = new Set(swNos);
+  const assetsSnapshot = matchedAssets.value.filter((item) => checkedSet.has(item.swNo));
+  const statusSnapshot = targetStatus.value;
+  const remarkSnapshot = returnRemark.value.trim();
+
   dialog.warning({
     title: '确认办理离职退库',
-    content: `确定将员工【${employeeKeyword.value.trim()}】名下选中的 ${swNos.length} 台设备退库并置为【${targetStatus.value}】吗？`,
+    content: `确定将员工【${employeeName}】名下选中的 ${swNos.length} 台设备退库并置为【${statusSnapshot}】吗？`,
     positiveText: '办理退库',
     negativeText: '取消操作',
     onPositiveClick: async () => {
       executing.value = true;
       try {
         const res = await executeOffboardingReturn({
-          employeeName: employeeKeyword.value.trim(),
+          employeeName,
           swNos,
-          targetStatus: targetStatus.value,
-          remark: returnRemark.value.trim(),
+          targetStatus: statusSnapshot,
+          remark: remarkSnapshot,
         });
         message.success(res.message);
+        lastHandoverDoc.value = {
+          docTitle: '员工离职固定资产退库确认单',
+          docType: 'offboarding',
+          fromOwner: employeeName,
+          fromDept: assetsSnapshot[0]?.department || '',
+          toOwner: 'IT 资产库房',
+          toDept: 'IT 运维部',
+          targetSite: assetsSnapshot[0]?.site || '',
+          targetStatus: statusSnapshot,
+          operator: authStore.currentUser?.realName || authStore.currentUser?.username || 'IT',
+          handoverDate: new Date().toISOString().slice(0, 10),
+          remark: remarkSnapshot,
+          assets: assetsSnapshot,
+        };
+        showHandoverModal.value = true;
         await handleSearchEmployee();
       } catch (error) {
         message.error((error as Error).message);
@@ -156,6 +180,15 @@ function handleConfirmReturn(): void {
 
     <template #actions>
       <NButton
+        v-if="lastHandoverDoc"
+        size="small"
+        secondary
+        @click="showHandoverModal = true"
+      >
+        <template #icon><Printer :size="14" /></template>
+        打印交接
+      </NButton>
+      <NButton
         v-if="authStore.canEditAssets"
         size="small"
         type="primary"
@@ -183,9 +216,11 @@ function handleConfirmReturn(): void {
     <template #footer>
       <span class="flex items-center gap-1.5">
         <CheckCircle2 :size="13" class="text-emerald-500" />
-        批量退库将自动清空原领用人并写入转移流水与审计日志
+        批量退库将自动清空原领用人、生成退库交接单并写入审计日志
       </span>
       <span class="tabular-nums-mono">已勾选 {{ checkedRowKeys.length }} / {{ matchedAssets.length }} 台</span>
     </template>
   </WorkbenchLayout>
+
+  <HandoverSheetModal v-model:show="showHandoverModal" :document-data="lastHandoverDoc" />
 </template>

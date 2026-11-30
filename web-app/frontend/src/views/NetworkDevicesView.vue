@@ -19,11 +19,14 @@ import {
   probeSingleAssetNetwork,
   runNetworkDevicesBatchCheck,
 } from '@/api/services';
-import type { Asset, MetaOptions, NetworkKpiSummary } from '@/types/api';
+import type { Asset, HandoverDocument, MetaOptions, NetworkKpiSummary, TransferCompletedDetail } from '@/types/api';
 import { useAuthStore } from '@/stores/auth';
 import WorkbenchLayout from '@/components/WorkbenchLayout.vue';
 import AssetDetailDrawer from '@/components/AssetDetailDrawer.vue';
 import AssetFormModal from '@/components/AssetFormModal.vue';
+import TransferModal from '@/components/TransferModal.vue';
+import QrLabelModal from '@/components/QrLabelModal.vue';
+import HandoverSheetModal from '@/components/HandoverSheetModal.vue';
 
 const message = useMessage();
 const authStore = useAuthStore();
@@ -45,6 +48,41 @@ const showDetailDrawer = ref<boolean>(false);
 const activeSwNo = ref<string>('');
 const showFormModal = ref<boolean>(false);
 const editingAsset = ref<Asset | null>(null);
+const showTransferModal = ref<boolean>(false);
+const transferAsset = ref<Asset | null>(null);
+const showQrModal = ref<boolean>(false);
+const qrAsset = ref<Asset | null>(null);
+const showHandoverModal = ref<boolean>(false);
+const handoverDoc = ref<HandoverDocument | null>(null);
+
+function handleTransferred(detail: TransferCompletedDetail): void {
+  void loadData();
+  handoverDoc.value = {
+    docTitle: 'IT 网络设施转移交接确认单',
+    docType: 'transfer',
+    fromOwner: detail.asset.ownerName,
+    fromDept: detail.asset.department,
+    toOwner: detail.toOwner,
+    toDept: detail.toDept,
+    targetSite: detail.toSite || detail.asset.site,
+    targetStatus: detail.toStatus || '在用',
+    operator: authStore.currentUser?.realName || authStore.currentUser?.username || 'IT',
+    handoverDate: new Date().toISOString().slice(0, 10),
+    remark: detail.remark,
+    assets: [detail.asset],
+  };
+  showHandoverModal.value = true;
+}
+
+function openDeviceAdminPage(rawIpAddress: string): void {
+  const firstHost = rawIpAddress.split(/[;,/\s]+/)[0]?.trim() || '';
+  if (!firstHost) {
+    message.warning('该设备未记录可访问的 IP 地址');
+    return;
+  }
+  const targetUrl = /^https?:\/\//i.test(firstHost) ? firstHost : `http://${firstHost}`;
+  window.open(targetUrl, '_blank', 'noopener,noreferrer');
+}
 
 const networkTypeOptions = ['路由器', '交换机', '打印机', '防火墙', '无线AP', '网络存储'].map((v) => ({
   label: v,
@@ -117,7 +155,7 @@ const columns: DataTableColumns<Asset> = [
               {
                 size: 'tiny',
                 quaternary: true,
-                onClick: () => window.open(`http://${row.ipAddress.split(';')[0]}`, '_blank'),
+                onClick: () => openDeviceAdminPage(row.ipAddress),
               },
               { default: () => '管理页面' },
             )
@@ -326,6 +364,8 @@ onMounted(async () => {
     v-model:show="showDetailDrawer"
     :sw-no="activeSwNo"
     @edit="(a) => { editingAsset = a; showFormModal = true; }"
+    @transfer="(a) => { transferAsset = a; showTransferModal = true; }"
+    @print-label="(a) => { qrAsset = a; showQrModal = true; }"
     @probed="loadData"
   />
   <AssetFormModal
@@ -335,4 +375,11 @@ onMounted(async () => {
     default-network-mode
     @saved="loadData"
   />
+  <TransferModal
+    v-model:show="showTransferModal"
+    :asset="transferAsset"
+    @transferred="handleTransferred"
+  />
+  <QrLabelModal v-model:show="showQrModal" :asset="qrAsset" />
+  <HandoverSheetModal v-model:show="showHandoverModal" :document-data="handoverDoc" />
 </template>

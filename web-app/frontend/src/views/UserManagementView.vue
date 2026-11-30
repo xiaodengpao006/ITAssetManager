@@ -22,6 +22,7 @@ import {
   updateUserAccount,
 } from '@/api/services';
 import type { UserItem } from '@/types/api';
+import { copyTextSafe } from '@/utils/clipboard';
 import WorkbenchLayout from '@/components/WorkbenchLayout.vue';
 
 const message = useMessage();
@@ -159,9 +160,13 @@ function handleResetPwd(username: string): void {
           title: '临时密码已生成',
           content: `账号 ${username} 的新临时密码：${res.temporaryPassword}（请妥善告知用户并尽快修改）`,
           positiveText: '复制密码',
-          onPositiveClick: () => {
-            navigator.clipboard.writeText(res.temporaryPassword);
-            message.success('临时密码已复制');
+          onPositiveClick: async () => {
+            const copied = await copyTextSafe(res.temporaryPassword);
+            if (copied) {
+              message.success('临时密码已复制');
+            } else {
+              message.warning(`请手动记录临时密码：${res.temporaryPassword}`);
+            }
           },
         });
       } catch (error) {

@@ -2,8 +2,10 @@ import { httpClient } from './client';
 import type {
   AgentListResponse,
   Asset,
+  AssetImportResult,
   AssetKpiSummary,
   AssetLog,
+  AssetSoftwareItem,
   AuthUser,
   DashboardData,
   LoginResponse,
@@ -14,6 +16,7 @@ import type {
   TransferPayload,
   UserItem,
 } from '@/types/api';
+import type { WorkOrderTicket } from '@/types/phase2';
 
 /** 资产列表查询参数 */
 export interface AssetQueryParams {
@@ -75,10 +78,18 @@ export async function fetchAssetKpi(): Promise<AssetKpiSummary> {
   return response.data;
 }
 
-export async function fetchAssetDetail(swNo: string): Promise<{ asset: Asset; logs: AssetLog[] }> {
-  const response = await httpClient.get<{ asset: Asset; logs: AssetLog[] }>(
-    `/assets/${encodeURIComponent(swNo)}`,
-  );
+export async function fetchAssetDetail(swNo: string): Promise<{
+  asset: Asset;
+  logs: AssetLog[];
+  software: AssetSoftwareItem[];
+  workOrders: WorkOrderTicket[];
+}> {
+  const response = await httpClient.get<{
+    asset: Asset;
+    logs: AssetLog[];
+    software: AssetSoftwareItem[];
+    workOrders: WorkOrderTicket[];
+  }>(`/assets/${encodeURIComponent(swNo)}`);
   return response.data;
 }
 
@@ -128,6 +139,30 @@ export async function downloadAssetsExcel(queryParams: AssetQueryParams, onlyNet
   anchorElement.click();
   anchorElement.remove();
   window.URL.revokeObjectURL(downloadUrl);
+}
+
+export async function downloadAssetImportTemplate(): Promise<void> {
+  const response = await httpClient.get<Blob>('/assets/import/template', {
+    responseType: 'blob',
+  });
+  const downloadUrl = window.URL.createObjectURL(new Blob([response.data]));
+  const anchorElement = document.createElement('a');
+  anchorElement.href = downloadUrl;
+  anchorElement.download = 'ITAsset_Import_Template.xlsx';
+  document.body.appendChild(anchorElement);
+  anchorElement.click();
+  anchorElement.remove();
+  window.URL.revokeObjectURL(downloadUrl);
+}
+
+export async function uploadAssetsExcelImport(file: File, dryRun: boolean): Promise<AssetImportResult> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await httpClient.post<AssetImportResult>('/assets/import', formData, {
+    params: { dryRun },
+    timeout: 120000,
+  });
+  return response.data;
 }
 
 // ==================== 网络设备 ====================

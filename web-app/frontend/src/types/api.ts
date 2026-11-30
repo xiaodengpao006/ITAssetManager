@@ -83,6 +83,49 @@ export interface AssetLog {
   logTime: string | null;
 }
 
+export interface AssetSoftwareItem {
+  softwareId: number;
+  swNo: string;
+  displayName: string;
+  displayVersion: string;
+  publisher: string;
+}
+
+export interface AssetImportResult {
+  dryRun: boolean;
+  totalRows: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  warnings: string[];
+  previewRows?: Asset[];
+  message: string;
+}
+
+export interface HandoverDocument {
+  docTitle: string;
+  docType: 'transfer' | 'offboarding';
+  fromOwner: string;
+  fromDept: string;
+  toOwner: string;
+  toDept: string;
+  targetSite: string;
+  targetStatus: string;
+  operator: string;
+  handoverDate: string;
+  remark: string;
+  assets: Asset[];
+}
+
+export interface TransferCompletedDetail {
+  asset: Asset;
+  toOwner: string;
+  toDept: string;
+  toSite: string;
+  toStatus: string;
+  remark: string;
+}
+
 export interface PagedAssets {
   items: Asset[];
   total: number;

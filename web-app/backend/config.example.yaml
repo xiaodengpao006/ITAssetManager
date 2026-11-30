@@ -41,3 +41,19 @@ service:
   name: "ITAssetWebService"
   display_name: "ITAssetManager Web Server (Go+Vue3)"
   description: "IT 资产全生命周期管理 Web 服务与 Agent 上报接收中心"
+
+logging:
+  # 持久化日志目录（相对目录自动基于程序目录解析；Windows 服务模式下确保故障有迹可查）
+  dir: "logs"
+  # 历史日志文件按天自动清理的保留天数
+  retain_days: 14
+
+scheduler:
+  # 是否启用 Go 后台无人值守巡检调度器
+  enabled: true
+  # 运维监控项（Ops_Navigation_Items）心跳自动拨测间隔（分钟；设 0 关闭）
+  ops_probe_interval_minutes: 5
+  # 状态治理 FSM 失联僵尸设备自动巡检间隔（小时；设 0 关闭）
+  fsm_scan_interval_hours: 24
+  # 是否每月自动归档 Asset_Monthly_Snapshots 月度趋势快照
+  auto_monthly_snapshot: true
