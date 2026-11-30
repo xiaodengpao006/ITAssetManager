@@ -1,0 +1,43 @@
+# ITAssetManager Web (Go + Vue 3) Windows 内网服务器配置文件
+# 复制为 config.yaml 并按内网环境修改（建议使用 Windows NTFS ACL 仅允许 SYSTEM 与服务账号读取）
+
+server:
+  # Web 门户监听地址（内网建议 :8080，启用 TLS 时改为 :443）
+  web_addr: ":8080"
+  # 是否启用 HTTPS（手机摄像头扫码盘点强烈建议启用内网 CA 证书）
+  tls_enabled: false
+  tls_cert_file: ""
+  tls_key_file: ""
+  # 兼容历史 ITAssetAgent.exe 的独立上报端口（留空则仅使用 web_addr；默认 :5188 零改动接管 GPO Agent）
+  agent_addr: ":5188"
+  # 允许外置前端覆盖目录（留空则使用 exe 内嵌的 Vue 3 产物；放置 dist 后可不重编 exe 热更界面）
+  external_web_dir: "web"
+  # 仅开发期放开 Vite 代理跨域，生产环境同源部署可留空
+  cors_allow_origins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"
+
+database:
+  # 支持标准 sqlserver:// URL 或现有 WPF/Server 同款 ADO.NET 连接串：
+  # 例 1 (URL): sqlserver://sa:YourPassword@127.0.0.1:1433?database=ITAssetDb&encrypt=disable
+  # 例 2 (ADO.NET): Server=127.0.0.1;Database=ITAssetDb;User Id=sa;Password=YourPassword;TrustServerCertificate=True;
+  # 例 3 (Windows 集成认证): Server=127.0.0.1;Database=ITAssetDb;Trusted_Connection=True;TrustServerCertificate=True;
+  dsn: ""
+  # 若 dsn 留空，将自动尝试从同目录或上级目录读取现有 DbConnStr.local.txt
+  fallback_conn_file: "DbConnStr.local.txt"
+  max_open_conns: 50
+  max_idle_conns: 10
+
+security:
+  # JWT 签名密钥（生产环境请改为 32 位以上随机字符串，也支持环境变量 ITASSET_JWT_SECRET 覆盖）
+  jwt_secret: "Replace-With-32Byte-Random-Secret-Key-2026!"
+  # JWT 有效期（小时）
+  jwt_expire_hours: 12
+  # Agent / 边缘探针上报令牌（与 ITAssetAgent agent.json 中 Token 一致）
+  agent_token: "ChangeMe-ITAsset-Agent-2026"
+
+service:
+  # Windows 系统服务名称与显示名（ITAssetWeb.exe install 时使用）
+  name: "ITAssetWebService"
+  display_name: "ITAssetManager Web Server (Go+Vue3)"
+  description: "IT 资产全生命周期管理 Web 服务与 Agent 上报接收中心"
