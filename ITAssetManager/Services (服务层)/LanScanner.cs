@@ -896,6 +896,7 @@ namespace ITAssetManager
 
         /// <summary>MIB_IPNET_ROW2（GetIpNetTable2 行）。字段偏移实测：Address=0、IN_ADDR=4、Luid=32、Index=40、
         /// PhysAddr=44、PhysAddrLen=76、State=80、Flags=84，行大小 88（x86/x64 一致，因 Address 含 SOCKADDR_IN6 联合为 32 字节）。</summary>
+#pragma warning disable CS0649 // 由本机 iphlpapi.dll Marshal.PtrToStructure 填充字段
         private struct MibIpnetRow2
         {
             public ushort SiFamily;                                                                 // 0
@@ -909,6 +910,7 @@ namespace ITAssetManager
             public uint State;                                                                      // 80
             public uint Flags;                                                                      // 84
         }
+#pragma warning restore CS0649
 
         [DllImport("iphlpapi.dll")]
         private static extern uint GetIpNetTable2(int family, out IntPtr table, bool sorted);

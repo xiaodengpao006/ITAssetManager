@@ -36,19 +36,33 @@ namespace ITAssetManager
             : string.Empty;
 
         /// <summary>
-        /// 仓储层/数据层操作级权限强校验：非管理员调用时抛出 UnauthorizedAccessException
+        /// 重置当前会话上下文（注销/重新登录时调用，避免残留高权限上下文）
+        /// </summary>
+        public static void Reset()
+        {
+            Username = string.Empty;
+            RealName = string.Empty;
+            Role = string.Empty;
+            AssignedSite = "全部";
+        }
+
+        /// <summary>
+        /// 仓储层/数据层操作级权限强校验（Fail-Closed）：未登录或非管理员调用一律抛出 UnauthorizedAccessException
         /// </summary>
         public static void EnsureAdmin(string actionName = "此操作")
         {
-            if (!string.IsNullOrEmpty(Role) && !IsAdmin)
+            if (!IsAdmin)
             {
                 throw new System.UnauthorizedAccessException($"权限不足：{actionName}需要系统管理员权限。");
             }
         }
 
+        /// <summary>
+        /// 仓储层/数据层编辑权限强校验（Fail-Closed）：未登录或无资产管理/服务台权限一律拒绝
+        /// </summary>
         public static void EnsureCanEdit(string actionName = "此操作")
         {
-            if (!string.IsNullOrEmpty(Role) && !CanEditAssets)
+            if (!CanEditAssets)
             {
                 throw new System.UnauthorizedAccessException($"权限不足：{actionName}需要资产管理或服务台权限。");
             }

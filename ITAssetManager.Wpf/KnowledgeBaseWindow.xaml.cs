@@ -24,6 +24,8 @@ namespace ITAssetManager.Wpf
         private List<KnowledgeArticle> _articles = new();
         private KnowledgeArticle? _currentArticle;
         private string _selectedCategory = "全部";
+        private System.Threading.CancellationTokenSource? _searchDebounceCts;
+        private int _detailLoadVersion;
 
         /// <summary>当前加载的全部工单记录（用于历史工单相似度匹配）</summary>
         private List<KnowledgeRecord> _allRecords = new();
@@ -109,17 +111,26 @@ namespace ITAssetManager.Wpf
 
         private async void LstArticles_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (lstArticles.SelectedItem is KnowledgeArticle article)
+            int version = ++_detailLoadVersion;
+            try
             {
-                // 获取完整文章（含增加浏览计数与完整 Steps）
-                var full = await _kbRepository.GetArticleByIdAsync(article.ArticleId);
-                _currentArticle = full ?? article;
-                BindArticleToDetailView(_currentArticle);
+                if (lstArticles.SelectedItem is KnowledgeArticle article)
+                {
+                    // 获取完整文章（含增加浏览计数与完整 Steps），带版本号防乱序覆写
+                    var full = await _kbRepository.GetArticleByIdAsync(article.ArticleId);
+                    if (version != _detailLoadVersion) return;
+                    _currentArticle = full ?? article;
+                    BindArticleToDetailView(_currentArticle);
+                }
+                else
+                {
+                    _currentArticle = null;
+                    ShowEmptyArticleView(true);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                _currentArticle = null;
-                ShowEmptyArticleView(true);
+                AppLogger.Error("KnowledgeBaseWindow.LstArticles_SelectionChanged", ex);
             }
         }
 
@@ -191,10 +202,26 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private void TxtArticleSearch_TextChanged(object sender, TextChangedEventArgs e)
+        private async void TxtArticleSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
-            // 防抖即时检索
-            _ = LoadArticlesAsync();
+            // 真正 300ms 异步防抖，避免每次击键并发触发全表 SQL 查询
+            _searchDebounceCts?.Cancel();
+            _searchDebounceCts?.Dispose();
+            var cts = new System.Threading.CancellationTokenSource();
+            _searchDebounceCts = cts;
+            try
+            {
+                await Task.Delay(300, cts.Token);
+                if (!cts.IsCancellationRequested)
+                {
+                    await LoadArticlesAsync();
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("KnowledgeBaseWindow.TxtArticleSearch_TextChanged", ex);
+            }
         }
 
         private void BtnClearSearch_Click(object sender, RoutedEventArgs e)
@@ -260,32 +287,20 @@ namespace ITAssetManager.Wpf
         {
             if (sender is Button btn && btn.Tag is string cmd && !string.IsNullOrWhiteSpace(cmd))
             {
-                var confirm = MessageBox.Show(
-                    $"即将在新打开的 Windows 管理员命令提示符 (CMD) 中执行以下指令：\n\n{cmd}\n\n是否立即以管理员身份启动执行？",
-                    "提权执行确认",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-
-                if (confirm != MessageBoxResult.Yes) return;
-
+                // 安全加固：禁止自动提权（Verb="runas"）直接执行数据库任意文本，防存储型 UAC 提权 RCE。
+                // 改为安全复制到剪贴板并由运维人员在手动核验后粘贴至终端执行。
                 try
                 {
-                    var psi = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "cmd.exe",
-                        Arguments = $"/k {cmd}",
-                        UseShellExecute = true,
-                        Verb = "runas"
-                    };
-                    System.Diagnostics.Process.Start(psi);
-                }
-                catch (System.ComponentModel.Win32Exception)
-                {
-                    MessageBox.Show("已取消执行：未获得 Windows 管理员提权授权。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    Clipboard.SetText(cmd);
+                    MessageBox.Show(
+                        $"出于安全防护策略，系统已禁止自动提权执行知识库指令。\n\n以下指令已安全复制到剪贴板，请人工核对无误后手动粘贴至终端执行：\n\n{cmd}",
+                        "安全提示（指令已复制）",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"启动命令失败: {ex.Message}", "执行错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show($"复制指令失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -495,12 +510,15 @@ namespace ITAssetManager.Wpf
 
         private static string GenerateArticleHtml(KnowledgeArticle art, bool forPrint)
         {
+            static string H(string? s) => System.Net.WebUtility.HtmlEncode(s ?? string.Empty);
+            static string HMultiline(string? s) => H(s).Replace("\r\n", "\n").Replace("\n", "<br />");
+
             var sb = new StringBuilder();
             sb.AppendLine("<!DOCTYPE html>");
             sb.AppendLine("<html lang=\"zh-CN\">");
             sb.AppendLine("<head>");
             sb.AppendLine("    <meta charset=\"UTF-8\" />");
-            sb.AppendLine($"    <title>{art.Title}</title>");
+            sb.AppendLine($"    <title>{H(art.Title)}</title>");
             sb.AppendLine("    <style>");
             sb.AppendLine("        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif; margin: 40px auto; max-width: 900px; color: #1e293b; line-height: 1.6; }");
             sb.AppendLine("        .header { border-bottom: 2px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 24px; }");
@@ -526,9 +544,9 @@ namespace ITAssetManager.Wpf
             sb.AppendLine("</head>");
             sb.AppendLine("<body>");
             sb.AppendLine("    <div class=\"header\">");
-            sb.AppendLine($"        <h1 class=\"title\">{art.Title}</h1>");
+            sb.AppendLine($"        <h1 class=\"title\">{H(art.Title)}</h1>");
             sb.AppendLine("        <div class=\"meta\">");
-            sb.AppendLine($"            <span class=\"badge\">{art.Category}</span> 适用环境：{art.TargetEnvironment} | 编号：{art.ArticleCode} | 编制人：{art.Author} | 更新：{art.FormattedDate}");
+            sb.AppendLine($"            <span class=\"badge\">{H(art.Category)}</span> 适用环境：{H(art.TargetEnvironment)} | 编号：{H(art.ArticleCode)} | 编制人：{H(art.Author)} | 更新：{H(art.FormattedDate)}");
             sb.AppendLine("        </div>");
             sb.AppendLine("    </div>");
 
@@ -536,7 +554,7 @@ namespace ITAssetManager.Wpf
             {
                 sb.AppendLine("    <div class=\"summary\">");
                 sb.AppendLine("        <strong>故障背景与概要：</strong><br />");
-                sb.AppendLine($"        {art.Summary.Replace("\n", "<br />")}");
+                sb.AppendLine($"        {HMultiline(art.Summary)}");
                 sb.AppendLine("    </div>");
             }
 
@@ -544,23 +562,24 @@ namespace ITAssetManager.Wpf
             foreach (var step in art.Steps)
             {
                 sb.AppendLine("    <div class=\"step-card\">");
-                sb.AppendLine($"        <div class=\"step-header\">步骤 {step.StepNo}：{step.Title}</div>");
+                sb.AppendLine($"        <div class=\"step-header\">步骤 {step.StepNo}：{H(step.Title)}</div>");
                 if (!string.IsNullOrWhiteSpace(step.Description))
                 {
-                    sb.AppendLine($"        <div class=\"step-desc\">{step.Description.Replace("\n", "<br />")}</div>");
+                    sb.AppendLine($"        <div class=\"step-desc\">{HMultiline(step.Description)}</div>");
                 }
                 if (!string.IsNullOrWhiteSpace(step.WarningNotice))
                 {
-                    sb.AppendLine($"        <div class=\"warning\">⚠️ <strong>避坑提醒：</strong>{step.WarningNotice}</div>");
+                    sb.AppendLine($"        <div class=\"warning\">⚠️ <strong>避坑提醒：</strong>{H(step.WarningNotice)}</div>");
                 }
                 if (!string.IsNullOrWhiteSpace(step.Command))
                 {
-                    sb.AppendLine($"        <div class=\"cmd-box\">C:\\Windows\\System32&gt; {step.Command}</div>");
+                    sb.AppendLine($"        <div class=\"cmd-box\">C:\\Windows\\System32&gt; {H(step.Command)}</div>");
                 }
                 if (!string.IsNullOrWhiteSpace(step.ImageBase64))
                 {
+                    string safeB64 = System.Text.RegularExpressions.Regex.Replace(step.ImageBase64, @"[^A-Za-z0-9+/=]", "");
                     sb.AppendLine("        <div class=\"img-box\">");
-                    sb.AppendLine($"            <img src=\"data:image/png;base64,{step.ImageBase64}\" alt=\"步骤配图\" />");
+                    sb.AppendLine($"            <img src=\"data:image/png;base64,{safeB64}\" alt=\"步骤配图\" />");
                     sb.AppendLine("        </div>");
                 }
                 sb.AppendLine("    </div>");
@@ -573,7 +592,7 @@ namespace ITAssetManager.Wpf
                 foreach (var n in art.Notes)
                 {
                     sb.AppendLine("        <div class=\"note-item\">");
-                    sb.AppendLine($"            <strong>{n.Author}</strong> ({n.FormattedDate})：<br />{n.NoteText.Replace("\n", "<br />")}");
+                    sb.AppendLine($"            <strong>{H(n.Author)}</strong> ({H(n.FormattedDate)})：<br />{HMultiline(n.NoteText)}");
                     sb.AppendLine("        </div>");
                 }
                 sb.AppendLine("    </div>");

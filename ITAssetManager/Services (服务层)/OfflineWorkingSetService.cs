@@ -42,9 +42,9 @@ namespace ITAssetManager
             {
                 var repo = new AssetRepository();
                 var assets = await repo.GetFilteredAssetListAsync(
-                    site == "全部" ? null : site,
-                    dept == "全部" ? null : dept,
-                    null, null, true, "", false, 0, 50000, "SW_No", true);
+                    site == "全部" ? "" : site,
+                    string.IsNullOrEmpty(dept) || dept == "全部" ? "" : dept,
+                    "", "", true, "", false, 0, 50000, "SW_No", true);
                 if (assets == null || assets.Count == 0)
                 {
                     return (false, 0, string.Empty);

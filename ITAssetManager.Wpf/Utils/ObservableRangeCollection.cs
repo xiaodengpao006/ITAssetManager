@@ -19,11 +19,18 @@ namespace ITAssetManager.Wpf.Utils
         public ObservableRangeCollection(IEnumerable<T> collection) : base(collection) { }
 
         /// <summary>
-        /// 一键原子替换全量数据：抑制中间单条插入通知，装载完毕后触发单次 Reset 通知
+        /// 一键原子替换全量数据：抑制中间单条插入通知，装载完毕后触发单次 Reset 通知。
+        /// 先快照防自引用/延迟 LINQ 枚举在 Clear 后被清空，并严格执行 CheckReentrancy。
         /// </summary>
         public void ReplaceAll(IEnumerable<T> collection)
         {
             if (collection == null) throw new ArgumentNullException(nameof(collection));
+            CheckReentrancy();
+
+            // 若传入自身或基于自身的延迟 LINQ 序列，先物化快照避免 Clear() 清空源数据
+            IReadOnlyList<T> snapshot = ReferenceEquals(collection, this) || collection is not IList<T>
+                ? new List<T>(collection)
+                : (IReadOnlyList<T>)collection;
 
             _suppressNotification = true;
             try
@@ -31,19 +38,56 @@ namespace ITAssetManager.Wpf.Utils
                 if (Items is List<T> list)
                 {
                     list.Clear();
-                    if (collection is ICollection<T> col && list.Capacity < col.Count)
+                    if (list.Capacity < snapshot.Count)
                     {
-                        list.Capacity = col.Count;
+                        list.Capacity = snapshot.Count;
                     }
-                    list.AddRange(collection);
+                    list.AddRange(snapshot);
                 }
                 else
                 {
                     Items.Clear();
-                    foreach (var item in collection)
+                    foreach (var item in snapshot)
                     {
                         Items.Add(item);
                     }
+                }
+            }
+            finally
+            {
+                _suppressNotification = false;
+            }
+
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        }
+
+        /// <summary>批量追加数据并仅触发一次 Reset 通知</summary>
+        public void AddRange(IEnumerable<T> collection)
+        {
+            if (collection == null) throw new ArgumentNullException(nameof(collection));
+            CheckReentrancy();
+
+            IReadOnlyList<T> snapshot = ReferenceEquals(collection, this) || collection is not IList<T>
+                ? new List<T>(collection)
+                : (IReadOnlyList<T>)collection;
+            if (snapshot.Count == 0) return;
+
+            _suppressNotification = true;
+            try
+            {
+                if (Items is List<T> list)
+                {
+                    if (list.Capacity < list.Count + snapshot.Count)
+                    {
+                        list.Capacity = list.Count + snapshot.Count;
+                    }
+                    list.AddRange(snapshot);
+                }
+                else
+                {
+                    foreach (var item in snapshot) Items.Add(item);
                 }
             }
             finally

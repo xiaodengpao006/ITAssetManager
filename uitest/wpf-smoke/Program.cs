@@ -26,6 +26,10 @@ namespace WpfSmoke
             // 0) 建立真实 App（加载 App.xaml 全局资源：主题令牌 / 图标 / 样式 / 转换器）
             //    不调用 Run()，仅让 MainWindow 能解析全部 StaticResource。
             App.IsTestMode = true;
+            CurrentUser.Username = "smoke";
+            CurrentUser.RealName = "冒烟测试管理员";
+            CurrentUser.Role = "Admin";
+            CurrentUser.AssignedSite = "全部";
             var app = new App();
             app.InitializeComponent();
 
@@ -319,14 +323,30 @@ namespace WpfSmoke
             if (!dateOk) { Console.WriteLine("NormalizeDate FAIL"); failures++; }
             else { Console.WriteLine("NormalizeDate: OK"); }
 
-            // 3.2) CurrentUser.EnsureAdmin 权限防御断言
+            // 3.2) CurrentUser Fail-Closed 权限防御断言（空角色 + 普通用户必须拒绝，Admin 通过）
+            CurrentUser.Reset();
+            bool caughtEmptyAdmin = false;
+            try { CurrentUser.EnsureAdmin("彻底删除资产"); }
+            catch (UnauthorizedAccessException) { caughtEmptyAdmin = true; }
+            bool caughtEmptyEdit = false;
+            try { CurrentUser.EnsureCanEdit("编辑资产"); }
+            catch (UnauthorizedAccessException) { caughtEmptyEdit = true; }
+            if (!caughtEmptyAdmin || !caughtEmptyEdit)
+            {
+                Console.WriteLine($"Fail-Closed Reset RBAC FAIL: admin={caughtEmptyAdmin}, edit={caughtEmptyEdit}");
+                failures++;
+            }
+
             CurrentUser.Role = "User";
             bool caught = false;
             try { CurrentUser.EnsureAdmin("彻底删除资产"); }
             catch (UnauthorizedAccessException) { caught = true; }
             if (!caught) { Console.WriteLine("EnsureAdmin NonAdmin FAIL"); failures++; }
+            CurrentUser.Username = "smoke";
+            CurrentUser.RealName = "冒烟测试管理员";
             CurrentUser.Role = "Admin";
-            try { CurrentUser.EnsureAdmin("彻底删除资产"); Console.WriteLine("EnsureAdmin: OK"); }
+            CurrentUser.AssignedSite = "全部";
+            try { CurrentUser.EnsureAdmin("彻底删除资产"); Console.WriteLine("EnsureAdmin (Fail-Closed + Admin): OK"); }
             catch (Exception ex) { Console.WriteLine("EnsureAdmin Admin FAIL: " + ex.Message); failures++; }
 
             // 3.3) 端口探测短路预检
@@ -472,7 +492,7 @@ namespace WpfSmoke
                                 {
                                     var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
                                     encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
-                                    string outPath = @"C:\Users\xiaoxiaodengpao\.gemini\antigravity\brain\7a38d6d2-4d24-4f22-9f8f-5ba3c65bbf35\preview_label_redesign.png";
+                                    string outPath = Path.Combine(Path.GetTempPath(), "preview_label_redesign.png");
                                     using var fs = new FileStream(outPath, FileMode.Create, FileAccess.Write);
                                     encoder.Save(fs);
                                     Console.WriteLine("QrCodeWindow: Saved label preview PNG successfully");
@@ -2130,6 +2150,65 @@ SELECT 1 WHERE OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NOT NULL").GetAwai
             catch (Exception ex)
             {
                 Console.WriteLine("Senior Architect Hardening Suite FAIL: " + ex);
+                failures++;
+            }
+
+            // 5) 双主题热切换 (Apple <-> CyberDark) + 全量关键令牌与冻结画刷校验
+            try
+            {
+                string[] requiredBrushKeys =
+                {
+                    "BrushWindowBg", "BrushSurfaceCard", "BrushSurfaceSubtle",
+                    "BrushTextPrimary", "BrushTextSecondary", "SubTextBrush",
+                    "SurfaceBrush", "CardBgBrush", "WindowBgBrush", "PrimaryBrush",
+                    "SelectionFgBrush", "FailureRpcBgBrush", "FailureAccessFgBrush",
+                    "BrushSemanticDanger", "BrushSemanticDangerDim"
+                };
+
+                foreach (var theme in new[] { ITAssetManager.Wpf.Themes.AppTheme.CyberDark, ITAssetManager.Wpf.Themes.AppTheme.Apple })
+                {
+                    ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(theme, persist: false);
+                    foreach (var key in requiredBrushKeys)
+                    {
+                        var res = app.TryFindResource(key);
+                        if (res is not Brush b)
+                        {
+                            Console.WriteLine($"Theme [{theme}] missing brush resource: {key}");
+                            failures++;
+                        }
+                        else if (!b.IsFrozen)
+                        {
+                            Console.WriteLine($"Theme [{theme}] brush NOT frozen (perf regression): {key}");
+                            failures++;
+                        }
+                    }
+
+                    if (app.TryFindResource("FontFamilyBase") is not FontFamily)
+                    {
+                        Console.WriteLine($"Theme [{theme}] missing FontFamilyBase");
+                        failures++;
+                    }
+                    if (app.TryFindResource(SystemColors.WindowBrushKey) is not Brush)
+                    {
+                        Console.WriteLine($"Theme [{theme}] missing SystemColors.WindowBrushKey");
+                        failures++;
+                    }
+                }
+
+                // 在 CyberDark 下真实构造并测量 MainWindow 验证无 StaticResource 崩溃
+                ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+                var darkWin = new MainWindow();
+                darkWin.Measure(new Size(1360, 800));
+                darkWin.Arrange(new Rect(0, 0, 1360, 800));
+                darkWin.UpdateLayout();
+                darkWin.Close();
+                ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+                WorkbenchHost.ClearCache();
+                Console.WriteLine("Theme Hot-Switch (Apple <-> CyberDark) & Frozen Token Audit: OK");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Theme Hot-Switch Audit FAIL: " + ex);
                 failures++;
             }
 

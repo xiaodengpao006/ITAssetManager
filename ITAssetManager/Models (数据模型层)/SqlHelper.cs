@@ -9,9 +9,9 @@ namespace ITAssetManager
     public static class SqlHelper
     {
         // 连接串解析优先级：
-        //   1) 程序目录下存在 DbConnStr.local.txt → 直接使用其内容（明文，多设备部署免改 App.config / 免加密）
+        //   1) 满足 AllowLocalPlaintextConnStr 安全开关（或独立服务/测试宿主无 App.config 兜底串）且存在 DbConnStr.local.txt → 使用覆盖文件
         //   2) 否则 → App.config 中 DbConnStr（AES 加密存储）
-        private static string connStr = TuneConnectionString(ResolveConnectionString());
+        private static volatile string connStr = TuneConnectionString(ResolveConnectionString());
 
         /// <summary>
         /// 自动化连接串深度调优：自动配置 TDS 传输封包、连接池基准常驻连接与应用标识，
@@ -66,50 +66,72 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 解析最终连接串：仅在 App.config 显式开启 AllowLocalPlaintextConnStr=true 时，
+        /// 解析最终连接串：仅当满足安全开关 AllowLocalPlaintextConnStr=true（或当前宿主无 App.config 兜底串且未显式禁用）时，
         /// 才读取程序目录下的 DbConnStr.local.txt 明文覆盖文件；否则一律使用 App.config 加密连接串。
         /// </summary>
         private static string ResolveConnectionString()
         {
-            // 1) 优先读取程序运行目录下的明文覆盖文件 DbConnStr.local.txt（多设备与内网批量分发专属）
-            //    运维人员只需将此文件与 exe 打包分发，所有客户端直接免配置连通中心服务器。
+            string configuredConn = string.Empty;
             try
             {
-                string overridePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DbConnStr.local.txt");
-                if (File.Exists(overridePath))
+                configuredConn = System.Configuration.ConfigurationManager.ConnectionStrings["DbConnStr"]?.ConnectionString ?? string.Empty;
+            }
+            catch { }
+
+            // 1) 优先读取程序运行目录下的明文覆盖文件 DbConnStr.local.txt（严格受 AllowLocalPlaintextConnStr 安全开关门控）
+            if (IsPlaintextOverrideEnabled(!string.IsNullOrWhiteSpace(configuredConn)))
+            {
+                try
                 {
-                    string text = File.ReadAllText(overridePath).Trim();
-                    if (!string.IsNullOrEmpty(text))
+                    string overridePath = Path.Combine(AppContext.BaseDirectory, "DbConnStr.local.txt");
+                    if (File.Exists(overridePath))
                     {
-                        return text;
+                        string text = File.ReadAllText(overridePath).Trim();
+                        if (!string.IsNullOrEmpty(text))
+                        {
+                            return text;
+                        }
                     }
                 }
-            }
-            catch
-            {
-                // 覆盖文件读取失败时静默回退
+                catch (Exception ex)
+                {
+                    AppLogger.Warn("SqlHelper.ResolveConnectionString 读取覆盖文件失败", ex);
+                }
             }
 
             // 2) 回退：App.config 中 AES 加密的默认连接串
-            return CryptoHelper.Decrypt(
-                System.Configuration.ConfigurationManager.ConnectionStrings["DbConnStr"]?.ConnectionString ?? string.Empty);
+            return CryptoHelper.Decrypt(configuredConn);
         }
 
         /// <summary>
-        /// 是否允许读取明文覆盖文件：默认关闭，需在 App.config 的 appSettings 中显式设置
-        /// AllowLocalPlaintextConnStr=true 才会生效。
+        /// 是否允许读取明文覆盖文件：
+        /// - 若 App.config 显式配置了 AllowLocalPlaintextConnStr，则严格按其布尔值执行；
+        /// - 若未配置该项但 App.config 已有加密连接串（hasConfiguredConnStr=true），默认安全关闭（false）；
+        /// - 若无 App.config 兜底连接串（如独立 Server/冒烟宿主），默认允许读取本地部署覆盖文件。
         /// </summary>
-        private static bool IsPlaintextOverrideEnabled()
+        internal static bool IsPlaintextOverrideEnabled(bool hasConfiguredConnStr = true)
         {
             try
             {
                 string? value = System.Configuration.ConfigurationManager.AppSettings["AllowLocalPlaintextConnStr"];
-                return bool.TryParse(value, out bool enabled) && enabled;
+                return EvaluatePlaintextOverrideFlag(value, hasConfiguredConnStr);
             }
             catch
             {
-                return false;
+                return !hasConfiguredConnStr;
             }
+        }
+
+        internal static bool EvaluatePlaintextOverrideFlag(string? settingValue, bool hasConfiguredConnStr)
+        {
+            if (!string.IsNullOrWhiteSpace(settingValue))
+            {
+                string v = settingValue.Trim();
+                if (v == "1" || v.Equals("yes", StringComparison.OrdinalIgnoreCase)) return true;
+                if (v == "0" || v.Equals("no", StringComparison.OrdinalIgnoreCase)) return false;
+                return bool.TryParse(v, out bool enabled) && enabled;
+            }
+            return !hasConfiguredConnStr;
         }
 
         /// <summary>
@@ -118,13 +140,18 @@ namespace ITAssetManager
         public static string ConnectionString => connStr;
 
         /// <summary>
-        /// 动态更新数据库连接串（在登录页面配置测试通过后热更新）
+        /// 动态更新数据库连接串（在登录页面配置测试通过后热更新，并清理旧连接池）
         /// </summary>
         public static void UpdateConnectionString(string newConnStr)
         {
             if (!string.IsNullOrWhiteSpace(newConnStr))
             {
-                connStr = TuneConnectionString(newConnStr);
+                string tuned = TuneConnectionString(newConnStr);
+                if (!string.Equals(connStr, tuned, StringComparison.Ordinal))
+                {
+                    connStr = tuned;
+                    try { SqlConnection.ClearAllPools(); } catch { }
+                }
             }
         }
 
@@ -224,8 +251,8 @@ namespace ITAssetManager
                 try
                 {
                     using var conn = new SqlConnection(connStr);
-                    await conn.OpenAsync(cancellationToken);
-                    var result = await executionFunc(conn);
+                    await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
+                    var result = await executionFunc(conn).ConfigureAwait(false);
                     sw.Stop();
 
                     if (sw.ElapsedMilliseconds > SlowQueryThresholdMs)
@@ -246,7 +273,7 @@ namespace ITAssetManager
                     int delayMs = (int)(Math.Pow(2, attempt - 1) * 150) + Random.Shared.Next(20, 100);
                     string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
                     AppLogger.Warn($"[SQL 瞬态故障弹性重试 #{attempt}/{maxRetries} (延迟 {delayMs}ms)]{trace} 错误码: {ex.Number}, 信息: {ex.Message}");
-                    await Task.Delay(delayMs, cancellationToken);
+                    await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -358,9 +385,13 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 异步版写操作：执行 INSERT、UPDATE、DELETE，返回受影响的行数（已注入指数退避重试）
+        /// 异步版写操作：执行 INSERT、UPDATE、DELETE，返回受影响的行数。
+        /// 默认禁用自动重试（防止网络回包超时/断连后重复插入或双倍扣减库存）；幂等写操作可显式传 allowRetry: true。
         /// </summary>
         public static Task<int> ExecuteNonQueryAsync(string sql, params SqlParameter[] parameters)
+            => ExecuteNonQueryAsync(sql, allowRetry: false, parameters);
+
+        public static Task<int> ExecuteNonQueryAsync(string sql, bool allowRetry, params SqlParameter[] parameters)
         {
             return ExecuteWithResilienceAsync(sql, async conn =>
             {
@@ -369,8 +400,8 @@ namespace ITAssetManager
                 {
                     cmd.Parameters.AddRange(CloneParameters(parameters));
                 }
-                return await cmd.ExecuteNonQueryAsync();
-            });
+                return await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }, maxRetries: allowRetry ? DefaultMaxRetries : 0);
         }
 
         /// <summary>
@@ -385,13 +416,22 @@ namespace ITAssetManager
                 {
                     cmd.Parameters.AddRange(CloneParameters(parameters));
                 }
-                return await cmd.ExecuteScalarAsync();
+                return await cmd.ExecuteScalarAsync().ConfigureAwait(false);
             });
+        }
+
+        private static bool IsDeadlock(SqlException ex)
+        {
+            foreach (SqlError err in ex.Errors)
+            {
+                if (err.Number == 1205) return true;
+            }
+            return false;
         }
 
         /// <summary>
         /// 异步版事务（核心版）：在单个事务中执行任意一组数据库操作，全部成功才提交，任一出错整体回滚。
-        /// 支持死锁牺牲品（Error 1205）与网络瞬断智能重试，并在超过 500ms 时触发 APM 慢事务监控。
+        /// 仅针对明确回滚的死锁牺牲品（Error 1205）执行自动重试，避免已提交回包断连导致的非幂等重放。
         /// </summary>
         public static async Task<T> ExecuteInTransactionAsync<T>(
             Func<SqlConnection, SqlTransaction, Task<T>> action,
@@ -406,14 +446,14 @@ namespace ITAssetManager
                 {
                     using (SqlConnection conn = new SqlConnection(connStr))
                     {
-                        await conn.OpenAsync();
+                        await conn.OpenAsync().ConfigureAwait(false);
 
-                        using (SqlTransaction tx = (SqlTransaction)await conn.BeginTransactionAsync(isolationLevel))
+                        using (SqlTransaction tx = (SqlTransaction)await conn.BeginTransactionAsync(isolationLevel).ConfigureAwait(false))
                         {
                             try
                             {
-                                T result = await action(conn, tx);
-                                await tx.CommitAsync();
+                                T result = await action(conn, tx).ConfigureAwait(false);
+                                await tx.CommitAsync().ConfigureAwait(false);
                                 sw.Stop();
 
                                 if (sw.ElapsedMilliseconds > SlowQueryThresholdMs)
@@ -425,18 +465,18 @@ namespace ITAssetManager
                             }
                             catch
                             {
-                                try { await tx.RollbackAsync(); } catch { }
+                                try { await tx.RollbackAsync().ConfigureAwait(false); } catch { }
                                 throw;
                             }
                         }
                     }
                 }
-                catch (SqlException ex) when (attempt <= DefaultMaxRetries && IsTransient(ex))
+                catch (SqlException ex) when (attempt <= DefaultMaxRetries && IsDeadlock(ex))
                 {
                     int delayMs = (int)(Math.Pow(2, attempt - 1) * 200) + Random.Shared.Next(40, 120);
                     string trace = string.IsNullOrEmpty(AppLogger.CurrentTraceId) ? "" : $" [{AppLogger.CurrentTraceId}]";
-                    AppLogger.Warn($"[事务瞬态故障/死锁自动重试 #{attempt}/{DefaultMaxRetries} (延迟 {delayMs}ms)]{trace} 错误码: {ex.Number}, 信息: {ex.Message}");
-                    await Task.Delay(delayMs);
+                    AppLogger.Warn($"[事务死锁自动重试 #{attempt}/{DefaultMaxRetries} (延迟 {delayMs}ms)]{trace} 错误码: {ex.Number}, 信息: {ex.Message}");
+                    await Task.Delay(delayMs).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -512,12 +552,12 @@ namespace ITAssetManager
 
             try
             {
-                await ExecuteNonQueryAsync(sql, parameters);
+                await ExecuteNonQueryAsync(sql, parameters).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                // 日志记录失败不应阻断主业务流程
-                Console.WriteLine("日志写入失败：" + ex.Message);
+                // 日志记录失败不应阻断主业务流程，降级写入本地日志文件
+                AppLogger.Warn("SqlHelper.WriteLogAsync 失败", ex);
             }
         }
     }

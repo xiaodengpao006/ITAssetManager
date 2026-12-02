@@ -108,6 +108,7 @@ namespace ITAssetManager
                     };
 
                     using var client = new SshClient(connInfo);
+                    AttachTofuHostKeyVerification(client, host);
                     client.Connect();
                     res.Success = client.IsConnected;
                     if (res.Success)
@@ -189,6 +190,7 @@ namespace ITAssetManager
                     };
 
                     using var client = new SshClient(connInfo);
+                    AttachTofuHostKeyVerification(client, host);
                     client.Connect();
 
                     if (!client.IsConnected)
@@ -277,7 +279,33 @@ namespace ITAssetManager
                     result.ErrorMessage = $"SSH 采集失败：{ex.Message}";
                     return result;
                 }
-            });
+            }, ct).ConfigureAwait(false);
+        }
+
+        // TOFU（首次信任并钉扎）SSH 主机指纹表：防止后续扫描遭遇 MITM 伪造主机窃取管理员 SSH 凭据
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> s_knownSshHostFingerprints = new(StringComparer.OrdinalIgnoreCase);
+
+        private static void AttachTofuHostKeyVerification(SshClient client, string host)
+        {
+            client.HostKeyReceived += (_, e) =>
+            {
+                if (e.HostKey == null || e.HostKey.Length == 0)
+                {
+                    e.CanTrust = false;
+                    return;
+                }
+                string sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(e.HostKey));
+                string existing = s_knownSshHostFingerprints.GetOrAdd(host, sha256);
+                if (!string.Equals(existing, sha256, StringComparison.Ordinal))
+                {
+                    AppLogger.Warn($"[SSH MITM 防护] 主机 {host} 公钥指纹发生变更（预期 {existing[..16]}...，实测 {sha256[..16]}...），已拦截连接。");
+                    e.CanTrust = false;
+                }
+                else
+                {
+                    e.CanTrust = true;
+                }
+            };
         }
 
         private static string RunCmd(SshClient client, string cmd)
@@ -285,6 +313,7 @@ namespace ITAssetManager
             try
             {
                 using var command = client.CreateCommand(cmd);
+                command.CommandTimeout = TimeSpan.FromSeconds(10);
                 return command.Execute() ?? string.Empty;
             }
             catch

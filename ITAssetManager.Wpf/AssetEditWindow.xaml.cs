@@ -39,9 +39,9 @@ namespace ITAssetManager.Wpf
             Closed += (_, _) => _viewModel.RequestClose -= OnRequestClose;
         }
 
-        private void OnRequestClose()
+        private void OnRequestClose(bool saved)
         {
-            DialogResult = true;
+            try { DialogResult = saved; } catch { }
             Close();
         }
     }

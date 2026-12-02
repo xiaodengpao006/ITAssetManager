@@ -53,14 +53,40 @@ namespace ITAssetManager
 
         static NetworkFingerprintService()
         {
-            var handler = new HttpClientHandler
+            var handler = new SocketsHttpHandler
             {
-                ServerCertificateCustomValidationCallback = (_, _, _, _) => true, // 忽略自签名证书
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
                 AllowAutoRedirect = true,
-                MaxAutomaticRedirections = 2
+                MaxAutomaticRedirections = 2,
+                SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+                {
+                    // 仅对内网私网/环回设备管理页允许自签名证书，公网目标严格执行证书链校验
+                    RemoteCertificateValidationCallback = (sender, _, _, errors) =>
+                    {
+                        if (errors == System.Net.Security.SslPolicyErrors.None) return true;
+                        string? targetHost = (sender as System.Net.Security.SslStream)?.TargetHostName;
+                        return IsPrivateLanHost(targetHost);
+                    }
+                }
             };
             _httpClient = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(1500) };
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ITAssetManager-Scanner/2.0");
+        }
+
+        private static bool IsPrivateLanHost(string? host)
+        {
+            if (string.IsNullOrWhiteSpace(host)) return false;
+            if (!IPAddress.TryParse(host, out var ip)) return false;
+            if (IPAddress.IsLoopback(ip)) return true;
+            byte[] b = ip.GetAddressBytes();
+            if (b.Length == 4)
+            {
+                return b[0] == 10 ||
+                       (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+                       (b[0] == 192 && b[1] == 168) ||
+                       (b[0] == 169 && b[1] == 254);
+            }
+            return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal;
         }
 
         public static async Task<NetworkDeviceFingerprint> IdentifyAsync(
@@ -159,14 +185,14 @@ namespace ITAssetManager
             // 4. 多维指纹综合判决与分类
             ClassifyDevice(fp, openPorts, snmp, webTitle, webServer, dnsName);
 
-            // 追加 LLDP 邻居与 SNMP 凭据信息到特征详情
+            // 追加 LLDP 邻居信息到特征详情（严禁将 SNMP 凭据/团体字明文写入资产详情导致凭据泄露）
             if (!string.IsNullOrWhiteSpace(fp.UplinkNeighbor))
             {
                 fp.ExtraDetails = $"[上联: {fp.UplinkNeighbor}] " + fp.ExtraDetails;
             }
             if (snmp != null && snmp.Success && !string.IsNullOrWhiteSpace(snmp.UsedCommunity) && snmp.UsedCommunity != "public")
             {
-                fp.ExtraDetails += $" [SNMP凭据: {snmp.UsedCommunity}]";
+                fp.ExtraDetails += " [SNMP凭据: 自定义]";
             }
 
             return fp;
@@ -398,11 +424,11 @@ namespace ITAssetManager
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(1500);
 
-                var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
                 string server = response.Headers.Server?.ToString() ?? string.Empty;
 
                 // 读前 8KB HTML 解析 Title
-                using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
+                using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
                 byte[] buf = new byte[8192];
                 int read = await stream.ReadAsync(buf, 0, buf.Length, cts.Token);
                 string html = Encoding.UTF8.GetString(buf, 0, read);

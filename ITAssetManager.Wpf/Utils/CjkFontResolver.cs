@@ -52,8 +52,7 @@ namespace ITAssetManager.Wpf
             "Segoe UI",
             "PingFang SC",
             "HarmonyOS Sans SC",
-            "Noto Sans SC",
-            "sans-serif"
+            "Noto Sans SC"
         };
 
         /// <summary>一级标题回退链</summary>
@@ -64,8 +63,7 @@ namespace ITAssetManager.Wpf
             "Segoe UI",
             "PingFang SC",
             "HarmonyOS Sans SC",
-            "Noto Sans SC",
-            "sans-serif"
+            "Noto Sans SC"
         };
 
         /// <summary>二级标题回退链</summary>
@@ -76,8 +74,7 @@ namespace ITAssetManager.Wpf
             "Segoe UI",
             "PingFang SC",
             "HarmonyOS Sans SC",
-            "Noto Sans SC",
-            "sans-serif"
+            "Noto Sans SC"
         };
 
         /// <summary>标准正文回退链（以红框基准 Microsoft YaHei UI 优先）</summary>
@@ -88,8 +85,7 @@ namespace ITAssetManager.Wpf
             "Segoe UI",
             "PingFang SC",
             "HarmonyOS Sans SC",
-            "Noto Sans SC",
-            "sans-serif"
+            "Noto Sans SC"
         };
 
         /// <summary>核心技术字段等宽回退链（Consolas + 微软雅黑 UI）</summary>
@@ -99,8 +95,7 @@ namespace ITAssetManager.Wpf
             "Cascadia Code",
             "Courier New",
             "Microsoft YaHei UI",
-            "Microsoft YaHei",
-            "monospace"
+            "Microsoft YaHei"
         };
 
         private static FontFamily? _docTitleFamily;
@@ -109,11 +104,21 @@ namespace ITAssetManager.Wpf
         private static FontFamily? _docBodyFamily;
         private static FontFamily? _monoFamily;
 
-        public static FontFamily DocumentTitleFontFamily => _docTitleFamily ??= new FontFamily(string.Join(", ", DocumentTitleChain));
-        public static FontFamily Heading1FontFamily => _heading1Family ??= new FontFamily(string.Join(", ", Heading1Chain));
-        public static FontFamily Heading2FontFamily => _heading2Family ??= new FontFamily(string.Join(", ", Heading2Chain));
-        public static FontFamily DocumentBodyFontFamily => _docBodyFamily ??= new FontFamily(string.Join(", ", DocumentBodyChain));
-        public static FontFamily MonospaceFontFamily => _monoFamily ??= new FontFamily(string.Join(", ", MonospaceChain));
+        private static FontFamily BuildFontFamilyWithBundledFallback(string[] chain)
+        {
+            string joined = string.Join(", ", chain);
+            if (File.Exists(BundledFontPath))
+            {
+                joined = joined + ", " + BundledFontPath + "#" + BundledFontFamilyName;
+            }
+            return new FontFamily(joined);
+        }
+
+        public static FontFamily DocumentTitleFontFamily => _docTitleFamily ??= BuildFontFamilyWithBundledFallback(DocumentTitleChain);
+        public static FontFamily Heading1FontFamily => _heading1Family ??= BuildFontFamilyWithBundledFallback(Heading1Chain);
+        public static FontFamily Heading2FontFamily => _heading2Family ??= BuildFontFamilyWithBundledFallback(Heading2Chain);
+        public static FontFamily DocumentBodyFontFamily => _docBodyFamily ??= BuildFontFamilyWithBundledFallback(DocumentBodyChain);
+        public static FontFamily MonospaceFontFamily => _monoFamily ??= BuildFontFamilyWithBundledFallback(MonospaceChain);
 
         private static string? _chartFont;
         private static FontFamily? _wpfFamily;

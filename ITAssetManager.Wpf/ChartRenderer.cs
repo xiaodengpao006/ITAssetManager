@@ -12,11 +12,26 @@ namespace ITAssetManager.Wpf
     {
         public static void RenderPie(Plot plot, List<string> labels, List<double> values)
         {
-            double total = values.Sum();
+            if (plot == null || labels == null || values == null) return;
+            int count = Math.Min(labels.Count, values.Count);
+            if (count == 0) return;
 
-            List<PieSlice> slices = new List<PieSlice>();
-            for (int i = 0; i < values.Count; i++)
+            double total = 0;
+            for (int i = 0; i < count; i++)
             {
+                if (values[i] > 0) total += values[i];
+            }
+            if (total <= 0)
+            {
+                plot.Axes.Frameless();
+                plot.HideGrid();
+                return;
+            }
+
+            List<PieSlice> slices = new List<PieSlice>(count);
+            for (int i = 0; i < count; i++)
+            {
+                if (values[i] <= 0) continue;
                 // 切片标签 = 类别 + 占比（如 “在用 45%”）；图例保持不变（类别 (数量)）
                 string pct = (values[i] / total * 100).ToString("0.#");
                 slices.Add(new PieSlice
@@ -30,6 +45,7 @@ namespace ITAssetManager.Wpf
                     LabelFontColor = ChartTheme.ValueLabelColor
                 });
             }
+            if (slices.Count == 0) return;
 
             var pie = plot.Add.Pie(slices);
             // ScottPlot 5.1.59 的 Add.Pie 未给 plottable 分配轴，RegenerateTicks 遇 null 轴会崩溃

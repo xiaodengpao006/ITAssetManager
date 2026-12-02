@@ -17,17 +17,19 @@ namespace ITAssetManager
     /// </summary>
     public static class AppLogger
     {
-        private static readonly object Sync = new();
+        private static readonly Lock Sync = new();
         private static readonly AsyncLocal<string?> s_traceId = new();
 
-        // 缓冲写入：长生命周期 StreamWriter 替代逐条 File.AppendAllText，
-        // 避免高频采集（逐台上千条日志）时每次 open/close 文件的系统调用开销。
+        // 缓冲写入：长生命周期 StreamWriter 替代逐条 File.AppendAllText；
+        // Error 级别立即 Flush 确保崩溃堆栈零丢失，单文件超 10MB 自动滚动归档（最多保留 5 份）。
         private static StreamWriter? s_writer;
         private static int s_writesSinceFlush;
-        private const int FlushEveryNWrites = 32; // 每 32 条落盘一次，兼顾性能与崩溃时日志完整性
+        private const int FlushEveryNWrites = 32;
+        private const long MaxLogFileBytes = 10L * 1024 * 1024;
+        private const int MaxArchivedLogFiles = 5;
 
-        /// <summary>日志目录（exe 同目录 Logs，与数据库备份目录约定一致）</summary>
-        public static string LogDirectory { get; } = Path.Combine(AppContext.BaseDirectory, "Logs");
+        /// <summary>日志目录（优先 exe 同目录 Logs；若部署在 Program Files 只读目录则自动降级至 %LocalAppData%\ITAssetManager\Logs）</summary>
+        public static string LogDirectory { get; } = ResolveWritableLogDirectory();
 
         /// <summary>错误日志文件路径</summary>
         public static string LogFilePath { get; } = Path.Combine(LogDirectory, "error.log");
@@ -35,10 +37,31 @@ namespace ITAssetManager
         /// <summary>当前异步上下文的 TraceId（全链路分布式跟踪）</summary>
         public static string CurrentTraceId => s_traceId.Value ?? string.Empty;
 
-        static AppLogger()
+        private static string ResolveWritableLogDirectory()
         {
-            try { Directory.CreateDirectory(LogDirectory); }
-            catch { /* 目录创建失败：写入时再兜底，日志不影响主流程 */ }
+            string primary = Path.Combine(AppContext.BaseDirectory, "Logs");
+            if (TryEnsureWritableDirectory(primary)) return primary;
+
+            string fallback = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ITAssetManager", "Logs");
+            TryEnsureWritableDirectory(fallback);
+            return fallback;
+        }
+
+        private static bool TryEnsureWritableDirectory(string dir)
+        {
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string probe = Path.Combine(dir, $".write_probe_{Environment.ProcessId}.tmp");
+                using (new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.Delete, 1, FileOptions.DeleteOnClose)) { }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>
@@ -64,20 +87,20 @@ namespace ITAssetManager
             }
         }
 
-        /// <summary>记录异常（含堆栈与 TraceId）</summary>
+        /// <summary>记录异常（含完整 InnerException 链、堆栈与 TraceId，且立即刷盘防崩溃丢日志）</summary>
         public static void Error(string context, Exception ex)
         {
             if (ex == null) return;
             string tid = string.IsNullOrEmpty(CurrentTraceId) ? "" : $" [{CurrentTraceId}]";
-            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{tid} [ERROR] [{context}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}{ex.StackTrace}{Environment.NewLine}");
+            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{tid} [ERROR] [{context}] {ex}{Environment.NewLine}", forceFlush: true);
         }
 
-        /// <summary>记录纯文本错误信息（无异常对象时用）</summary>
+        /// <summary>记录纯文本错误信息（无异常对象时用，立即刷盘）</summary>
         public static void Error(string message)
         {
             if (string.IsNullOrEmpty(message)) return;
             string tid = string.IsNullOrEmpty(CurrentTraceId) ? "" : $" [{CurrentTraceId}]";
-            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{tid} [ERROR] {message}{Environment.NewLine}");
+            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{tid} [ERROR] {message}{Environment.NewLine}", forceFlush: true);
         }
 
         /// <summary>记录警告信息</summary>
@@ -88,12 +111,13 @@ namespace ITAssetManager
             Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{tid} [WARN] {message}{Environment.NewLine}");
         }
 
-        /// <summary>记录警告异常（含上下文）</summary>
+        /// <summary>记录警告异常（含上下文与 InnerException 摘要）</summary>
         public static void Warn(string context, Exception ex)
         {
             if (ex == null) return;
             string tid = string.IsNullOrEmpty(CurrentTraceId) ? "" : $" [{CurrentTraceId}]";
-            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{tid} [WARN] [{context}] {ex.GetType().Name}: {ex.Message}{Environment.NewLine}");
+            string inner = ex.InnerException != null ? $" -> {ex.InnerException.GetType().Name}: {ex.InnerException.Message}" : string.Empty;
+            Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}]{tid} [WARN] [{context}] {ex.GetType().Name}: {ex.Message}{inner}{Environment.NewLine}");
         }
 
         /// <summary>记录一般追踪信息</summary>
@@ -114,7 +138,8 @@ namespace ITAssetManager
             try
             {
                 Directory.CreateDirectory(LogDirectory);
-                string path = Path.Combine(LogDirectory, $"{kind}-{DateTime.Now:yyyyMMdd_HHmmss}.log");
+                string safeKind = SanitizeFileToken(kind);
+                string path = Path.Combine(LogDirectory, $"{safeKind}-{DateTime.Now:yyyyMMdd_HHmmss}.log");
                 File.WriteAllText(path, content ?? string.Empty, new UTF8Encoding(false));
                 return path;
             }
@@ -123,6 +148,22 @@ namespace ITAssetManager
                 // 日志落盘失败（磁盘只读/权限不足等）静默降级
                 return null;
             }
+        }
+
+        private static string SanitizeFileToken(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "session";
+            char[] invalid = Path.GetInvalidFileNameChars();
+            var sb = new StringBuilder(raw.Length);
+            foreach (char c in raw.Trim())
+            {
+                if (c == '.' || c == '/' || c == '\\' || Array.IndexOf(invalid, c) >= 0)
+                    sb.Append('_');
+                else
+                    sb.Append(c);
+            }
+            string cleaned = sb.ToString().Trim('_');
+            return string.IsNullOrEmpty(cleaned) ? "session" : cleaned;
         }
 
         /// <summary>
@@ -190,13 +231,14 @@ namespace ITAssetManager
             }
         }
 
-        private static void Write(string line)
+        private static void Write(string line, bool forceFlush = false)
         {
             try
             {
                 lock (Sync)
                 {
-                    // 惰性创建追加写 StreamWriter（UTF-8 无 BOM，长生命周期复用）。
+                    RotateIfNeededLocked();
+
                     if (s_writer == null)
                     {
                         Directory.CreateDirectory(LogDirectory);
@@ -206,7 +248,7 @@ namespace ITAssetManager
 
                     s_writer.Write(line);
                     s_writesSinceFlush++;
-                    if (s_writesSinceFlush >= FlushEveryNWrites)
+                    if (forceFlush || s_writesSinceFlush >= FlushEveryNWrites)
                     {
                         s_writer.Flush();
                         s_writesSinceFlush = 0;
@@ -215,13 +257,53 @@ namespace ITAssetManager
             }
             catch
             {
-                // 日志失败不影响主流程（磁盘只读/权限不足等场景静默降级）
+                // 写入流异常时重置句柄，便于后续自动恢复，不阻断主流程
+                try
+                {
+                    lock (Sync)
+                    {
+                        s_writer?.Dispose();
+                        s_writer = null;
+                        s_writesSinceFlush = 0;
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private static void RotateIfNeededLocked()
+        {
+            try
+            {
+                if (!File.Exists(LogFilePath)) return;
+                long len = new FileInfo(LogFilePath).Length;
+                if (len < MaxLogFileBytes) return;
+
+                s_writer?.Flush();
+                s_writer?.Dispose();
+                s_writer = null;
+                s_writesSinceFlush = 0;
+
+                string archive = Path.Combine(LogDirectory, $"error-{DateTime.Now:yyyyMMdd_HHmmss}.log");
+                File.Move(LogFilePath, archive, overwrite: true);
+
+                var oldArchives = new DirectoryInfo(LogDirectory)
+                    .GetFiles("error-*.log")
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .Skip(MaxArchivedLogFiles);
+                foreach (var old in oldArchives)
+                {
+                    try { old.Delete(); } catch { }
+                }
+            }
+            catch
+            {
+                // 轮转失败（如多进程占用）时不阻断后续日志记录
             }
         }
 
         /// <summary>
-        /// 强制将缓冲日志落盘。应在应用退出（App.OnExit）时调用，
-        /// 确保最后不足 FlushEveryNWrites 条的日志不丢失。多次调用安全。
+        /// 强制将缓冲日志落盘。应在应用退出或未捕获致命异常时调用，确保日志不丢失。多次调用安全。
         /// </summary>
         public static void Flush()
         {
@@ -237,6 +319,22 @@ namespace ITAssetManager
             {
                 // 刷新失败静默降级，不阻断退出流程
             }
+        }
+
+        /// <summary>应用退出时调用：刷新并释放底层日志流句柄</summary>
+        public static void Shutdown()
+        {
+            try
+            {
+                lock (Sync)
+                {
+                    s_writer?.Flush();
+                    s_writer?.Dispose();
+                    s_writer = null;
+                    s_writesSinceFlush = 0;
+                }
+            }
+            catch { }
         }
     }
 }

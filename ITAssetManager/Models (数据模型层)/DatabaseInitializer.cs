@@ -49,7 +49,7 @@ namespace ITAssetManager
                     return false;
                 }
 
-                // 极速冷启动优化（Fast Probe）：若核心表 Users / Assets_Master 已就绪，直接跳过 40+ 批次 SQL 脚本重放
+                // 极速冷启动优化（Fast Probe）：若核心表 Users / Assets_Master 已就绪，同时确保 Users.Password 列宽已升级至 >= 128 字符，跳过 40+ 批次脚本重放
                 try
                 {
                     using (var probeConn = new SqlConnection(connStr))
@@ -57,11 +57,20 @@ namespace ITAssetManager
                         probeConn.Open();
                         using var cmd = new SqlCommand("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('Users', 'Assets_Master', 'Asset_Dict')", probeConn);
                         int tblCount = Convert.ToInt32(cmd.ExecuteScalar());
-                        if (tblCount >= 2) return true; // 核心数据表已就绪，秒级直接通过
+                        if (tblCount >= 2)
+                        {
+                            // 防止老库 Users.Password 仍为 NVARCHAR(50) 导致 PBKDF2 哈希升级静默截断失败
+                            using var widenCmd = new SqlCommand(@"
+IF OBJECT_ID(N'dbo.Users') IS NOT NULL AND COL_LENGTH(N'dbo.Users', N'Password') < 256
+    ALTER TABLE dbo.Users ALTER COLUMN Password NVARCHAR(128) NOT NULL;", probeConn);
+                            widenCmd.ExecuteNonQuery();
+                            return true; // 核心数据表与关键密码列已就绪，秒级直接通过
+                        }
                     }
                 }
-                catch
+                catch (Exception probeEx)
                 {
+                    AppLogger.Warn("DatabaseInitializer.FastProbe", probeEx);
                     // 首次运行或库不存在时，静默回退到全量脚本执行
                 }
 

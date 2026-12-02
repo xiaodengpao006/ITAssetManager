@@ -33,11 +33,13 @@ namespace ITAssetManager.Wpf
             }
             cmbMode.SelectedItem = AssetDiscoveryService.CollectModeStandard;
 
-            // 默认值：发布产物目录下的 Agent exe（先发布后生成的常规流程）
+            // 默认值：优先程序同级 Agent 目录，其次开发期 release\Agent 目录
             txtShare.Text = Options.ShareUnc;
             txtDrive.Text = Options.DriveLetter;
-            txtExePath.Text = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "release", "Agent", "ITAssetAgent.exe");
-            try { txtExePath.Text = Path.GetFullPath(txtExePath.Text); } catch { }
+            string bundledAgent = Path.Combine(AppContext.BaseDirectory, "Agent", "ITAssetAgent.exe");
+            string devAgent = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "release", "Agent", "ITAssetAgent.exe");
+            string defaultAgentPath = File.Exists(bundledAgent) ? bundledAgent : (File.Exists(devAgent) ? devAgent : bundledAgent);
+            try { txtExePath.Text = Path.GetFullPath(defaultAgentPath); } catch { txtExePath.Text = defaultAgentPath; }
         }
 
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)

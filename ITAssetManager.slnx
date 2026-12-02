@@ -5,4 +5,6 @@
   <Project Path="ITAssetManager.Agent/ITAssetManager.Agent.csproj" />
   <!-- Agent 上报 HTTP 接收服务（ASP.NET Core Minimal API） -->
   <Project Path="ITAssetManager.Server/ITAssetManager.Server.csproj" />
+  <!-- 核心与 WPF 自动化单元测试套件 (xUnit) -->
+  <Project Path="ITAssetManager.Tests/ITAssetManager.Tests.csproj" />
 </Solution>

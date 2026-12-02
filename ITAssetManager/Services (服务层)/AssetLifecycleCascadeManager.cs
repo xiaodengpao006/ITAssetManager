@@ -54,8 +54,8 @@ namespace ITAssetManager
                 // 2. 级联关闭关联的未决维修排障工单 (IT_Troubleshooting_Logs)
                 result.ClosedWorkOrderCount = await CascadeCloseWorkOrdersAsync(swNo, newStatus, operatorName, tx);
 
-                // 3. 探测历史加装高价值配件 (Consumables_Logs) 并形成逆向拆卸警示履历
-                var upgradedParts = await GetUpgradedPartsAsync(swNo);
+                // 3. 探测历史加装高价值配件 (Consumables_Logs) 并形成逆向拆卸警示履历（透传事务避免跨连接死锁）
+                var upgradedParts = await GetUpgradedPartsAsync(swNo, tx).ConfigureAwait(false);
                 result.UpgradedParts = upgradedParts;
 
                 if (upgradedParts.Count > 0)
@@ -67,17 +67,14 @@ namespace ITAssetManager
 
                     if (tx != null)
                     {
-                        using var cmd = new SqlCommand(
-                            "INSERT INTO Asset_Logs (SW_No, Action_Type, Action_Details, Operator, Action_Time) VALUES (@swNo, N'配件级联预警', @details, @op, GETDATE())",
-                            tx.Connection, tx);
-                        cmd.Parameters.AddWithValue("@swNo", swNo);
-                        cmd.Parameters.AddWithValue("@details", logText);
-                        cmd.Parameters.AddWithValue("@op", operatorName);
-                        await cmd.ExecuteNonQueryAsync();
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "配件级联预警", logText, operatorName);
+                        using var cmd = new SqlCommand(logSql, tx.Connection, tx);
+                        cmd.Parameters.AddRange(logParams);
+                        await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
                     }
                     else
                     {
-                        await SqlHelper.WriteLogAsync(swNo, "配件级联预警", logText, operatorName);
+                        await SqlHelper.WriteLogAsync(swNo, "配件级联预警", logText, operatorName).ConfigureAwait(false);
                     }
                 }
 
@@ -109,34 +106,32 @@ BEGIN
     WHERE S.SW_No = @swNo;
 END";
 
-            DataTable seatsDt;
+            List<string> softNames = new();
             if (tx != null)
             {
                 using var cmd = new SqlCommand(querySql, tx.Connection, tx);
                 cmd.Parameters.AddWithValue("@swNo", swNo);
-                using var adapter = new SqlDataAdapter(cmd);
-                seatsDt = new DataTable();
-                adapter.Fill(seatsDt);
+                using var reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
+                while (await reader.ReadAsync().ConfigureAwait(false))
+                {
+                    softNames.Add(reader["Software_Name"]?.ToString() ?? "商业软件");
+                }
             }
             else
             {
-                seatsDt = await SqlHelper.ExecuteTableAsync(querySql, new SqlParameter("@swNo", swNo));
+                softNames = await SqlHelper.ExecuteReaderAsync(querySql,
+                    r => r["Software_Name"]?.ToString() ?? "商业软件",
+                    new SqlParameter("@swNo", swNo)).ConfigureAwait(false);
             }
 
-            if (seatsDt == null || seatsDt.Rows.Count == 0) return 0;
-
-            List<string> softNames = new();
-            foreach (DataRow row in seatsDt.Rows)
-            {
-                softNames.Add(row["Software_Name"]?.ToString() ?? "商业软件");
-            }
+            if (softNames.Count == 0) return 0;
 
             string deleteSql = @"
 DELETE FROM dbo.Software_License_Seats WHERE SW_No = @swNo;
-INSERT INTO dbo.Asset_Logs (SW_No, Action_Type, Action_Details, Operator, Action_Time)
+INSERT INTO dbo.Asset_Logs (SW_No, Action_Type, Change_Details, Operator, Log_Time)
 VALUES (@swNo, N'席位自动释放', @details, @op, GETDATE());";
 
-            string details = $"[全生命周期级联] 设备状态变更为【{newStatus}】，系统自动回收释放占用商业授权席位（共 {seatsDt.Rows.Count} 个：{string.Join("、", softNames.Distinct())}）。";
+            string details = $"[全生命周期级联] 设备状态变更为【{newStatus}】，系统自动回收释放占用商业授权席位（共 {softNames.Count} 个：{string.Join("、", softNames.Distinct())}）。";
 
             if (tx != null)
             {
@@ -144,17 +139,17 @@ VALUES (@swNo, N'席位自动释放', @details, @op, GETDATE());";
                 cmd.Parameters.AddWithValue("@swNo", swNo);
                 cmd.Parameters.AddWithValue("@details", details);
                 cmd.Parameters.AddWithValue("@op", operatorName);
-                await cmd.ExecuteNonQueryAsync();
+                await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
             }
             else
             {
                 await SqlHelper.ExecuteNonQueryAsync(deleteSql,
                     new SqlParameter("@swNo", swNo),
                     new SqlParameter("@details", details),
-                    new SqlParameter("@op", operatorName));
+                    new SqlParameter("@op", operatorName)).ConfigureAwait(false);
             }
 
-            return seatsDt.Rows.Count;
+            return softNames.Count;
         }
 
         /// <summary>
@@ -180,25 +175,25 @@ END";
                 cmd.Parameters.AddWithValue("@swNo", swNo);
                 cmd.Parameters.AddWithValue("@newStatus", newStatus);
                 cmd.Parameters.AddWithValue("@op", operatorName);
-                return await cmd.ExecuteNonQueryAsync();
+                return await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
             }
             else
             {
                 return await SqlHelper.ExecuteNonQueryAsync(updateSql,
                     new SqlParameter("@swNo", swNo),
                     new SqlParameter("@newStatus", newStatus),
-                    new SqlParameter("@op", operatorName));
+                    new SqlParameter("@op", operatorName)).ConfigureAwait(false);
             }
         }
 
         /// <summary>
-        /// 获取设备历史加装过的配件记录
+        /// 获取设备历史加装过的配件记录（支持复用外层事务连接避免死锁）
         /// </summary>
-        public async Task<List<ConsumableLog>> GetUpgradedPartsAsync(string swNo)
+        public async Task<List<ConsumableLog>> GetUpgradedPartsAsync(string swNo, SqlTransaction? tx = null)
         {
             if (string.IsNullOrWhiteSpace(swNo)) return new List<ConsumableLog>();
             var consRepo = new ConsumableRepository();
-            return await consRepo.GetUpgradedPartsForSwNoAsync(swNo);
+            return await consRepo.GetUpgradedPartsForSwNoAsync(swNo, tx).ConfigureAwait(false);
         }
     }
 

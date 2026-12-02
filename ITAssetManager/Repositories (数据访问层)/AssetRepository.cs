@@ -3094,7 +3094,7 @@ WHERE SW_No = @swNo
                 // 同步保存移动存储插拔取证日志
                 if (result.UsbHistories != null && result.UsbHistories.Count > 0)
                 {
-                    try { await new UsbRepository().BatchSaveUsbLogsAsync(swNo, result.HostName, result.UsbHistories); } catch { }
+                    try { await new UsbRepository().BatchSaveUsbLogsAsync(swNo, result.HostName ?? string.Empty, result.UsbHistories); } catch { }
                 }
             }
             return string.Join("；", changes);

@@ -25,7 +25,7 @@ namespace ITAssetManager.Wpf
     /// WMI 远程采集（并发 4、可取消）→ 与台账比对 → 勾选导入台账 / 导出 CSV/Excel / 查看软件清单。
     /// 同时集成局域网外设快扫（ARP / SNMP / Web 指纹），实现终端与网络设备统一快速发现。
     /// </summary>
-    public partial class AssetDiscoveryWindow : Window
+    public partial class AssetDiscoveryWindow : Window, IWorkbenchLifecycle
     {
         private readonly AssetRepository _assetRepository = new();
         private readonly SoftwareRepository _softwareRepository = new();
@@ -143,16 +143,30 @@ namespace ITAssetManager.Wpf
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            _cts?.Cancel();
-            _scanCts?.Cancel();
+            CleanupDiscoveryLifecycle();
+        }
+
+        private void CleanupDiscoveryLifecycle()
+        {
+            var cts = System.Threading.Interlocked.Exchange(ref _cts, null);
+            var scanCts = System.Threading.Interlocked.Exchange(ref _scanCts, null);
+            try { cts?.Cancel(); } catch (ObjectDisposedException) { }
+            try { scanCts?.Cancel(); } catch (ObjectDisposedException) { }
             // 保存结果表格列布局（列宽/列序/冻结列）
             GridLayoutStore.Save(GridLayoutStore.DiscoveryResultsGrid, dgvResults);
             SaveSettings();
-            // 取消后释放令牌源，避免在途异步任务续体经 CTS 残留引用本窗口
-            _cts?.Dispose();
-            _scanCts?.Dispose();
-            _cts = null;
-            _scanCts = null;
+        }
+
+        public void OnActivated() { }
+
+        public void OnDeactivated()
+        {
+            SaveSettings();
+        }
+
+        public void DisposeWorkbench()
+        {
+            CleanupDiscoveryLifecycle();
         }
 
         // ==================== 凭据与设置 ====================
@@ -164,7 +178,7 @@ namespace ITAssetManager.Wpf
             string protocol = "Auto";
             if (cmbProtocol?.SelectedItem is ComboBoxItem cbi && cbi.Content != null)
             {
-                string text = cbi.Content.ToString()!;
+                string text = cbi.Content.ToString() ?? string.Empty;
                 if (text.Contains("WinRM")) protocol = "WinRM";
                 else if (text.Contains("WMI")) protocol = "WMI";
                 else if (text.Contains("SSH")) protocol = "SSH";
@@ -1134,6 +1148,9 @@ namespace ITAssetManager.Wpf
 
             try
             {
+                // P0 修复：先在 UI 线程快照凭据，严禁在 Task.Run 后台线程访问 WPF 控件
+                DiscoveryCredentials credentials = BuildCredentials();
+
                 // P2-B3 四探针分离预检：Ping / TCP 135 / WMI 连接 / WMI 查询权限 各自独立判定
                 List<HostProbeResult> results = new();
                 using (SemaphoreSlim semaphore = new SemaphoreSlim(_maxConcurrency))
@@ -1143,7 +1160,7 @@ namespace ITAssetManager.Wpf
                         await semaphore.WaitAsync();
                         try
                         {
-                            HostProbeResult probe = await AssetDiscoveryService.ProbeHostAsync(host, BuildCredentials());
+                            HostProbeResult probe = await AssetDiscoveryService.ProbeHostAsync(host, credentials);
                             lock (results) results.Add(probe);
                         }
                         finally { semaphore.Release(); }

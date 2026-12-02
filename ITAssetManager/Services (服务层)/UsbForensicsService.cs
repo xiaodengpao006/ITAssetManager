@@ -23,7 +23,7 @@ namespace ITAssetManager
         public static List<UsbHistoryRecord> CollectLocalUsbHistories(string swNo = "", string hostName = "")
         {
             var list = new List<UsbHistoryRecord>();
-            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return list;
+            if (!OperatingSystem.IsWindows()) return list;
 
             try
             {
@@ -166,6 +166,7 @@ namespace ITAssetManager
             return list;
         }
 
+        [SupportedOSPlatform("windows")]
         private static Dictionary<string, string> GetLocalMountedDrives()
         {
             var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

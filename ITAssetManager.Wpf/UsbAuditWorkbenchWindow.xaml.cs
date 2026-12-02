@@ -20,6 +20,7 @@ namespace ITAssetManager.Wpf
         private readonly UsbRepository _usbRepo = new();
         private readonly WorkOrderRepository _workOrderRepo = new();
         private List<UsbAuditRecord> _currentRecords = new();
+        private bool _isInitialized;
 
         public UsbAuditWorkbenchWindow()
         {
@@ -29,6 +30,7 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isInitialized = true;
             await LoadDataAsync();
         }
 
@@ -66,7 +68,7 @@ namespace ITAssetManager.Wpf
 
         private async void ChkSuppressNoise_CheckedChanged(object sender, RoutedEventArgs e)
         {
-            if (!IsLoaded) return;
+            if (!_isInitialized) return;
             await LoadDataAsync();
         }
 
@@ -81,7 +83,7 @@ namespace ITAssetManager.Wpf
 
         private async void FilterRadio_Checked(object sender, RoutedEventArgs e)
         {
-            if (!IsLoaded) return;
+            if (!_isInitialized) return;
             await LoadDataAsync();
         }
 
@@ -167,27 +169,35 @@ namespace ITAssetManager.Wpf
 
             if (ans == MessageBoxResult.Yes)
             {
-                var device = new AuthorizedUsbDevice
+                try
                 {
-                    DeviceSerial = sel.DeviceSerial,
-                    DeviceName = string.IsNullOrWhiteSpace(sel.DeviceName) ? "企业受控U盘" : sel.DeviceName,
-                    Capacity = sel.IsLargeExternalDrive ? "移动硬盘" : "U盘",
-                    AssignedTo = sel.OwnerName,
-                    Department = sel.Department,
-                    SecurityLevel = "受控读写",
-                    Operator = CurrentUser.RealName ?? "Admin",
-                    Remark = $"从终端 {sel.HostName} ({sel.SwNo}) 审计记录直接纳入纳管"
-                };
+                    var device = new AuthorizedUsbDevice
+                    {
+                        DeviceSerial = sel.DeviceSerial,
+                        DeviceName = string.IsNullOrWhiteSpace(sel.DeviceName) ? "企业受控U盘" : sel.DeviceName,
+                        Capacity = sel.IsLargeExternalDrive ? "移动硬盘" : "U盘",
+                        AssignedTo = sel.OwnerName,
+                        Department = sel.Department,
+                        SecurityLevel = "受控读写",
+                        Operator = CurrentUser.RealName ?? "Admin",
+                        Remark = $"从终端 {sel.HostName} ({sel.SwNo}) 审计记录直接纳入纳管"
+                    };
 
-                bool ok = await _usbRepo.SaveAuthorizedUsbDeviceAsync(device, CurrentUser.RealName ?? "Admin");
-                if (ok)
-                {
-                    MessageBox.Show($"介质【{sel.DeviceName}】已成功加入白名单！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                    await LoadDataAsync();
+                    bool ok = await _usbRepo.SaveAuthorizedUsbDeviceAsync(device, CurrentUser.RealName ?? "Admin");
+                    if (ok)
+                    {
+                        MessageBox.Show($"介质【{sel.DeviceName}】已成功加入白名单！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                        await LoadDataAsync();
+                    }
+                    else
+                    {
+                        MessageBox.Show("登记白名单失败，请检查数据库连接。", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    MessageBox.Show("登记白名单失败，请检查数据库连接。", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    AppLogger.Error("UsbAuditWorkbenchWindow.BtnAddWhitelist_Click", ex);
+                    MessageBox.Show("登记白名单失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -200,31 +210,38 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string category = "数据安全/USB违规";
-            string symptom = $"[USB安全合规工单] 终端 {sel.HostName} (资产编号:{sel.SwNo} / 使用人:{sel.OwnerName} / 部门:{sel.Department}) 检测到违规接入外来移动介质：【{sel.DeviceName}】(S/N: {sel.DeviceSerial})，介质形态: {sel.StorageTypeCategory}，首次接入: {sel.FirstConnectedDisplay}，最近接入: {sel.LastConnectedDisplay}。";
-            string solution = "待合规排查：请联系使用人核实该外来移动介质用途及拷贝资料范围；若属违规私接，请现场收缴介质并下发强制只读防泄密策略。";
-
-            bool ok = await _workOrderRepo.AddWorkOrderAsync(
-                sel.SwNo,
-                CurrentUser.RealName ?? "系统安全审计",
-                category,
-                symptom,
-                false,
-                solution,
-                "USB,移动硬盘,数据防泄密,外来介质",
-                "IT运维组");
-
-            if (ok)
+            try
             {
-                MessageBox.Show(
-                    $"已成功为终端 {sel.HostName} ({sel.SwNo}) 生成【安全合规排查工单】！\n\n" +
-                    $"工单分类：{category}\n" +
-                    $"排障说明已同步至服务台工单大厅，便于 IT 运维人员跟进闭环。",
-                    "工单生成成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                string category = "数据安全/USB违规";
+                string symptom = $"[USB安全合规工单] 终端 {sel.HostName} (资产编号:{sel.SwNo} / 使用人:{sel.OwnerName} / 部门:{sel.Department}) 检测到违规接入外来移动介质：【{sel.DeviceName}】(S/N: {sel.DeviceSerial})，介质形态: {sel.StorageTypeCategory}，首次接入: {sel.FirstConnectedDisplay}，最近接入: {sel.LastConnectedDisplay}。";
+                string solution = "待合规排查：请联系使用人核实该外来移动介质用途及拷贝资料范围；若属违规私接，请现场收缴介质并下发强制只读防泄密策略。";
+
+                bool ok = await _workOrderRepo.AddWorkOrderAsync(
+                    sel.SwNo,
+                    CurrentUser.RealName ?? "系统安全审计",
+                    category,
+                    symptom,
+                    false,
+                    solution,
+                    "USB,移动硬盘,数据防泄密,外来介质",
+                    "IT运维组");
+                if (ok)
+                {
+                    MessageBox.Show(
+                        $"已成功为终端 {sel.HostName} ({sel.SwNo}) 生成【安全合规排查工单】！\n\n" +
+                        $"工单分类：{category}\n" +
+                        $"排障说明已同步至服务台工单大厅，便于 IT 运维人员跟进闭环。",
+                        "工单生成成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show("生成排查工单失败，请检查工单表状态。", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                MessageBox.Show("生成排查工单失败，请检查工单表状态。", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("UsbAuditWorkbenchWindow.BtnCreateWorkOrder_Click", ex);
+                MessageBox.Show("派发工单失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -312,7 +329,9 @@ namespace ITAssetManager.Wpf
                 FileName = $"全网移动存储审计报告_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
             };
 
-            if (dlg.ShowDialog(this) == true)
+            Window? ownerWin = IsVisible ? this : Application.Current?.MainWindow;
+            bool? picked = ownerWin != null && ownerWin.IsVisible ? dlg.ShowDialog(ownerWin) : dlg.ShowDialog();
+            if (picked == true)
             {
                 try
                 {

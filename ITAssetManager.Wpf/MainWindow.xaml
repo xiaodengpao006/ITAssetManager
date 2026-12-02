@@ -461,7 +461,7 @@
                             <!-- 规则分类 -->
                             <Grid Margin="0,1,8,1" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
                                 <Button Style="{StaticResource SidebarButton}" Margin="0" Command="{Binding NavigateCommand}"
-                                        CommandParameter="classification" ToolTip="CMDB 自动化分类引擎与 IPAM 网段安全区域映射" Content="分类"
+                                        CommandParameter="classification" ToolTip="CMDB 自动分类与网段安全区映射" Content="分类"
                                         Tag="{StaticResource IconSettings}" ContentTemplate="{StaticResource SidebarNavTemplate}" />
                                 <Button x:Name="starClassification" Style="{StaticResource SidebarStarButton}" Tag="classification"
                                         Click="ToggleFavorite_Click" ToolTip="收藏 / 取消收藏" HorizontalAlignment="Right">
@@ -1725,9 +1725,6 @@
                                                 BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
                                                 CornerRadius="10" Padding="14,12" Margin="0,0,12,12" Cursor="Hand"
                                                 MouseDown="BoardCard_MouseDown" Tag="{Binding}">
-                                            <Border.Effect>
-                                                <DropShadowEffect BlurRadius="8" Direction="270" ShadowDepth="1" Opacity="0.05" Color="#000000" />
-                                            </Border.Effect>
                                             <Grid>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -2099,10 +2096,14 @@
                                     </ScrollViewer>
                                 </TabItem>
 
-                                <!-- 排障：机型故障知识与处置 SOP 联动 -->
+                                <!-- 排障：机型故障知识与处置 SOP 联动（Grid 布局保留 DataGrid 原生虚拟化） -->
                                 <TabItem Header="排障" Style="{StaticResource DrawerTabItem}">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,2,0,0">
-                                        <StackPanel>
+                                    <Grid Margin="0,2,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Grid.Row="0">
                                             <TextBlock Text="机型排障与 SOP 联动" Style="{StaticResource DrawerSectionTitle}" />
                                             <Border Margin="0,4,0,8" Padding="10,8" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
                                                 <StackPanel>
@@ -2111,24 +2112,28 @@
                                                     <Button Content="检索排障" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" Click="BtnQueryTroubleshooting_Click" />
                                                 </StackPanel>
                                             </Border>
-                                            <TextBlock x:Name="lblTroubleshootingStatus" Text="点击上方按钮检索" FontSize="11" Foreground="#94a3b8" Margin="4,0,0,6" />
-                                            <DataGrid x:Name="dgvTroubleshooting" AutoGenerateColumns="False" IsReadOnly="True"
-                                                      HeadersVisibility="Column" Background="Transparent" BorderThickness="0" RowHeaderWidth="0">
-                                                <DataGrid.Columns>
-                                                    <DataGridTextColumn Header="故障类型" Binding="{Binding Action_Type}" Width="80" />
-                                                    <DataGridTextColumn Header="处理 SOP" Binding="{Binding Details}" Width="*" />
-                                                    <DataGridTextColumn Header="处理人" Binding="{Binding Operator}" Width="65" />
-                                                    <DataGridTextColumn Header="时间" Binding="{Binding Timestamp, StringFormat='MM-dd'}" Width="55" />
-                                                </DataGrid.Columns>
-                                            </DataGrid>
+                                            <TextBlock x:Name="lblTroubleshootingStatus" Text="点击上方按钮检索" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="4,0,0,6" />
                                         </StackPanel>
-                                    </ScrollViewer>
+                                        <DataGrid Grid.Row="1" x:Name="dgvTroubleshooting" AutoGenerateColumns="False" IsReadOnly="True"
+                                                  HeadersVisibility="Column" Background="Transparent" BorderThickness="0" RowHeaderWidth="0">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="故障类型" Binding="{Binding Action_Type}" Width="80" />
+                                                <DataGridTextColumn Header="处理 SOP" Binding="{Binding Details}" Width="*" />
+                                                <DataGridTextColumn Header="处理人" Binding="{Binding Operator}" Width="65" />
+                                                <DataGridTextColumn Header="时间" Binding="{Binding Timestamp, StringFormat='MM-dd'}" Width="55" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                    </Grid>
                                 </TabItem>
 
-                                <!-- 移动存储：U 盘插拔底层数字取证与白名单审计 -->
+                                <!-- 移动存储：U 盘插拔底层数字取证与白名单审计（Grid 布局保留 DataGrid 原生虚拟化） -->
                                 <TabItem Header="{Binding UsbTabHeader, FallbackValue='移动存储'}" Style="{StaticResource DrawerTabItem}">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,2,0,0">
-                                        <StackPanel>
+                                    <Grid Margin="0,2,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Grid.Row="0">
                                             <TextBlock Text="移动存储插拔取证与管控" Style="{StaticResource DrawerSectionTitle}" />
 
                                             <!-- 风险警示条（若有未受信私人 U 盘） -->
@@ -2154,6 +2159,8 @@
 
                                             <!-- U 盘插拔记录列表 -->
                                             <TextBlock Text="历史插拔记录清单 (USBSTOR 取证)：" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="4,4,0,4" />
+                                        </StackPanel>
+                                        <Grid Grid.Row="1">
                                             <DataGrid ItemsSource="{Binding SelectedUsbHistories}" AutoGenerateColumns="False" IsReadOnly="True"
                                                       HeadersVisibility="Column" Background="Transparent" BorderThickness="0" RowHeaderWidth="0">
                                                 <DataGrid.Columns>
@@ -2164,11 +2171,10 @@
                                                     <DataGridTextColumn Header="接入时间" Binding="{Binding LastConnectedDisplay}" Width="105" />
                                                 </DataGrid.Columns>
                                             </DataGrid>
-
                                             <TextBlock Style="{StaticResource EmptyHint}" Text="未检测到移动存储接入痕迹"
                                                        Visibility="{Binding SelectedUsbHistories.Count, Converter={StaticResource CountToVis}}" />
-                                        </StackPanel>
-                                    </ScrollViewer>
+                                        </Grid>
+                                    </Grid>
                                 </TabItem>
                             </TabControl>
                         </Grid>

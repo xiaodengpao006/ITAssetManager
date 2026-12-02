@@ -12,8 +12,12 @@ namespace ITAssetManager
     /// </summary>
     public class OpsNavigationRepository
     {
+        private static volatile bool _schemaEnsured;
+
         public async Task EnsureOpsNavSchemaAsync()
         {
+            if (_schemaEnsured) return;
+
             string checkTableSql = @"
                 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Ops_Navigation_Items')
                 BEGIN
@@ -44,13 +48,13 @@ namespace ITAssetManager
                         IsDeleted INT NOT NULL DEFAULT 0
                     );
 
-                    -- 预置实用运维常用导航模板（方便用户上手体验）
+                    -- 预置实用运维常用导航模板（不预置硬编码弱口令，由管理员按需录入）
                     INSERT INTO Ops_Navigation_Items (Category, Title, Url, Ip_Address, Username, Password, Description, Is_Pinned, Sort_Order, Created_By)
                     VALUES 
-                    (N'网络设备', N'出口主路由器后台', N'http://192.168.1.1', N'192.168.1.1', N'admin', N'Admin@123456', N'企业主宽带接入与DHCP分配网关', 1, 1, N'System'),
+                    (N'网络设备', N'出口主路由器后台', N'http://192.168.1.1', N'192.168.1.1', N'admin', N'', N'企业主宽带接入与DHCP分配网关', 1, 1, N'System'),
                     (N'办公打印机', N'财务科网络打印机 (HP)', N'http://192.168.1.50', N'192.168.1.50', N'admin', N'', N'惠普 LaserJet 办公打印与耗材监控页面', 1, 2, N'System'),
-                    (N'安全防护', N'深信服行为管理/防火墙', N'https://10.10.1.1', N'10.10.1.1', N'admin', N'Sangfor@2026', N'企业上网行为管理与安全策略配置', 1, 3, N'System'),
-                    (N'服务器/NAS', N'机房群晖 NAS 备份中心', N'http://192.168.1.100:5000', N'192.168.1.100', N'it_admin', N'NasBackup@888', N'全公司文件共享与自动异地备份存储', 0, 4, N'System'),
+                    (N'安全防护', N'深信服行为管理/防火墙', N'https://10.10.1.1', N'10.10.1.1', N'admin', N'', N'企业上网行为管理与安全策略配置', 1, 3, N'System'),
+                    (N'服务器/NAS', N'机房群晖 NAS 备份中心', N'http://192.168.1.100:5000', N'192.168.1.100', N'it_admin', N'', N'全公司文件共享与自动异地备份存储', 0, 4, N'System'),
                     (N'业务系统', N'企业 OA 协同办公系统', N'http://oa.company.local', N'', N'admin', N'', N'员工请假、审批与协同办公后台', 0, 5, N'System');
                 END
                 ELSE
@@ -94,10 +98,11 @@ namespace ITAssetManager
             try
             {
                 await SqlHelper.ExecuteNonQueryAsync(checkTableSql);
+                _schemaEnsured = true;
             }
             catch (Exception ex)
             {
-                Console.WriteLine("OpsNavigationRepository Schema 检查异常: " + ex.Message);
+                AppLogger.Warn("OpsNavigationRepository Schema 检查异常", ex);
             }
         }
 
@@ -155,7 +160,8 @@ namespace ITAssetManager
                         Url = row["Url"]?.ToString() ?? "",
                         IpAddress = row["Ip_Address"]?.ToString() ?? "",
                         Username = row["Username"]?.ToString() ?? "",
-                        Password = row["Password"]?.ToString() ?? "",
+                        // 非管理员脱敏隐藏设备管理口令，防止普通用户越权获取核心网络/NAS 密码
+                        Password = CurrentUser.IsAdmin ? (row["Password"]?.ToString() ?? "") : string.Empty,
                         Description = row["Description"]?.ToString() ?? "",
                         IconType = row["Icon_Type"]?.ToString() ?? "Web",
                         ProbeProtocol = row.Table.Columns.Contains("Probe_Protocol") && row["Probe_Protocol"] != DBNull.Value ? row["Probe_Protocol"].ToString() ?? "自动" : "自动",
@@ -182,6 +188,7 @@ namespace ITAssetManager
 
         public async Task<bool> AddNavItemAsync(OpsNavigationItem item, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("新增运维导航项");
             await EnsureOpsNavSchemaAsync();
 
             string sql = @"
@@ -213,6 +220,7 @@ namespace ITAssetManager
 
         public async Task<bool> UpdateNavItemAsync(OpsNavigationItem item, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("编辑运维导航项");
             string sql = @"
                 UPDATE Ops_Navigation_Items
                 SET Category = @category, Title = @title, Url = @url, Ip_Address = @ip,
@@ -245,6 +253,7 @@ namespace ITAssetManager
 
         public async Task<bool> DeleteNavItemAsync(int navId, string operatorName)
         {
+            CurrentUser.EnsureAdmin("删除运维导航项");
             string sql = @"
                 UPDATE Ops_Navigation_Items
                 SET IsDeleted = 1, UpdatedAt = GETDATE()
@@ -381,8 +390,9 @@ namespace ITAssetManager
                 ps.Add(new SqlParameter("@id", navId.Value));
             }
 
+            int safeLimit = Math.Clamp(limit, 1, 2000);
             string sql = $@"
-                SELECT TOP ({limit}) Log_ID, Nav_ID, Title, Target, Offline_At, Recovered_At, Duration_Seconds, Error_Reason, Created_At
+                SELECT TOP ({safeLimit}) Log_ID, Nav_ID, Title, Target, Offline_At, Recovered_At, Duration_Seconds, Error_Reason, Created_At
                 FROM Ops_Nav_Outage_Logs
                 WHERE {where}
                 ORDER BY Offline_At DESC";
@@ -415,12 +425,14 @@ namespace ITAssetManager
         /// </summary>
         public async Task<bool> ResetSlaStatsAsync(int? navId = null)
         {
-            string sql = navId.HasValue && navId.Value > 0
-                ? "UPDATE Ops_Navigation_Items SET Total_Checks = 0, Success_Checks = 0, Offline_Start_Time = NULL, Total_Downtime_Seconds = 0, Outage_Count = 0, Last_Error_Reason = NULL WHERE Nav_ID = " + navId.Value
-                : "UPDATE Ops_Navigation_Items SET Total_Checks = 0, Success_Checks = 0, Offline_Start_Time = NULL, Total_Downtime_Seconds = 0, Outage_Count = 0, Last_Error_Reason = NULL";
-
-            int rows = await SqlHelper.ExecuteNonQueryAsync(sql);
-            return rows > 0;
+            CurrentUser.EnsureCanEdit("重置 SLA 统计");
+            if (navId.HasValue && navId.Value > 0)
+            {
+                const string sql = "UPDATE Ops_Navigation_Items SET Total_Checks = 0, Success_Checks = 0, Offline_Start_Time = NULL, Total_Downtime_Seconds = 0, Outage_Count = 0, Last_Error_Reason = NULL WHERE Nav_ID = @id";
+                return await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", navId.Value)) > 0;
+            }
+            const string allSql = "UPDATE Ops_Navigation_Items SET Total_Checks = 0, Success_Checks = 0, Offline_Start_Time = NULL, Total_Downtime_Seconds = 0, Outage_Count = 0, Last_Error_Reason = NULL";
+            return await SqlHelper.ExecuteNonQueryAsync(allSql) > 0;
         }
 
         /// <summary>

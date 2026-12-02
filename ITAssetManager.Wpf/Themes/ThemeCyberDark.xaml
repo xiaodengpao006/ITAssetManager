@@ -1,6 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    mc:Ignorable="po">
 
     <!-- ============================================================
          主题 2：🌌 黑曜极客工程深色 (Obsidian Cyber Dark)
@@ -105,94 +108,134 @@
     <sys:Double x:Key="FontSizeDisplay">22</sys:Double>
 
     <!-- ============ 全局统一字体族 FontFamily ============ -->
-    <FontFamily x:Key="FontFamilyDocumentTitle">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
-    <FontFamily x:Key="FontFamilyHeading1">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
-    <FontFamily x:Key="FontFamilyHeading2">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
-    <FontFamily x:Key="FontFamilyDocumentBody">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC, sans-serif</FontFamily>
-    <FontFamily x:Key="FontFamilyMonospace">Consolas, Cascadia Code, Microsoft YaHei UI, monospace</FontFamily>
+    <FontFamily x:Key="FontFamilyBase">Segoe UI, Microsoft YaHei UI, Microsoft YaHei, PingFang SC</FontFamily>
+    <FontFamily x:Key="FontFamilyDocumentTitle">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC</FontFamily>
+    <FontFamily x:Key="FontFamilyHeading1">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC</FontFamily>
+    <FontFamily x:Key="FontFamilyHeading2">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC</FontFamily>
+    <FontFamily x:Key="FontFamilyDocumentBody">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, PingFang SC</FontFamily>
+    <FontFamily x:Key="FontFamilyMonospace">Consolas, Cascadia Code, Microsoft YaHei UI</FontFamily>
 
     <!-- ============================================================
-         SolidColorBrush 映射
+         SolidColorBrush 映射（统一 po:Freeze="True" 消除跨线程与变更追踪开销）
          ============================================================ -->
-    <LinearGradientBrush x:Key="BrushWindowBg" StartPoint="0,0" EndPoint="0,1">
+    <LinearGradientBrush x:Key="BrushWindowBg" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
         <GradientStop Color="#0E131E" Offset="0" />
         <GradientStop Color="#090D14" Offset="1" />
     </LinearGradientBrush>
-    <SolidColorBrush x:Key="BrushSidebarBg" Color="{StaticResource ColorSidebarBg}" />
-    <SolidColorBrush x:Key="BrushSurfaceCard" Color="{StaticResource ColorSurfaceCard}" />
-    <SolidColorBrush x:Key="BrushSurfaceHover" Color="{StaticResource ColorSurfaceHover}" />
-    <SolidColorBrush x:Key="BrushSurfaceActive" Color="{StaticResource ColorSurfaceActive}" />
-    <SolidColorBrush x:Key="BrushBorder" Color="{StaticResource ColorBorder}" />
-    <SolidColorBrush x:Key="BrushBorderStrong" Color="{StaticResource ColorBorderStrong}" />
-    <SolidColorBrush x:Key="BrushBorderModern" Color="#1E293B" />
-    <SolidColorBrush x:Key="BrushBorderModernLight" Color="#26334D" />
-    <SolidColorBrush x:Key="BrushBorderModernStrong" Color="#334155" />
-    <SolidColorBrush x:Key="BrushSurfaceMuted" Color="#0F172A" />
-    <SolidColorBrush x:Key="BrushInputBg" Color="{StaticResource ColorInputBg}" />
-    <SolidColorBrush x:Key="BrushRowAlt" Color="{StaticResource ColorRowAlt}" />
-    <SolidColorBrush x:Key="BrushOverlay" Color="{StaticResource ColorOverlay}" />
+    <SolidColorBrush x:Key="BrushSidebarBg" Color="{StaticResource ColorSidebarBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSurfaceCard" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSurfaceHover" Color="{StaticResource ColorSurfaceHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSurfaceActive" Color="{StaticResource ColorSurfaceActive}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSurfaceSubtle" Color="#0C111D" po:Freeze="True" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBorder" Color="{StaticResource ColorBorder}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBorderStrong" Color="{StaticResource ColorBorderStrong}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBorderModern" Color="#1E293B" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBorderModernLight" Color="#26334D" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBorderModernStrong" Color="#334155" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSurfaceMuted" Color="#0F172A" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushInputBg" Color="{StaticResource ColorInputBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushRowAlt" Color="{StaticResource ColorRowAlt}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushOverlay" Color="{StaticResource ColorOverlay}" po:Freeze="True" />
 
-    <SolidColorBrush x:Key="BrushPrimary" Color="{StaticResource ColorPrimary}" />
-    <SolidColorBrush x:Key="BrushPrimaryHover" Color="{StaticResource ColorPrimaryHover}" />
-    <SolidColorBrush x:Key="BrushPrimaryActive" Color="{StaticResource ColorPrimaryActive}" />
-    <SolidColorBrush x:Key="BrushPrimaryDim" Color="{StaticResource ColorPrimaryDim}" />
-    <SolidColorBrush x:Key="BrushPrimarySurface" Color="{StaticResource ColorPrimarySurface}" />
-    <SolidColorBrush x:Key="BrushAccentDark" Color="{StaticResource ColorAccentDark}" />
-    <SolidColorBrush x:Key="BrushSelectionBg" Color="{StaticResource ColorSelectionBg}" />
+    <SolidColorBrush x:Key="BrushPrimary" Color="{StaticResource ColorPrimary}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimaryHover" Color="{StaticResource ColorPrimaryHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimaryActive" Color="{StaticResource ColorPrimaryActive}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimaryDim" Color="{StaticResource ColorPrimaryDim}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimarySurface" Color="{StaticResource ColorPrimarySurface}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushAccentDark" Color="{StaticResource ColorAccentDark}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSelectionBg" Color="{StaticResource ColorSelectionBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSelectionFg" Color="{StaticResource ColorSelectionFg}" po:Freeze="True" />
 
-    <SolidColorBrush x:Key="BrushSemanticSuccess" Color="{StaticResource ColorSemanticSuccess}" />
-    <SolidColorBrush x:Key="BrushSemanticIdle" Color="{StaticResource ColorSemanticIdle}" />
-    <SolidColorBrush x:Key="BrushSemanticSpare" Color="{StaticResource ColorSemanticSpare}" />
-    <SolidColorBrush x:Key="BrushSemanticWarning" Color="{StaticResource ColorSemanticWarning}" />
-    <SolidColorBrush x:Key="BrushSemanticDanger" Color="{StaticResource ColorSemanticDanger}" />
-    <SolidColorBrush x:Key="BrushSemanticRetired" Color="{StaticResource ColorSemanticRetired}" />
-    <SolidColorBrush x:Key="BrushSemanticBorrowed" Color="{StaticResource ColorSemanticBorrowed}" />
-    <SolidColorBrush x:Key="BrushSemanticWarningDim" Color="{StaticResource ColorSemanticWarningDim}" />
-    <SolidColorBrush x:Key="BrushSemanticDangerDim" Color="{StaticResource ColorSemanticDangerDim}" />
+    <SolidColorBrush x:Key="BrushSemanticSuccess" Color="{StaticResource ColorSemanticSuccess}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticIdle" Color="{StaticResource ColorSemanticIdle}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticSpare" Color="{StaticResource ColorSemanticSpare}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticWarning" Color="{StaticResource ColorSemanticWarning}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticDanger" Color="{StaticResource ColorSemanticDanger}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticRetired" Color="{StaticResource ColorSemanticRetired}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticBorrowed" Color="{StaticResource ColorSemanticBorrowed}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticWarningDim" Color="{StaticResource ColorSemanticWarningDim}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticDangerDim" Color="{StaticResource ColorSemanticDangerDim}" po:Freeze="True" />
 
-    <SolidColorBrush x:Key="BrushTextHigh" Color="{StaticResource ColorTextHigh}" />
-    <SolidColorBrush x:Key="BrushTextMedium" Color="{StaticResource ColorTextMedium}" />
-    <SolidColorBrush x:Key="BrushTextLow" Color="{StaticResource ColorTextLow}" />
-    <SolidColorBrush x:Key="BrushTextTitle" Color="{StaticResource ColorTextHigh}" />
-    <SolidColorBrush x:Key="BrushTextBody" Color="{StaticResource ColorTextHigh}" />
-    <SolidColorBrush x:Key="BrushTextSecondary" Color="{StaticResource ColorTextMedium}" />
-    <SolidColorBrush x:Key="BrushTextMuted" Color="{StaticResource ColorTextLow}" />
+    <SolidColorBrush x:Key="BrushTextHigh" Color="{StaticResource ColorTextHigh}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTextMedium" Color="{StaticResource ColorTextMedium}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTextLow" Color="{StaticResource ColorTextLow}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTextTitle" Color="{StaticResource ColorTextHigh}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTextBody" Color="{StaticResource ColorTextHigh}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTextSecondary" Color="{StaticResource ColorTextMedium}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTextMuted" Color="{StaticResource ColorTextLow}" po:Freeze="True" />
+    <SolidColorBrush x:Key="SubTextBrush" Color="{StaticResource ColorTextMedium}" po:Freeze="True" />
 
-    <SolidColorBrush x:Key="BrushStatusInUseBg" Color="{StaticResource ColorStatusInUseBg}" />
-    <SolidColorBrush x:Key="BrushStatusInUseFg" Color="{StaticResource ColorStatusInUseFg}" />
-    <SolidColorBrush x:Key="BrushStatusInUseDot" Color="{StaticResource ColorStatusInUseDot}" />
-    <SolidColorBrush x:Key="BrushStatusIdleBg" Color="{StaticResource ColorStatusIdleBg}" />
-    <SolidColorBrush x:Key="BrushStatusIdleFg" Color="{StaticResource ColorStatusIdleFg}" />
-    <SolidColorBrush x:Key="BrushStatusIdleDot" Color="{StaticResource ColorStatusIdleDot}" />
-    <SolidColorBrush x:Key="BrushStatusSpareBg" Color="{StaticResource ColorStatusSpareBg}" />
-    <SolidColorBrush x:Key="BrushStatusSpareFg" Color="{StaticResource ColorStatusSpareFg}" />
-    <SolidColorBrush x:Key="BrushStatusSpareDot" Color="{StaticResource ColorStatusSpareDot}" />
-    <SolidColorBrush x:Key="BrushStatusRepairBg" Color="{StaticResource ColorStatusRepairBg}" />
-    <SolidColorBrush x:Key="BrushStatusRepairFg" Color="{StaticResource ColorStatusRepairFg}" />
-    <SolidColorBrush x:Key="BrushStatusRepairDot" Color="{StaticResource ColorStatusRepairDot}" />
-    <SolidColorBrush x:Key="BrushStatusBorrowedBg" Color="{StaticResource ColorStatusBorrowedBg}" />
-    <SolidColorBrush x:Key="BrushStatusBorrowedFg" Color="{StaticResource ColorStatusBorrowedFg}" />
-    <SolidColorBrush x:Key="BrushStatusBorrowedDot" Color="{StaticResource ColorStatusBorrowedDot}" />
-    <SolidColorBrush x:Key="BrushStatusRetiredBg" Color="{StaticResource ColorStatusRetiredBg}" />
-    <SolidColorBrush x:Key="BrushStatusRetiredFg" Color="{StaticResource ColorStatusRetiredFg}" />
-    <SolidColorBrush x:Key="BrushStatusRetiredDot" Color="{StaticResource ColorStatusRetiredDot}" />
-    <SolidColorBrush x:Key="BrushStatusDefaultBg" Color="{StaticResource ColorStatusDefaultBg}" />
-    <SolidColorBrush x:Key="BrushStatusDefaultFg" Color="{StaticResource ColorStatusDefaultFg}" />
-    <SolidColorBrush x:Key="BrushStatusDefaultDot" Color="{StaticResource ColorStatusDefaultDot}" />
+    <SolidColorBrush x:Key="BrushStatusInUseBg" Color="{StaticResource ColorStatusInUseBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusInUseFg" Color="{StaticResource ColorStatusInUseFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusInUseDot" Color="{StaticResource ColorStatusInUseDot}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusIdleBg" Color="{StaticResource ColorStatusIdleBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusIdleFg" Color="{StaticResource ColorStatusIdleFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusIdleDot" Color="{StaticResource ColorStatusIdleDot}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusSpareBg" Color="{StaticResource ColorStatusSpareBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusSpareFg" Color="{StaticResource ColorStatusSpareFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusSpareDot" Color="{StaticResource ColorStatusSpareDot}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusRepairBg" Color="{StaticResource ColorStatusRepairBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusRepairFg" Color="{StaticResource ColorStatusRepairFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusRepairDot" Color="{StaticResource ColorStatusRepairDot}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusBorrowedBg" Color="{StaticResource ColorStatusBorrowedBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusBorrowedFg" Color="{StaticResource ColorStatusBorrowedFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusBorrowedDot" Color="{StaticResource ColorStatusBorrowedDot}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusRetiredBg" Color="{StaticResource ColorStatusRetiredBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusRetiredFg" Color="{StaticResource ColorStatusRetiredFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusRetiredDot" Color="{StaticResource ColorStatusRetiredDot}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusDefaultBg" Color="{StaticResource ColorStatusDefaultBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusDefaultFg" Color="{StaticResource ColorStatusDefaultFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushStatusDefaultDot" Color="{StaticResource ColorStatusDefaultDot}" po:Freeze="True" />
 
-    <SolidColorBrush x:Key="BrushFailureAccessBg" Color="{StaticResource ColorFailureAccessBg}" />
-    <SolidColorBrush x:Key="BrushFailureAccessFg" Color="{StaticResource ColorFailureAccessFg}" />
-    <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurfaceCard}" />
+    <SolidColorBrush x:Key="BrushFailureAccessBg" Color="{StaticResource ColorFailureAccessBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushFailureAccessFg" Color="{StaticResource ColorFailureAccessFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
 
-    <SolidColorBrush x:Key="BrushSidebarText" Color="{StaticResource ColorSidebarText}" />
-    <SolidColorBrush x:Key="BrushSidebarHover" Color="{StaticResource ColorSidebarHover}" />
-    <SolidColorBrush x:Key="BrushSidebarActive" Color="{StaticResource ColorSidebarActive}" />
-    <SolidColorBrush x:Key="BrushSemanticDangerFg" Color="{StaticResource ColorSemanticDangerFg}" />
-    <SolidColorBrush x:Key="BrushSemanticDangerFgHover" Color="{StaticResource ColorSemanticDangerFgHover}" />
-    <SolidColorBrush x:Key="BrushSemanticDangerHoverBg" Color="{StaticResource ColorSemanticDangerHoverBg}" />
-    <SolidColorBrush x:Key="BrushSemanticDangerPressedBg" Color="{StaticResource ColorSemanticDangerPressedBg}" />
-    <SolidColorBrush x:Key="BrushScrollbarThumb" Color="{StaticResource ColorScrollbarThumb}" />
-    <SolidColorBrush x:Key="BrushScrollbarThumbHover" Color="{StaticResource ColorScrollbarThumbHover}" />
-    <SolidColorBrush x:Key="BrushGridLine" Color="{StaticResource ColorGridLine}" />
+    <SolidColorBrush x:Key="BrushSidebarText" Color="{StaticResource ColorSidebarText}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSidebarHover" Color="{StaticResource ColorSidebarHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSidebarActive" Color="{StaticResource ColorSidebarActive}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticDangerFg" Color="{StaticResource ColorSemanticDangerFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticDangerFgHover" Color="{StaticResource ColorSemanticDangerFgHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticDangerHoverBg" Color="{StaticResource ColorSemanticDangerHoverBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSemanticDangerPressedBg" Color="{StaticResource ColorSemanticDangerPressedBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushScrollbarThumb" Color="{StaticResource ColorScrollbarThumb}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushScrollbarThumbHover" Color="{StaticResource ColorScrollbarThumbHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushGridLine" Color="{StaticResource ColorGridLine}" po:Freeze="True" />
+
+    <!-- ============ 完整旧版兼容别名（全量随暗黑主题动态热切换） ============ -->
+    <SolidColorBrush x:Key="WindowBgBrush" Color="{StaticResource ColorWindowBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushWindowBackground" Color="{StaticResource ColorWindowBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="CardBrush" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
+    <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushCardBackground" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
+    <SolidColorBrush x:Key="InputBgBrush" Color="{StaticResource ColorInputBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="HeaderBgBrush" Color="{StaticResource ColorSurfaceHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="GridLineBrush" Color="{StaticResource ColorGridLine}" po:Freeze="True" />
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource ColorTextHigh}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTextPrimary" Color="{StaticResource ColorTextHigh}" po:Freeze="True" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource ColorTextMedium}" po:Freeze="True" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource ColorTextMedium}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource ColorBorder}" po:Freeze="True" />
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource ColorPrimary}" po:Freeze="True" />
+    <SolidColorBrush x:Key="PrimaryDarkBrush" Color="{StaticResource ColorPrimaryActive}" po:Freeze="True" />
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource ColorPrimaryHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="SelectionBgBrush" Color="{StaticResource ColorSelectionBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="SelectionFgBrush" Color="{StaticResource ColorSelectionFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="{StaticResource ColorPrimarySurface}" po:Freeze="True" />
+    <SolidColorBrush x:Key="SemanticSuccessBrush" Color="{StaticResource ColorSemanticSuccess}" po:Freeze="True" />
+    <SolidColorBrush x:Key="AccentDarkBrush" Color="{StaticResource ColorAccentDark}" po:Freeze="True" />
+    <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource ColorSemanticWarning}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureRpcBgBrush" Color="{StaticResource ColorFailureRpcBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureRpcFgBrush" Color="{StaticResource ColorFailureRpcFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureOfflineBgBrush" Color="{StaticResource ColorFailureOfflineBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureOfflineFgBrush" Color="{StaticResource ColorFailureOfflineFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureAccessBgBrush" Color="{StaticResource ColorFailureAccessBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureAccessFgBrush" Color="{StaticResource ColorFailureAccessFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureTimeoutBgBrush" Color="{StaticResource ColorFailureTimeoutBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureTimeoutFgBrush" Color="{StaticResource ColorFailureTimeoutFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureOtherBgBrush" Color="{StaticResource ColorFailureOtherBg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="FailureOtherFgBrush" Color="{StaticResource ColorFailureOtherFg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
 
 </ResourceDictionary>

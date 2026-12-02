@@ -32,6 +32,7 @@ namespace ITAssetManager.Wpf
         private HealthScoringSummary? _lastHealthSummary;
         private LicenseReclaimSummary? _lastLicenseSummary;
         private AssetStatusPolicy _currentPolicy = new();
+        private bool _isInitialized;
 
         public AssetStatusGovernanceWorkbenchWindow()
         {
@@ -49,6 +50,7 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isInitialized = true;
             await RefreshAllAsync();
         }
 
@@ -351,7 +353,7 @@ namespace ITAssetManager.Wpf
 
         private async void CmbTriggerFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (IsLoaded)
+            if (_isInitialized)
             {
                 await LoadRecommendationsAsync();
             }
@@ -418,7 +420,7 @@ namespace ITAssetManager.Wpf
 
         private async void CmbLogTriggerFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (IsLoaded)
+            if (_isInitialized)
             {
                 await LoadAuditLogsAsync();
             }

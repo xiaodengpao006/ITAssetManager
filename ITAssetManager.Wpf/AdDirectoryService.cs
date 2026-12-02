@@ -21,9 +21,13 @@ namespace ITAssetManager.Wpf
     /// </summary>
     public static class AdDirectoryService
     {
-        // —— 在途任务缓存：相同 key 返回同一 Task，并发下只发起一次实际 LDAP 查询 ——
-        private static readonly ConcurrentDictionary<string, Task<AdUserEntry?>> UserCache = new();
-        private static readonly ConcurrentDictionary<string, Task<AdComputerEntry?>> ComputerCache = new();
+        private sealed record TimedTask<T>(Task<T> Task, long CreatedAtMs);
+        private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
+        private const int MaxCacheEntries = 2000;
+
+        // —— 带 TTL 与容量上限的在途任务缓存：相同 key 返回同一 Task，并发下只发起一次实际 LDAP 查询 ——
+        private static readonly ConcurrentDictionary<string, TimedTask<AdUserEntry?>> UserCache = new();
+        private static readonly ConcurrentDictionary<string, TimedTask<AdComputerEntry?>> ComputerCache = new();
 
         /// <summary>
         /// 对单台采集结果做 AD 增强。失败时仅设置域状态兜底，不抛异常。
@@ -111,35 +115,52 @@ namespace ITAssetManager.Wpf
         private static Task<AdUserEntry?> GetUserEntryAsync(string sam)
         {
             string key = sam.ToLowerInvariant();
-            return UserCache.GetOrAdd(key, k => Task.Run(() =>
+            long now = Environment.TickCount64;
+            if (UserCache.TryGetValue(key, out var existing) && (now - existing.CreatedAtMs) < (long)CacheTtl.TotalMilliseconds)
             {
-                AdUserEntry? entry = QueryUser(k);
-                // 负缓存失效：查询失败/未加域返回 null 时立即移除 key，
-                // 否则后续重采/重试会永久拿到 null，无法重新发起 LDAP 查询
+                return existing.Task;
+            }
+            if (UserCache.Count >= MaxCacheEntries) UserCache.Clear();
+
+            var created = new TimedTask<AdUserEntry?>(Task.Run(() =>
+            {
+                AdUserEntry? entry = QueryUser(key);
                 if (entry == null) UserCache.TryRemove(key, out _);
                 return entry;
-            }));
+            }), now);
+            UserCache[key] = created;
+            return created.Task;
         }
 
         private static Task<AdComputerEntry?> GetComputerEntryAsync(string host)
         {
             string key = (host ?? string.Empty).ToLowerInvariant();
-            return ComputerCache.GetOrAdd(key, k => Task.Run(() =>
+            long now = Environment.TickCount64;
+            if (ComputerCache.TryGetValue(key, out var existing) && (now - existing.CreatedAtMs) < (long)CacheTtl.TotalMilliseconds)
             {
-                AdComputerEntry? entry = QueryComputer(k);
-                // 同上：计算机对象查询失败（未加域/权限不足）返回 null 时移除 key，允许后续重试
+                return existing.Task;
+            }
+            if (ComputerCache.Count >= MaxCacheEntries) ComputerCache.Clear();
+
+            var created = new TimedTask<AdComputerEntry?>(Task.Run(() =>
+            {
+                AdComputerEntry? entry = QueryComputer(key);
                 if (entry == null) ComputerCache.TryRemove(key, out _);
                 return entry;
-            }));
+            }), now);
+            ComputerCache[key] = created;
+            return created.Task;
         }
 
         // ==================== 底层 LDAP ====================
+
+        private const AuthenticationTypes SecureLdapAuth = AuthenticationTypes.Secure | AuthenticationTypes.Sealing | AuthenticationTypes.Signing;
 
         private static string? GetDomainDn()
         {
             try
             {
-                using var rootDse = new DirectoryEntry("LDAP://RootDSE");
+                using var rootDse = new DirectoryEntry("LDAP://RootDSE", null, null, SecureLdapAuth);
                 object? nc = rootDse.Properties["defaultNamingContext"].Value;
                 return nc?.ToString();
             }
@@ -156,12 +177,14 @@ namespace ITAssetManager.Wpf
                 string? domainDn = GetDomainDn();
                 if (domainDn == null) return null;
 
-                using var root = new DirectoryEntry("LDAP://" + domainDn);
+                using var root = new DirectoryEntry("LDAP://" + domainDn, null, null, SecureLdapAuth);
                 using var searcher = new DirectorySearcher(root)
                 {
                     Filter = "(&(objectClass=user)(sAMAccountName=" + EscapeLdap(sam) + "))",
                     PageSize = 1000,
-                    SizeLimit = 2
+                    SizeLimit = 2,
+                    ServerTimeLimit = TimeSpan.FromSeconds(8),
+                    ClientTimeout = TimeSpan.FromSeconds(8)
                 };
                 searcher.PropertiesToLoad.AddRange(new[]
                 {
@@ -195,13 +218,15 @@ namespace ITAssetManager.Wpf
                 string? domainDn = GetDomainDn();
                 if (domainDn == null) return null;
 
-                using var root = new DirectoryEntry("LDAP://" + domainDn);
+                using var root = new DirectoryEntry("LDAP://" + domainDn, null, null, SecureLdapAuth);
                 using var searcher = new DirectorySearcher(root)
                 {
                     // 计算机 sAMAccountName 以 $ 结尾
                     Filter = "(&(objectClass=computer)(sAMAccountName=" + EscapeLdap(host) + "$))",
                     PageSize = 1000,
-                    SizeLimit = 2
+                    SizeLimit = 2,
+                    ServerTimeLimit = TimeSpan.FromSeconds(8),
+                    ClientTimeout = TimeSpan.FromSeconds(8)
                 };
                 searcher.PropertiesToLoad.AddRange(new[] { "distinguishedName", "lastLogonTimestamp" });
 
@@ -277,8 +302,8 @@ namespace ITAssetManager.Wpf
             return col != null && col.Count > 0 ? (col[0]?.ToString() ?? string.Empty) : string.Empty;
         }
 
-        /// <summary>LDAP 过滤值转义（防注入与特殊字符导致查询失败）</summary>
-        private static string EscapeLdap(string value)
+        /// <summary>LDAP 过滤值完整 RFC 4515 转义（含 NUL 字节，防注入与特殊字符导致查询失败）</summary>
+        internal static string EscapeLdap(string value)
         {
             if (string.IsNullOrEmpty(value)) return value ?? string.Empty;
             return value
@@ -286,6 +311,7 @@ namespace ITAssetManager.Wpf
                 .Replace("*", "\\2a")
                 .Replace("(", "\\28")
                 .Replace(")", "\\29")
+                .Replace("\0", "\\00")
                 .Replace("&", "\\26")
                 .Replace("/", "\\2f");
         }

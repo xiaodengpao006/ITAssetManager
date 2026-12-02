@@ -31,15 +31,20 @@ namespace ITAssetManager.Wpf.Services
     /// </summary>
     public static class SmartViewsStore
     {
-        private static readonly string FilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "saved_smart_views.json");
+        private static readonly string ConfigDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ITAssetManager");
+        private static readonly string FilePath = Path.Combine(ConfigDir, "saved_smart_views.json");
+        private static readonly string LegacyFilePath = Path.Combine(AppContext.BaseDirectory, "saved_smart_views.json");
 
         public static List<SmartViewModel> LoadViews()
         {
             try
             {
-                if (File.Exists(FilePath))
+                string? source = File.Exists(FilePath) ? FilePath : (File.Exists(LegacyFilePath) ? LegacyFilePath : null);
+                if (source != null)
                 {
-                    string json = File.ReadAllText(FilePath, Encoding.UTF8);
+                    string json = File.ReadAllText(source, Encoding.UTF8);
                     return JsonSerializer.Deserialize<List<SmartViewModel>>(json) ?? GetDefaultPresetViews();
                 }
             }
@@ -51,6 +56,7 @@ namespace ITAssetManager.Wpf.Services
         {
             try
             {
+                Directory.CreateDirectory(ConfigDir);
                 string json = JsonSerializer.Serialize(views, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(FilePath, json, Encoding.UTF8);
             }

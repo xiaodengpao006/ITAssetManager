@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
@@ -170,10 +170,17 @@ WHERE 1=1";
         {
             await EnsureSchemaAsync();
 
-            // 递增浏览计数
-            _ = SqlHelper.ExecuteNonQueryAsync(
-                "UPDATE dbo.IT_Knowledge_Articles SET View_Count = View_Count + 1 WHERE Article_ID = @id",
-                new SqlParameter("@id", articleId));
+            // 递增浏览计数（容错记录，不产生未观察任务异常）
+            try
+            {
+                await SqlHelper.ExecuteNonQueryAsync(
+                    "UPDATE dbo.IT_Knowledge_Articles SET View_Count = View_Count + 1 WHERE Article_ID = @id",
+                    new SqlParameter("@id", articleId));
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("KnowledgeBaseRepository.IncrementViewCount", ex);
+            }
 
             string sql = "SELECT * FROM dbo.IT_Knowledge_Articles WHERE Article_ID = @id";
             DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@id", articleId));
@@ -186,10 +193,11 @@ WHERE 1=1";
         }
 
         /// <summary>
-        /// 保存或更新手册（新建/编辑闭环，更新前自动生成审计快照）
+        /// 保存或更新手册（新建/编辑闭环，更新前自动生成审计快照，需具备运维编辑权限）
         /// </summary>
         public async Task<int> SaveArticleAsync(KnowledgeArticle article)
         {
+            CurrentUser.EnsureCanEdit("保存排障知识库手册");
             await EnsureSchemaAsync();
             article.SyncStepsJson();
 
@@ -198,7 +206,7 @@ WHERE 1=1";
                 // 生成手册编号
                 if (string.IsNullOrWhiteSpace(article.ArticleCode))
                 {
-                    article.ArticleCode = $"SOP-{DateTime.Now:yyyyMM}-{new Random().Next(100, 999)}";
+                    article.ArticleCode = $"SOP-{DateTime.Now:yyyyMM}-{Random.Shared.Next(100, 999)}";
                 }
 
                 string insertSql = @"

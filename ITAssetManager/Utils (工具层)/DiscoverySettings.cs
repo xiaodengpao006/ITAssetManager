@@ -23,8 +23,16 @@ namespace ITAssetManager
         /// <summary>三层核心交换机/网关 IP（用于穿透 VLAN 抓取权威物理 MAC 表）</summary>
         public string CoreSwitchIp { get; set; } = string.Empty;
 
-        /// <summary>三层核心交换机 SNMP 团体名（默认 public）</summary>
+        /// <summary>三层核心交换机 SNMP 团体名（运行时明文，磁盘持久化自动 DPAPI 加密）</summary>
+        [JsonIgnore]
         public string CoreSwitchCommunity { get; set; } = "public";
+
+        [JsonPropertyName("CoreSwitchCommunity")]
+        public string EncryptedCoreSwitchCommunity
+        {
+            get => DiscoverySettingsStore.EncryptSecret(CoreSwitchCommunity);
+            set => CoreSwitchCommunity = string.IsNullOrEmpty(value) ? "public" : DiscoverySettingsStore.DecryptSecret(value);
+        }
 
         /// <summary>是否在网段探测时自动启用三层网关 ARP 穿透补充</summary>
         public bool HarvestCoreSwitchArp { get; set; } = true;
@@ -110,21 +118,19 @@ namespace ITAssetManager
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ITAssetManager_Discovery_Entropy_2026");
 
         /// <summary>
-        /// 使用 Windows DPAPI (CurrentUser 范围) 加密敏感字符串
+        /// 使用 Windows DPAPI (CurrentUser 范围) 加密敏感字符串（Fail-Closed：加密失败绝不回退明文）
         /// </summary>
         public static string EncryptSecret(string plainText)
         {
             if (string.IsNullOrEmpty(plainText)) return string.Empty;
-            try
+            if (!OperatingSystem.IsWindows())
             {
-                byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
-                byte[] cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
-                return "DPAPI:" + Convert.ToBase64String(cipherBytes);
+                throw new PlatformNotSupportedException("DPAPI 凭据加密仅支持 Windows 平台。");
             }
-            catch
-            {
-                return plainText; // 异常时安全兜底
-            }
+
+            byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
+            byte[] cipherBytes = ProtectedData.Protect(plainBytes, Entropy, DataProtectionScope.CurrentUser);
+            return "DPAPI:" + Convert.ToBase64String(cipherBytes);
         }
 
         /// <summary>
@@ -135,6 +141,7 @@ namespace ITAssetManager
             if (string.IsNullOrWhiteSpace(cipherText)) return string.Empty;
             if (cipherText.StartsWith("DPAPI:", StringComparison.Ordinal))
             {
+                if (!OperatingSystem.IsWindows()) return string.Empty;
                 try
                 {
                     string b64 = cipherText.Substring("DPAPI:".Length);
@@ -142,8 +149,9 @@ namespace ITAssetManager
                     byte[] plainBytes = ProtectedData.Unprotect(cipherBytes, Entropy, DataProtectionScope.CurrentUser);
                     return Encoding.UTF8.GetString(plainBytes);
                 }
-                catch
+                catch (Exception ex)
                 {
+                    AppLogger.Warn("DiscoverySettingsStore.DecryptSecret DPAPI 解密失败", ex);
                     return string.Empty;
                 }
             }

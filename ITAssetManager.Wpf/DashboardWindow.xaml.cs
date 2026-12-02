@@ -21,7 +21,7 @@ namespace ITAssetManager.Wpf
     /// <summary>
     /// 图表分析与运营中枢驾驶舱：深度集成四象限资本与役龄度量、ITSM服务效能、探针合规、多维联动下钻与智能决策建议
     /// </summary>
-    public partial class DashboardWindow : Window
+    public partial class DashboardWindow : Window, IWorkbenchLifecycle
     {
         private readonly AssetRepository _assetRepository = new();
 
@@ -51,6 +51,21 @@ namespace ITAssetManager.Wpf
             cmbAnalyze.ItemsSource = Dimensions;
             cmbAnalyze.SelectionChanged += CmbAnalyze_SelectionChanged;
             cmbAnalyze.SelectedIndex = 0;
+
+            Themes.ThemeManager.ThemeChanged += OnThemeChanged;
+            Closed += (_, _) => DisposeWorkbench();
+        }
+
+        private void OnThemeChanged(Themes.AppTheme theme)
+        {
+            if (_isViewLoaded) _ = LoadDashboardAsync();
+        }
+
+        public void OnActivated() { }
+        public void OnDeactivated() { }
+        public void DisposeWorkbench()
+        {
+            Themes.ThemeManager.ThemeChanged -= OnThemeChanged;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)

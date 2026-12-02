@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.SqlClient;
 
 namespace ITAssetManager
 {
@@ -108,15 +109,16 @@ namespace ITAssetManager
         /// </summary>
         public async Task<AssetKpiSummary> GetCachedKpiSummaryAsync()
         {
-            const string key = "kpi:summary";
+            string scopedSite = CurrentUser.ScopedSite;
+            string key = string.IsNullOrEmpty(scopedSite) ? "kpi:summary:ALL" : $"kpi:summary:{scopedSite}";
             if (_cache.TryGetValue(key, out var entry) && !entry.IsExpired && entry.Value is AssetKpiSummary cachedKpi)
             {
                 return cachedKpi;
             }
             if (entry != null) _cache.TryRemove(key, out _); // 过期项淘汰
 
-            // 基于索引的高速单行 SQL 聚合统计，彻底消除全表万级实体拉取与内存开销
-            const string sql = @"
+            // 基于索引的高速单行 SQL 聚合统计，严格遵循 SiteAdmin 厂区隔离边界
+            string sql = @"
 SELECT 
     COUNT(*) AS TotalCount,
     ISNULL(SUM(CASE WHEN STATUS IN (N'在用', N'在使用', 'In Use') THEN 1 ELSE 0 END), 0) AS InUseCount,
@@ -126,9 +128,15 @@ SELECT
     ISNULL(SUM(CASE WHEN Discovery_Compare IN (N'配置不符', N'未上报') OR Discovery_Compare LIKE N'%配置不符%' OR Discovery_Compare LIKE N'%未上报%' THEN 1 ELSE 0 END), 0) AS SuspiciousCount,
     ISNULL(SUM(Buy_Price), 0) AS TotalAssetValue
 FROM dbo.Assets_Master
-WHERE IsDeleted IS NULL OR IsDeleted = 0";
+WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
+            SqlParameter[] prms = Array.Empty<SqlParameter>();
+            if (!string.IsNullOrEmpty(scopedSite))
+            {
+                sql += " AND Site = @scopedSite";
+                prms = new[] { new SqlParameter("@scopedSite", scopedSite) };
+            }
 
-            var dt = await SqlHelper.ExecuteTableAsync(sql);
+            var dt = await SqlHelper.ExecuteTableAsync(sql, prms);
             AssetKpiSummary summary;
             if (dt.Rows.Count > 0)
             {
@@ -158,7 +166,8 @@ WHERE IsDeleted IS NULL OR IsDeleted = 0";
         /// </summary>
         public async Task<Tuple<List<string>, List<string>, List<string>, List<string>>> GetCachedFilterOptionsAsync()
         {
-            const string key = "meta:filter_options";
+            string scopedSite = CurrentUser.ScopedSite;
+            string key = string.IsNullOrEmpty(scopedSite) ? "meta:filter_options:ALL" : $"meta:filter_options:{scopedSite}";
             if (_cache.TryGetValue(key, out var entry) && !entry.IsExpired &&
                 entry.Value is Tuple<List<string>, List<string>, List<string>, List<string>> cachedOptions)
             {
@@ -166,10 +175,15 @@ WHERE IsDeleted IS NULL OR IsDeleted = 0";
             }
             if (entry != null) _cache.TryRemove(key, out _); // 过期项淘汰
 
-            var sites = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Site FROM Assets_Master WHERE Site IS NOT NULL AND Site <> '' ORDER BY Site", r => r[0].ToString()!);
-            var depts = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Department FROM Assets_Master WHERE Department IS NOT NULL AND Department <> '' ORDER BY Department", r => r[0].ToString()!);
-            var types = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Device_Type FROM Assets_Master WHERE Device_Type IS NOT NULL AND Device_Type <> '' ORDER BY Device_Type", r => r[0].ToString()!);
-            var statuses = await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Status FROM Assets_Master WHERE Status IS NOT NULL AND Status <> '' ORDER BY Status", r => r[0].ToString()!);
+            string siteCond = string.IsNullOrEmpty(scopedSite) ? "" : " AND Site = @scopedSite";
+            SqlParameter[] prms = string.IsNullOrEmpty(scopedSite) ? Array.Empty<SqlParameter>() : new[] { new SqlParameter("@scopedSite", scopedSite) };
+
+            var sites = string.IsNullOrEmpty(scopedSite)
+                ? await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Site FROM Assets_Master WHERE Site IS NOT NULL AND Site <> '' ORDER BY Site", r => r[0].ToString()!)
+                : new List<string> { scopedSite };
+            var depts = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Department FROM Assets_Master WHERE Department IS NOT NULL AND Department <> ''{siteCond} ORDER BY Department", r => r[0].ToString()!, prms);
+            var types = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Device_Type FROM Assets_Master WHERE Device_Type IS NOT NULL AND Device_Type <> ''{siteCond} ORDER BY Device_Type", r => r[0].ToString()!, prms);
+            var statuses = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Status FROM Assets_Master WHERE Status IS NOT NULL AND Status <> ''{siteCond} ORDER BY Status", r => r[0].ToString()!, prms);
 
             var result = Tuple.Create(sites ?? new List<string>(), depts ?? new List<string>(), types ?? new List<string>(), statuses ?? new List<string>());
             _cache[key] = new CacheEntry(result, TimeSpan.FromMinutes(10));

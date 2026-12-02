@@ -17,6 +17,20 @@ namespace ITAssetManager.Wpf
 
         private readonly bool? _explicitDbConnected;
         private Task<bool>? _dbProbeTask;
+        private readonly System.Threading.CancellationTokenSource _windowCts = new();
+
+        private static readonly SolidColorBrush BrushAmber = FreezeBrush(Color.FromRgb(245, 158, 11));
+        private static readonly SolidColorBrush BrushRed = FreezeBrush(Color.FromRgb(239, 68, 68));
+        private static readonly SolidColorBrush BrushGreen = FreezeBrush(Color.FromRgb(16, 185, 129));
+        private static readonly SolidColorBrush BrushBlue = FreezeBrush(Color.FromRgb(2, 132, 199));
+        private static readonly SolidColorBrush BrushGreenBg = FreezeBrush(Color.FromArgb(20, 16, 185, 129));
+
+        private static SolidColorBrush FreezeBrush(Color c)
+        {
+            var b = new SolidColorBrush(c);
+            b.Freeze();
+            return b;
+        }
 
         public LoginWindow()
         {
@@ -30,7 +44,14 @@ namespace ITAssetManager.Wpf
             InitializeComponent();
         }
 
-        private void Window_Loaded(object sender, RoutedEventArgs e)
+        protected override void OnClosed(EventArgs e)
+        {
+            _windowCts.Cancel();
+            _windowCts.Dispose();
+            base.OnClosed(e);
+        }
+
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             PopulateDbConfigFields();
             LoadSavedPreferences();
@@ -39,34 +60,39 @@ namespace ITAssetManager.Wpf
             if (_explicitDbConnected.HasValue)
             {
                 UpdateDbStatusUi(_explicitDbConnected.Value);
+                return;
             }
-            else
+
+            // 零阻塞极速秒启：初始显示动态检测中，后台异步探活与初始化（窗口关闭自动取消）
+            dotDbStatus.Fill = BrushAmber;
+            lblDbStatus.Text = "正在检测数据库连接...";
+
+            var token = _windowCts.Token;
+            _dbProbeTask = Task.Run(() =>
             {
-                // 零阻塞极速秒启：初始显示动态检测中，后台异步探活与初始化
-                dotDbStatus.Fill = new SolidColorBrush(Color.FromRgb(245, 158, 11));
-                lblDbStatus.Text = "正在检测数据库连接...";
-
-                _dbProbeTask = Task.Run(() =>
+                try
                 {
-                    try
-                    {
-                        return DatabaseInitializer.EnsureDatabase();
-                    }
-                    catch (Exception ex)
-                    {
-                        AppLogger.Error("启动探活数据库异常", ex);
-                        return false;
-                    }
-                });
-
-                _ = _dbProbeTask.ContinueWith(t =>
+                    return DatabaseInitializer.EnsureDatabase();
+                }
+                catch (Exception ex)
                 {
-                    Dispatcher.Invoke(() =>
-                    {
-                        bool ok = t.IsCompletedSuccessfully && t.Result;
-                        UpdateDbStatusUi(ok);
-                    });
-                });
+                    AppLogger.Error("启动探活数据库异常", ex);
+                    return false;
+                }
+            }, token);
+
+            try
+            {
+                bool ok = await _dbProbeTask;
+                if (!token.IsCancellationRequested && IsLoaded)
+                {
+                    UpdateDbStatusUi(ok);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("LoginWindow.Window_Loaded 探活回调异常", ex);
             }
         }
 
@@ -75,18 +101,18 @@ namespace ITAssetManager.Wpf
             if (!isConnected)
             {
                 // 未检测到数据库或连通失败：直接以配置向导模式展开，消灭阻断性系统弹窗
-                dotDbStatus.Fill = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                dotDbStatus.Fill = BrushRed;
                 lblDbStatus.Text = "数据库未连接 (请配置)";
 
                 viewLogin.Visibility = Visibility.Collapsed;
                 viewDbConfig.Visibility = Visibility.Visible;
                 lblDbTestResult.Visibility = Visibility.Visible;
                 lblDbTestResult.Text = "尚未连通 SQL Server 服务器，请确认服务器 IP 地址并点击【测试连接】与【保存并应用】。";
-                lblDbTestResult.Foreground = new SolidColorBrush(Color.FromRgb(2, 132, 199));
+                lblDbTestResult.Foreground = BrushBlue;
             }
             else
             {
-                dotDbStatus.Fill = new SolidColorBrush(Color.FromRgb(16, 185, 129));
+                dotDbStatus.Fill = BrushGreen;
                 lblDbStatus.Text = "SQL Server 已连接";
             }
         }
@@ -138,7 +164,6 @@ namespace ITAssetManager.Wpf
                 {
                     string password = LoginPreferencesService.DecryptPassword(prefs.EncryptedPassword);
                     txtPassword.Password = password;
-                    txtPasswordVisible.Text = password;
                     chkRememberPass.IsChecked = true;
                 }
 
@@ -191,6 +216,7 @@ namespace ITAssetManager.Wpf
             else
             {
                 txtPassword.Password = txtPasswordVisible.Text;
+                txtPasswordVisible.Text = string.Empty; // 隐藏明文态立即清空内存中明文副本
                 txtPasswordVisible.Visibility = Visibility.Collapsed;
                 txtPassword.Visibility = Visibility.Visible;
                 if (FindName("pathPasswordEye") is System.Windows.Shapes.Path path)
@@ -205,10 +231,6 @@ namespace ITAssetManager.Wpf
         private void TxtPassword_PasswordChanged(object sender, RoutedEventArgs e)
         {
             HideError();
-            if (!_isPasswordRevealed)
-            {
-                txtPasswordVisible.Text = txtPassword.Password;
-            }
         }
 
         private void TxtPasswordVisible_TextChanged(object sender, TextChangedEventArgs e)
@@ -323,6 +345,7 @@ namespace ITAssetManager.Wpf
                     CurrentUser.Username = user.Username;
                     CurrentUser.RealName = user.RealName;
                     CurrentUser.Role = user.Role;
+                    CurrentUser.AssignedSite = string.IsNullOrWhiteSpace(user.AssignedSite) ? "全部" : user.AssignedSite;
 
                     // 持久化记住凭证
                     LoginPreferencesService.Save(
@@ -453,7 +476,7 @@ namespace ITAssetManager.Wpf
             btnTestDb.Content = "测试中...";
             lblDbTestResult.Visibility = Visibility.Visible;
             lblDbTestResult.Text = "正在连接目标 SQL Server 服务器...";
-            lblDbTestResult.Foreground = new SolidColorBrush(Color.FromRgb(2, 132, 199));
+            lblDbTestResult.Foreground = BrushBlue;
 
             try
             {
@@ -463,18 +486,18 @@ namespace ITAssetManager.Wpf
                 if (ok)
                 {
                     lblDbTestResult.Text = msg;
-                    lblDbTestResult.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
+                    lblDbTestResult.Foreground = BrushGreen;
                 }
                 else
                 {
                     lblDbTestResult.Text = "连接失败: " + msg;
-                    lblDbTestResult.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                    lblDbTestResult.Foreground = BrushRed;
                 }
             }
             catch (Exception ex)
             {
                 lblDbTestResult.Text = "测试发生异常: " + ex.Message;
-                lblDbTestResult.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                lblDbTestResult.Foreground = BrushRed;
             }
             finally
             {
@@ -497,7 +520,7 @@ namespace ITAssetManager.Wpf
                 // 异步验证并执行数据库表结构初始化（幂等）
                 bool initOk = await Task.Run(() => DatabaseInitializer.EnsureDatabase());
 
-                dotDbStatus.Fill = new SolidColorBrush(Color.FromRgb(16, 185, 129));
+                dotDbStatus.Fill = BrushGreen;
                 lblDbStatus.Text = $"已连接: {txtDbServer.Text.Trim()}";
 
                 viewDbConfig.Visibility = Visibility.Collapsed;
@@ -506,9 +529,9 @@ namespace ITAssetManager.Wpf
                 if (initOk)
                 {
                     lblErrorMessage.Text = "数据库连接成功并就绪，请输入账号密码登录！";
-                    lblErrorMessage.Foreground = new SolidColorBrush(Color.FromRgb(16, 185, 129));
-                    pnlErrorBanner.Background = new SolidColorBrush(Color.FromArgb(20, 16, 185, 129));
-                    pnlErrorBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(16, 185, 129));
+                    lblErrorMessage.Foreground = BrushGreen;
+                    pnlErrorBanner.Background = BrushGreenBg;
+                    pnlErrorBanner.BorderBrush = BrushGreen;
                     pnlErrorBanner.Visibility = Visibility.Visible;
                 }
             }

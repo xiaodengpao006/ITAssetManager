@@ -12,16 +12,35 @@ using ScottPlot;
 
 namespace ITAssetManager.Wpf
 {
-    public partial class AssetTrendAnalysisWindow : Window
+    public partial class AssetTrendAnalysisWindow : Window, IWorkbenchLifecycle
     {
         private readonly AssetRepository _repo = new();
         private List<AssetMonthlySnapshot> _snapshots = new();
+        private bool _isInitialized;
 
         public AssetTrendAnalysisWindow()
         {
             InitializeComponent();
             Utils.GridLayoutStore.Register(this);
-            Loaded += async (_, _) => await LoadDataAsync();
+            Themes.ThemeManager.ThemeChanged += OnThemeChanged;
+            Closed += (_, _) => DisposeWorkbench();
+            Loaded += async (_, _) =>
+            {
+                _isInitialized = true;
+                await LoadDataAsync();
+            };
+        }
+
+        private void OnThemeChanged(Themes.AppTheme _)
+        {
+            if (_isInitialized) RenderTrendChart();
+        }
+
+        public void OnActivated() { }
+        public void OnDeactivated() { }
+        public void DisposeWorkbench()
+        {
+            Themes.ThemeManager.ThemeChanged -= OnThemeChanged;
         }
 
         private async Task LoadDataAsync()
@@ -157,7 +176,7 @@ namespace ITAssetManager.Wpf
 
         private void CboTrendType_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (IsLoaded) RenderTrendChart();
+            if (_isInitialized) RenderTrendChart();
         }
 
         private async void BtnCaptureSnapshot_Click(object sender, RoutedEventArgs e)

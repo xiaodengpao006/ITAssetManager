@@ -26,7 +26,7 @@ namespace ITAssetManager.Wpf
     /// 涵盖 交换机、路由器、网络打印机、防火墙、无线AP、网络存储NAS 专属运维台账，
     /// 支持 KPI 交互联动筛选、快速 Web 后台打开、SSH/Telnet 连接、Ping 实时追踪、SNMP 深度资产采集。
     /// </summary>
-    public partial class NetworkDevicesWindow : Window
+    public partial class NetworkDevicesWindow : Window, IWorkbenchLifecycle
     {
         private readonly AssetRepository _assetRepository = new();
         private readonly DispatcherTimer _searchTimer;
@@ -153,12 +153,12 @@ namespace ITAssetManager.Wpf
             DataTable dt = await _assetRepository.GetNetworkDevicesAsync(
                 site, floor, deviceType, "", netStatus, brand, owner, searchKey);
 
-            _allRows = new List<NetworkDeviceItem>();
+            var rows = new List<NetworkDeviceItem>();
             if (dt != null)
             {
                 foreach (DataRow row in dt.Rows)
                 {
-                    _allRows.Add(new NetworkDeviceItem
+                    rows.Add(new NetworkDeviceItem
                     {
                         Site = row["厂区"]?.ToString() ?? "",
                         Floor = row["楼层"]?.ToString() ?? "",
@@ -180,8 +180,10 @@ namespace ITAssetManager.Wpf
                 }
             }
 
+            // 严格在确认非过期查询之后再赋值 _allRows，防止慢查询污染导出/巡检数据源
             if (version != _tableVersion) return;
 
+            _allRows = rows;
             dgv.ItemsSource = _allRows;
 
             int printer = _allRows.Count(x => x.DeviceType == "打印机");
@@ -198,14 +200,18 @@ namespace ITAssetManager.Wpf
             return selected;
         }
 
+        private bool _suppressFilterReload;
+
         private void CmbFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (_suppressFilterReload) return;
             if (!_isFilterReady && !IsLoaded && !(sender as FrameworkElement)?.IsLoaded == true) return;
             _ = ReloadTableAsync();
         }
 
         private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
+            if (_suppressFilterReload) return;
             _searchTimer.Stop();
             _searchTimer.Start();
         }
@@ -235,13 +241,22 @@ namespace ITAssetManager.Wpf
 
         private void BtnResetFilter_Click(object sender, RoutedEventArgs e)
         {
-            cmbSite.SelectedIndex = 0;
-            cmbFloor.SelectedIndex = 0;
-            cmbDeviceType.SelectedIndex = 0;
-            cmbNetStatus.SelectedIndex = 0;
-            cmbBrand.SelectedIndex = 0;
-            cmbOwner.SelectedIndex = 0;
-            txtSearch.Text = string.Empty;
+            _suppressFilterReload = true;
+            try
+            {
+                cmbSite.SelectedIndex = 0;
+                cmbFloor.SelectedIndex = 0;
+                cmbDeviceType.SelectedIndex = 0;
+                cmbNetStatus.SelectedIndex = 0;
+                cmbBrand.SelectedIndex = 0;
+                cmbOwner.SelectedIndex = 0;
+                txtSearch.Text = string.Empty;
+            }
+            finally
+            {
+                _suppressFilterReload = false;
+            }
+            _ = ReloadTableAsync();
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
@@ -1051,19 +1066,31 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private static bool TryGetSafeIp(string raw, out string safeIp)
+        {
+            safeIp = NetworkDiagnosticsService.FirstIp(raw)?.Trim() ?? string.Empty;
+            return !string.IsNullOrEmpty(safeIp) && System.Net.IPAddress.TryParse(safeIp, out _);
+        }
+
+        private static void StartSafeCmdTool(params string[] args)
+        {
+            string cmdPath = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            var psi = new ProcessStartInfo
+            {
+                FileName = File.Exists(cmdPath) ? cmdPath : "cmd.exe",
+                UseShellExecute = false
+            };
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            Process.Start(psi);
+        }
+
         private void ContextMenu_Ping_Click(object sender, RoutedEventArgs e)
         {
-            if (dgv.SelectedItem is NetworkDeviceItem item && !string.IsNullOrWhiteSpace(item.IpAddress))
+            if (dgv.SelectedItem is NetworkDeviceItem item && TryGetSafeIp(item.IpAddress, out string ip))
             {
-                string ip = NetworkDiagnosticsService.FirstIp(item.IpAddress);
                 try
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "cmd.exe",
-                        Arguments = $"/k ping {ip} -t",
-                        UseShellExecute = true
-                    });
+                    StartSafeCmdTool("/k", "ping", ip, "-t");
                 }
                 catch (Exception ex)
                 {
@@ -1074,17 +1101,11 @@ namespace ITAssetManager.Wpf
 
         private void ContextMenu_Ssh_Click(object sender, RoutedEventArgs e)
         {
-            if (dgv.SelectedItem is NetworkDeviceItem item && !string.IsNullOrWhiteSpace(item.IpAddress))
+            if (dgv.SelectedItem is NetworkDeviceItem item && TryGetSafeIp(item.IpAddress, out string ip))
             {
-                string ip = NetworkDiagnosticsService.FirstIp(item.IpAddress);
                 try
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "cmd.exe",
-                        Arguments = $"/k ssh admin@{ip}",
-                        UseShellExecute = true
-                    });
+                    StartSafeCmdTool("/k", "ssh", $"admin@{ip}");
                 }
                 catch (Exception ex)
                 {
@@ -1095,17 +1116,11 @@ namespace ITAssetManager.Wpf
 
         private void ContextMenu_Telnet_Click(object sender, RoutedEventArgs e)
         {
-            if (dgv.SelectedItem is NetworkDeviceItem item && !string.IsNullOrWhiteSpace(item.IpAddress))
+            if (dgv.SelectedItem is NetworkDeviceItem item && TryGetSafeIp(item.IpAddress, out string ip))
             {
-                string ip = NetworkDiagnosticsService.FirstIp(item.IpAddress);
                 try
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "cmd.exe",
-                        Arguments = $"/k telnet {ip}",
-                        UseShellExecute = true
-                    });
+                    StartSafeCmdTool("/k", "telnet", ip);
                 }
                 catch (Exception ex)
                 {
@@ -1116,20 +1131,27 @@ namespace ITAssetManager.Wpf
 
         private async void ContextMenu_Snmp_Click(object sender, RoutedEventArgs e)
         {
-            if (dgv.SelectedItem is NetworkDeviceItem item && !string.IsNullOrWhiteSpace(item.IpAddress))
+            if (dgv.SelectedItem is NetworkDeviceItem item && TryGetSafeIp(item.IpAddress, out string ip))
             {
-                string ip = NetworkDiagnosticsService.FirstIp(item.IpAddress);
-                var snmp = await SnmpDiscoveryService.QueryDeviceAsync(ip, "public", 1500);
-                if (snmp.Success)
+                try
                 {
-                    string info = $"SNMP 采集成功！\n系统名称: {snmp.SysName}\n系统描述: {snmp.SysDescr}\n物理位置: {snmp.SysLocation}";
-                    if (snmp.PageCounter.HasValue) info += $"\n打印总印量: {snmp.PageCounter.Value} 张";
+                    var snmp = await SnmpDiscoveryService.QueryDeviceAsync(ip, "public", 1500);
+                    if (snmp.Success)
+                    {
+                        string info = $"SNMP 采集成功！\n系统名称: {snmp.SysName}\n系统描述: {snmp.SysDescr}\n物理位置: {snmp.SysLocation}";
+                        if (snmp.PageCounter.HasValue) info += $"\n打印总印量: {snmp.PageCounter.Value} 张";
 
-                    MessageBox.Show(info, "SNMP 指纹信息", MessageBoxButton.OK, MessageBoxImage.Information);
+                        MessageBox.Show(info, "SNMP 指纹信息", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    else
+                    {
+                        MessageBox.Show("SNMP 采集无响应：" + (string.IsNullOrWhiteSpace(snmp.ErrorMessage) ? "请确认设备开启了 SNMP v2c 服务且网络可达。" : snmp.ErrorMessage), "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    MessageBox.Show("SNMP 采集无响应：" + snmp.ErrorMessage, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppLogger.Warn("NetworkDevicesWindow.ContextMenu_Snmp_Click", ex);
+                    MessageBox.Show("SNMP 探测异常：" + ex.Message, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
         }
@@ -1199,13 +1221,45 @@ namespace ITAssetManager.Wpf
 
         private void Window_Closing(object sender, CancelEventArgs e)
         {
-            _checkCts?.Cancel();
+            DisposeWorkbench();
+        }
+
+        public void OnActivated() { }
+
+        public void OnDeactivated()
+        {
+            _searchTimer.Stop();
+            var cts = System.Threading.Interlocked.Exchange(ref _checkCts, null);
+            try { cts?.Cancel(); } catch { }
+            cts?.Dispose();
+        }
+
+        public void DisposeWorkbench()
+        {
+            OnDeactivated();
         }
     }
 
     public class NetworkDeviceItem : INotifyPropertyChanged
     {
-        private static readonly BrushConverter _brushConverter = new();
+        private static SolidColorBrush Freeze(byte a, byte r, byte g, byte b)
+        {
+            var br = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            br.Freeze();
+            return br;
+        }
+
+        private static readonly Brush BrushSlateMuted = Freeze(0xFF, 0x94, 0xA3, 0xB8);
+        private static readonly Brush BrushEmerald = Freeze(0xFF, 0x10, 0xB9, 0x81);
+        private static readonly Brush BrushEmeraldDark = Freeze(0xFF, 0x05, 0x96, 0x69);
+        private static readonly Brush BrushAmber = Freeze(0xFF, 0xF5, 0x9E, 0x0B);
+        private static readonly Brush BrushAmberDark = Freeze(0xFF, 0xD9, 0x77, 0x06);
+        private static readonly Brush BrushRed = Freeze(0xFF, 0xEF, 0x44, 0x44);
+        private static readonly Brush BrushGrayText = Freeze(0xFF, 0x64, 0x74, 0x8B);
+        private static readonly Brush BrushPillOnlineBg = Freeze(0x18, 0x10, 0xB9, 0x81);
+        private static readonly Brush BrushPillOfflineBg = Freeze(0x18, 0xEF, 0x44, 0x44);
+        private static readonly Brush BrushPillWarnBg = Freeze(0x18, 0xF5, 0x9E, 0x0B);
+        private static readonly Brush BrushPillUnknownBg = Freeze(0x0D, 0x94, 0xA3, 0xB8);
 
         public string Site { get; set; } = "";
         public string Floor { get; set; } = "";
@@ -1240,11 +1294,11 @@ namespace ITAssetManager.Wpf
         {
             get
             {
-                if (!PingLatency.HasValue) return (Brush)_brushConverter.ConvertFrom("#94A3B8")!;
-                if (PingLatency.Value <= 10) return (Brush)_brushConverter.ConvertFrom("#10B981")!;
-                if (PingLatency.Value <= 50) return (Brush)_brushConverter.ConvertFrom("#059669")!;
-                if (PingLatency.Value <= 100) return (Brush)_brushConverter.ConvertFrom("#F59E0B")!;
-                return (Brush)_brushConverter.ConvertFrom("#EF4444")!;
+                if (!PingLatency.HasValue) return BrushSlateMuted;
+                if (PingLatency.Value <= 10) return BrushEmerald;
+                if (PingLatency.Value <= 50) return BrushEmeraldDark;
+                if (PingLatency.Value <= 100) return BrushAmber;
+                return BrushRed;
             }
         }
 
@@ -1277,18 +1331,18 @@ namespace ITAssetManager.Wpf
 
         public Brush StatusPillBg => NetStatus switch
         {
-            "在线" => (Brush)_brushConverter.ConvertFrom("#1810B981")!,
-            "离线" => (Brush)_brushConverter.ConvertFrom("#18EF4444")!,
-            "异常" => (Brush)_brushConverter.ConvertFrom("#18F59E0B")!,
-            _ => (Brush)_brushConverter.ConvertFrom("#0D94A3B8")!
+            "在线" => BrushPillOnlineBg,
+            "离线" => BrushPillOfflineBg,
+            "异常" => BrushPillWarnBg,
+            _ => BrushPillUnknownBg
         };
 
         public Brush StatusTextBrush => NetStatus switch
         {
-            "在线" => (Brush)_brushConverter.ConvertFrom("#10B981")!,
-            "离线" => (Brush)_brushConverter.ConvertFrom("#EF4444")!,
-            "异常" => (Brush)_brushConverter.ConvertFrom("#D97706")!,
-            _ => (Brush)_brushConverter.ConvertFrom("#64748B")!
+            "在线" => BrushEmerald,
+            "离线" => BrushRed,
+            "异常" => BrushAmberDark,
+            _ => BrushGrayText
         };
 
         private int? _pingLatency;

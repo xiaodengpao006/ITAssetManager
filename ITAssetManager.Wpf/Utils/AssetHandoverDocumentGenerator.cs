@@ -92,27 +92,29 @@ namespace ITAssetManager.Wpf.Utils
             sb.AppendLine("    <button class=\"btn btn-print\" onclick=\"window.print()\">🖨️ 立即打印 (Ctrl+P)</button>");
             sb.AppendLine("  </div>");
 
+            static string H(string? s) => System.Net.WebUtility.HtmlEncode(s ?? string.Empty);
+
             // A4 页面主体
             sb.AppendLine("  <div class=\"page\">");
             sb.AppendLine("    <div class=\"doc-header\">");
             sb.AppendLine("      <div class=\"company-title\">企业 IT 资产与信息技术运维管理中心</div>");
-            sb.AppendLine($"      <div class=\"main-title\">{title}</div>");
+            sb.AppendLine($"      <div class=\"main-title\">{H(title)}</div>");
             sb.AppendLine("      <div class=\"doc-meta\">");
-            sb.AppendLine($"        <span>单据编号：<strong>{docNo}</strong></span>");
-            sb.AppendLine($"        <span>签署日期：{dateStr}</span>");
-            sb.AppendLine($"        <span>经办人：{op}</span>");
+            sb.AppendLine($"        <span>单据编号：<strong>{H(docNo)}</strong></span>");
+            sb.AppendLine($"        <span>签署日期：{H(dateStr)}</span>");
+            sb.AppendLine($"        <span>经办人：{H(op)}</span>");
             sb.AppendLine("      </div>");
             sb.AppendLine("    </div>");
 
             // 人员与流转信息
             sb.AppendLine("    <div class=\"info-grid\">");
-            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">{(docType == "退库" ? "退库员工" : "领用/使用人")}：</span><span class=\"info-value\">{recipient}</span></div>");
-            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">所属部门：</span><span class=\"info-value\">{dept}</span></div>");
-            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">所在厂区/工位：</span><span class=\"info-value\">{(first.Site ?? "总部")} {(first.Floor ?? "")}</span></div>");
-            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">流转类型：</span><span class=\"info-value\" style=\"color:#2563eb;font-weight:700;\">{docType}</span></div>");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">{(docType == "退库" ? "退库员工" : "领用/使用人")}：</span><span class=\"info-value\">{H(recipient)}</span></div>");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">所属部门：</span><span class=\"info-value\">{H(dept)}</span></div>");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">所在厂区/工位：</span><span class=\"info-value\">{H(first.Site ?? "总部")} {H(first.Floor ?? "")}</span></div>");
+            sb.AppendLine($"      <div class=\"info-item\"><span class=\"info-label\">流转类型：</span><span class=\"info-value\" style=\"color:#2563eb;font-weight:700;\">{H(docType)}</span></div>");
             if (!string.IsNullOrWhiteSpace(remark))
             {
-                sb.AppendLine($"      <div class=\"info-item\" style=\"grid-column: span 2;\"><span class=\"info-label\">流转事由/备注：</span><span class=\"info-value\">{remark}</span></div>");
+                sb.AppendLine($"      <div class=\"info-item\" style=\"grid-column: span 2;\"><span class=\"info-label\">流转事由/备注：</span><span class=\"info-value\">{H(remark)}</span></div>");
             }
             sb.AppendLine("    </div>");
 
@@ -138,12 +140,12 @@ namespace ITAssetManager.Wpf.Utils
                 string spec = $"{a.Processor ?? "—"} / {a.RAM ?? "—"} / {a.HardDisk ?? "—"}";
                 sb.AppendLine("        <tr>");
                 sb.AppendLine($"          <td style=\"text-align:center;\">{i + 1}</td>");
-                sb.AppendLine($"          <td style=\"font-weight:700;\">{a.SwNo}</td>");
-                sb.AppendLine($"          <td>{a.DeviceType ?? "台式机"}</td>");
-                sb.AppendLine($"          <td>{a.Brand ?? ""} {a.Model ?? ""}</td>");
-                sb.AppendLine($"          <td style=\"font-size:11.5px;line-height:1.4;\">{spec}</td>");
-                sb.AppendLine($"          <td style=\"font-family:monospace;font-size:11px;\">{a.HostSN ?? "—"}</td>");
-                sb.AppendLine($"          <td>{a.Status ?? "完好在用"}</td>");
+                sb.AppendLine($"          <td style=\"font-weight:700;\">{H(a.SwNo)}</td>");
+                sb.AppendLine($"          <td>{H(a.DeviceType ?? "台式机")}</td>");
+                sb.AppendLine($"          <td>{H(a.Brand ?? "")} {H(a.Model ?? "")}</td>");
+                sb.AppendLine($"          <td style=\"font-size:11.5px;line-height:1.4;\">{H(spec)}</td>");
+                sb.AppendLine($"          <td style=\"font-family:monospace;font-size:11px;\">{H(a.HostSN ?? "—")}</td>");
+                sb.AppendLine($"          <td>{H(a.Status ?? "完好在用")}</td>");
                 sb.AppendLine("        </tr>");
             }
 
@@ -179,10 +181,10 @@ namespace ITAssetManager.Wpf.Utils
                         var part = upgradedParts[k];
                         sb.AppendLine("          <tr>");
                         sb.AppendLine($"            <td style=\"text-align:center;\">{k + 1}</td>");
-                        sb.AppendLine($"            <td><strong>{part.ConsumableName}</strong> ({part.ConsumableModel})</td>");
+                        sb.AppendLine($"            <td><strong>{H(part.ConsumableName)}</strong> ({H(part.ConsumableModel)})</td>");
                         sb.AppendLine($"            <td style=\"text-align:center;font-weight:bold;\">{part.Quantity} 件</td>");
                         sb.AppendLine($"            <td>{part.LogTime:yyyy-MM-dd}</td>");
-                        sb.AppendLine($"            <td>{part.RecipientName} ({part.Department})</td>");
+                        sb.AppendLine($"            <td>{H(part.RecipientName)} ({H(part.Department)})</td>");
                         sb.AppendLine("            <td style=\"color:#b91c1c;font-weight:bold;\">⬜ 已现场拆卸回收</td>");
                         sb.AppendLine("          </tr>");
                     }

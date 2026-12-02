@@ -50,6 +50,7 @@ namespace ITAssetManager.Wpf
         // Tab 4: 软件变更审计流水
         private List<SoftwareChangeHistory> _historyList = new();
         private int _historyDays = 0;
+        private bool _isInitialized;
 
         // Tab 5: 补丁与终端安全
         private List<HotfixAssetItem> _hotfixList = new();
@@ -74,6 +75,7 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isInitialized = true;
             ApplyViewMode();
             await InitializeFiltersAsync();
             InitLicenseTypesCombo();
@@ -797,13 +799,13 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
-                Console.WriteLine("加载软件变动流水失败：" + ex.Message);
+                AppLogger.Warn("GlobalSoftwareWindow.LoadHistoryAsync", ex);
             }
         }
 
         private async void CmbHistoryAction_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!IsLoaded) return;
+            if (!_isInitialized) return;
             await LoadHistoryAsync(_historyDays);
         }
 

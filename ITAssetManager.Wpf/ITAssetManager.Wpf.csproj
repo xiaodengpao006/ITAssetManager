@@ -6,13 +6,21 @@
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>ITAssetManager.Wpf</RootNamespace>
     <AssemblyName>ITAssetManager.Wpf</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>3.2.0</Version>
+    <AssemblyVersion>3.2.0.0</AssemblyVersion>
+    <FileVersion>3.2.0.0</FileVersion>
+    <Product>ITAssetManager</Product>
+    <Description>企业级 IT 资产全生命周期管理工作台 (.NET 10 / WPF)</Description>
     <PublishSingleFile>true</PublishSingleFile>
-    <PublishReadyToRun>false</PublishReadyToRun>
+    <PublishReadyToRun>true</PublishReadyToRun>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
 
   <ItemGroup>
@@ -30,6 +38,7 @@
   <!-- 数据访问层：引用 ITAssetManager 类库（已去除 WinForms 依赖） -->
   <ItemGroup>
     <ProjectReference Include="..\ITAssetManager\ITAssetManager.csproj" />
+    <InternalsVisibleTo Include="ITAssetManager.Tests" />
   </ItemGroup>
 
   <!-- 内置中文字体（SIL OFL 许可）：随构建复制到输出目录，供 ScottPlot 兜底注册（绕过系统字体枚举），

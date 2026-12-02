@@ -113,16 +113,9 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <!-- 悬停：渐变强调 -->
+                        <!-- 悬停：走 DynamicResource 适配浅色/暗黑双主题 -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="HeaderBg" Property="Background">
-                                <Setter.Value>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="{StaticResource ColorSurfaceHover}" Offset="0" />
-                                        <GradientStop Color="{StaticResource ColorSurfaceActive}" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Setter.Value>
-                            </Setter>
+                            <Setter TargetName="HeaderBg" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
                             <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
                         </Trigger>
                         <!-- 排序方向：三角箭头 升/降 -->
@@ -173,51 +166,13 @@
                                                 SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- VirtualizationMode="Recycling" 友好：使用无状态 Setter 替代 BeginStoryboard，彻底消除高速滚动时的动画时钟泄漏与高亮残影 -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="1" Duration="0:0:0.09" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0" Duration="0:0:0.12" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
+                            <Setter TargetName="HoverOverlay" Property="Opacity" Value="1" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="SelectionOverlay"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="1" Duration="0:0:0.1" />
-                                        <DoubleAnimation Storyboard.TargetName="AccentBar"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="1" Duration="0:0:0.1" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="SelectionOverlay"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0" Duration="0:0:0.1" />
-                                        <DoubleAnimation Storyboard.TargetName="AccentBar"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0" Duration="0:0:0.1" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
+                            <Setter TargetName="SelectionOverlay" Property="Opacity" Value="1" />
+                            <Setter TargetName="AccentBar" Property="Opacity" Value="1" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -330,21 +285,11 @@
             <DataTrigger Binding="{Binding Status}" Value="在用">
                 <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
                 <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
-                <Setter TargetName="Dot" Property="Effect">
-                    <Setter.Value>
-                        <DropShadowEffect BlurRadius="5" ShadowDepth="0" Color="#10B981" Opacity="0.55" />
-                    </Setter.Value>
-                </Setter>
                 <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Status}" Value="In Use">
                 <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
                 <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
-                <Setter TargetName="Dot" Property="Effect">
-                    <Setter.Value>
-                        <DropShadowEffect BlurRadius="5" ShadowDepth="0" Color="#10B981" Opacity="0.55" />
-                    </Setter.Value>
-                </Setter>
                 <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Status}" Value="闲置">

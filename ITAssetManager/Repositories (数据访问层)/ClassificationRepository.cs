@@ -738,8 +738,8 @@ namespace ITAssetManager
                     VALUES 
                     (@name, @priority, @enabled, @desc, @subnet, @mfg, @model, @host, @oui, @ports, @chassis, @snmp, @targetType, @targetMode, @targetVirt, @targetPlatform, @confidence, GETDATE(), GETDATE());
                     SELECT SCOPE_IDENTITY();";
-                object result = await SqlHelper.ExecuteScalarAsync(sql, GetRuleParameters(rule));
-                return Convert.ToInt32(result);
+                object? result = await SqlHelper.ExecuteScalarAsync(sql, GetRuleParameters(rule));
+                return result != null && result != DBNull.Value ? Convert.ToInt32(result) : 0;
             }
             else
             {
@@ -806,8 +806,8 @@ namespace ITAssetManager
                     new SqlParameter("@remark", (object?)rule.Remark ?? DBNull.Value),
                     new SqlParameter("@enabled", rule.IsEnabled)
                 };
-                object result = await SqlHelper.ExecuteScalarAsync(sql, ps);
-                return Convert.ToInt32(result);
+                object? result = await SqlHelper.ExecuteScalarAsync(sql, ps);
+                return result != null && result != DBNull.Value ? Convert.ToInt32(result) : 0;
             }
             else
             {

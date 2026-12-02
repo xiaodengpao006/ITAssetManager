@@ -73,14 +73,14 @@ namespace ITAssetManager
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine("边缘探针状态机联动异常: " + ex.Message);
+                            AppLogger.Warn("EdgeProbeService 状态机联动异常", ex);
                         }
                         updatedCount++;
                     }
                     else
                     {
-                        // 发现新接入设备
-                        string newSw = "SW-EDGE-" + DateTime.Now.ToString("yyMMddHHmmss");
+                        // 发现新接入设备：附加 4 位随机十六进制后缀消除同秒多设备主键冲突
+                        string newSw = $"SW-EDGE-{DateTime.Now:yyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
                         var newAsset = new Asset
                         {
                             SwNo = newSw,

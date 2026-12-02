@@ -139,7 +139,7 @@ namespace ITAssetManager.Wpf
 
             if (string.IsNullOrWhiteSpace(targetOwner))
             {
-                targetOwner = InputDialog.Show(this, "请输入领用员工姓名：", "", "办理调拨领用");
+                targetOwner = InputDialog.Show(this, "请输入领用员工姓名：", "", "办理调拨领用") ?? "";
                 if (string.IsNullOrWhiteSpace(targetOwner)) return;
             }
 

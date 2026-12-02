@@ -49,17 +49,29 @@ namespace ITAssetManager
                     return (false, string.Empty, "主机名为空");
                 }
 
-                // 清洗主机名：去除反斜杠与 FQDN 后缀
+                // 清洗主机名：去除反斜杠与 FQDN 后缀，并严格校验合法主机名防 LDAP 注入
                 string cleanHost = computerName.Trim();
                 if (cleanHost.StartsWith(@"\\")) cleanHost = cleanHost.Substring(2);
                 int dotIdx = cleanHost.IndexOf('.');
                 if (dotIdx > 0) cleanHost = cleanHost.Substring(0, dotIdx);
 
+                if (!IsValidHostToken(cleanHost))
+                {
+                    return (false, string.Empty, "主机名包含非法字符，已拒绝 LDAP 查询。");
+                }
+
+                string cleanDomain = (domain ?? string.Empty).Trim();
+                if (!string.IsNullOrEmpty(cleanDomain) && !IsValidDomainToken(cleanDomain))
+                {
+                    return (false, string.Empty, "域名参数包含非法字符，已拒绝 LDAP 查询。");
+                }
+
                 try
                 {
-                    string ldapPath = string.IsNullOrWhiteSpace(domain) ? "LDAP://RootDSE" : $"LDAP://{domain}/RootDSE";
+                    const AuthenticationTypes secureAuth = AuthenticationTypes.Secure | AuthenticationTypes.Sealing | AuthenticationTypes.Signing;
+                    string ldapPath = string.IsNullOrEmpty(cleanDomain) ? "LDAP://RootDSE" : $"LDAP://{cleanDomain}/RootDSE";
                     string defaultNamingContext;
-                    using (DirectoryEntry rootDse = new DirectoryEntry(ldapPath))
+                    using (DirectoryEntry rootDse = new DirectoryEntry(ldapPath, null, null, secureAuth))
                     {
                         object? dnc = rootDse.Properties["defaultNamingContext"]?.Value;
                         if (dnc == null)
@@ -69,15 +81,18 @@ namespace ITAssetManager
                         defaultNamingContext = dnc.ToString()!;
                     }
 
-                    string searchRootPath = string.IsNullOrWhiteSpace(domain)
+                    string searchRootPath = string.IsNullOrEmpty(cleanDomain)
                         ? $"LDAP://{defaultNamingContext}"
-                        : $"LDAP://{domain}/{defaultNamingContext}";
+                        : $"LDAP://{cleanDomain}/{defaultNamingContext}";
 
-                    using DirectoryEntry searchRoot = new DirectoryEntry(searchRootPath);
+                    string escapedHost = EscapeLdapFilterValue(cleanHost);
+                    using DirectoryEntry searchRoot = new DirectoryEntry(searchRootPath, null, null, secureAuth);
                     using DirectorySearcher searcher = new DirectorySearcher(searchRoot)
                     {
-                        Filter = $"(&(objectCategory=computer)(sAMAccountName={cleanHost}$))",
-                        SearchScope = SearchScope.Subtree
+                        Filter = $"(&(objectCategory=computer)(sAMAccountName={escapedHost}$))",
+                        SearchScope = SearchScope.Subtree,
+                        ServerTimeLimit = TimeSpan.FromSeconds(10),
+                        ClientTimeout = TimeSpan.FromSeconds(10)
                     };
 
                     // 加载经典 LAPS 与现代 Windows LAPS 属性
@@ -138,6 +153,48 @@ namespace ITAssetManager
                     return (false, string.Empty, $"查询 LAPS 密码发生异常：{ex.Message}");
                 }
             });
+        }
+
+        /// <summary>RFC 4515 完整 LDAP 过滤器值转义（含 NUL 字节，彻底杜绝 LDAP 注入）</summary>
+        public static string EscapeLdapFilterValue(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return string.Empty;
+            var sb = new StringBuilder(input.Length + 8);
+            foreach (char c in input)
+            {
+                switch (c)
+                {
+                    case '\\': sb.Append(@"\5c"); break;
+                    case '*': sb.Append(@"\2a"); break;
+                    case '(': sb.Append(@"\28"); break;
+                    case ')': sb.Append(@"\29"); break;
+                    case '\0': sb.Append(@"\00"); break;
+                    default: sb.Append(c); break;
+                }
+            }
+            return sb.ToString();
+        }
+
+        public static bool IsValidHostToken(string host)
+        {
+            if (string.IsNullOrEmpty(host) || host.Length > 63) return false;
+            foreach (char c in host)
+            {
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
+                    return false;
+            }
+            return true;
+        }
+
+        public static bool IsValidDomainToken(string domain)
+        {
+            if (string.IsNullOrEmpty(domain) || domain.Length > 253) return false;
+            foreach (char c in domain)
+            {
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.'))
+                    return false;
+            }
+            return true;
         }
     }
 }

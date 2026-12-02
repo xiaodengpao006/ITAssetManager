@@ -105,7 +105,7 @@ namespace ITAssetManager.Wpf.Utils
             sb.AppendLine("    <div class=\"header\">");
             sb.AppendLine("      <button class=\"print-btn\" onclick=\"window.print()\">🖨️ 打印 / 导出 PDF</button>");
             sb.AppendLine("      <h1>IT 资产综合运行与合规分析月报</h1>");
-            sb.AppendLine($"      <div class=\"meta\">生成时间：{now:yyyy年MM月dd日 HH:mm} &nbsp;|&nbsp; 统计范围：在网/在库全量设备（共 {total} 件） &nbsp;|&nbsp; 编制人：{CurrentUser.RealName ?? "IT管理员"}</div>");
+            sb.AppendLine($"      <div class=\"meta\">生成时间：{now:yyyy年MM月dd日 HH:mm} &nbsp;|&nbsp; 统计范围：在网/在库全量设备（共 {total} 件） &nbsp;|&nbsp; 编制人：{System.Net.WebUtility.HtmlEncode(CurrentUser.RealName ?? "IT管理员")}</div>");
             sb.AppendLine("    </div>");
 
             // KPI Grid
@@ -149,7 +149,7 @@ namespace ITAssetManager.Wpf.Utils
             sb.AppendLine("      <tbody>");
             foreach (var d in deptGroups)
             {
-                sb.AppendLine($"        <tr><td><strong>{d.Dept}</strong></td><td>{d.Count} 件</td><td>¥{d.TotalValue:N0}</td><td>¥{d.NetValue:N0}</td></tr>");
+                sb.AppendLine($"        <tr><td><strong>{System.Net.WebUtility.HtmlEncode(d.Dept)}</strong></td><td>{d.Count} 件</td><td>¥{d.TotalValue:N0}</td><td>¥{d.NetValue:N0}</td></tr>");
             }
             sb.AppendLine("      </tbody>");
             sb.AppendLine("    </table>");

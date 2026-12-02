@@ -20,8 +20,8 @@ namespace ITAssetManager.Wpf.ViewModels
 
         private readonly string? _editSwNo;
 
-        /// <summary>保存成功后请求窗口关闭（View 订阅此事件）</summary>
-        public event Action? RequestClose;
+        /// <summary>请求窗口关闭（参数 true = 保存成功需刷新台账，false = 取消无需重载）</summary>
+        public event Action<bool>? RequestClose;
 
         public AssetEditViewModel(string? editSwNo = null)
         {
@@ -101,6 +101,8 @@ namespace ITAssetManager.Wpf.ViewModels
         private string antivirus = "";
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(AccumulatedDepreciationDisplay))]
+        [NotifyPropertyChangedFor(nameof(NetBookValueDisplay))]
         private DateTime? buyDate = DateTime.Today;
 
         [ObservableProperty]
@@ -266,20 +268,30 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             try
             {
-                DeviceTypeOptions = ToCollection(await LoadDistinctOptionsAsync("Device_Type", AssetDeviceTypes.All));
-                StatusOptions = ToCollection(await LoadDistinctOptionsAsync("STATUS",
+                var tDeviceType = LoadDistinctOptionsAsync("Device_Type", AssetDeviceTypes.All);
+                var tStatus = LoadDistinctOptionsAsync("STATUS",
                     new[] { AssetStatus.InUse, AssetStatus.InStock, AssetStatus.Spare,
-                            AssetStatus.InRepair, AssetStatus.Borrowed, AssetStatus.Retired }));
-                SiteOptions = ToCollection(await LoadDistinctOptionsAsync("Site", new[] { "BGX", "TRP", "BPS" }));
-                DepartmentOptions = ToCollection(await LoadDistinctOptionsAsync("Department"));
-                BrandOptions = ToCollection(await LoadDistinctOptionsAsync("Brand"));
-                AntivirusOptions = ToCollection(new[] { "ESET", "CheckPoint" });  // 与 WinForms 版硬编码项一致
-                MemoryTypeOptions = ToCollection(await LoadDistinctOptionsAsync("Memory_Type", new[] { "", "DDR3", "DDR4", "DDR5", "LPDDR4", "LPDDR5", "其他" }));
-                DiskTypeOptions = ToCollection(await LoadDistinctOptionsAsync("Disk_Type", new[] { "", "NVMe SSD", "SATA SSD", "SATA HDD", "NVMe SSD + SATA HDD", "其他" }));
+                            AssetStatus.InRepair, AssetStatus.Borrowed, AssetStatus.Retired });
+                var tSite = LoadDistinctOptionsAsync("Site", new[] { "BGX", "TRP", "BPS" });
+                var tDept = LoadDistinctOptionsAsync("Department");
+                var tBrand = LoadDistinctOptionsAsync("Brand");
+                var tMemType = LoadDistinctOptionsAsync("Memory_Type", new[] { "", "DDR3", "DDR4", "DDR5", "LPDDR4", "LPDDR5", "其他" });
+                var tDiskType = LoadDistinctOptionsAsync("Disk_Type", new[] { "", "NVMe SSD", "SATA SSD", "SATA HDD", "NVMe SSD + SATA HDD", "其他" });
+
+                await Task.WhenAll(tDeviceType, tStatus, tSite, tDept, tBrand, tMemType, tDiskType);
+
+                DeviceTypeOptions = ToCollection(tDeviceType.Result);
+                StatusOptions = ToCollection(tStatus.Result);
+                SiteOptions = ToCollection(tSite.Result);
+                DepartmentOptions = ToCollection(tDept.Result);
+                BrandOptions = ToCollection(tBrand.Result);
+                AntivirusOptions = ToCollection(new[] { "ESET", "CheckPoint" });
+                MemoryTypeOptions = ToCollection(tMemType.Result);
+                DiskTypeOptions = ToCollection(tDiskType.Result);
             }
             catch (Exception ex)
             {
-                Console.WriteLine("下拉值加载失败：" + ex.Message);
+                AppLogger.Warn("AssetEditViewModel.LoadOptionsAsync 下拉值加载失败", ex);
             }
         }
 
@@ -368,7 +380,7 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand]
         private void Cancel()
         {
-            RequestClose?.Invoke();
+            RequestClose?.Invoke(false);
         }
 
         [RelayCommand]
@@ -395,11 +407,12 @@ namespace ITAssetManager.Wpf.ViewModels
                 return;
             }
 
-            // 状态机约束：报废为终态，禁止从报废改回其他状态（逆向流转需业务确认，不在此放开）
+            // 状态机约束：报废为终态，禁止从报废改回其他状态（仅查询一次并复用给后续 diff）
+            Asset? existingAssetForEdit = null;
             if (_editSwNo != null)
             {
-                Asset? current = await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
-                if (current != null && current.Status == AssetStatus.Retired && Status != AssetStatus.Retired)
+                existingAssetForEdit = await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
+                if (existingAssetForEdit != null && existingAssetForEdit.Status == AssetStatus.Retired && Status != AssetStatus.Retired)
                 {
                     MessageBox.Show("该设备已【报废】，不能改为其他状态。", "状态机限制",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -495,7 +508,7 @@ namespace ITAssetManager.Wpf.ViewModels
                 }
                 else
                 {
-                    Asset? oldAsset = await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
+                    Asset? oldAsset = existingAssetForEdit ?? await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
                     if (oldAsset == null)
                     {
                         MessageBox.Show("错误：未找到该设备记录！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -604,7 +617,7 @@ namespace ITAssetManager.Wpf.ViewModels
                     if (dirtyFields.Count == 0)
                     {
                         MessageBox.Show("数据未作任何修改，已是最新状态。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                        RequestClose?.Invoke();
+                        RequestClose?.Invoke(false);
                         return;
                     }
 
@@ -656,7 +669,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
                 if (success)
                 {
-                    RequestClose?.Invoke();
+                    RequestClose?.Invoke(true);
                 }
             }
             catch (Exception ex)

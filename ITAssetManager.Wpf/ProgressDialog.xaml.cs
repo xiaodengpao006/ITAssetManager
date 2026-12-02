@@ -9,6 +9,11 @@ namespace ITAssetManager.Wpf
     /// </summary>
     public partial class ProgressDialog : Window
     {
+        private bool _isCompleted;
+        private Func<IProgress<(int Percent, string Message)>, Task>? _workFactory;
+
+        public Exception? WorkException { get; private set; }
+
         public ProgressDialog() : this("任务处理中", "正在准备数据，请稍候...")
         {
         }
@@ -18,6 +23,41 @@ namespace ITAssetManager.Wpf
             InitializeComponent();
             lblTitle.Text = title;
             lblStatus.Text = initialStatus;
+            ContentRendered += OnContentRendered;
+            Closing += (_, e) =>
+            {
+                // 任务执行中阻止误关窗，确保导出或批处理完整落地
+                if (_workFactory != null && !_isCompleted)
+                {
+                    e.Cancel = true;
+                }
+            };
+        }
+
+        /// <summary>绑定在对话框完全显示后再执行的异步任务（彻底消除 Task.Run 先于 ShowDialog 结束的竞态崩溃）</summary>
+        public void RunOnShow(Func<IProgress<(int Percent, string Message)>, Task> work)
+        {
+            _workFactory = work;
+        }
+
+        private async void OnContentRendered(object? sender, EventArgs e)
+        {
+            ContentRendered -= OnContentRendered;
+            if (_workFactory == null) return;
+
+            var progress = new Progress<(int Percent, string Message)>(p => UpdateProgress(p.Percent, p.Message));
+            try
+            {
+                await _workFactory(progress);
+                _isCompleted = true;
+                Complete();
+            }
+            catch (Exception ex)
+            {
+                WorkException = ex;
+                _isCompleted = true;
+                try { DialogResult = false; } catch { Close(); }
+            }
         }
 
         /// <summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Management;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -171,6 +172,7 @@ namespace ITAssetManager
         /// 域账号填 域+账号+密码；本地账号(工作组/非域机器)将“域”留空即可，
         /// 该账号需在目标机 Administrators 组，且目标机需设置 LocalAccountTokenFilterPolicy=1。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static ConnectionOptions BuildConnectionOptions(DiscoveryCredentials credentials)
         {
             ConnectionOptions options = new ConnectionOptions { Timeout = TimeSpan.FromSeconds(15) };
@@ -232,7 +234,7 @@ namespace ITAssetManager
         /// </summary>
         public static DiscoveryCredentials ResolveEffectiveCredentials(string host, DiscoveryCredentials credentials)
         {
-            if (!credentials.UseLaps || string.IsNullOrWhiteSpace(host) || IsLocalHost(host))
+            if (!OperatingSystem.IsWindows() || !credentials.UseLaps || string.IsNullOrWhiteSpace(host) || IsLocalHost(host))
                 return credentials;
 
             try
@@ -264,6 +266,11 @@ namespace ITAssetManager
         public static MachineDiscoveryResult TestConnection(string host, DiscoveryCredentials credentials)
         {
             MachineDiscoveryResult result = new MachineDiscoveryResult { Host = host };
+            if (!OperatingSystem.IsWindows())
+            {
+                result.ErrorMessage = "仅 Windows 平台支持 WMI 连通性探测";
+                return result;
+            }
 
             try
             {
@@ -300,7 +307,7 @@ namespace ITAssetManager
                 return new MachineDiscoveryResult { Host = host, Success = false, ErrorMessage = "已取消" };
 
             DiscoveryCredentials effectiveCredentials = credentials;
-            if (credentials.UseLaps && !string.IsNullOrWhiteSpace(host) && !IsLocalHost(host))
+            if (OperatingSystem.IsWindows() && credentials.UseLaps && !string.IsNullOrWhiteSpace(host) && !IsLocalHost(host))
             {
                 var lapsRes = await LapsCredentialService.QueryLapsPasswordAsync(host).ConfigureAwait(false);
                 if (lapsRes.Success && !string.IsNullOrWhiteSpace(lapsRes.Password))
@@ -454,12 +461,13 @@ namespace ITAssetManager
                 }
 
                 // 4) WMI 查询权限（连接成功但查询被拒 = 权限不足，与 RPC 不可达/离线区分开）
-                if (result.WmiOk)
+                if (result.WmiOk && OperatingSystem.IsWindows())
                 {
                     try
                     {
                         result.PermissionOk = await Task.Run(() =>
                         {
+                            if (!OperatingSystem.IsWindows()) return false;
                             ConnectionOptions options = BuildConnectionOptions(credentials);
                             ManagementScope scope = new ManagementScope(BuildScopePath(host), options);
                             scope.Connect();
@@ -524,6 +532,7 @@ namespace ITAssetManager
         }
 
         /// <summary>构建 WMI 作用域：本机用本地路径（无需远程 RPC/防火墙/凭据），远程用 \\主机\命名空间</summary>
+        [SupportedOSPlatform("windows")]
         private static ManagementScope BuildScope(string host, string wmiNamespace, ConnectionOptions options, bool local)
         {
             return local
@@ -575,6 +584,13 @@ namespace ITAssetManager
                 {
                     result.Protocol = "WMI";
                 }
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                result.Success = false;
+                result.ErrorMessage = "仅 Windows 平台支持 WMI 硬件采集";
+                return result;
             }
 
             try
@@ -1118,6 +1134,7 @@ namespace ITAssetManager
 
         // ───────────────────────── 内部辅助 ─────────────────────────
 
+        [SupportedOSPlatform("windows")]
         private static string? QueryScalar(ManagementScope scope, string className, string property)
         {
             try
@@ -1140,6 +1157,7 @@ namespace ITAssetManager
             return null;
         }
 
+        [SupportedOSPlatform("windows")]
         private static List<string> QueryStringList(ManagementScope scope, string className, string property)
         {
             List<string> list = new List<string>();
@@ -1163,6 +1181,7 @@ namespace ITAssetManager
             return list;
         }
 
+        [SupportedOSPlatform("windows")]
         private static ulong QuerySum(ManagementScope scope, string className, string property)
         {
             ulong sum = 0;
@@ -1189,6 +1208,7 @@ namespace ITAssetManager
             return sum;
         }
 
+        [SupportedOSPlatform("windows")]
         private static string QueryCpu(ManagementScope scope)
         {
             HashSet<string> unique = new HashSet<string>(QueryStringList(scope, "Win32_Processor", "Name"));
@@ -1254,6 +1274,7 @@ namespace ITAssetManager
         /// <summary>
         /// 内存深度采集：代数识别（SMBIOS + 频率反推 DDR3/DDR4/DDR5）、各插槽单条规格、主板总插槽与扩容状态
         /// </summary>
+        [SupportedOSPlatform("windows")]
         public static (string RamSummary, string MemoryType, string MemorySlots, string MemoryDetail) QueryDetailedMemoryInfo(ManagementScope scope)
         {
             List<MemoryStickInfo> sticks = new();
@@ -1463,6 +1484,7 @@ namespace ITAssetManager
         /// <summary>
         /// 硬盘深度采集：接口/介质判断（NVMe SSD / SATA SSD / SATA HDD）、商业型号清洗、系统盘剩余空间及多盘组合
         /// </summary>
+        [SupportedOSPlatform("windows")]
         public static (string HardDiskSummary, string DiskType, string DiskModel, int? DiskFreePercent) QueryDetailedDiskInfo(ManagementScope scope)
         {
             List<DiskDriveInfo> disks = new();
@@ -1629,6 +1651,7 @@ namespace ITAssetManager
         #endregion
 
         /// <summary>硬盘：总容量 + 系统盘（C:）剩余空间与百分比，如 “512 GB（C: 剩余 120 GB / 512 GB（23%））”；同时返回剩余百分比供爆满预警</summary>
+        [SupportedOSPlatform("windows")]
         private static (string Text, int? Percent) BuildDiskString(ManagementScope scope)
         {
             string total = FormatBytes(QuerySum(scope, "Win32_DiskDrive", "Size"));
@@ -1637,6 +1660,7 @@ namespace ITAssetManager
             return (text, percent);
         }
 
+        [SupportedOSPlatform("windows")]
         private static (string Text, int? Percent) QuerySystemDriveInfo(ManagementScope scope)
         {
             try
@@ -1668,6 +1692,7 @@ namespace ITAssetManager
         }
 
         /// <summary>硬盘序列号（Win32_DiskDrive.SerialNumber；过滤 USB 移动盘，去重后分号拼接）——硬件变更比对/防盗用</summary>
+        [SupportedOSPlatform("windows")]
         private static string QueryDiskSerials(ManagementScope scope)
         {
             List<string> serials = new List<string>();
@@ -1697,6 +1722,7 @@ namespace ITAssetManager
         }
 
         /// <summary>显卡/显示适配器（Win32_VideoController.Name；过滤无驱动的微软基本显示适配器，去重后分号拼接）</summary>
+        [SupportedOSPlatform("windows")]
         private static string QueryVideoController(ManagementScope scope)
         {
             List<string> gpus = new List<string>();
@@ -1727,6 +1753,7 @@ namespace ITAssetManager
         }
 
         /// <summary>最近一次 Windows 补丁安装日期（Win32_QuickFixEngineering.InstalledOn 的最大值，yyyy-MM-dd）</summary>
+        [SupportedOSPlatform("windows")]
         private static string QueryLastPatchDate(ManagementScope scope)
         {
             DateTime? latest = null;
@@ -1758,6 +1785,7 @@ namespace ITAssetManager
         /// 统一检测端点安全与管控客户端（深信服准入、Microsoft Intune、Automox）：
         /// 单次 WMI Win32_Service 枚举完成多服务判定，结合注册表辅助探测，避免重复查询。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static void QuerySecurityAndManagementAgents(
             ManagementScope scope, string host, bool local,
             out string sangfor, out string inTune, out string automox, out string automoxRemark)
@@ -1885,6 +1913,7 @@ namespace ITAssetManager
         /// 综合评估当前系统版本、CPU 代际、TPM 2.0、内存/磁盘容量及微软官方升级指示器，
         /// 输出精准判定 (Yes / No / Already Win 11) 及阻碍瓶颈归因。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         public static (string CanUpgrade, string Remark) EvaluateWin11Compatibility(
             string? os, string? processor, string? ram, string? hardDisk,
             string host, ConnectionOptions connOptions, bool local)
@@ -2053,6 +2082,7 @@ namespace ITAssetManager
             return true;
         }
 
+        [SupportedOSPlatform("windows")]
         private static bool CheckTpm2(string host, ConnectionOptions connOptions, bool local, out string detail)
         {
             detail = string.Empty;
@@ -2139,6 +2169,7 @@ namespace ITAssetManager
         /// 针对开发与运维终端安装 VMware/VirtualBox/WSL2/Docker/VPN 导致的多网卡并存痛点，
         /// 实施物理网卡特征过滤与有效默认网关裁决打分，确保物理有线/主Wi-Fi真实网络指纹排在首位入库。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static (List<string> Ips, List<string> Macs) QueryNetwork(ManagementScope scope)
         {
             List<string> ips = new List<string>();
@@ -2256,6 +2287,7 @@ namespace ITAssetManager
         }
 
         /// <summary>电池健康度：当前电量 + 健康度（FullChargeCapacity/DesignCapacity）；台式机/无电池返回空</summary>
+        [SupportedOSPlatform("windows")]
         private static string QueryBattery(ManagementScope scope)
         {
             try
@@ -2294,6 +2326,7 @@ namespace ITAssetManager
         /// 硬盘接口/介质类型：按 Win32_DiskDrive 的 InterfaceType + Model/MediaType 判断 SSD / NVMe / HDD，
         /// 过滤 USB 移动盘；多盘去重后分号拼接，如 “SATA SSD; NVMe”。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static string QueryDiskInterfaceType(ManagementScope scope)
         {
             HashSet<string> types = new HashSet<string>();
@@ -2344,6 +2377,7 @@ namespace ITAssetManager
         }
 
         /// <summary>上次开机时间：Win32_OperatingSystem.LastBootUpTime → “yyyy-MM-dd HH:mm（N 天前）”</summary>
+        [SupportedOSPlatform("windows")]
         private static string QueryLastBootTime(ManagementScope scope)
         {
             string? raw = QueryScalar(scope, "Win32_OperatingSystem", "LastBootUpTime");
@@ -2363,6 +2397,7 @@ namespace ITAssetManager
         /// 显示器型号：Win32_PnPEntity 中 PNPClass=Monitor 的 Name，
         /// 过滤 “通用即插即用监视器 / Generic PnP Monitor” 等无型号条目，去重后分号拼接。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static string QueryMonitor(ManagementScope scope)
         {
             List<string> monitors = new List<string>();
@@ -2409,6 +2444,7 @@ namespace ITAssetManager
             try { return Convert.ToUInt64(value); } catch { return 0; }
         }
 
+        [SupportedOSPlatform("windows")]
         private static string BuildOsString(ManagementScope scope)
         {
             string caption = QueryScalar(scope, "Win32_OperatingSystem", "Caption")?.Trim() ?? "";
@@ -2433,6 +2469,7 @@ namespace ITAssetManager
         }
 
         /// <summary>把 WMI DMTF 时间（如 20230501103000.000000+480）转成 yyyy-MM-dd</summary>
+        [SupportedOSPlatform("windows")]
         private static bool TryFormatDmtfDate(string? dmtf, out string formatted)
         {
             formatted = string.Empty;
@@ -2453,6 +2490,7 @@ namespace ITAssetManager
         /// 采集端直接产出中文规范值，避免英文值（Desktop/Laptop）入库后与字典值并存、
         /// 要等下次启动迁移才统一的口径分裂。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static string DetectDeviceType(ManagementScope scope, string brand = "", string model = "", string hostname = "", string ip = "", string mac = "")
         {
             ushort[]? chassisTypes = null;
@@ -2521,6 +2559,7 @@ namespace ITAssetManager
             return AssetDeviceTypes.Desktop;
         }
 
+        [SupportedOSPlatform("windows")]
         private static string QueryAntivirus(string host, ConnectionOptions options, bool local)
         {
             try
@@ -2545,6 +2584,7 @@ namespace ITAssetManager
             catch { return string.Empty; }
         }
 
+        [SupportedOSPlatform("windows")]
         private static List<SoftwareInfo> ReadInstalledSoftware(string host, ConnectionOptions options, bool local)
         {
             List<SoftwareInfo> list = new List<SoftwareInfo>();
@@ -2624,6 +2664,7 @@ namespace ITAssetManager
             return deduped;
         }
 
+        [SupportedOSPlatform("windows")]
         private static void AddFromUninstallKey(RegistryKey baseKey, string path, List<SoftwareInfo> list, string source = "HKLM", string arch = "x64")
         {
             using (RegistryKey? uninstall = baseKey.OpenSubKey(path))
@@ -2689,6 +2730,7 @@ namespace ITAssetManager
         /// 通过 WMI 内置标准注册表提供程序 (root\default:StdRegProv) 远程枚举已安装软件。
         /// 只要目标机开放 WMI（135 端口），即可直接读取 64 位与 32 位 Uninstall 注册表项。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static List<SoftwareInfo> ReadSoftwareViaStdRegProv(string host, ConnectionOptions options, bool local)
         {
             List<SoftwareInfo> list = new List<SoftwareInfo>();
@@ -2758,6 +2800,7 @@ namespace ITAssetManager
             return list;
         }
 
+        [SupportedOSPlatform("windows")]
         private static string GetRegStringValue(ManagementClass regClass, uint hDefKey, string subKeyPath, string valueName)
         {
             try
@@ -2775,6 +2818,7 @@ namespace ITAssetManager
             }
         }
 
+        [SupportedOSPlatform("windows")]
         private static uint? GetRegDwordValue(ManagementClass regClass, uint hDefKey, string subKeyPath, string valueName)
         {
             try
@@ -2797,6 +2841,7 @@ namespace ITAssetManager
         /// <summary>
         /// 深度提取系统已安装补丁（QFE / Win32_QuickFixEngineering）
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static List<HotfixInfo> ReadHotfixes(string host, ConnectionOptions options, bool local)
         {
             List<HotfixInfo> hotfixes = new List<HotfixInfo>();
@@ -2830,6 +2875,7 @@ namespace ITAssetManager
         /// <summary>
         /// 深度采集防病毒软件运行状态与系统防火墙健康度（root\SecurityCenter2）
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static SecurityHealthInfo ReadSecurityHealth(string host, ConnectionOptions options, bool local, string avProduct)
         {
             SecurityHealthInfo health = new SecurityHealthInfo
@@ -3170,6 +3216,7 @@ namespace ITAssetManager
         /// 3. 近 14 天高频交互式登录主使用人（Security Event ID 4624，LogonType 2/10/11，剔除 IT/服务账号）。
         /// 任何单项受权限或驱动限制失败时均静默降级为 null/空串，绝不影响主流程。
         /// </summary>
+        [SupportedOSPlatform("windows")]
         private static void CollectLocalTelemetry(MachineDiscoveryResult result)
         {
             result.SsdRemainingLifePercent = QueryLocalSsdRemainingLifePercent();
@@ -3177,6 +3224,7 @@ namespace ITAssetManager
             result.PrimaryUser14d = QueryLocalPrimaryUser14d();
         }
 
+        [SupportedOSPlatform("windows")]
         private static int? QueryLocalSsdRemainingLifePercent()
         {
             try
@@ -3207,6 +3255,7 @@ namespace ITAssetManager
             }
         }
 
+        [SupportedOSPlatform("windows")]
         private static int? QueryLocalBsodCount30d()
         {
             try
@@ -3237,6 +3286,7 @@ namespace ITAssetManager
             }
         }
 
+        [SupportedOSPlatform("windows")]
         private static string QueryLocalPrimaryUser14d()
         {
             try

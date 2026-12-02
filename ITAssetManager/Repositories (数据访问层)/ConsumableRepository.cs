@@ -157,7 +157,7 @@ END;
 
         public async Task<bool> OutboundAsync(int consumableId, int quantity, string recipient, string dept, string opName, string remark)
         {
-            var res = await OutboundAsync(consumableId, quantity, recipient, dept, null, opName, remark);
+            var res = await OutboundAsync(consumableId, quantity, recipient, dept, string.Empty, opName, remark);
             return res.Success;
         }
 
@@ -251,7 +251,7 @@ WHERE Consumable_ID = @Id";
 INSERT INTO Consumables (Category, Name, Model, Unit, Current_Stock, Safe_Stock, Location, Unit_Price, Supplier, Remark, Created_At, Updated_At)
 VALUES (@Category, @Name, @Model, @Unit, @CurrentStock, @SafeStock, @Location, @UnitPrice, @Supplier, @Remark, GETDATE(), GETDATE());
 SELECT SCOPE_IDENTITY();";
-                object res = await SqlHelper.ExecuteScalarAsync(insertSql,
+                object? res = await SqlHelper.ExecuteScalarAsync(insertSql,
                     new SqlParameter("@Category", item.Category ?? ""),
                     new SqlParameter("@Name", item.Name ?? ""),
                     new SqlParameter("@Model", item.Model ?? ""),
@@ -262,76 +262,113 @@ SELECT SCOPE_IDENTITY();";
                     new SqlParameter("@UnitPrice", (object?)item.UnitPrice ?? DBNull.Value),
                     new SqlParameter("@Supplier", item.Supplier ?? ""),
                     new SqlParameter("@Remark", item.Remark ?? ""));
-                return Convert.ToInt32(res);
+                return res == null || res == DBNull.Value ? 0 : Convert.ToInt32(res);
             }
         }
 
         public async Task<bool> InboundAsync(int consumableId, int quantity, decimal? unitPrice, string opName, string remark)
         {
+            CurrentUser.EnsureCanEdit("耗材入库");
             if (quantity <= 0) return false;
             await EnsureSchemaAsync();
 
-            string sql = @"
-BEGIN TRANSACTION;
-UPDATE Consumables SET 
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+            {
+                const string updateSql = @"
+UPDATE Consumables SET
     Current_Stock = Current_Stock + @Qty,
     Unit_Price = ISNULL(@UnitPrice, Unit_Price),
     Updated_At = GETDATE()
-WHERE Consumable_ID = @CID;
+OUTPUT INSERTED.Current_Stock
+WHERE Consumable_ID = @CID;";
 
-DECLARE @NewBal INT;
-SELECT @NewBal = Current_Stock FROM Consumables WHERE Consumable_ID = @CID;
+                object? newBalObj;
+                using (var updateCmd = new SqlCommand(updateSql, conn, tx))
+                {
+                    updateCmd.Parameters.AddWithValue("@CID", consumableId);
+                    updateCmd.Parameters.AddWithValue("@Qty", quantity);
+                    updateCmd.Parameters.AddWithValue("@UnitPrice", (object?)unitPrice ?? DBNull.Value);
+                    newBalObj = await updateCmd.ExecuteScalarAsync().ConfigureAwait(false);
+                }
 
+                if (newBalObj == null || newBalObj == DBNull.Value) return false;
+                int newBal = Convert.ToInt32(newBalObj);
+
+                const string logSql = @"
 INSERT INTO Consumables_Logs (Consumable_ID, Action_Type, Quantity, Balance_After, Operator, Log_Time, Remark)
-VALUES (@CID, N'入库', @Qty, @NewBal, @Op, GETDATE(), @Remark);
-COMMIT TRANSACTION;";
+VALUES (@CID, N'入库', @Qty, @NewBal, @Op, GETDATE(), @Remark);";
 
-            int affected = await SqlHelper.ExecuteNonQueryAsync(sql,
-                new SqlParameter("@CID", consumableId),
-                new SqlParameter("@Qty", quantity),
-                new SqlParameter("@UnitPrice", (object?)unitPrice ?? DBNull.Value),
-                new SqlParameter("@Op", opName),
-                new SqlParameter("@Remark", remark ?? ""));
-            return affected > 0;
+                using (var logCmd = new SqlCommand(logSql, conn, tx))
+                {
+                    logCmd.Parameters.AddWithValue("@CID", consumableId);
+                    logCmd.Parameters.AddWithValue("@Qty", quantity);
+                    logCmd.Parameters.AddWithValue("@NewBal", newBal);
+                    logCmd.Parameters.AddWithValue("@Op", opName);
+                    logCmd.Parameters.AddWithValue("@Remark", remark ?? "");
+                    await logCmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
+                return true;
+            }).ConfigureAwait(false);
         }
 
-        public async Task<(bool Success, string Message)> OutboundAsync(int consumableId, int quantity, string recipient, string dept, string relatedSwNo, string opName, string remark)
+        public async Task<(bool Success, string Message)> OutboundAsync(int consumableId, int quantity, string recipient, string dept, string? relatedSwNo, string opName, string remark)
         {
+            CurrentUser.EnsureCanEdit("耗材出库领用");
             if (quantity <= 0) return (false, "出库数量必须大于 0");
             await EnsureSchemaAsync();
 
-            // 检查当前库存
-            string checkSql = "SELECT Current_Stock, Name FROM Consumables WHERE Consumable_ID = @CID";
-            DataTable dt = await SqlHelper.ExecuteTableAsync(checkSql, new SqlParameter("@CID", consumableId));
-            if (dt.Rows.Count == 0) return (false, "耗材不存在");
-            int stock = Convert.ToInt32(dt.Rows[0]["Current_Stock"]);
-            string name = dt.Rows[0]["Name"].ToString() ?? "";
-            if (stock < quantity) return (false, $"库存不足！当前【{name}】库存仅余 {stock}，无法领用 {quantity}");
-
-            string sql = @"
-BEGIN TRANSACTION;
-UPDATE Consumables SET 
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+            {
+                // 原子条件扣减（消除并发 TOCTOU 负库存竞态）
+                const string deductSql = @"
+UPDATE Consumables SET
     Current_Stock = Current_Stock - @Qty,
     Updated_At = GETDATE()
-WHERE Consumable_ID = @CID;
+OUTPUT INSERTED.Current_Stock
+WHERE Consumable_ID = @CID AND Current_Stock >= @Qty;";
 
-DECLARE @NewBal INT;
-SELECT @NewBal = Current_Stock FROM Consumables WHERE Consumable_ID = @CID;
+                object? newBalObj;
+                using (var deductCmd = new SqlCommand(deductSql, conn, tx))
+                {
+                    deductCmd.Parameters.AddWithValue("@CID", consumableId);
+                    deductCmd.Parameters.AddWithValue("@Qty", quantity);
+                    newBalObj = await deductCmd.ExecuteScalarAsync().ConfigureAwait(false);
+                }
 
+                if (newBalObj == null || newBalObj == DBNull.Value)
+                {
+                    const string checkSql = "SELECT Current_Stock, Name FROM Consumables WHERE Consumable_ID = @CID";
+                    using var checkCmd = new SqlCommand(checkSql, conn, tx);
+                    checkCmd.Parameters.AddWithValue("@CID", consumableId);
+                    using var reader = await checkCmd.ExecuteReaderAsync().ConfigureAwait(false);
+                    if (!await reader.ReadAsync().ConfigureAwait(false))
+                        return (false, "耗材不存在");
+                    int stock = Convert.ToInt32(reader["Current_Stock"]);
+                    string name = reader["Name"]?.ToString() ?? "";
+                    return (false, $"库存不足！当前【{name}】库存仅余 {stock}，无法领用 {quantity}");
+                }
+
+                int newBal = Convert.ToInt32(newBalObj);
+
+                const string logSql = @"
 INSERT INTO Consumables_Logs (Consumable_ID, Action_Type, Quantity, Balance_After, Recipient_Name, Department, Related_SW_No, Operator, Log_Time, Remark)
-VALUES (@CID, N'领用出库', @Qty, @NewBal, @Recipient, @Dept, @RelatedSwNo, @Op, GETDATE(), @Remark);
-COMMIT TRANSACTION;";
+VALUES (@CID, N'领用出库', @Qty, @NewBal, @Recipient, @Dept, @RelatedSwNo, @Op, GETDATE(), @Remark);";
 
-            await SqlHelper.ExecuteNonQueryAsync(sql,
-                new SqlParameter("@CID", consumableId),
-                new SqlParameter("@Qty", quantity),
-                new SqlParameter("@Recipient", recipient ?? ""),
-                new SqlParameter("@Dept", dept ?? ""),
-                new SqlParameter("@RelatedSwNo", relatedSwNo ?? ""),
-                new SqlParameter("@Op", opName),
-                new SqlParameter("@Remark", remark ?? ""));
+                using (var logCmd = new SqlCommand(logSql, conn, tx))
+                {
+                    logCmd.Parameters.AddWithValue("@CID", consumableId);
+                    logCmd.Parameters.AddWithValue("@Qty", quantity);
+                    logCmd.Parameters.AddWithValue("@NewBal", newBal);
+                    logCmd.Parameters.AddWithValue("@Recipient", recipient ?? "");
+                    logCmd.Parameters.AddWithValue("@Dept", dept ?? "");
+                    logCmd.Parameters.AddWithValue("@RelatedSwNo", relatedSwNo ?? "");
+                    logCmd.Parameters.AddWithValue("@Op", opName);
+                    logCmd.Parameters.AddWithValue("@Remark", remark ?? "");
+                    await logCmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
 
-            return (true, "出库领用登记成功");
+                return (true, "出库领用登记成功");
+            }).ConfigureAwait(false);
         }
 
         public async Task<List<ConsumableLog>> GetLogsAsync(int? consumableId = null, string? searchKey = null, int limit = 200)
@@ -378,19 +415,20 @@ WHERE 1=1";
         }
 
         /// <summary>
-        /// 查询指定设备历史加装过的所有高价值配件记录（退库验收时供逆向核收与拆卸警示）
+        /// 查询指定设备历史加装过的所有高价值配件记录（退库验收时供逆向核收与拆卸警示；支持复用外层事务避免死锁）
         /// </summary>
-        public async Task<List<ConsumableLog>> GetUpgradedPartsForSwNoAsync(string swNo)
+        public async Task<List<ConsumableLog>> GetUpgradedPartsForSwNoAsync(string swNo, SqlTransaction? tx = null)
         {
             if (string.IsNullOrWhiteSpace(swNo)) return new List<ConsumableLog>();
-            await EnsureSchemaAsync();
+            if (tx == null) await EnsureSchemaAsync();
             string sql = @"
 SELECT L.*, C.Name AS Consumable_Name, C.Model AS Consumable_Model
 FROM Consumables_Logs L
 LEFT JOIN Consumables C ON L.Consumable_ID = C.Consumable_ID
 WHERE L.Related_SW_No = @SwNo AND (L.Action_Type LIKE N'%出库%' OR L.Action_Type LIKE N'%加装%')
 ORDER BY L.Log_ID DESC";
-            return await SqlHelper.ExecuteReaderAsync(sql, reader => new ConsumableLog
+
+            static ConsumableLog MapRow(SqlDataReader reader) => new()
             {
                 LogId = Convert.ToInt32(reader["Log_ID"]),
                 ConsumableId = Convert.ToInt32(reader["Consumable_ID"]),
@@ -405,14 +443,31 @@ ORDER BY L.Log_ID DESC";
                 Operator = reader["Operator"]?.ToString() ?? string.Empty,
                 LogTime = Convert.ToDateTime(reader["Log_Time"]),
                 Remark = reader["Remark"]?.ToString() ?? string.Empty
-            }, new SqlParameter("@SwNo", swNo.Trim()));
+            };
+
+            if (tx != null)
+            {
+                var list = new List<ConsumableLog>();
+                using var cmd = new SqlCommand(sql, tx.Connection, tx);
+                cmd.Parameters.AddWithValue("@SwNo", swNo.Trim());
+                using var reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
+                while (await reader.ReadAsync().ConfigureAwait(false))
+                {
+                    list.Add(MapRow(reader));
+                }
+                return list;
+            }
+
+            return await SqlHelper.ExecuteReaderAsync(sql, MapRow, new SqlParameter("@SwNo", swNo.Trim())).ConfigureAwait(false);
         }
 
         public async Task<bool> DeleteConsumableAsync(int id)
         {
             CurrentUser.EnsureAdmin("删除耗材");
-            string sql = "DELETE FROM Consumables_Logs WHERE Consumable_ID = @Id; DELETE FROM Consumables WHERE Consumable_ID = @Id;";
-            int affected = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@Id", id));
+            int affected = await SqlHelper.ExecuteInTransactionAsync(
+                ("DELETE FROM Consumables_Logs WHERE Consumable_ID = @Id;", new[] { new SqlParameter("@Id", id) }),
+                ("DELETE FROM Consumables WHERE Consumable_ID = @Id;", new[] { new SqlParameter("@Id", id) })
+            ).ConfigureAwait(false);
             return affected > 0;
         }
 

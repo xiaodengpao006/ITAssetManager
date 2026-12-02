@@ -95,8 +95,14 @@ namespace ITAssetManager
             return CryptoHelper.VerifyPassword(oldPassword, stored);
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Failures, DateTimeOffset LockUntil)> s_loginAttempts = new(StringComparer.OrdinalIgnoreCase);
+
         public async Task<bool> ChangePasswordAsync(string username, string newPassword)
         {
+            if (!CurrentUser.IsAdmin && !string.Equals(CurrentUser.Username, username, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new UnauthorizedAccessException("权限不足：仅允许修改本人密码或由系统管理员重置。");
+            }
             string updateSql = "UPDATE Users SET Password = @newPwd WHERE Username = @user";
             SqlParameter[] updateParams = new SqlParameter[]
             {
@@ -109,44 +115,79 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 登录认证：按账号取回存储值做哈希/明文校验；旧版明文校验通过后自动升级为哈希（静默失败不影响登录）。
+        /// 登录认证：按账号取回存储值做哈希/明文校验，内置防暴力破解锁定；
+        /// 旧版明文或旧版低迭代哈希校验通过后自动升级至高强度 PBKDF2。
         /// </summary>
         public async Task<User?> AuthenticateAsync(string username, string password)
         {
+            if (string.IsNullOrWhiteSpace(username) || password == null) return null;
+            string key = username.Trim();
+
+            if (s_loginAttempts.TryGetValue(key, out var state) && state.LockUntil > DateTimeOffset.UtcNow)
+            {
+                int remainSec = Math.Max(1, (int)Math.Ceiling((state.LockUntil - DateTimeOffset.UtcNow).TotalSeconds));
+                throw new InvalidOperationException($"该账号连续登录失败次数过多，请 {remainSec} 秒后重试。");
+            }
+
             string sql = "SELECT User_ID, Username, Password, Real_Name, Role, Assigned_Site FROM Users WHERE Username = @user";
-            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@user", username));
-            if (dt == null || dt.Rows.Count == 0) return null;
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@user", key));
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                RecordLoginFailure(key);
+                return null;
+            }
 
             DataRow row = dt.Rows[0];
             string stored = row["Password"]?.ToString() ?? string.Empty;
 
-            if (!CryptoHelper.VerifyPassword(password, stored)) return null;
+            if (!CryptoHelper.VerifyPassword(password, stored))
+            {
+                RecordLoginFailure(key);
+                return null;
+            }
 
-            // 迁移：旧明文 → 升级为哈希
-            if (!CryptoHelper.IsHashed(stored))
+            s_loginAttempts.TryRemove(key, out _);
+
+            // 迁移：旧明文或旧版 100k 哈希 → 自动升级至当前高强度 PBKDF2 哈希
+            if (CryptoHelper.NeedsRehash(stored))
             {
                 try
                 {
                     await SqlHelper.ExecuteNonQueryAsync(
                         "UPDATE Users SET Password = @hash WHERE Username = @user",
                         new SqlParameter("@hash", CryptoHelper.HashPassword(password)),
-                        new SqlParameter("@user", username));
+                        new SqlParameter("@user", key));
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // 升级失败不影响本次登录
+                    AppLogger.Warn($"UserRepository.AuthenticateAsync 自动升级账号 [{key}] 密码哈希失败（请检查 Users.Password 列宽）", ex);
                 }
             }
 
             return new User
             {
                 UserId = Convert.ToInt32(row["User_ID"]),
-                Username = row["Username"]?.ToString() ?? username,
+                Username = row["Username"]?.ToString() ?? key,
                 Password = string.Empty,
-                RealName = row["Real_Name"]?.ToString() ?? username,
+                RealName = row["Real_Name"]?.ToString() ?? key,
                 Role = row["Role"]?.ToString() ?? "User",
                 AssignedSite = row.Table.Columns.Contains("Assigned_Site") ? (row["Assigned_Site"]?.ToString() ?? string.Empty) : string.Empty
             };
+        }
+
+        private static void RecordLoginFailure(string username)
+        {
+            s_loginAttempts.AddOrUpdate(
+                username,
+                _ => (1, DateTimeOffset.MinValue),
+                (_, prev) =>
+                {
+                    int next = prev.Failures + 1;
+                    DateTimeOffset lockUntil = next >= 5
+                        ? DateTimeOffset.UtcNow.AddSeconds(Math.Min(300, 15 * (1 << Math.Min(4, next - 5))))
+                        : DateTimeOffset.MinValue;
+                    return (next, lockUntil);
+                });
         }
 
         /// <summary>
@@ -160,10 +201,11 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 更新用户真实姓名与角色
+        /// 更新用户真实姓名与角色（仅管理员可调用）
         /// </summary>
         public async Task<bool> UpdateUserAsync(string username, string realName, string role, string assignedSite = "")
         {
+            CurrentUser.EnsureAdmin("修改用户角色与管辖厂区");
             string sql = "UPDATE Users SET Real_Name = @realName, Role = @role, Assigned_Site = @assignedSite WHERE Username = @user";
             SqlParameter[] parameters = new SqlParameter[]
             {
@@ -247,14 +289,13 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 批量为多名用户快速开通账号（默认密码 123456）
+        /// 批量为多名用户快速开通账号（每账号独立随机盐哈希）
         /// </summary>
         public async Task<int> BatchCreateUsersAsync(List<(string username, string realName, string role)> users)
         {
             CurrentUser.EnsureAdmin("批量开通用户");
             if (users == null || users.Count == 0) return 0;
             int count = 0;
-            string defaultHash = CryptoHelper.HashPassword("123456");
 
             var existingUsers = await GetUsersAsync();
             var existingUsernames = new HashSet<string>(existingUsers.Select(u => u.Username.Trim().ToLowerInvariant()));
@@ -269,11 +310,14 @@ namespace ITAssetManager
                     safeUser = safeUser + "_" + (count + 1);
                 }
 
+                // 每账号独立生成随机盐（杜绝批量建号共享同一盐值）
+                string uniqueHash = CryptoHelper.HashPassword("123456");
+
                 string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role) VALUES (@user, @pwd, @realName, @role)";
                 SqlParameter[] parameters = new SqlParameter[]
                 {
                     new SqlParameter("@user", safeUser),
-                    new SqlParameter("@pwd", defaultHash),
+                    new SqlParameter("@pwd", uniqueHash),
                     new SqlParameter("@realName", u.realName),
                     new SqlParameter("@role", u.role)
                 };
@@ -286,22 +330,23 @@ namespace ITAssetManager
                         count++;
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // 忽略单条并发异常继续处理下一条
+                    AppLogger.Warn($"UserRepository.BatchCreateUsersAsync 跳过账号 [{safeUser}]", ex);
                 }
             }
             return count;
         }
 
-        /// <summary>生成随机临时密码（去掉易混淆字符 0/O/1/l/I）</summary>
+        /// <summary>生成无偏加密随机临时密码（去掉易混淆字符 0/O/1/l/I）</summary>
         private static string GenerateTemporaryPassword()
         {
             const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-            byte[] data = new byte[10];
-            RandomNumberGenerator.Fill(data);
-            var sb = new System.Text.StringBuilder(10);
-            foreach (byte b in data) sb.Append(chars[b % chars.Length]);
+            var sb = new System.Text.StringBuilder(12);
+            for (int i = 0; i < 12; i++)
+            {
+                sb.Append(chars[RandomNumberGenerator.GetInt32(chars.Length)]);
+            }
             return sb.ToString();
         }
     }

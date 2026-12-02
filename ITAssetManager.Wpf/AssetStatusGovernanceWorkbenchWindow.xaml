@@ -566,7 +566,7 @@
                                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Reason}" />
                                             <TextBlock Text="{Binding Details}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
                                                        TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding Details}"
-                                                       Visibility="{Binding Details, Converter={StaticResource StringEmptyToVis}}" />
+                                                       Visibility="{Binding Details, Converter={StaticResource StringNotEmptyToVis}}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

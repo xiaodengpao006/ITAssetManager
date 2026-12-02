@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -10,7 +11,7 @@ using ITAssetManager;
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// WPF 版入口：数据库初始化（自动建库建表）→ 登录 → 主窗口。
+    /// WPF 版入口：单实例保护 → 主题与字体初始化 → 数据库探活与登录 → 主窗口。
     /// 支持命令行模式：ITAssetManager.Wpf.exe --init-db [库名]（退出码 0/1）。
     /// </summary>
     public partial class App : Application
@@ -20,9 +21,30 @@ namespace ITAssetManager.Wpf
         /// </summary>
         public static bool IsTestMode { get; set; } = false;
 
+        private Mutex? _singleInstanceMutex;
+        private long _lastActivityReportMs;
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            bool isSmokeOrTest = IsTestMode || AppDomain.CurrentDomain.FriendlyName.Contains("smoke", StringComparison.OrdinalIgnoreCase);
+            bool isInitDbCli = e.Args.Length > 0 && string.Equals(e.Args[0], "--init-db", StringComparison.OrdinalIgnoreCase);
+
+            // 桌面交互模式单实例保护（防用户重复双击并发争抢本地配置文件/日志/网络轮询）
+            if (!isSmokeOrTest && !isInitDbCli)
+            {
+                _singleInstanceMutex = new Mutex(true, @"Local\ITAssetManager_Wpf_SingleInstance_Mutex", out bool createdNew);
+                if (!createdNew)
+                {
+                    MessageBox.Show("IT 资产管理系统已在运行中，请切换至已打开的窗口。", "单实例提示",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    _singleInstanceMutex.Dispose();
+                    _singleInstanceMutex = null;
+                    Shutdown();
+                    return;
+                }
+            }
 
             // 全局公文字体族注册（GB/T 9704-1999 规范）
             Resources["FontFamilyDocumentTitle"] = CjkFontResolver.DocumentTitleFontFamily;
@@ -34,31 +56,30 @@ namespace ITAssetManager.Wpf
 
             // 全局主题系统初始化（加载用户上次保存的主题偏好）
             ITAssetManager.Wpf.Themes.ThemeManager.Initialize();
+            ITAssetManager.Wpf.Themes.ThemeManager.ThemeChanged += OnGlobalThemeChanged;
 
-            // 7×24 内存与显存长期挂机物理回收中枢启动
+            // 7×24 空闲托管堆温和整理服务 + 节流用户交互探针（30 秒节流一次，零高频开销）
             MemoryReclamationService.StartMonitoring();
+            if (!isSmokeOrTest)
+            {
+                InputManager.Current.PreProcessInput += OnGlobalPreProcessInput;
+            }
 
-            // 系统级浅色：所有窗口加载后强制浅色原生标题栏（与浅色主题一致，避免内容浅色 + 标题栏深色的割裂）
+            // 原生标题栏随全局主题（浅色/暗黑极客）动态自适应
             EventManager.RegisterClassHandler(typeof(Window), Window.LoadedEvent,
-                new RoutedEventHandler((_, _) =>
+                new RoutedEventHandler((sender, _) =>
                 {
-                    if (System.Windows.Application.Current?.Windows != null)
+                    if (sender is Window w && w.IsLoaded)
                     {
-                        foreach (Window w in System.Windows.Application.Current.Windows)
-                        {
-                            if (w.IsLoaded) ApplyLightTitleBar(w);
-                        }
+                        ApplyThemeTitleBar(w, ITAssetManager.Wpf.Themes.ThemeManager.CurrentTheme);
                     }
                 }), true);
 
-            // 全局 Esc = 关闭弹窗：所有功能窗口按 Esc 即可关闭（无需点「关闭/取消」按钮）。
-            // 例外：主窗口自有「取消选中」语义；登录页保留自身行为；下拉框展开时只收起下拉不关窗。
+            // 全局 Esc = 关闭弹窗：所有功能窗口按 Esc 即可关闭（主窗口、登录页、导出进度框除外）
             EventManager.RegisterClassHandler(typeof(Window), Keyboard.PreviewKeyDownEvent,
                 new KeyEventHandler(OnWindowEscToClose), true);
 
-            // 全局鼠标侧键与导航指令支持：
-            // 侧键1 (XButton1 / 后退键)：主窗口触发「返回上一层工作台/关闭抽屉」，子窗口触发「返回上一层/关闭弹窗」。
-            // 侧键2 (XButton2 / 前进键)：主窗口触发「前进至下一工作台」。
+            // 全局鼠标侧键与导航指令支持
             EventManager.RegisterClassHandler(typeof(Window), Mouse.PreviewMouseUpEvent,
                 new MouseButtonEventHandler(OnGlobalWindowMouseUp), true);
 
@@ -72,14 +93,14 @@ namespace ITAssetManager.Wpf
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
             TaskScheduler.UnobservedTaskException += TaskScheduler_UnobservedTaskException;
 
-            // 自动化冒烟测试或宿主模式：仅需资源字典与主题注册，无需启动建库探活与登录弹窗阻断进程
-            if (IsTestMode || AppDomain.CurrentDomain.FriendlyName.Contains("smoke", StringComparison.OrdinalIgnoreCase))
+            // 自动化冒烟测试或宿主模式：仅需资源字典与主题注册
+            if (isSmokeOrTest)
             {
                 return;
             }
 
             // 命令行模式：仅初始化数据库后退出（部署脚本用）
-            if (e.Args.Length > 0 && string.Equals(e.Args[0], "--init-db", StringComparison.OrdinalIgnoreCase))
+            if (isInitDbCli)
             {
                 string? dbArg = e.Args.Length > 1 ? e.Args[1] : null;
                 Environment.Exit(DatabaseInitializer.EnsureDatabase(dbArg) ? 0 : 1);
@@ -94,12 +115,15 @@ namespace ITAssetManager.Wpf
                     SqlHelper.UpdateConnectionString(savedPrefs.CustomConnectionString);
                 }
             }
-            catch { /* 静默回退 */ }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("App.OnStartup 加载自定义连接串失败", ex);
+            }
 
             // 数据库连接池后台提前预热（消除首次查询的 TCP 握手与 TLS 协商冷启动延迟）
             _ = Task.Run(SqlHelper.WarmupPoolAsync);
 
-            // 极速秒启：直接展现登录窗口（数据库探活在 LoginWindow 后台异步并行执行，彻底消除启动白屏与等待）
+            // 极速秒启：直接展现登录窗口
             LoginWindow login = new LoginWindow();
             if (login.ShowDialog() == true)
             {
@@ -112,31 +136,50 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        [DllImport("dwmapi.dll", PreserveSig = true)]
-        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+        private void OnGlobalPreProcessInput(object sender, PreProcessInputEventArgs e)
+        {
+            long now = Environment.TickCount64;
+            if (now - _lastActivityReportMs >= 30_000)
+            {
+                _lastActivityReportMs = now;
+                MemoryReclamationService.RecordUserActivity();
+            }
+        }
 
-        /// <summary>强制浅色原生标题栏：关闭沉浸式暗色模式（DWMWA_USE_IMMERSIVE_DARK_MODE，Win10 1809+）</summary>
-        private static void ApplyLightTitleBar(Window window)
+        private static void OnGlobalThemeChanged(ITAssetManager.Wpf.Themes.AppTheme theme)
+        {
+            if (Current?.Windows == null) return;
+            foreach (Window w in Current.Windows)
+            {
+                if (w.IsLoaded) ApplyThemeTitleBar(w, theme);
+            }
+        }
+
+        [LibraryImport("dwmapi.dll")]
+        private static partial int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        /// <summary>原生标题栏深浅色联动（DWMWA_USE_IMMERSIVE_DARK_MODE，Win10 1809+）</summary>
+        private static void ApplyThemeTitleBar(Window window, ITAssetManager.Wpf.Themes.AppTheme theme)
         {
             try
             {
                 IntPtr hwnd = new WindowInteropHelper(window).EnsureHandle();
                 if (hwnd == IntPtr.Zero) return;
-                int enabled = 0; // 0 = 禁用暗色标题栏（浅色）
+                int enabled = theme == ITAssetManager.Wpf.Themes.AppTheme.CyberDark ? 1 : 0;
                 DwmSetWindowAttribute(hwnd, 20, ref enabled, sizeof(int));
                 DwmSetWindowAttribute(hwnd, 19, ref enabled, sizeof(int));
             }
             catch { /* 旧系统不支持时静默 */ }
         }
 
-        /// <summary>全局 Esc 关闭弹窗；主窗口/登录页除外，下拉框展开时不拦截</summary>
+        /// <summary>全局 Esc 关闭弹窗；主窗口/登录页/进度框除外，下拉框展开时不拦截</summary>
         private static void OnWindowEscToClose(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Escape || e.Handled) return;
             if (sender is not Window win) return;
-            if (ReferenceEquals(win, Application.Current.MainWindow)) return; // 主窗口 Esc 已有「取消选中」语义
-            if (win is LoginWindow) return; // 登录页按 Esc 不关闭（避免误触退出应用）
-            if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return; // 收起下拉而非关窗
+            if (ReferenceEquals(win, Application.Current.MainWindow)) return;
+            if (win is LoginWindow or ProgressDialog) return;
+            if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
 
             e.Handled = true;
             win.Close();
@@ -217,24 +260,32 @@ namespace ITAssetManager.Wpf
             return false;
         }
 
-        private static bool _isShowingUnhandledError = false;
+        private static int _isShowingUnhandledError = 0;
 
         private void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
-            AppLogger.Error("未捕获异常", e.Exception); // 落盘保留堆栈，弹窗只给用户摘要
+            AppLogger.Error("未捕获异常", e.Exception);
+            AppLogger.Flush();
+
+            // 致命内存/进程状态损坏异常不吞没，避免进程带伤运行破坏数据
+            if (e.Exception is OutOfMemoryException or AccessViolationException)
+            {
+                e.Handled = false;
+                return;
+            }
+
             e.Handled = true;
 
-            // 防重入互斥锁：防止在 MeasureOverride/Layout 渲染异常时模态消息泵引发阶梯式连续级联弹窗
-            if (_isShowingUnhandledError) return;
-            _isShowingUnhandledError = true;
+            // 原子防重入互斥：防止 Layout/Measure 渲染异常引发连续级联弹窗
+            if (Interlocked.CompareExchange(ref _isShowingUnhandledError, 1, 0) != 0) return;
             try
             {
-                MessageBox.Show($"系统发生未捕获异常：\n{e.Exception.Message}\n（错误详情已记录到 Logs\\error.log）", "系统防护",
+                MessageBox.Show($"系统发生未捕获异常：\n{e.Exception.Message}\n（错误详情已记录到 {AppLogger.LogFilePath}）", "系统防护",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                _ = System.Threading.Tasks.Task.Delay(1000).ContinueWith(_ => _isShowingUnhandledError = false);
+                _ = Task.Delay(1000).ContinueWith(_ => Interlocked.Exchange(ref _isShowingUnhandledError, 0), TaskScheduler.Default);
             }
         }
 
@@ -243,8 +294,17 @@ namespace ITAssetManager.Wpf
             if (e.ExceptionObject is Exception ex)
             {
                 AppLogger.Error("致命异常", ex);
-                MessageBox.Show($"发生严重的底层异常：\n{ex.Message}\n（错误详情已记录到 Logs\\error.log）", "致命报错",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Flush();
+                // 仅在 STA UI 线程直接弹窗；后台致命崩溃禁止跨线程同步弹窗以防死锁
+                if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+                {
+                    try
+                    {
+                        MessageBox.Show($"发生严重的底层异常：\n{ex.Message}\n（错误详情已记录到 {AppLogger.LogFilePath}）", "致命报错",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                    catch { }
+                }
             }
         }
 
@@ -255,11 +315,26 @@ namespace ITAssetManager.Wpf
         }
 
         /// <summary>
-        /// 应用退出：强制将缓冲日志落盘，避免最后不足阈值（FlushEveryNWrites）的日志丢失。
+        /// 应用退出：停止后台回收探针、退订全局事件、释放单实例互斥量并强制落盘关闭日志流。
         /// </summary>
         protected override void OnExit(ExitEventArgs e)
         {
-            AppLogger.Flush();
+            try
+            {
+                ITAssetManager.Wpf.Themes.ThemeManager.ThemeChanged -= OnGlobalThemeChanged;
+                InputManager.Current.PreProcessInput -= OnGlobalPreProcessInput;
+            }
+            catch { }
+
+            MemoryReclamationService.StopMonitoring();
+            AppLogger.Shutdown();
+
+            if (_singleInstanceMutex != null)
+            {
+                try { _singleInstanceMutex.ReleaseMutex(); } catch { }
+                _singleInstanceMutex.Dispose();
+                _singleInstanceMutex = null;
+            }
             base.OnExit(e);
         }
     }

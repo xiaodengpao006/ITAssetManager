@@ -227,7 +227,7 @@ namespace ITAssetManager
             // 4. 第二轮：比对 CMDB 中在用但在 AD 中缺失的脱域孤儿机
             if (cmdbAssets != null)
             {
-                foreach (var asset in cmdbAssets.Where(a => a.Status == "在用" && a.DeviceType.Contains("台式") || a.DeviceType.Contains("笔记本") || a.DeviceType.Contains("PC")))
+                foreach (var asset in cmdbAssets.Where(a => a.Status == "在用" && (a.DeviceType.Contains("台式") || a.DeviceType.Contains("笔记本") || a.DeviceType.Contains("PC"))))
                 {
                     if (!matchedCmdbSwNos.Contains(asset.SwNo))
                     {
@@ -299,19 +299,27 @@ namespace ITAssetManager
         private async Task<List<AdComputerObject>> QueryAdComputersAsync(string? searchBase)
         {
             var list = new List<AdComputerObject>();
+            if (!OperatingSystem.IsWindows())
+            {
+                return GenerateFallbackAdData();
+            }
 
             try
             {
                 await Task.Run(() =>
                 {
+                    if (!OperatingSystem.IsWindows()) return;
                     using DirectoryEntry root = string.IsNullOrWhiteSpace(searchBase)
                         ? new DirectoryEntry()
                         : new DirectoryEntry($"LDAP://{searchBase}");
+                    root.AuthenticationType = AuthenticationTypes.Secure | AuthenticationTypes.Sealing | AuthenticationTypes.Signing;
 
                     using var searcher = new DirectorySearcher(root)
                     {
                         Filter = "(&(objectClass=computer)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
-                        PageSize = 1000
+                        PageSize = 1000,
+                        ServerTimeLimit = TimeSpan.FromSeconds(15),
+                        ClientTimeout = TimeSpan.FromSeconds(20)
                     };
 
                     searcher.PropertiesToLoad.AddRange(new[]

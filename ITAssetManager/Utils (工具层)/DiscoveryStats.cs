@@ -30,7 +30,8 @@ namespace ITAssetManager
             return CountBy(results, r =>
                 SplitValues(r.Monitor)
                     .Select(m => m.Split(new[] { ' ', '　' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
-                    .Where(b => !string.IsNullOrWhiteSpace(b)));
+                    .Where(b => !string.IsNullOrWhiteSpace(b))
+                    .Select(b => b!));
         }
 
         public static List<Entry> ByDeviceType(IEnumerable<MachineDiscoveryResult>? results)

@@ -664,8 +664,9 @@ WHERE Recommendation_Id = @id";
             var list = new List<StatusAuditLogItem>();
             try
             {
+                int safeLimit = Math.Clamp(limit, 1, 2000);
                 string sql = $@"
-SELECT TOP ({limit})
+SELECT TOP ({safeLimit})
     Log_Id, SW_No, Old_Status, New_Status, Trigger_Type, Reason, Confidence, Operator, Details, Created_At
 FROM dbo.Asset_Status_Audit_Logs
 WHERE 1=1";
@@ -858,7 +859,7 @@ WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
                     bool isProd = IsProductionDepartment(dept);
                     bool hasPhysicalScan = policy.EnableInventoryTelemetrySync && lastScanTime.HasValue && daysSinceScan <= prodAuditDays;
 
-                    if (hasPhysicalScan)
+                    if (hasPhysicalScan && lastScanTime.HasValue)
                     {
                         // 维度一：实物盘点数据与状态机自愈联动 (现场扫码在位凭证)
                         list.Add(new StatusRecommendationItem

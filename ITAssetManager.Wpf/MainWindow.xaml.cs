@@ -67,6 +67,7 @@ namespace ITAssetManager.Wpf
             ["trends"] = ("趋势", "资产月度趋势与历史快照", false, "IconChart"),
 
             // 系统
+            ["classification"] = ("分类", "CMDB 自动分类与网段安全区映射", true, "IconSettings"),
             ["userManagement"] = ("用户", "系统用户与权限分配配置", true, "IconUsers")
         };
 
@@ -93,15 +94,19 @@ namespace ITAssetManager.Wpf
                 await _viewModel.InitializeAsync();
             };
 
-            // 关闭主窗口即退出进程（App.xaml 为 OnExplicitShutdown，不会自动关闭）；退出前保存列布局并退订 VM 事件
+            // 关闭主窗口即退出进程（App.xaml 为 OnExplicitShutdown，不会自动关闭）；退出前保存列布局、释放 VM 静态订阅与工作台缓存
             Closed += (_, _) =>
             {
                 GridLayoutStore.Save(DgvAssets, CurrentUser.Username ?? "Default");
                 _viewModel.RequestFocusSearch -= OnRequestFocusSearch;
                 _viewModel.RequestNavigateView -= OnRequestNavigateView;
                 _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                _viewModel.Dispose();
                 WorkbenchHost.ClearCache();
-                Application.Current.Shutdown();
+                if (!App.IsTestMode)
+                {
+                    Application.Current.Shutdown();
+                }
             };
 
             // Ctrl+K 聚焦搜索框（聚焦是 UI 操作，View 订阅 VM 事件执行）
@@ -197,11 +202,13 @@ namespace ITAssetManager.Wpf
             if (tag == "ledger")
             {
                 workspaceHost.Content = null;
+                WorkbenchHost.NotifyActiveTagChanged("ledger");
                 return;
             }
 
             var view = WorkbenchHost.GetOrCreateWorkbench(tag);
             workspaceHost.Content = view;
+            WorkbenchHost.NotifyActiveTagChanged(tag);
         }
 
         private void ThemeToggle_Checked(object sender, RoutedEventArgs e)
@@ -1278,6 +1285,7 @@ namespace ITAssetManager.Wpf
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📋", Title = "跳转至：盘点 (Stock Audit)", Description = "现场资产账实核对与周期盘点", Category = "探测", Action = () => _viewModel.NavigateCommand.Execute("inventory"), Synonyms = new[] { "盘点", "账实相符", "扫码盘点", "周期盘点" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💾", Title = "跳转至：采集 (Offline Asset Collector)", Description = "U盘免安装绿色离线采集包制作与生产隔离机台资产合流", Category = "探测", Action = () => new OfflineCollectionWindow { Owner = this }.ShowDialog(), Synonyms = new[] { "离线", "u盘", "采集", "mes", "车间", "隔离", "工控", "xp", "linux", "机台", "生产网" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🛡️", Title = "跳转至：取证 (USB Forensics)", Description = "全网移动存储、外来硬盘审计与防泄密", Category = "合规", Action = () => _viewModel.NavigateCommand.Execute("usbAudit"), Synonyms = new[] { "u盘", "移动硬盘", "优盘", "usb", "拷数据", "泄密", "插拔", "白名单", "只读", "封堵", "禁用", "取证" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🚨", Title = "跳转至：预警 (Asset Anomalies)", Description = "资产运行风险、长久离线与隐患排查", Category = "合规", Action = () => _viewModel.NavigateCommand.Execute("anomalies"), Synonyms = new[] { "预警", "异常", "隐患", "风险", "离线", "僵尸", "保修临期", "无责任人" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📦", Title = "跳转至：耗材 (Consumables)", Description = "IT 耗材与配件库存中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("consumables"), Synonyms = new[] { "耗材", "墨盒", "碳粉", "内存条", "固态", "转接线", "配件", "领用", "出库", "入库", "库存" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "👥", Title = "跳转至：退库 (Offboarding)", Description = "员工离职资产交接清册与退库中心", Category = "工作台", Action = () => _viewModel.NavigateCommand.Execute("offboarding"), Synonyms = new[] { "离职", "退还", "退库", "交接", "辞职", "走人", "退租", "清册", "离职交接" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💓", Title = "跳转至：监控 (Service Pulse)", Description = "IT 运维门户与服务可用性心跳监控", Category = "运维", Action = () => _viewModel.NavigateCommand.Execute("opsNavigation"), Synonyms = new[] { "监控", "心跳", "服务", "门户", "可用性", "端口", "ping", "挂了" } });
@@ -1286,7 +1294,7 @@ namespace ITAssetManager.Wpf
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📅", Title = "跳转至：趋势 (Trends)", Description = "资产月度趋势与历史快照", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("trends"), Synonyms = new[] { "趋势", "快照", "历史对比", "月度变化" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "⚙️", Title = "跳转至：分类 (Classification)", Description = "自动化分类引擎与网段安全区域映射", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("classification"), Synonyms = new[] { "分类", "规则库", "子网划分", "ipam", "自动识别" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🕸️", Title = "跳转至：图谱 (CMDB Topology Graph)", Description = "CMDB 资产多跳拓扑关联与故障停机影响面推演", Category = "治理", Action = () => new CiTopologyGraphWindow { Owner = this }.ShowDialog(), Synonyms = new[] { "图谱", "拓扑", "影响面", "故障推演", "宿主", "关联", "依赖", "cmdb" } });
-            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📡", Title = "跳转至：探针 (Edge Probe Network)", Description = "分布式轻量边缘探针网络与跨网段防火墙嗅探控制台", Category = "探测", Action = () => new EdgeProbeConsoleWindow { Owner = this }.ShowDialog(), Synonyms = new[] { "边缘探针", "探针网络", "跨网段", "防火墙", "分布式探针", "嗅探", "集群" } });
+            _allPaletteCommands.Add(new PaletteCommandItem { Icon = "📡", Title = "跳转至：边探 (Edge Probe Network)", Description = "分布式轻量边缘探针网络与跨网段防火墙嗅探控制台", Category = "探测", Action = () => new EdgeProbeConsoleWindow { Owner = this }.ShowDialog(), Synonyms = new[] { "边缘探针", "边探", "探针网络", "跨网段", "防火墙", "分布式探针", "嗅探", "集群" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🔄", Title = "跳转至：状态 (Lifecycle FSM)", Description = "有限状态机状态自愈与流转治理中心", Category = "治理", Action = () => _viewModel.NavigateCommand.Execute("statusGovernance"), Synonyms = new[] { "僵尸机", "失联", "沉睡", "自愈", "报废", "闲置", "状态机", "流转", "生命周期", "建议池", "状态" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💻", Title = "跳转至：迁移 (OS Migration)", Description = "Windows 11 升级与硬件兼容评估", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("osMigration"), Synonyms = new[] { "win11", "升级", "操作系统", "兼容", "tpm", "换系统", "重装", "迁移" } });
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "💡", Title = "跳转至：盘活 (Reutilization)", Description = "高价值闲置资产盘活与调拨建议", Category = "分析", Action = () => _viewModel.NavigateCommand.Execute("assetReutilization"), Synonyms = new[] { "盘活", "利旧", "调拨", "闲置", "二次利用", "转交", "借用", "二手" } });
@@ -1309,19 +1317,30 @@ namespace ITAssetManager.Wpf
             _allPaletteCommands.Add(new PaletteCommandItem { Icon = "🩺", Title = "导出自愈诊断包 (Ctrl+Shift+D)", Description = "一键打包系统环境、日志与 SQL 连通健康指标以供排障", Category = "维护", Action = () => ExportDiagnosticReport(), Synonyms = new[] { "诊断", "日志", "排障", "故障分析", "自愈", "系统体检", "报错" } });
         }
 
-        private void ExportDiagnosticReport()
+        private async void ExportDiagnosticReport()
         {
             try
             {
-                string? zip = AppLogger.ExportDiagnosticPackage(null, "SQL Server 正常响应");
+                var (dbOk, dbMsg) = await SqlHelper.TestConnectionAsync(SqlHelper.ConnectionString, timeoutSeconds: 3);
+                string dbStatus = dbOk ? "SQL Server 正常响应" : $"SQL Server 不可达 ({dbMsg})";
+                string? zip = await Task.Run(() => AppLogger.ExportDiagnosticPackage(null, dbStatus));
                 if (!string.IsNullOrEmpty(zip))
                 {
-                    Clipboard.SetText(zip);
-                    MessageBox.Show($"运维自愈诊断包已成功生成：\n{zip}\n\n已自动将路径复制到剪贴板，可直接发送给技术支持或 DBA 排查。", "诊断包生成成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    bool copied = false;
+                    try
+                    {
+                        Clipboard.SetText(zip);
+                        copied = true;
+                    }
+                    catch { /* 远程桌面或剪贴板占用时静默降级 */ }
+
+                    string clipTip = copied ? "\n\n已自动将路径复制到剪贴板，可直接发送给技术支持或 DBA 排查。" : "";
+                    MessageBox.Show($"运维自愈诊断包已成功生成：\n{zip}{clipTip}", "诊断包生成成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
             catch (Exception ex)
             {
+                AppLogger.Error("MainWindow.ExportDiagnosticReport", ex);
                 MessageBox.Show("生成诊断包失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -1532,16 +1551,16 @@ namespace ITAssetManager.Wpf
                 }
             }
 
-            // 3. Ctrl+F: 快速定位聚焦全局搜索栏
-            if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            // 3. Ctrl+F: 快速定位聚焦台账全局搜索栏（仅台账页生效，避免劫持嵌入式子工作台搜索）
+            if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && _viewModel.IsLedgerActive)
             {
                 _viewModel.FocusSearchCommand.Execute(null);
                 e.Handled = true;
                 return;
             }
 
-            // 4. Ctrl+E: 快速编辑当前选中资产
-            if (e.Key == Key.E && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            // 4. Ctrl+E: 快速编辑当前选中资产（仅台账页生效）
+            if (e.Key == Key.E && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && _viewModel.IsLedgerActive)
             {
                 if (_viewModel.SelectedAsset != null && _viewModel.EditAssetCommand.CanExecute(_viewModel.SelectedAsset))
                 {
@@ -1566,7 +1585,7 @@ namespace ITAssetManager.Wpf
                     e.Handled = true;
                     return;
                 }
-                if (!string.IsNullOrEmpty(_viewModel.SearchText))
+                if (_viewModel.IsLedgerActive && !string.IsNullOrEmpty(_viewModel.SearchText))
                 {
                     _viewModel.SearchText = string.Empty;
                     e.Handled = true;
@@ -1574,8 +1593,9 @@ namespace ITAssetManager.Wpf
                 }
             }
 
-            // 6. 斜杠 "/" 键无障碍快速搜索 (当焦点不在文本框输入时)
-            if (e.Key == Key.Oem2 && !(Keyboard.FocusedElement is TextBox))
+            // 6. 斜杠 "/" 键无障碍快速搜索（仅台账页、无修饰键且焦点不在任意输入控件时触发）
+            if (e.Key == Key.Oem2 && Keyboard.Modifiers == ModifierKeys.None && _viewModel.IsLedgerActive &&
+                Keyboard.FocusedElement is not (TextBox or PasswordBox or RichTextBox or ComboBox))
             {
                 _viewModel.FocusSearchCommand.Execute(null);
                 e.Handled = true;
@@ -1594,15 +1614,39 @@ namespace ITAssetManager.Wpf
         #endregion
     }
 
-    public class PaletteCommandItem
+    public class PaletteCommandItem : INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string Category { get; set; } = string.Empty;
         public string Icon { get; set; } = string.Empty;
         public Action? Action { get; set; }
         public string[] Synonyms { get; set; } = Array.Empty<string>();
-        public bool IsAiIntentMatch { get; set; }
-        public string AiIntentReason { get; set; } = string.Empty;
+
+        private bool _isAiIntentMatch;
+        public bool IsAiIntentMatch
+        {
+            get => _isAiIntentMatch;
+            set
+            {
+                if (_isAiIntentMatch == value) return;
+                _isAiIntentMatch = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAiIntentMatch)));
+            }
+        }
+
+        private string _aiIntentReason = string.Empty;
+        public string AiIntentReason
+        {
+            get => _aiIntentReason;
+            set
+            {
+                if (_aiIntentReason == value) return;
+                _aiIntentReason = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AiIntentReason)));
+            }
+        }
     }
 }

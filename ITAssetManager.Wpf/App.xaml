@@ -7,8 +7,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- 设计令牌（Radix Dark / Tailwind Slate） -->
-                <ResourceDictionary Source="Themes/Theme.xaml" />
+                <!-- 主设计令牌（默认浅色，运行时由 ThemeManager 动态热切换至 ThemeCyberDark） -->
+                <ResourceDictionary Source="Themes/ThemeApple.xaml" />
                 <!-- 矢量图标库（Lucide 风格） -->
                 <ResourceDictionary Source="Themes/Icons.xaml" />
                 <!-- 2026 现代设计系统令牌与组件库 -->
@@ -36,53 +36,10 @@
             <conv:HeartbeatsToSparklineConverter x:Key="HeartbeatsToSparkline" />
             <conv:HexToBrushConverter x:Key="HexToBrush" />
 
-            <!--============================================================
-                 旧版资源表名（兼容旧 18 个窗口，映射到新设计令牌）
-                 ============================================================-->
-            <SolidColorBrush x:Key="WindowBgBrush" Color="{StaticResource ColorWindowBg}" />
-            <SolidColorBrush x:Key="CardBrush" Color="{StaticResource ColorSurfaceCard}" />
-            <SolidColorBrush x:Key="InputBgBrush" Color="{StaticResource ColorInputBg}" />
-<SolidColorBrush x:Key="HeaderBgBrush" Color="{StaticResource ColorSurfaceHover}" />
-            <SolidColorBrush x:Key="GridLineBrush" Color="{StaticResource ColorGridLine}" />
-            <SolidColorBrush x:Key="TextBrush" Color="{StaticResource ColorTextHigh}" />
-            <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource ColorTextMedium}" />
-            <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource ColorBorder}" />
-            <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource ColorPrimary}" />
-            <SolidColorBrush x:Key="PrimaryDarkBrush" Color="{StaticResource ColorPrimaryActive}" />
-            <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource ColorPrimaryHover}" />
-            <SolidColorBrush x:Key="SelectionBgBrush" Color="{StaticResource ColorSelectionBg}" />
-            <SolidColorBrush x:Key="SelectionFgBrush" Color="{StaticResource ColorSelectionFg}" />
-            <SolidColorBrush x:Key="FailureRpcBgBrush" Color="{StaticResource ColorFailureRpcBg}" />
-            <SolidColorBrush x:Key="FailureRpcFgBrush" Color="{StaticResource ColorFailureRpcFg}" />
-            <SolidColorBrush x:Key="FailureOfflineBgBrush" Color="{StaticResource ColorFailureOfflineBg}" />
-            <SolidColorBrush x:Key="FailureOfflineFgBrush" Color="{StaticResource ColorFailureOfflineFg}" />
-            <SolidColorBrush x:Key="FailureAccessBgBrush" Color="{StaticResource ColorFailureAccessBg}" />
-            <SolidColorBrush x:Key="FailureAccessFgBrush" Color="{StaticResource ColorFailureAccessFg}" />
-            <SolidColorBrush x:Key="FailureTimeoutBgBrush" Color="{StaticResource ColorFailureTimeoutBg}" />
-            <SolidColorBrush x:Key="FailureTimeoutFgBrush" Color="{StaticResource ColorFailureTimeoutFg}" />
-            <SolidColorBrush x:Key="FailureOtherBgBrush" Color="{StaticResource ColorFailureOtherBg}" />
-            <SolidColorBrush x:Key="FailureOtherFgBrush" Color="{StaticResource ColorFailureOtherFg}" />
-            <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="{StaticResource ColorPrimarySurface}" />
-            <SolidColorBrush x:Key="SemanticSuccessBrush" Color="{StaticResource ColorSemanticSuccess}" />
-            <SolidColorBrush x:Key="AccentDarkBrush" Color="{StaticResource ColorAccentDark}" />
-            <SolidColorBrush x:Key="BrushPrimarySurface" Color="{StaticResource ColorPrimarySurface}" />
-            <SolidColorBrush x:Key="BrushSemanticSuccess" Color="{StaticResource ColorSemanticSuccess}" />
-            <SolidColorBrush x:Key="BrushAccentDark" Color="{StaticResource ColorAccentDark}" />
-            <SolidColorBrush x:Key="BrushFailureAccessBg" Color="{StaticResource ColorFailureAccessBg}" />
-            <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurfaceCard}" />
-
-            <!-- 兼容性全量兜底别名（彻底防止任何窗口因历史资源引用导致透明/黑色背景或文字隐形） -->
-            <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource ColorSurfaceCard}" />
-            <SolidColorBrush x:Key="BrushCardBackground" Color="{StaticResource ColorSurfaceCard}" />
-            <SolidColorBrush x:Key="BrushWindowBackground" Color="{StaticResource ColorWindowBg}" />
-            <SolidColorBrush x:Key="BrushTextPrimary" Color="{StaticResource ColorTextHigh}" />
-            <SolidColorBrush x:Key="BrushTextSecondary" Color="{StaticResource ColorTextMedium}" />
-            <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource ColorTextMedium}" />
-            <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource ColorSemanticWarning}" />
-            <FontFamily x:Key="CjkFontFamily">Microsoft YaHei UI, Microsoft YaHei, Segoe UI, sans-serif</FontFamily>
-
-            <!-- 关键：覆盖系统“窗口底色”绘制，默认弹层/列表自动变暗 -->
-            <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="{StaticResource ColorSurfaceCard}" />
+            <!-- 所有主题画刷、旧版兼容别名及 SystemColors.WindowBrushKey 已统一收敛至
+                 Themes/ThemeApple.xaml 与 Themes/ThemeCyberDark.xaml（全量 po:Freeze="True"），
+                 确保运行时深浅色切换 100% 实时生效且无静态残留。 -->
+            <FontFamily x:Key="CjkFontFamily">Microsoft YaHei UI, Microsoft YaHei, Segoe UI</FontFamily>
             <!-- ============================================================
                  全局字体与高清文本渲染
                  - FontFamily 回退链由 CjkFontResolver 单点维护（App.OnStartup 注册到
@@ -1507,13 +1464,17 @@
                 </Style.Triggers>
             </Style>
 
-<!-- 暗色列表框 -->
+            <!-- 虚拟化列表框（全局启用 Recycling 复用与像素级平滑滚动） -->
             <Style TargetType="ListBox">
                 <Setter Property="Background" Value="{DynamicResource CardBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+                <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+                <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+                <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
             </Style>
 
             <!-- 暗色列表项 -->

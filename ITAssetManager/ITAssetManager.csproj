@@ -9,10 +9,11 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
-    <PackageReference Include="System.Configuration.ConfigurationManager" Version="9.0.13" />
+    <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.10" />
     <PackageReference Include="System.DirectoryServices" Version="10.0.14" />
     <PackageReference Include="System.Management" Version="10.0.11" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.10" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
     <PackageReference Include="Lextm.SharpSnmpLib" Version="12.5.7" />
   </ItemGroup>
 
@@ -21,6 +22,10 @@
   <ItemGroup>
     <!-- 建库脚本：DatabaseInitializer 启动建库时读取 -->
     <EmbeddedResource Include="..\database\ITAssetDb_init.sql" Link="database\ITAssetDb_init.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ITAssetManager.Tests" />
   </ItemGroup>
 
 </Project>

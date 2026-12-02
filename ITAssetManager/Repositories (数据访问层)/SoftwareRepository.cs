@@ -571,9 +571,27 @@ namespace ITAssetManager
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"同步软件清单失败 [{swNo}]：{ex.Message}");
+                AppLogger.Warn($"同步软件清单失败 [{swNo}]", ex);
                 return false;
             }
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex?> s_ruleRegexCache = new(StringComparer.Ordinal);
+
+        private static Regex? GetOrCompileRuleRegex(string pattern)
+        {
+            if (string.IsNullOrWhiteSpace(pattern)) return null;
+            return s_ruleRegexCache.GetOrAdd(pattern, p =>
+            {
+                try
+                {
+                    return new Regex(p, RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromMilliseconds(100));
+                }
+                catch
+                {
+                    return null;
+                }
+            });
         }
 
         private static void ApplyNormalization(SoftwareInfo s, List<SoftwareCatalogRule> rules)
@@ -584,12 +602,13 @@ namespace ITAssetManager
                 s.Publisher = NormalizePublisher(s.Publisher);
             }
 
-            // 1. 显式规则匹配优先（自定义规则与内置 2026 深信服/合规基线库）
+            // 1. 显式规则匹配优先（带 100ms ReDoS 防护与缓存编译正则）
             foreach (var rule in rules)
             {
                 try
                 {
-                    if (Regex.IsMatch(s.DisplayName, rule.MatchPattern, RegexOptions.IgnoreCase))
+                    var rx = GetOrCompileRuleRegex(rule.MatchPattern);
+                    if (rx != null && rx.IsMatch(s.DisplayName))
                     {
                         s.CanonicalName = rule.CanonicalName;
                         s.Category = rule.Category;
@@ -1165,15 +1184,19 @@ namespace ITAssetManager
 
         public async Task<bool> SaveLicenseAsync(SoftwareLicense license)
         {
+            CurrentUser.EnsureAdmin("管理商业软件许可证");
             return license.LicenseId > 0 ? await UpdateLicenseAsync(license) : await AddLicenseAsync(license);
         }
 
         public async Task<bool> DeleteLicenseAsync(int licenseId)
         {
+            CurrentUser.EnsureAdmin("删除商业软件许可证");
             await EnsureSoftwarePolicyTableAsync();
-            // 级联删除席位与主档
-            string sql = "DELETE FROM Software_License_Seats WHERE License_Id = @id; DELETE FROM Software_Licenses WHERE License_Id = @id;";
-            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", licenseId));
+            // 事务内原子级联删除席位与主档
+            int rows = await SqlHelper.ExecuteInTransactionAsync(
+                ("DELETE FROM Software_License_Seats WHERE License_Id = @id;", new[] { new SqlParameter("@id", licenseId) }),
+                ("DELETE FROM Software_Licenses WHERE License_Id = @id;", new[] { new SqlParameter("@id", licenseId) })
+            ).ConfigureAwait(false);
             return rows > 0;
         }
 

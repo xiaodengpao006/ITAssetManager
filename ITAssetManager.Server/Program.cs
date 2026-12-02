@@ -38,6 +38,12 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<ScheduledDiscovery
 
 WebApplication app = builder.Build();
 
+// 后台服务端上下文：赋予受控 System 角色，使共享仓储层的 Fail-Closed RBAC 在服务端定时/上报管线内正常工作
+CurrentUser.Username = "System";
+CurrentUser.RealName = "ITAssetManager.Server";
+CurrentUser.Role = "System";
+CurrentUser.AssignedSite = "全部";
+
 // 启动即幂等补齐数据库结构（老库自动补 Agent_Reports 表与 Agent_LastSeen 列，不动已有数据）
 if (!DatabaseInitializer.EnsureDatabase())
 {

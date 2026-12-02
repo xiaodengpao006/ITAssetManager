@@ -16,11 +16,16 @@ namespace ITAssetManager.Wpf
     {
         private readonly AssetRepository _repo = new();
         private List<Asset> _allAssets = new();
+        private bool _isInitialized;
 
         public OsMigrationWindow()
         {
             InitializeComponent();
-            Loaded += async (_, _) => await LoadDataAsync();
+            Loaded += async (_, _) =>
+            {
+                _isInitialized = true;
+                await LoadDataAsync();
+            };
         }
 
         private async Task LoadDataAsync()
@@ -93,7 +98,7 @@ namespace ITAssetManager.Wpf
 
         private void CboStatusFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (IsLoaded) ApplyFilter();
+            if (_isInitialized) ApplyFilter();
         }
 
         private void KpiFilter_Click(object sender, RoutedEventArgs e)
@@ -125,7 +130,7 @@ namespace ITAssetManager.Wpf
 
         private void TxtSearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
         {
-            if (IsLoaded) ApplyFilter();
+            if (_isInitialized) ApplyFilter();
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)

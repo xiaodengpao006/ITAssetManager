@@ -107,13 +107,24 @@ namespace ITAssetManager.Wpf
             lblSelectionStats.Text = $"总计 {total} 条租约 · 已勾选 {checkedCount} 条 · 保留设备 {reservedCount} 台 · 动态租约 {dynamicCount} 台";
         }
 
+        private static string GetDefaultDhcpDirectory()
+        {
+            string appDhcp = Path.Combine(AppContext.BaseDirectory, "DHCP");
+            if (Directory.Exists(appDhcp)) return appDhcp;
+            string localDhcp = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ITAssetManager", "DHCP");
+            if (Directory.Exists(localDhcp)) return localDhcp;
+            return AppContext.BaseDirectory;
+        }
+
         // ==================== 1. 批量导入文件夹 ====================
         private void BtnLoadFolder_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFolderDialog
             {
                 Title = "选择包含 DHCP 导出文件 (txt/csv) 的文件夹",
-                InitialDirectory = Directory.Exists(@"D:\ITAssetManager\DHCP") ? @"D:\ITAssetManager\DHCP" : AppDomain.CurrentDomain.BaseDirectory
+                InitialDirectory = GetDefaultDhcpDirectory()
             };
 
             if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.FolderName))
@@ -130,7 +141,7 @@ namespace ITAssetManager.Wpf
                 Title = "选择一个或多个 DHCP 租约导出文件",
                 Filter = "DHCP 导出文本/CSV (*.txt;*.csv;*.log)|*.txt;*.csv;*.log|所有文件 (*.*)|*.*",
                 Multiselect = true,
-                InitialDirectory = Directory.Exists(@"D:\ITAssetManager\DHCP") ? @"D:\ITAssetManager\DHCP" : AppDomain.CurrentDomain.BaseDirectory
+                InitialDirectory = GetDefaultDhcpDirectory()
             };
 
             if (ofd.ShowDialog() == true && ofd.FileNames.Length > 0)
@@ -161,25 +172,34 @@ namespace ITAssetManager.Wpf
 
             btnFetch.IsEnabled = false;
             lblStatus.Text = "正在直连 DHCP 服务器读取租约，请稍候…";
-
-            (List<DhcpLeaseItem> leases, string? error) = await DhcpService.GetLeasesAsync(txtServer.Text, txtScope.Text);
-
-            btnFetch.IsEnabled = true;
-
-            if (error != null)
+            try
             {
-                lblStatus.Text = error;
-                return;
+                (List<DhcpLeaseItem> leases, string? error) = await DhcpService.GetLeasesAsync(txtServer.Text, txtScope.Text);
+
+                if (error != null)
+                {
+                    lblStatus.Text = error;
+                    return;
+                }
+
+                if (leases.Count == 0)
+                {
+                    lblStatus.Text = "未查询到活跃租约（0 条）。";
+                }
+                else
+                {
+                    PopulateItems(leases);
+                    lblStatus.Text = $"✓ 成功在线读取 {leases.Count} 条活跃租约！";
+                }
             }
-
-            if (leases.Count == 0)
+            catch (Exception ex)
             {
-                lblStatus.Text = "未查询到活跃租约（0 条）。";
+                AppLogger.Error("读取 DHCP 租约异常", ex);
+                lblStatus.Text = "读取失败：" + ex.Message;
             }
-            else
+            finally
             {
-                PopulateItems(leases);
-                lblStatus.Text = $"✓ 成功在线读取 {leases.Count} 条活跃租约！";
+                btnFetch.IsEnabled = true;
             }
         }
 

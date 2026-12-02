@@ -19,7 +19,7 @@ namespace ITAssetManager.Wpf.ViewModels
     /// - 右键菜单/侧边导航/工具栏：全部 RelayCommand
     /// - 权限：IsAdmin 驱动管理功能的显隐
     /// </summary>
-    public partial class MainViewModel : ObservableObject
+    public partial class MainViewModel : ObservableObject, IDisposable
     {
         private readonly AssetRepository _assetRepository = new();
         private readonly SoftwareRepository _softwareRepository = new();
@@ -62,40 +62,85 @@ namespace ITAssetManager.Wpf.ViewModels
         /// <summary>请求切换 SPA 工作台视图事件（通知 MainWindow 挂载对应工作台）</summary>
         public event Action<string>? RequestNavigateView;
 
+        private bool _disposed;
+        private bool _isLoadingLogs;
+
         public MainViewModel()
         {
-            AppNavigation.RequestNavigateWorkbench += (tag, keyword) =>
-            {
-                if (tag == "ledger")
-                {
-                    CurrentModuleTag = "ledger";
-                    CurrentModuleTitle = "终端";
-                    RequestNavigateView?.Invoke("ledger");
-                    if (!string.IsNullOrWhiteSpace(keyword))
-                    {
-                        SearchText = keyword.Trim();
-                    }
-                }
-                else
-                {
-                    SwitchToWorkbench(tag);
-                }
-            };
+            AppNavigation.RequestNavigateWorkbench += OnAppRequestNavigateWorkbench;
+            AppNavigation.RequestDrillDown += OnAppRequestDrillDown;
 
-            AppNavigation.RequestDrillDown += (dimension, value) =>
-            {
-                // 若请求直接切换至其他工作台
-                if (dimension == "workbench")
-                {
-                    SwitchToWorkbench(value);
-                    return;
-                }
+            var s = SidebarSettingsStore.Load();
+            isCompactDensity = s.CompactGrid;
 
-                // 切回主台账视图
+            // 全局后台长耗时任务中心事件订阅（使用具名委托，Dispose 时精确退订消除静态事件内存泄漏）
+            GlobalTaskCenter.Instance.OnProgress += OnGlobalTaskProgress;
+            GlobalTaskCenter.Instance.OnCompleted += OnGlobalTaskCompleted;
+
+            InitTopicOptions();
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            AppNavigation.RequestNavigateWorkbench -= OnAppRequestNavigateWorkbench;
+            AppNavigation.RequestDrillDown -= OnAppRequestDrillDown;
+            GlobalTaskCenter.Instance.OnProgress -= OnGlobalTaskProgress;
+            GlobalTaskCenter.Instance.OnCompleted -= OnGlobalTaskCompleted;
+
+            var q = System.Threading.Interlocked.Exchange(ref _queryCts, null);
+            try { q?.Cancel(); } catch { }
+            q?.Dispose();
+
+            var d = System.Threading.Interlocked.Exchange(ref _drawerLoadCts, null);
+            try { d?.Cancel(); } catch { }
+            d?.Dispose();
+
+            var s = System.Threading.Interlocked.Exchange(ref _searchDebounceCts, null);
+            try { s?.Cancel(); } catch { }
+            s?.Dispose();
+        }
+
+        private void OnAppRequestNavigateWorkbench(string tag, string? keyword)
+        {
+            if (_disposed) return;
+            if (tag == "ledger")
+            {
                 CurrentModuleTag = "ledger";
                 CurrentModuleTitle = "终端";
                 RequestNavigateView?.Invoke("ledger");
+                if (!string.IsNullOrWhiteSpace(keyword))
+                {
+                    SearchText = keyword.Trim();
+                }
+            }
+            else
+            {
+                SwitchToWorkbench(tag);
+            }
+        }
 
+        private void OnAppRequestDrillDown(string dimension, string value)
+        {
+            if (_disposed) return;
+            // 若请求直接切换至其他工作台
+            if (dimension == "workbench")
+            {
+                SwitchToWorkbench(value);
+                return;
+            }
+
+            // 切回主台账视图
+            CurrentModuleTag = "ledger";
+            CurrentModuleTitle = "终端";
+            RequestNavigateView?.Invoke("ledger");
+
+            // 批量改筛选期间抑制联动，消除单次下钻触发 5~7 次并发 SQL 查询风暴
+            _suppressFilterLoad = true;
+            try
+            {
                 SelectedTopicFilter = "all";
 
                 if (string.IsNullOrEmpty(value) || value == "全部")
@@ -162,38 +207,40 @@ namespace ITAssetManager.Wpf.ViewModels
                     }
                 }
                 CurrentPage = 0;
-                OnFilterChanged();
-            };
-
-            var s = SidebarSettingsStore.Load();
-            isCompactDensity = s.CompactGrid;
-
-            // 全局后台长耗时任务中心事件订阅
-            GlobalTaskCenter.Instance.OnProgress += info =>
+            }
+            finally
             {
-                System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
-                {
-                    HasActiveBackgroundTask = info.IsRunning && info.Current < info.Total;
-                    ActiveBackgroundTaskText = $"{info.TaskName}: {info.Current}/{info.Total} ({info.ProgressPercent}%)";
-                    ActiveBackgroundTaskProgress = info.ProgressPercent;
-                    if (!string.IsNullOrEmpty(info.TargetWorkbench))
-                    {
-                        ActiveTaskWorkbench = info.TargetWorkbench;
-                    }
-                });
-            };
+                _suppressFilterLoad = false;
+            }
+            OnFilterChanged();
+        }
 
-            GlobalTaskCenter.Instance.OnCompleted += info =>
+        private void OnGlobalTaskProgress(GlobalTaskProgressInfo info)
+        {
+            if (_disposed) return;
+            System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
             {
-                System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+                if (_disposed) return;
+                HasActiveBackgroundTask = info.IsRunning && info.Current < info.Total;
+                ActiveBackgroundTaskText = $"{info.TaskName}: {info.Current}/{info.Total} ({info.ProgressPercent}%)";
+                ActiveBackgroundTaskProgress = info.ProgressPercent;
+                if (!string.IsNullOrEmpty(info.TargetWorkbench))
                 {
-                    HasActiveBackgroundTask = false;
-                    ActiveBackgroundTaskProgress = 100;
-                    StatusText = $"[任务完成] {info.TaskName}: {info.Summary}";
-                });
-            };
+                    ActiveTaskWorkbench = info.TargetWorkbench;
+                }
+            });
+        }
 
-            InitTopicOptions();
+        private void OnGlobalTaskCompleted(GlobalTaskCompletedInfo info)
+        {
+            if (_disposed) return;
+            System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+            {
+                if (_disposed) return;
+                HasActiveBackgroundTask = false;
+                ActiveBackgroundTaskProgress = 100;
+                StatusText = $"[任务完成] {info.TaskName}: {info.Summary}";
+            });
         }
 
         // ==================== 全局后台长耗时任务中心 ====================
@@ -765,38 +812,47 @@ namespace ITAssetManager.Wpf.ViewModels
         /// 直接改筛选状态（触发 OnFilterChanged 自动重载），并主动刷新一次兜底（重复点击同卡片时值未变也要重载）。
         /// </summary>
         [RelayCommand]
-        private async Task KpiFilterAsync(string? tag)
+        private void KpiFilter(string? tag)
         {
-            switch (tag)
+            _suppressFilterLoad = true;
+            try
             {
-                case "inUse":
-                    SelectedStatus = AssetStatus.InUse;
-                    OnlySuspicious = false;
-                    CurrentViewMode = LedgerViewMode.InUse;
-                    break;
-                case "inStock":
-                case "inStockSpare":
-                    SelectedStatus = StatusOptions.Contains("闲置 / 备用") ? "闲置 / 备用" : AssetStatus.InStock;
-                    OnlySuspicious = false;
-                    CurrentViewMode = LedgerViewMode.InStockSpare;
-                    break;
-                case "retired":
-                    ShowRetired = true;
-                    SelectedStatus = AssetStatus.Retired;
-                    OnlySuspicious = false;
-                    CurrentViewMode = LedgerViewMode.Retired;
-                    break;
-                case "suspicious":
-                    SelectedStatus = "全部状态";
-                    OnlySuspicious = true;
-                    CurrentViewMode = LedgerViewMode.Suspicious;
-                    break;
-                default: // "all"
-                    SelectedStatus = "全部状态";
-                    OnlySuspicious = false;
-                    CurrentViewMode = LedgerViewMode.All;
-                    break;
+                switch (tag)
+                {
+                    case "inUse":
+                        SelectedStatus = AssetStatus.InUse;
+                        OnlySuspicious = false;
+                        CurrentViewMode = LedgerViewMode.InUse;
+                        break;
+                    case "inStock":
+                    case "inStockSpare":
+                        SelectedStatus = StatusOptions.Contains("闲置 / 备用") ? "闲置 / 备用" : AssetStatus.InStock;
+                        OnlySuspicious = false;
+                        CurrentViewMode = LedgerViewMode.InStockSpare;
+                        break;
+                    case "retired":
+                        ShowRetired = true;
+                        SelectedStatus = AssetStatus.Retired;
+                        OnlySuspicious = false;
+                        CurrentViewMode = LedgerViewMode.Retired;
+                        break;
+                    case "suspicious":
+                        SelectedStatus = "全部状态";
+                        OnlySuspicious = true;
+                        CurrentViewMode = LedgerViewMode.Suspicious;
+                        break;
+                    default: // "all"
+                        SelectedStatus = "全部状态";
+                        OnlySuspicious = false;
+                        CurrentViewMode = LedgerViewMode.All;
+                        break;
+                }
             }
+            finally
+            {
+                _suppressFilterLoad = false;
+            }
+            OnFilterChanged();
         }
 
                 private void InitTopicOptions()
@@ -974,7 +1030,7 @@ namespace ITAssetManager.Wpf.ViewModels
                     LoadRelationsAsync(swNo),
                     LoadSoftwareAsync(swNo),
                     LoadUsbHistoriesAsync(swNo),
-                    LoadRecommendedSopsAsync(asset)
+                    LoadRecommendedSopsAsync(asset, ct)
                 );
             }
             catch (OperationCanceledException) { }
@@ -984,20 +1040,24 @@ namespace ITAssetManager.Wpf.ViewModels
             }
         }
 
-        private async Task LoadRecommendedSopsAsync(Asset a)
+        private async Task LoadRecommendedSopsAsync(Asset a, CancellationToken ct)
         {
             try
             {
                 var kb = new KnowledgeBaseRepository();
                 string kw = !string.IsNullOrWhiteSpace(a.Model) ? a.Model : (!string.IsNullOrWhiteSpace(a.Brand) ? a.Brand : a.DeviceType);
                 var list = await kb.GetArticlesAsync(kw);
+                if (ct.IsCancellationRequested || SelectedAsset?.SwNo != a.SwNo) return;
+
                 if (list.Count == 0 && !string.IsNullOrWhiteSpace(a.OS))
                 {
                     list = await kb.GetArticlesAsync(a.OS);
+                    if (ct.IsCancellationRequested || SelectedAsset?.SwNo != a.SwNo) return;
                 }
                 if (list.Count == 0)
                 {
                     list = await kb.GetArticlesAsync("");
+                    if (ct.IsCancellationRequested || SelectedAsset?.SwNo != a.SwNo) return;
                 }
 
                 RecommendedSops.Clear();
@@ -1009,7 +1069,10 @@ namespace ITAssetManager.Wpf.ViewModels
             }
             catch
             {
-                HasRecommendedSops = false;
+                if (!ct.IsCancellationRequested && SelectedAsset?.SwNo == a.SwNo)
+                {
+                    HasRecommendedSops = false;
+                }
             }
         }
 
@@ -1301,12 +1364,20 @@ namespace ITAssetManager.Wpf.ViewModels
             }
         }
 
-        /// <summary>加载下一页变更履历（“加载更多”按钮）</summary>
+        /// <summary>加载下一页变更履历（“加载更多”按钮，带并发防重入保护）</summary>
         [RelayCommand]
         private async Task LoadMoreLogsAsync()
         {
-            if (SelectedAsset == null || !HasMoreLogs) return;
-            await LoadLogPageAsync(SelectedAsset.SwNo);
+            if (_isLoadingLogs || SelectedAsset == null || !HasMoreLogs) return;
+            _isLoadingLogs = true;
+            try
+            {
+                await LoadLogPageAsync(SelectedAsset.SwNo);
+            }
+            finally
+            {
+                _isLoadingLogs = false;
+            }
         }
 
         /// <summary>
@@ -1342,7 +1413,7 @@ namespace ITAssetManager.Wpf.ViewModels
             }
             catch (Exception ex)
             {
-                Console.WriteLine("抽屉履历加载失败：" + ex.Message);
+                AppLogger.Warn("MainViewModel.LoadLogPageAsync 抽屉履历加载失败", ex);
                 HasMoreLogs = false;
             }
         }
@@ -1590,9 +1661,11 @@ namespace ITAssetManager.Wpf.ViewModels
 
             try
             {
-                await _assetRepository.BatchRetireAsync(SwNoArray(), CurrentUser.RealName ?? "IT管理员");
+                string[] targets = SwNoArray();
+                int retiredCount = targets.Length;
+                await _assetRepository.BatchRetireAsync(targets, CurrentUser.RealName ?? "IT管理员");
                 await ReloadAsync();
-                MessageBox.Show($"已批量报废 {MultiSelectedCount} 台设备。", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"已批量报废 {retiredCount} 台设备。", "完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
@@ -1901,34 +1974,25 @@ namespace ITAssetManager.Wpf.ViewModels
         /// </summary>
         partial void OnSearchTextChanged(string value)
         {
-            if (_suppressFilterLoad) return;
+            if (_suppressFilterLoad || _disposed) return;
             _searchDebounceCts?.Cancel();
             _searchDebounceCts?.Dispose();
-            _searchDebounceCts = new CancellationTokenSource();
-            var token = _searchDebounceCts.Token;
+            var cts = new CancellationTokenSource();
+            _searchDebounceCts = cts;
+            _ = DebounceSearchAsync(cts.Token);
+        }
 
-            _ = Task.Run(async () =>
+        private async Task DebounceSearchAsync(CancellationToken token)
+        {
+            try
             {
-                try
+                await Task.Delay(320, token);
+                if (!token.IsCancellationRequested && !_disposed)
                 {
-                    await Task.Delay(320, token);
-                    if (!token.IsCancellationRequested)
-                    {
-                        var dispatcher = System.Windows.Application.Current?.Dispatcher;
-                        if (dispatcher != null)
-                        {
-                            await dispatcher.InvokeAsync(() =>
-                            {
-                                if (!token.IsCancellationRequested)
-                                {
-                                    OnFilterChanged();
-                                }
-                            }, System.Windows.Threading.DispatcherPriority.Background);
-                        }
-                    }
+                    OnFilterChanged();
                 }
-                catch (TaskCanceledException) { }
-            });
+            }
+            catch (OperationCanceledException) { }
         }
 
         private void UpdateViewModeFromFilters()
@@ -2025,10 +2089,11 @@ namespace ITAssetManager.Wpf.ViewModels
             }
             catch (Exception ex)
             {
-                Console.WriteLine("KPI 加载失败：" + ex.Message);
+                AppLogger.Warn("MainViewModel.LoadDashboardAsync KPI 加载失败", ex);
             }
         }
 
+        private const int MaxFastCacheEntries = 32;
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime ExpireAt, int Total, List<Asset> List)> _queryFastCache = new();
 
         /// <summary>
@@ -2115,6 +2180,15 @@ namespace ITAssetManager.Wpf.ViewModels
                     if (version != _loadVersion || ct.IsCancellationRequested) return;
                 }
 
+                if (_queryFastCache.Count >= MaxFastCacheEntries)
+                {
+                    DateTime nowUtc = DateTime.UtcNow;
+                    foreach (var kv in _queryFastCache)
+                    {
+                        if (nowUtc >= kv.Value.ExpireAt) _queryFastCache.TryRemove(kv.Key, out _);
+                    }
+                    if (_queryFastCache.Count >= MaxFastCacheEntries) _queryFastCache.Clear();
+                }
                 _queryFastCache[cacheKey] = (DateTime.UtcNow.AddSeconds(20), total, list);
 
                 TotalCount = total;
@@ -2248,38 +2322,23 @@ namespace ITAssetManager.Wpf.ViewModels
                 return;
             }
 
-            // 批量大量模式：弹出现代化动感流光进度条与实时百分比对话框
+            // 批量大量模式：弹出现代化动感流光进度条对话框，在 ContentRendered 后启动导出彻底消除 ShowDialog 竞态
             var dlg = new ProgressDialog(title, "正在准备数据环境与模板...");
             dlg.SetSafeOwner();
+            dlg.RunOnShow(progress => Task.Run(() => InventoryExcelExporter.Export(list, filePath, progress)));
 
-            var progress = new Progress<(int Percent, string Status)>(report =>
+            bool? ok = dlg.ShowDialog();
+            if (ok == true)
             {
-                dlg.UpdateProgress(report.Percent, report.Status);
-            });
-
-            _ = Task.Run(() =>
+                StatusText = $"✓ 成功导出 {list.Count} 条台账至 {System.IO.Path.GetFileName(filePath)}";
+            }
+            else if (dlg.WorkException != null)
             {
-                try
-                {
-                    InventoryExcelExporter.Export(list, filePath, progress);
-                    Application.Current?.Dispatcher.Invoke(() =>
-                    {
-                        dlg.Complete($"导出完成！共 {list.Count} 条");
-                    });
-                }
-                catch (Exception ex)
-                {
-                    Application.Current?.Dispatcher.Invoke(() =>
-                    {
-                        dlg.Close();
-                        MessageBox.Show("导出失败：" + ex.Message, "系统错误",
-                            MessageBoxButton.OK, MessageBoxImage.Error);
-                    });
-                }
-            });
-
-            dlg.ShowDialog();
-            StatusText = $"✓ 成功导出 {list.Count} 条台账至 {System.IO.Path.GetFileName(filePath)}";
+                AppLogger.Error("MainViewModel.ExportWithProgressAsync 导出失败", dlg.WorkException);
+                StatusText = "导出失败";
+                MessageBox.Show("导出失败：" + dlg.WorkException.Message, "系统错误",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         /// <summary>CSV 单元格转义：RFC4180 引号包裹 + 防 Excel 公式注入（与共享 CsvUtils 一致）</summary>
@@ -2886,14 +2945,6 @@ namespace ITAssetManager.Wpf.ViewModels
                 }
             }
             UpdateCanNavigateState();
-        }
-
-
-        private async void OpenRecycleBin()
-        {
-            RecycleBinWindow binWin = new();
-            binWin.ShowDialogCentered();
-            await ReloadAsync();
         }
 
         [RelayCommand]

@@ -87,34 +87,78 @@ namespace ITAssetManager.Wpf
             return (new List<DhcpLeaseItem>(), "未从服务器查询到活跃租约。");
         }
 
+        private static bool IsValidHostOrIp(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            string v = value.Trim();
+            if (System.Net.IPAddress.TryParse(v, out _)) return true;
+            return v.Length <= 253 && Regex.IsMatch(v, @"^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$");
+        }
+
+        private static bool IsValidScopeIp(string? scope)
+        {
+            if (string.IsNullOrWhiteSpace(scope)) return true;
+            return System.Net.IPAddress.TryParse(scope.Trim(), out _);
+        }
+
         private static async Task<List<DhcpLeaseItem>> TryNetshGetLeasesAsync(string server, string? scope)
         {
-            string cmd = string.IsNullOrWhiteSpace(scope)
-                ? $"dhcp server \\\\{server} show scope"
-                : $"dhcp server \\\\{server} scope {scope} show clients 1";
+            if (!IsValidHostOrIp(server) || !IsValidScopeIp(scope))
+                throw new ArgumentException("DHCP 服务器地址或作用域格式非法。");
 
+            string netshPath = Path.Combine(Environment.SystemDirectory, "netsh.exe");
             ProcessStartInfo psi = new ProcessStartInfo
             {
-                FileName = "netsh",
-                Arguments = cmd,
+                FileName = File.Exists(netshPath) ? netshPath : "netsh.exe",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
+            psi.ArgumentList.Add("dhcp");
+            psi.ArgumentList.Add("server");
+            psi.ArgumentList.Add($@"\\{server.Trim()}");
+            if (string.IsNullOrWhiteSpace(scope))
+            {
+                psi.ArgumentList.Add("show");
+                psi.ArgumentList.Add("scope");
+            }
+            else
+            {
+                psi.ArgumentList.Add("scope");
+                psi.ArgumentList.Add(scope.Trim());
+                psi.ArgumentList.Add("show");
+                psi.ArgumentList.Add("clients");
+                psi.ArgumentList.Add("1");
+            }
 
             using Process process = new Process { StartInfo = psi };
             if (!process.Start()) return new List<DhcpLeaseItem>();
-            string outText = await process.StandardOutput.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
+            Task<string> stdOutTask = process.StandardOutput.ReadToEndAsync(cts.Token);
+            Task<string> stdErrTask = process.StandardError.ReadToEndAsync(cts.Token);
+            try
+            {
+                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                return new List<DhcpLeaseItem>();
+            }
+            string outText = await stdOutTask.ConfigureAwait(false);
+            _ = await stdErrTask.ConfigureAwait(false);
 
             return ParseTextLeases(outText, "Netsh");
         }
 
         private static string BuildScript(string server, string? scope)
         {
-            string srv = EscapePs(server);
-            string scopeFilter = !string.IsNullOrWhiteSpace(scope) ? "'" + EscapePs(scope) + "'" : "$null";
+            if (!IsValidHostOrIp(server) || !IsValidScopeIp(scope))
+                throw new ArgumentException("DHCP 服务器地址或作用域格式非法。");
+
+            string srv = EscapePs(server.Trim());
+            string scopeFilter = !string.IsNullOrWhiteSpace(scope) ? "'" + EscapePs(scope.Trim()) + "'" : "$null";
 
             return $@"
 $ProgressPreference = 'SilentlyContinue'
@@ -392,30 +436,50 @@ if ($leases.Count -gt 0) {{
         }
 
         private static string EscapePs(string value)
-            => (value ?? string.Empty).Replace("'", "''");
+            => (value ?? string.Empty)
+                .Replace("'", "''")
+                .Replace("\u2018", "''")
+                .Replace("\u2019", "''")
+                .Replace("\u201A", "''")
+                .Replace("\u201B", "''");
 
         private static async Task<string> RunPowerShellFileAsync(string filePath)
         {
+            string psPath = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
             ProcessStartInfo psi = new ProcessStartInfo
             {
-                FileName = "powershell.exe",
-                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + filePath + "\"",
+                FileName = File.Exists(psPath) ? psPath : "powershell.exe",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-NonInteractive");
+            psi.ArgumentList.Add("-ExecutionPolicy");
+            psi.ArgumentList.Add("Bypass");
+            psi.ArgumentList.Add("-File");
+            psi.ArgumentList.Add(filePath);
 
             using Process process = new Process { StartInfo = psi, EnableRaisingEvents = true };
             if (!process.Start())
                 throw new InvalidOperationException("无法启动 powershell.exe。");
 
-            Task<string> stdOut = process.StandardOutput.ReadToEndAsync();
-            Task<string> stdErr = process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
+            using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30));
+            Task<string> stdOut = process.StandardOutput.ReadToEndAsync(cts.Token);
+            Task<string> stdErr = process.StandardError.ReadToEndAsync(cts.Token);
+            try
+            {
+                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                throw new TimeoutException("DHCP PowerShell 查询超时（30秒）。");
+            }
 
-            string err = (await stdErr)?.Trim() ?? string.Empty;
-            string outText = (await stdOut)?.Trim() ?? string.Empty;
+            string err = (await stdErr.ConfigureAwait(false))?.Trim() ?? string.Empty;
+            string outText = (await stdOut.ConfigureAwait(false))?.Trim() ?? string.Empty;
 
             if (process.ExitCode != 0)
             {

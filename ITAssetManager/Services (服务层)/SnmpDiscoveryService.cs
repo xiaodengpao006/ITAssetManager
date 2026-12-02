@@ -173,12 +173,12 @@ namespace ITAssetManager
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(timeoutMs);
 
-                var receiveTask = client.ReceiveAsync(cts.Token);
-                var completed = await Task.WhenAny(receiveTask.AsTask(), Task.Delay(timeoutMs, cts.Token));
+                Task<UdpReceiveResult> receiveTask = client.ReceiveAsync(cts.Token).AsTask();
+                Task completed = await Task.WhenAny(receiveTask, Task.Delay(timeoutMs, cts.Token)).ConfigureAwait(false);
 
-                if (completed == receiveTask.AsTask())
+                if (completed == receiveTask)
                 {
-                    var res = await receiveTask;
+                    var res = await receiveTask.ConfigureAwait(false);
                     return ParseSnmpValue(res.Buffer);
                 }
             }
@@ -199,12 +199,12 @@ namespace ITAssetManager
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(timeoutMs);
 
-                var receiveTask = client.ReceiveAsync(cts.Token);
-                var completed = await Task.WhenAny(receiveTask.AsTask(), Task.Delay(timeoutMs, cts.Token));
+                Task<UdpReceiveResult> receiveTask = client.ReceiveAsync(cts.Token).AsTask();
+                Task completed = await Task.WhenAny(receiveTask, Task.Delay(timeoutMs, cts.Token)).ConfigureAwait(false);
 
-                if (completed == receiveTask.AsTask())
+                if (completed == receiveTask)
                 {
-                    var res = await receiveTask;
+                    var res = await receiveTask.ConfigureAwait(false);
                     return ExtractRawBytesFromPdu(res.Buffer);
                 }
             }
@@ -306,10 +306,8 @@ namespace ITAssetManager
             List<byte> msgContent = new List<byte>();
             // Version: INTEGER 1 (v2c)
             msgContent.Add(0x02); msgContent.Add(0x01); msgContent.Add(0x01);
-            // Community: OCTET STRING
-            msgContent.Add(0x04);
-            msgContent.Add((byte)commBytes.Length);
-            msgContent.AddRange(commBytes);
+            // Community: OCTET STRING（走通用 BER 长度编码，兼容 >= 128 字节团体字）
+            msgContent.AddRange(WrapTag(0x04, commBytes));
             msgContent.AddRange(pdu);
 
             return WrapSequence(msgContent.ToArray());

@@ -17,12 +17,17 @@ namespace ITAssetManager.Wpf
     {
         private readonly ConsumableRepository _repo = new();
         private List<Consumable> _allConsumables = new();
+        private bool _isInitialized;
 
         public ConsumablesWindow()
         {
             InitializeComponent();
             Utils.GridLayoutStore.Register(this);
-            Loaded += async (_, _) => await LoadDataAsync();
+            Loaded += async (_, _) =>
+            {
+                _isInitialized = true;
+                await LoadDataAsync();
+            };
         }
 
         private async Task LoadDataAsync()
@@ -81,12 +86,12 @@ namespace ITAssetManager.Wpf
 
         private void CboFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (IsLoaded) ApplyFilter();
+            if (_isInitialized) ApplyFilter();
         }
 
         private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (IsLoaded) ApplyFilter();
+            if (_isInitialized) ApplyFilter();
         }
 
         private void BtnSearch_Click(object sender, RoutedEventArgs e)
@@ -107,16 +112,24 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            var dlg = new ConsumableAddDialog();
-            dlg.SetSafeOwner(this);
-            if (dlg.ShowDialog() == true && dlg.ResultConsumable != null)
+            try
             {
-                int id = await _repo.AddAsync(dlg.ResultConsumable);
-                if (id > 0)
+                var dlg = new ConsumableAddDialog();
+                dlg.SetSafeOwner(this);
+                if (dlg.ShowDialog() == true && dlg.ResultConsumable != null)
                 {
-                    MessageBox.Show("耗材品类添加成功！请执行【采购入库】登记初始库存。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                    await LoadDataAsync();
+                    int id = await _repo.AddAsync(dlg.ResultConsumable);
+                    if (id > 0)
+                    {
+                        MessageBox.Show("耗材品类添加成功！请执行【采购入库】登记初始库存。", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                        await LoadDataAsync();
+                    }
                 }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("ConsumablesWindow.BtnAddConsumable_Click", ex);
+                MessageBox.Show("新增耗材失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -134,15 +147,23 @@ namespace ITAssetManager.Wpf
 
             string remark = InputDialog.Show(this, "请输入入库备注（如采购PO单号、供应商或批次）：", "常规采购补库", "入库备注", allowEmpty: true) ?? "常规采购补库";
 
-            bool ok = await _repo.InboundAsync(item.ConsumableId, qty, CurrentUser.RealName ?? "IT管理员", remark);
-            if (ok)
+            try
             {
-                MessageBox.Show($"成功入库 {qty} {item.Unit}！当前库存更新为 {item.Quantity + qty}。", "入库成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                await LoadDataAsync();
+                bool ok = await _repo.InboundAsync(item.ConsumableId, qty, CurrentUser.RealName ?? "IT管理员", remark);
+                if (ok)
+                {
+                    MessageBox.Show($"成功入库 {qty} {item.Unit}！当前库存更新为 {item.Quantity + qty}。", "入库成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await LoadDataAsync();
+                }
+                else
+                {
+                    MessageBox.Show("入库失败，请重试！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                MessageBox.Show("入库失败，请重试！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("ConsumablesWindow.BtnInbound_Click", ex);
+                MessageBox.Show("入库失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -176,37 +197,53 @@ namespace ITAssetManager.Wpf
             string dept = InputDialog.Show(this, "请输入领用人部门：", "", "领用部门", allowEmpty: true) ?? "";
             string remark = InputDialog.Show(this, "请输入用途说明（例如：新员工入职配备、损坏更换）：", "员工办公领用", "领用用途", allowEmpty: true) ?? "员工办公领用";
 
-            bool ok = await _repo.OutboundAsync(item.ConsumableId, qty, recipient.Trim(), dept.Trim(), CurrentUser.RealName ?? "IT管理员", remark);
-            if (ok)
+            try
             {
-                MessageBox.Show($"成功出库 {qty} {item.Unit} 给员工 [{recipient}]！", "出库成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                await LoadDataAsync();
+                bool ok = await _repo.OutboundAsync(item.ConsumableId, qty, recipient.Trim(), dept.Trim(), CurrentUser.RealName ?? "IT管理员", remark);
+                if (ok)
+                {
+                    MessageBox.Show($"成功出库 {qty} {item.Unit} 给员工 [{recipient}]！", "出库成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await LoadDataAsync();
+                }
+                else
+                {
+                    MessageBox.Show("出库失败，请重试！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                MessageBox.Show("出库失败，请重试！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("ConsumablesWindow.BtnOutbound_Click", ex);
+                MessageBox.Show("出库失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private async void BtnLogs_Click(object sender, RoutedEventArgs e)
         {
-            var logs = await _repo.GetLogsAsync(100);
-            if (logs.Count == 0)
+            try
             {
-                MessageBox.Show("暂无耗材出入库流水记录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
+                var logs = await _repo.GetLogsAsync(100);
+                if (logs.Count == 0)
+                {
+                    MessageBox.Show("暂无耗材出入库流水记录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
 
-            StringBuilder sb = new();
-            sb.AppendLine("最近耗材出入库流水审计（前 30 条）：");
-            sb.AppendLine("---------------------------------------------------------");
-            foreach (var l in logs.Take(30))
+                StringBuilder sb = new();
+                sb.AppendLine("最近耗材出入库流水审计（前 30 条）：");
+                sb.AppendLine("---------------------------------------------------------");
+                foreach (var l in logs.Take(30))
+                {
+                    string line = $"{l.OperatedAt:yyyy-MM-dd HH:mm} | [{l.OperationType}] {l.ConsumableName} x{l.Quantity} (余 {l.Balance}) | 领用:{l.Recipient}({l.Department}) | 经办:{l.Operator} | {l.Remark}";
+                    sb.AppendLine(line);
+                }
+
+                MessageBox.Show(sb.ToString(), "耗材出入库流水审计", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
             {
-                string line = $"{l.OperatedAt:yyyy-MM-dd HH:mm} | [{l.OperationType}] {l.ConsumableName} x{l.Quantity} (余 {l.Balance}) | 领用:{l.Recipient}({l.Department}) | 经办:{l.Operator} | {l.Remark}";
-                sb.AppendLine(line);
+                AppLogger.Error("ConsumablesWindow.BtnLogs_Click", ex);
+                MessageBox.Show("加载耗材流水失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-
-            MessageBox.Show(sb.ToString(), "耗材出入库流水审计", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void BtnExport_Click(object sender, RoutedEventArgs e)

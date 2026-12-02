@@ -93,7 +93,7 @@ INSERT INTO Network_Device_Configs (SW_No, IP_Address, Config_Type, Version_Tag,
 VALUES (@SW_No, @IP, @Type, @Version, @Text, @Hash, GETDATE(), @Op, @Remark);
 SELECT SCOPE_IDENTITY();";
 
-            object res = await SqlHelper.ExecuteScalarAsync(sql,
+            object? res = await SqlHelper.ExecuteScalarAsync(sql,
                 new SqlParameter("@SW_No", swNo ?? ""),
                 new SqlParameter("@IP", ip ?? ""),
                 new SqlParameter("@Type", configType ?? "running-config"),
@@ -103,7 +103,7 @@ SELECT SCOPE_IDENTITY();";
                 new SqlParameter("@Op", operatorName ?? CurrentUser.RealName ?? "IT运维"),
                 new SqlParameter("@Remark", remark ?? ""));
 
-            return Convert.ToInt32(res);
+            return res != null && res != DBNull.Value ? Convert.ToInt32(res) : 0;
         }
 
         public Task<List<NetworkDeviceConfig>> GetConfigsAsync(string swNo) => GetConfigsBySwNoAsync(swNo);
@@ -114,7 +114,14 @@ SELECT SCOPE_IDENTITY();";
             {
                 cfg.FileHash = ComputeSha256(cfg.ConfigText ?? "");
             }
-            return await SaveConfigBackupAsync(cfg.SwNo, cfg.IPAddress, cfg.ConfigType, cfg.VersionTag, cfg.ConfigText, cfg.Operator, cfg.Remark);
+            return await SaveConfigBackupAsync(
+                cfg.SwNo ?? string.Empty,
+                cfg.IPAddress ?? string.Empty,
+                cfg.ConfigType ?? "running-config",
+                cfg.VersionTag ?? string.Empty,
+                cfg.ConfigText ?? string.Empty,
+                cfg.Operator ?? string.Empty,
+                cfg.Remark ?? string.Empty);
         }
 
         public async Task<List<NetworkDeviceConfig>> GetConfigsBySwNoAsync(string swNo)

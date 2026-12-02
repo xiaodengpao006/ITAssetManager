@@ -36,6 +36,13 @@ namespace ITAssetManager.Wpf.Services
                 var prefs = JsonSerializer.Deserialize<LoginPreferences>(json);
                 if (prefs == null) return new LoginPreferences();
 
+                // 透明解密 DPAPI 保护的自定义连接串（向下兼容历史明文格式）
+                if (!string.IsNullOrWhiteSpace(prefs.CustomConnectionString) &&
+                    prefs.CustomConnectionString.StartsWith("DPAPI:", StringComparison.Ordinal))
+                {
+                    prefs.CustomConnectionString = DecryptPassword(prefs.CustomConnectionString.Substring("DPAPI:".Length));
+                }
+
                 return prefs;
             }
             catch
@@ -88,8 +95,9 @@ namespace ITAssetManager.Wpf.Services
                 current.RememberUsername = rememberUsername;
                 current.RememberPassword = rememberPassword;
                 current.EncryptedPassword = rememberPassword ? EncryptPassword(password) : string.Empty;
+                string rawConn = current.CustomConnectionString;
 
-                if (!rememberUsername && !rememberPassword && string.IsNullOrEmpty(current.CustomConnectionString))
+                if (!rememberUsername && !rememberPassword && string.IsNullOrEmpty(rawConn))
                 {
                     if (File.Exists(ConfigPath))
                     {
@@ -98,12 +106,18 @@ namespace ITAssetManager.Wpf.Services
                     return;
                 }
 
+                if (!string.IsNullOrEmpty(rawConn))
+                {
+                    string encConn = EncryptPassword(rawConn);
+                    current.CustomConnectionString = string.IsNullOrEmpty(encConn) ? string.Empty : "DPAPI:" + encConn;
+                }
+
                 string json = JsonSerializer.Serialize(current, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(ConfigPath, json, Encoding.UTF8);
             }
-            catch
+            catch (Exception ex)
             {
-                // 静默处理持久化异常
+                AppLogger.Warn("LoginPreferencesService.Save 失败", ex);
             }
         }
 
@@ -117,14 +131,22 @@ namespace ITAssetManager.Wpf.Services
                 }
 
                 var current = Load();
-                current.CustomConnectionString = connStr ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(connStr))
+                {
+                    current.CustomConnectionString = string.Empty;
+                }
+                else
+                {
+                    string enc = EncryptPassword(connStr);
+                    current.CustomConnectionString = string.IsNullOrEmpty(enc) ? string.Empty : "DPAPI:" + enc;
+                }
 
                 string json = JsonSerializer.Serialize(current, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(ConfigPath, json, Encoding.UTF8);
             }
-            catch
+            catch (Exception ex)
             {
-                // 静默处理持久化异常
+                AppLogger.Warn("LoginPreferencesService.SaveCustomConnectionString 失败", ex);
             }
         }
     }

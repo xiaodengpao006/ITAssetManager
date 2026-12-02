@@ -17,14 +17,23 @@ namespace ITAssetManager.Wpf.Converters
         public double Width { get; set; } = 64.0;
         public double Height { get; set; } = 18.0;
 
+        private static readonly PointCollection EmptyPoints = CreateFrozenEmpty();
+
+        private static PointCollection CreateFrozenEmpty()
+        {
+            var p = new PointCollection();
+            p.Freeze();
+            return p;
+        }
+
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            var points = new PointCollection();
-            if (value is not IEnumerable<HeartbeatTick> ticks) return points;
+            if (value is not IEnumerable<HeartbeatTick> ticks) return EmptyPoints;
 
             var list = ticks.ToList();
-            if (list.Count == 0) return points;
+            if (list.Count == 0) return EmptyPoints;
 
+            var points = new PointCollection(list.Count);
             double w = Width;
             double h = Height;
             if (parameter is string paramStr && double.TryParse(paramStr, out double customW))
@@ -37,6 +46,7 @@ namespace ITAssetManager.Wpf.Converters
             {
                 points.Add(new Point(0, h / 2));
                 points.Add(new Point(w, h / 2));
+                points.Freeze();
                 return points;
             }
 
@@ -70,6 +80,7 @@ namespace ITAssetManager.Wpf.Converters
                 points.Add(new Point(Math.Round(x, 1), Math.Round(y, 1)));
             }
 
+            points.Freeze();
             return points;
         }
 

@@ -3726,55 +3726,44 @@ namespace ITAssetManager.Wpf
 
 
         // 2. 批量导出 PNG
-
         private async void BtnExportBatch_Click(object sender, RoutedEventArgs e)
-
         {
-
             if (_swNos.Count == 0) return;
 
             var dlg = new OpenFolderDialog { Title = "选择标签导出目标文件夹" };
-
             if (dlg.ShowDialog() != true) return;
 
-
-
             string folder = dlg.FolderName;
-
             int count = 0;
-
-            foreach (var sw in _swNos)
-
+            try
             {
-
-                _cache.TryGetValue(sw, out var data);
-
-                if (data == null) continue;
-
-
-
-                RenderTargetBitmap rtb = RenderCardToBitmap(data, 300);
-
-                var enc = new PngBitmapEncoder();
-
-                enc.Frames.Add(BitmapFrame.Create(rtb));
-
-                string path = System.IO.Path.Combine(folder, $"资产标签_{sw}.png");
-
-                using (var fs = File.OpenWrite(path))
-
+                foreach (var sw in _swNos)
                 {
+                    _cache.TryGetValue(sw, out var data);
+                    if (data == null) continue;
 
-                    enc.Save(fs);
+                    RenderTargetBitmap rtb = RenderCardToBitmap(data, 300);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(rtb));
 
+                    string safeSw = string.Join("_", sw.Split(System.IO.Path.GetInvalidFileNameChars()));
+                    string path = System.IO.Path.Combine(folder, $"资产标签_{safeSw}.png");
+                    using (var fs = File.Create(path))
+                    {
+                        enc.Save(fs);
+                    }
+                    count++;
+                    // 每导出 5 张让出一次 UI 消息泵，防止批量渲染时界面假死
+                    if (count % 5 == 0) await Task.Yield();
                 }
 
-                count++;
-
+                MessageBox.Show($"已成功批量导出 {count} 张 300 DPI 高清标签至：\n{folder}", "批量导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
-
-            MessageBox.Show($"已成功批量导出 {count} 张 300 DPI 高清标签至：\n{folder}", "批量导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
-
+            catch (Exception ex)
+            {
+                AppLogger.Error("QrCodeWindow.BtnExportBatch_Click", ex);
+                MessageBox.Show("批量导出标签失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
 

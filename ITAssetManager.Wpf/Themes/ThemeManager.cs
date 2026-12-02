@@ -18,7 +18,11 @@ namespace ITAssetManager.Wpf.Themes
     /// </summary>
     public static class ThemeManager
     {
-        private static readonly string ConfigPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "themeconfig.json");
+        private static readonly string ConfigDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ITAssetManager");
+        private static readonly string ConfigPath = Path.Combine(ConfigDir, "themeconfig.json");
+        private static readonly string LegacyConfigPath = Path.Combine(AppContext.BaseDirectory, "themeconfig.json");
 
         public static AppTheme CurrentTheme { get; private set; } = AppTheme.Apple;
 
@@ -34,9 +38,10 @@ namespace ITAssetManager.Wpf.Themes
         {
             try
             {
-                if (File.Exists(ConfigPath))
+                string? source = File.Exists(ConfigPath) ? ConfigPath : (File.Exists(LegacyConfigPath) ? LegacyConfigPath : null);
+                if (source != null)
                 {
-                    string json = File.ReadAllText(ConfigPath);
+                    string json = File.ReadAllText(source);
                     using var doc = JsonDocument.Parse(json);
                     if (doc.RootElement.TryGetProperty("Theme", out var prop))
                     {
@@ -115,6 +120,7 @@ namespace ITAssetManager.Wpf.Themes
             {
                 try
                 {
+                    Directory.CreateDirectory(ConfigDir);
                     var dict = new Dictionary<string, string> { ["Theme"] = theme.ToString() };
                     File.WriteAllText(ConfigPath, JsonSerializer.Serialize(dict));
                 }
