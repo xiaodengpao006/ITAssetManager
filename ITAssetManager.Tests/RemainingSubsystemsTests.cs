@@ -448,5 +448,39 @@ namespace ITAssetManager.Tests
             Assert.Contains("已报废资产非法通电连网", rogueAlert);
             Assert.False(ContainsEmoji(rogueAlert));
         }
+
+        [Fact]
+        public async Task PeripheralRepositories_Mutators_FailClosed()
+        {
+            var ciRepo = new CiRelationshipRepository();
+            var assetRepo = new AssetRepository();
+            var netCfgRepo = new NetworkDeviceConfigRepository();
+            var edgeRepo = new EdgeProbeRepository();
+
+            foreach (var (user, role) in new[] { ("", ""), ("viewer1", "Auditor") })
+            {
+                await WithUserAsync(user, role, async () =>
+                {
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                        ciRepo.AddRelationshipAsync(new CiRelationship { SourceSwNo = "SW1", TargetSwNo = "SW2", RelationType = "ConnectedTo" }));
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                        ciRepo.DeleteRelationshipAsync(1));
+                    // 即使参数为空，硬件扩容也必须优先拦截权限（Fail-Closed）
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                        assetRepo.ApplyHardwareUpgradeAsync("", 0, 0, "内存", "", "viewer1"));
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                        netCfgRepo.SaveConfigAsync(new NetworkDeviceConfig { SwNo = "NET01", ConfigText = "hostname sw1" }));
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                        edgeRepo.CreateTaskAsync("probe-01", "10.0.0.0/24", "fast"));
+                });
+            }
+
+            // 边缘探针任务下发仅限管理员，Helpdesk 也必须被拒绝
+            await WithUserAsync("helpdesk1", "Helpdesk", async () =>
+            {
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                    edgeRepo.CreateTaskAsync("probe-01", "10.0.0.0/24", "fast"));
+            });
+        }
     }
 }

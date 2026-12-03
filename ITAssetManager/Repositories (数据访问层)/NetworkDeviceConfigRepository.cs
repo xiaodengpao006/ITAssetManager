@@ -117,6 +117,7 @@ SELECT SCOPE_IDENTITY();";
 
         public async Task<int> SaveConfigAsync(NetworkDeviceConfig cfg)
         {
+            CurrentUser.EnsureCanEdit("保存网络设备配置");
             if (string.IsNullOrEmpty(cfg.FileHash))
             {
                 cfg.FileHash = ComputeSha256(cfg.ConfigText ?? "");

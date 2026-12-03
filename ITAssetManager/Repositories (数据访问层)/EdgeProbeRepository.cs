@@ -140,6 +140,7 @@ namespace ITAssetManager
 
         public async Task<int> CreateTaskAsync(string probeId, string subnet, string mode)
         {
+            CurrentUser.EnsureAdmin("下发边缘探针任务");
             await EnsureTablesAsync();
             string sql = """
             INSERT INTO Edge_Probe_Tasks (Probe_ID, Target_Subnet, Scan_Mode, Status, Created_At)
