@@ -769,7 +769,7 @@ VALUES
         }
 
         /// <summary>
-        /// 查询全网状态变更审计流水
+        /// 查询全网状态变更审计流水（支持多厂区隔离）
         /// </summary>
         public async Task<List<StatusAuditLogItem>> GetStatusAuditLogsAsync(string? swNo = null, string? triggerType = null, int limit = 200)
         {
@@ -777,25 +777,34 @@ VALUES
             try
             {
                 int safeLimit = Math.Clamp(limit, 1, 2000);
+                string scopedSite = CurrentUser.ScopedSite;
+                string siteJoin = string.IsNullOrWhiteSpace(scopedSite)
+                    ? string.Empty
+                    : " INNER JOIN dbo.Assets_Master M ON L.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @scopedSite";
+
                 string sql = $@"
 SELECT TOP ({safeLimit})
-    Log_Id, SW_No, Old_Status, New_Status, Trigger_Type, Reason, Confidence, Operator, Details, Created_At
-FROM dbo.Asset_Status_Audit_Logs
+    L.Log_Id, L.SW_No, L.Old_Status, L.New_Status, L.Trigger_Type, L.Reason, L.Confidence, L.Operator, L.Details, L.Created_At
+FROM dbo.Asset_Status_Audit_Logs L{siteJoin}
 WHERE 1=1";
 
                 var paramList = new List<SqlParameter>();
+                if (!string.IsNullOrWhiteSpace(scopedSite))
+                {
+                    paramList.Add(new SqlParameter("@scopedSite", scopedSite));
+                }
                 if (!string.IsNullOrEmpty(swNo))
                 {
-                    sql += " AND SW_No LIKE @swNo";
+                    sql += " AND L.SW_No LIKE @swNo";
                     paramList.Add(new SqlParameter("@swNo", "%" + swNo + "%"));
                 }
                 if (!string.IsNullOrEmpty(triggerType) && triggerType != "全部")
                 {
-                    sql += " AND Trigger_Type = @trigger";
+                    sql += " AND L.Trigger_Type = @trigger";
                     paramList.Add(new SqlParameter("@trigger", triggerType));
                 }
 
-                sql += " ORDER BY Log_Id DESC";
+                sql += " ORDER BY L.Log_Id DESC";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, paramList.ToArray());
                 foreach (DataRow r in dt.Rows)
@@ -817,20 +826,24 @@ WHERE 1=1";
             }
             catch (Exception ex)
             {
-                Console.WriteLine("GetStatusAuditLogsAsync 异常: " + ex.Message);
+                AppLogger.Error("AssetStatusRepository.GetStatusAuditLogsAsync", ex);
             }
             return list;
         }
 
         /// <summary>
-        /// 状态治理中心全局 KPI 仪表盘指标统计
+        /// 状态治理中心全局 KPI 仪表盘指标统计（支持多厂区隔离）
         /// </summary>
         public async Task<StatusGovernanceKpi> GetStatusGovernanceKpiAsync()
         {
             var kpi = new StatusGovernanceKpi();
             try
             {
-                string sql = @"
+                string scopedSite = CurrentUser.ScopedSite;
+                bool hasScope = !string.IsNullOrWhiteSpace(scopedSite);
+                string siteWhere = hasScope ? " AND Site = @scopedSite" : string.Empty;
+
+                string sql = $@"
 SELECT
     COUNT(1) AS TotalAssets,
     SUM(CASE WHEN STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%' THEN 1 ELSE 0 END) AS InUseCount,
@@ -840,9 +853,11 @@ SELECT
     SUM(CASE WHEN STATUS LIKE '%借出%' OR STATUS LIKE '%Borrowed%' THEN 1 ELSE 0 END) AS BorrowedCount,
     SUM(CASE WHEN STATUS LIKE '%报废%' OR STATUS LIKE '%Retired%' THEN 1 ELSE 0 END) AS RetiredCount
 FROM dbo.Assets_Master
-WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
+WHERE (IsDeleted IS NULL OR IsDeleted = 0){siteWhere}";
 
-                DataTable dt = await SqlHelper.ExecuteTableAsync(sql);
+                DataTable dt = hasScope
+                    ? await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@scopedSite", scopedSite))
+                    : await SqlHelper.ExecuteTableAsync(sql);
                 if (dt.Rows.Count > 0)
                 {
                     DataRow r = dt.Rows[0];
@@ -855,31 +870,46 @@ WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
                     kpi.RetiredCount = r["RetiredCount"] != DBNull.Value ? Convert.ToInt32(r["RetiredCount"]) : 0;
                 }
 
+                string logSiteJoin = hasScope
+                    ? " INNER JOIN dbo.Assets_Master M ON L.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @scopedSite"
+                    : string.Empty;
+                string recSiteJoin = hasScope
+                    ? " INNER JOIN dbo.Assets_Master M ON R.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @scopedSite"
+                    : string.Empty;
+
                 // 统计今日自动跃迁数
-                string todaySql = @"
-SELECT COUNT(1) FROM dbo.Asset_Status_Audit_Logs
-WHERE Created_At >= CAST(GETDATE() AS DATE)";
-                object? todayObj = await SqlHelper.ExecuteScalarAsync(todaySql);
-                kpi.TodayAutoTransitions = Convert.ToInt32(todayObj);
+                string todaySql = $@"
+SELECT COUNT(1) FROM dbo.Asset_Status_Audit_Logs L{logSiteJoin}
+WHERE L.Created_At >= CAST(GETDATE() AS DATE)";
+                object? todayObj = hasScope
+                    ? await SqlHelper.ExecuteScalarAsync(todaySql, new SqlParameter("@scopedSite", scopedSite))
+                    : await SqlHelper.ExecuteScalarAsync(todaySql);
+                kpi.TodayAutoTransitions = todayObj != null && todayObj != DBNull.Value ? Convert.ToInt32(todayObj) : 0;
 
                 // 统计待审核建议数
-                string pendingSql = @"
-SELECT COUNT(1) FROM dbo.Asset_Status_Recommendations
-WHERE Review_Status = N'待审核'";
-                object? pendingObj = await SqlHelper.ExecuteScalarAsync(pendingSql);
-                kpi.PendingZombieRecommendations = Convert.ToInt32(pendingObj);
+                string pendingSql = $@"
+SELECT COUNT(1) FROM dbo.Asset_Status_Recommendations R{recSiteJoin}
+WHERE R.Review_Status = N'待审核'";
+                object? pendingObj = hasScope
+                    ? await SqlHelper.ExecuteScalarAsync(pendingSql, new SqlParameter("@scopedSite", scopedSite))
+                    : await SqlHelper.ExecuteScalarAsync(pendingSql);
+                kpi.PendingZombieRecommendations = pendingObj != null && pendingObj != DBNull.Value ? Convert.ToInt32(pendingObj) : 0;
 
                 // 统计非法报废复活拦截数
-                string rogueSql = @"
-SELECT COUNT(1) FROM dbo.Asset_Status_Audit_Logs
-WHERE Trigger_Type = @rogueTrigger";
-                object? rogueObj = await SqlHelper.ExecuteScalarAsync(rogueSql,
-                    new SqlParameter("@rogueTrigger", StatusTransitionTrigger.RogueRetiredAlert));
-                kpi.RogueRetiredAlerts = Convert.ToInt32(rogueObj);
+                string rogueSql = $@"
+SELECT COUNT(1) FROM dbo.Asset_Status_Audit_Logs L{logSiteJoin}
+WHERE L.Trigger_Type = @rogueTrigger";
+                object? rogueObj = hasScope
+                    ? await SqlHelper.ExecuteScalarAsync(rogueSql,
+                        new SqlParameter("@rogueTrigger", StatusTransitionTrigger.RogueRetiredAlert),
+                        new SqlParameter("@scopedSite", scopedSite))
+                    : await SqlHelper.ExecuteScalarAsync(rogueSql,
+                        new SqlParameter("@rogueTrigger", StatusTransitionTrigger.RogueRetiredAlert));
+                kpi.RogueRetiredAlerts = rogueObj != null && rogueObj != DBNull.Value ? Convert.ToInt32(rogueObj) : 0;
             }
             catch (Exception ex)
             {
-                Console.WriteLine("GetStatusGovernanceKpiAsync 异常: " + ex.Message);
+                AppLogger.Error("AssetStatusRepository.GetStatusGovernanceKpiAsync", ex);
             }
             return kpi;
         }
