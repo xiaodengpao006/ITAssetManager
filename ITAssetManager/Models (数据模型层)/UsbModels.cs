@@ -40,7 +40,7 @@ namespace ITAssetManager
         public bool IsAuthorized { get; set; }
 
         /// <summary>展示状态标签</summary>
-        public string StatusBadge => IsAuthorized ? "✅ 企业受信" : "🚨 私人外来";
+        public string StatusBadge => IsAuthorized ? "企业受信" : "私人外来";
 
         /// <summary>展示颜色</summary>
         public string StatusColor => IsAuthorized ? "#10B981" : "#EF4444";
@@ -113,8 +113,8 @@ namespace ITAssetManager
         public int UncontrolledUsbCount { get; set; }
         public List<UsbHistoryRecord> RiskyDevices { get; set; } = new List<UsbHistoryRecord>();
         public string RiskSummary => HasRecentUncontrolledUsb
-            ? $"🚨 离职安全警告：近 {RecentDays} 天内曾接入 {UncontrolledUsbCount} 次未经授权的私人外来移动存储，存在敏感数据拷贝风险！"
-            : $"✅ 移动存储审计合规：近 {RecentDays} 天内未检测到非受信移动存储接入。";
+            ? $"离职安全警告：近 {RecentDays} 天内曾接入 {UncontrolledUsbCount} 次未经授权的私人外来移动存储，存在敏感数据拷贝风险！"
+            : $"移动存储审计合规：近 {RecentDays} 天内未检测到非受信移动存储接入。";
     }
 
     /// <summary>
@@ -141,24 +141,24 @@ namespace ITAssetManager
                     name.Contains("expansion") || name.Contains("toshiba") || name.Contains("passport") ||
                     name.Contains("ultra touch") || name.Contains("portable"))
                 {
-                    return "💽 移动硬盘";
+                    return "移动硬盘";
                 }
                 if (name.Contains("key") || name.Contains("token") || name.Contains("dongle") ||
                     name.Contains("ftsafe") || name.Contains("epass") || name.Contains("smart card"))
                 {
-                    return "🔑 加密狗/Token";
+                    return "加密狗/Token";
                 }
-                return "💾 移动U盘";
+                return "移动U盘";
             }
         }
 
         /// <summary>是否为大容量移动硬盘（高危防泄密资产）</summary>
-        public bool IsLargeExternalDrive => StorageTypeCategory == "💽 移动硬盘";
+        public bool IsLargeExternalDrive => StorageTypeCategory == "移动硬盘";
 
         /// <summary>挂载状态（按最近接入时间在24小时内判定是否可能在线）</summary>
         public bool IsRecentlyConnected => LastConnected.HasValue && (DateTime.Now - LastConnected.Value).TotalHours <= 24;
 
-        public string MountStateBadge => IsRecentlyConnected ? "🟢 近期活跃/在线" : "⚪ 离线历史痕迹";
+        public string MountStateBadge => IsRecentlyConnected ? "近期活跃/在线" : "离线历史痕迹";
         public string MountStateColor => IsRecentlyConnected ? "#10B981" : "#64748B";
 
         /// <summary>是否具备逻辑驱动器盘符（代表操作系统成功挂载了物理文件系统）</summary>
@@ -178,7 +178,7 @@ namespace ITAssetManager
         }
 
         /// <summary>存储介质读写/挂载倾向</summary>
-        public string ActivityTendency => HasDriveLetter ? "📂 挂载驱动器 (具备直接文件读写风险)" : "🔌 仅总线枚举/插拔 (无逻辑盘符)";
+        public string ActivityTendency => HasDriveLetter ? "挂载驱动器 (具备直接文件读写风险)" : "仅总线枚举/插拔 (无逻辑盘符)";
 
         public string ActivityTendencyColor => HasDriveLetter ? "#EF4444" : "#64748B";
     }

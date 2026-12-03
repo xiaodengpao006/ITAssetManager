@@ -44,7 +44,7 @@ namespace ITAssetManager.Wpf
                 _fullUserList = await _userRepository.GetUsersAsync();
                 
                 int total = _fullUserList.Count;
-                int admins = _fullUserList.Count(u => u.Role == "Admin");
+                int admins = _fullUserList.Count(u => UserRepository.IsAdminRole(u.Role));
                 int users = total - admins;
 
                 lblTotalUsers.Text = total.ToString();
@@ -69,11 +69,11 @@ namespace ITAssetManager.Wpf
 
             if (_selectedRoleFilter == "Admin")
             {
-                filtered = filtered.Where(u => u.Role == "Admin");
+                filtered = filtered.Where(u => UserRepository.IsAdminRole(u.Role));
             }
             else if (_selectedRoleFilter == "User")
             {
-                filtered = filtered.Where(u => u.Role != "Admin");
+                filtered = filtered.Where(u => !UserRepository.IsAdminRole(u.Role));
             }
 
             if (!string.IsNullOrEmpty(keyword))
@@ -213,7 +213,7 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        // ==================== ⚡ 一键快捷新建用户 ====================
+        // ==================== 一键快捷新建用户 ====================
 
         private async void BtnQuickAdd_Click(object sender, RoutedEventArgs e)
         {
@@ -227,26 +227,34 @@ namespace ITAssetManager.Wpf
             if (string.IsNullOrEmpty(username)) return;
             username = username.Trim();
 
-            if (await _userRepository.IsUsernameExistsAsync(username))
+            try
             {
-                MessageBox.Show($"登录账号【{username}】已存在，请换一个账号名！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
+                if (await _userRepository.IsUsernameExistsAsync(username))
+                {
+                    MessageBox.Show($"登录账号【{username}】已存在，请换一个账号名！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                User u = new User
+                {
+                    Username = username,
+                    Password = "123456",
+                    RealName = name,
+                    Role = "User"
+                };
+
+                bool success = await _userRepository.AddUserAsync(u);
+                if (success)
+                {
+                    MessageBox.Show($"用户【{name}】已一键创建完成！\n\n登录账号：{username}\n初始密码：123456\n角色权限：标准用户",
+                        "一键创建成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await LoadUserDataAsync();
+                }
             }
-
-            User u = new User
+            catch (Exception ex)
             {
-                Username = username,
-                Password = "123456",
-                RealName = name,
-                Role = "User"
-            };
-
-            bool success = await _userRepository.AddUserAsync(u);
-            if (success)
-            {
-                MessageBox.Show($"✓ 用户【{name}】已一键创建完成！\n\n登录账号：{username}\n初始密码：123456\n角色权限：标准用户",
-                    "一键创建成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                await LoadUserDataAsync();
+                AppLogger.Error("UserManagementWindow.BtnQuickAdd_Click", ex);
+                MessageBox.Show("快捷新建用户失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -277,7 +285,7 @@ namespace ITAssetManager.Wpf
                 var batchList = candidates.Select(c => (c.suggestedUsername, c.realName, "User")).ToList();
                 int created = await _userRepository.BatchCreateUsersAsync(batchList);
 
-                MessageBox.Show($"✓ 批量开通完成！成功为 {created} 名员工建立了系统登录账号。\n初始密码：123456", "批量开通成功",
+                MessageBox.Show($"批量开通完成！成功为 {created} 名员工建立了系统登录账号。\n初始密码：123456", "批量开通成功",
                     MessageBoxButton.OK, MessageBoxImage.Information);
 
                 await LoadUserDataAsync();

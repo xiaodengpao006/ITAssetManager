@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -26,6 +26,7 @@ namespace ITAssetManager.Wpf
             Closed += (_, _) => DisposeWorkbench();
             Loaded += async (_, _) =>
             {
+                if (btnCaptureSnapshot != null) btnCaptureSnapshot.IsEnabled = CurrentUser.IsAdmin;
                 _isInitialized = true;
                 await LoadDataAsync();
             };
@@ -87,7 +88,15 @@ namespace ITAssetManager.Wpf
 
         private void RenderTrendChart()
         {
-            if (_snapshots == null || _snapshots.Count == 0) return;
+            var emptyPlot = plotTrend.Plot;
+            if (_snapshots == null || _snapshots.Count == 0)
+            {
+                emptyPlot.Clear();
+                ChartTheme.Apply(emptyPlot);
+                ChartTheme.ShowEmptyTitle(emptyPlot, "暂无月度封账快照，请点击「生成快照」创建");
+                plotTrend.Refresh();
+                return;
+            }
 
             var plot = plotTrend.Plot;
             plot.Clear();
@@ -181,6 +190,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnCaptureSnapshot_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：生成全网月度封账快照需要系统管理员权限。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var confirm = MessageBox.Show(
                 $"确认以当前全量台账数据，生成或刷新本月（{DateTime.Now:yyyy-MM}）的封账快照存档吗？\n" +
                 $"生成的快照将持久化保存，用于后续历史对比与年终资产审计。",

@@ -140,10 +140,10 @@
                     <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorderModern}"
                             BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,16,0">
                         <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="rbModeRunbooks" Content="📖 实战手册" GroupName="KnowledgeTopMode"
+                            <RadioButton x:Name="rbModeRunbooks" Content="实战手册" GroupName="KnowledgeTopMode"
                                          IsChecked="True" Style="{StaticResource ModernSegmentedToggle}"
                                          Checked="RbMode_Changed" ToolTip="切换至 IT 运维实战手册与标准操作规程 (SOP)" />
-                            <RadioButton x:Name="rbModeTickets" Content="🔧 历史工单" GroupName="KnowledgeTopMode"
+                            <RadioButton x:Name="rbModeTickets" Content="历史工单" GroupName="KnowledgeTopMode"
                                          Style="{StaticResource ModernSegmentedToggle}"
                                          Checked="RbMode_Changed" ToolTip="切换至历史现场故障排查与工单沉淀库" />
                         </StackPanel>
@@ -264,10 +264,10 @@
                                             <TextBlock Text="{Binding TargetEnvironment}" Foreground="{DynamicResource MutedTextBrush}" FontSize="10"
                                                        TextTrimming="CharacterEllipsis" MaxWidth="150" />
                                         </Border>
-                                        <Border Background="#ECFDF5" BorderBrush="#10B981" BorderThickness="1"
+                                        <Border Background="{DynamicResource BrushStatusInUseBg}" BorderBrush="{DynamicResource BrushSemanticSuccess}" BorderThickness="1"
                                                 CornerRadius="6" Padding="6,1" VerticalAlignment="Center"
                                                 Visibility="{Binding HasImages, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="{Binding ImageBadge}" Foreground="#059669" FontWeight="Bold" FontSize="10" />
+                                            <TextBlock Text="{Binding ImageBadge}" Foreground="{DynamicResource BrushSemanticSuccess}" FontWeight="Bold" FontSize="10" />
                                         </Border>
                                     </StackPanel>
 
@@ -286,7 +286,7 @@
                     <Border Grid.Row="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0">
                         <DockPanel LastChildFill="False">
                             <TextBlock x:Name="lblArticleCount" Text="共 0 篇实战手册" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeTiny}" VerticalAlignment="Center" />
-                            <TextBlock DockPanel.Dock="Right" Text="⚡ 模糊分词即时命中" Foreground="{DynamicResource BrushPrimary}" FontSize="10" VerticalAlignment="Center" />
+                            <TextBlock DockPanel.Dock="Right" Text="模糊分词即时命中" Foreground="{DynamicResource BrushPrimary}" FontSize="10" VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
                 </Grid>
@@ -307,7 +307,9 @@
                         <Border Width="64" Height="64" CornerRadius="20" Background="{DynamicResource BrushPrimarySurface}"
                                 BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,0,16"
                                 HorizontalAlignment="Center">
-                            <TextBlock Text="📖" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Path Data="{StaticResource IconBook}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="28" Height="28"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock Text="请在左侧选择一篇实战手册查看，或点击上方「新建手册」创建指引"
                                    FontSize="{StaticResource FontSizeMedium}" FontWeight="Bold"
@@ -349,7 +351,7 @@
                                     <Border Width="3.5" HorizontalAlignment="Left" Background="{DynamicResource BrushPrimary}"
                                             CornerRadius="2" Margin="-16,-12,0,-12" />
                                     <StackPanel Margin="6,0,0,0">
-                                        <TextBlock Text="📌 问题背景与场景概要" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}"
+                                        <TextBlock Text="问题背景与场景概要" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}"
                                                    Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
                                         <TextBlock x:Name="txtArtSummary" Text="概要描述" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource SubTextBrush}" FontSize="{StaticResource FontSizeSmall}" LineHeight="22" />
@@ -392,16 +394,16 @@
                                                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="13"
                                                            Foreground="{DynamicResource TextBrush}" LineHeight="22" Margin="0,0,0,12" />
 
-                                                <!-- 2026 避坑提醒横幅 (Modern Amber Alert) -->
-                                                <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1"
+                                                <!-- 2026 避坑提醒横幅 (双主题自适应 Amber Alert) -->
+                                                <Border Background="{DynamicResource BrushSemanticWarningDim}" BorderBrush="{DynamicResource BrushSemanticWarning}" BorderThickness="1"
                                                         CornerRadius="8" Padding="14,10" Margin="0,0,0,12"
                                                         Visibility="{Binding HasWarning, Converter={StaticResource BoolToVis}}">
                                                     <Grid>
-                                                        <Border Width="3.5" HorizontalAlignment="Left" Background="#F59E0B"
+                                                        <Border Width="3.5" HorizontalAlignment="Left" Background="{DynamicResource BrushSemanticWarning}"
                                                                 CornerRadius="2" Margin="-14,-10,0,-10" />
                                                         <DockPanel LastChildFill="True" Margin="6,0,0,0">
-                                                            <TextBlock Text="⚠️ 避坑提醒：" FontWeight="Bold" Foreground="#B45309" FontSize="12" Margin="0,0,6,0" />
-                                                            <TextBlock Text="{Binding WarningNotice}" Foreground="#92400E" FontSize="12" TextWrapping="Wrap" LineHeight="18" />
+                                                            <TextBlock Text="避坑提醒：" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" FontSize="12" Margin="0,0,6,0" />
+                                                            <TextBlock Text="{Binding WarningNotice}" Foreground="{DynamicResource TextBrush}" FontSize="12" TextWrapping="Wrap" LineHeight="18" />
                                                         </DockPanel>
                                                     </Grid>
                                                 </Border>
@@ -435,7 +437,7 @@
                                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                                                     <Button Style="{StaticResource SecondaryButton}" Height="24" Padding="8,0" Margin="0,0,8,0"
                                                                             Click="BtnExecuteStepCommand_Click" Tag="{Binding Command}"
-                                                                            Content="⚡ 执行指令" FontSize="11" ToolTip="以 Windows 管理员提权权限 (runas) 在命令提示符中直接打开并执行该指令" />
+                                                                            Content="执行指令" FontSize="11" ToolTip="以 Windows 管理员提权权限 (runas) 在命令提示符中直接打开并执行该指令" />
                                                                     <Button Style="{StaticResource PrimaryButton}" Height="24" Padding="10,0" Margin="0,0,14,0"
                                                                             Click="BtnCopyStepCommand_Click" Tag="{Binding Command}"
                                                                             Content="复制指令" FontSize="11" ToolTip="一键将该命令复制至 Windows 剪贴板" />
@@ -443,7 +445,7 @@
                                                                     <StackPanel Orientation="Horizontal" Opacity="0.6" VerticalAlignment="Center">
                                                                         <TextBlock Text="─" Foreground="#CCCCCC" FontSize="11" Margin="0,0,10,0" VerticalAlignment="Center" />
                                                                         <TextBlock Text="□" Foreground="#CCCCCC" FontSize="11" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                                                        <TextBlock Text="✕" Foreground="#CCCCCC" FontSize="11" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="×" Foreground="#CCCCCC" FontSize="12" VerticalAlignment="Center" />
                                                                     </StackPanel>
                                                                 </StackPanel>
                                                             </DockPanel>
@@ -476,7 +478,7 @@
                                                                HorizontalAlignment="Center" Loaded="StepImage_Loaded" Tag="{Binding ImageBase64}" />
                                                         <!-- 图像工具栏 -->
                                                         <DockPanel Margin="0,10,0,0" LastChildFill="False">
-                                                            <TextBlock Text="📸 实战现场界面截图" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center" />
+                                                            <TextBlock Text="实战现场界面截图" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center" />
                                                             <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Height="28" Padding="14,0"
                                                                     Click="BtnViewStepImage_Click" Tag="{Binding ImageBase64}"
                                                                     Content="查看大图" ToolTip="全屏查看高清截图并支持滚轮缩放与复制" />
@@ -489,14 +491,14 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- 📎 离线工具包与脚本附件区 (Payloads & Scripts) -->
+                            <!-- 离线工具包与脚本附件区 (Payloads & Scripts) -->
                             <Border x:Name="bdrAttachments" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1" CornerRadius="12" Padding="18,16" Margin="0,0,0,16"
                                     SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,12">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="📎 离线工具包与脚本附件" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock Text="离线工具包与脚本附件" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" />
                                             <TextBlock x:Name="lblAttachmentCount" Text="（共 0 个附件）" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
                                         </StackPanel>
                                     </DockPanel>
@@ -529,14 +531,14 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- 💬 一线实战踩坑笔记与补充备忘 (Field Notes & Gotchas) -->
+                            <!-- 一线实战踩坑笔记与补充备忘 (Field Notes & Gotchas) -->
                             <Border x:Name="bdrNotes" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1" CornerRadius="12" Padding="18,16" Margin="0,0,0,16"
                                     SnapsToDevicePixels="True" RenderOptions.ClearTypeHint="Enabled">
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,12">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="💬 一线实战踩坑笔记与补充备忘" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock Text="一线实战踩坑笔记与补充备忘" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextBrush}" />
                                             <TextBlock x:Name="lblNoteCount" Text="（共 0 条实战经验）" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
                                         </StackPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="现场工程师可随时补充特殊批次、固件差异等排查备忘" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
@@ -583,7 +585,7 @@
                                                        VerticalAlignment="Top" Margin="4,2,0,0" IsHitTestVisible="False"
                                                        Visibility="{Binding Text, ElementName=txtNewNoteText, Converter={StaticResource StringEmptyToVis}}" />
                                             <DockPanel Grid.Row="1" Margin="0,8,0,0" LastChildFill="False">
-                                                <TextBlock Text="💡 补充笔记不会修改手册主文，将作为一线工匠经验持久沉淀并在全网同步共享"
+                                                <TextBlock Text="补充笔记不会修改手册主文，将作为一线工匠经验持久沉淀并在全网同步共享"
                                                            FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                                                 <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0"
                                                         Click="BtnAddNote_Click" Content="追加笔记" ToolTip="提交并追加一条现场实战排错笔记" />

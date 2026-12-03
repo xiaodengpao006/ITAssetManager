@@ -32,11 +32,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="评估终端" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblTotalCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -58,17 +58,17 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="Win11 合规" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="WIN11" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="WIN11" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblWin11Count" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
                                Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
-                    <TextBlock x:Name="lblWin11Rate" Text="达标占比 -%" Grid.Row="2" FontSize="11" Foreground="#10B981" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="lblWin11Rate" Text="达标占比 -%" Grid.Row="2" FontSize="11" Foreground="{DynamicResource BrushSemanticSuccess}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
 
@@ -84,11 +84,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="可就地升级" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="UPGRADE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="UPGRADE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblWin10UpgradeCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -110,11 +110,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="硬件不满足" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="REPLACE" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="REPLACE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblIncompatibleCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"

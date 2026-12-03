@@ -4907,8 +4907,71 @@ VALUES (@Month, @Total, @InUse, @Idle, @Retired, @Buy, @Net, @W11, @W10, @Leg, G
             });
         }
 
+        /// <summary>
+        /// 闲置/备用资产原子调拨领用（Fail-Closed RBAC + 多厂区隔离 + 事务锁防并发抢占 + 写入 Asset_Logs）
+        /// </summary>
+        public async Task<bool> AllocateIdleAssetAsync(string swNo, string targetOwner, string targetDept, string operatorName)
+        {
+            CurrentUser.EnsureCanEdit("闲置资产调拨领用");
+            if (string.IsNullOrWhiteSpace(swNo))
+                throw new ArgumentException("资产编号不能为空。", nameof(swNo));
+            if (string.IsNullOrWhiteSpace(targetOwner))
+                throw new ArgumentException("领用人不能为空。", nameof(targetOwner));
+
+            string cleanSw = swNo.Trim();
+            string cleanOwner = targetOwner.Trim();
+            string cleanDept = (targetDept ?? string.Empty).Trim();
+            string cleanOp = !string.IsNullOrWhiteSpace(operatorName)
+                ? operatorName.Trim()
+                : (!string.IsNullOrWhiteSpace(CurrentUser.RealName) ? CurrentUser.RealName : "IT管理员");
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+
+            string updateSql = $@"
+                UPDATE dbo.Assets_Master WITH (UPDLOCK, HOLDLOCK)
+                SET STATUS = N'在用',
+                    Owner_Chinese_Name = @Owner,
+                    Department = @Dept,
+                    UpdatedAt = GETDATE()
+                WHERE SW_No = @SwNo
+                  AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  AND (STATUS LIKE N'%闲置%' OR STATUS LIKE N'%备用%' OR LOWER(ISNULL(STATUS, N'')) = 'in stock')
+                  AND ISNULL(STATUS, N'') NOT LIKE N'%报废%';";
+
+            bool ok = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+            {
+                int affected;
+                using (var cmd = new SqlCommand(updateSql, conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@Owner", cleanOwner);
+                    cmd.Parameters.AddWithValue("@Dept", cleanDept);
+                    cmd.Parameters.AddWithValue("@SwNo", cleanSw);
+                    if (!string.IsNullOrEmpty(scopedSite))
+                        cmd.Parameters.AddWithValue("@scopedSite", scopedSite);
+                    affected = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
+
+                if (affected <= 0) return false;
+
+                var (logSql, logParams) = SqlHelper.BuildLogCommand(
+                    cleanSw, "闲置调拨",
+                    $"闲置设备调拨领用给员工 [{cleanOwner}]（部门:{cleanDept}），状态转为在用",
+                    cleanOp);
+                using (var logCmd = new SqlCommand(logSql, conn, tx))
+                {
+                    if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                    await logCmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+                }
+
+                return true;
+            }, IsolationLevel.ReadCommitted).ConfigureAwait(false);
+
+            return ok;
+        }
+
         public async Task<bool> CaptureCurrentSnapshotAsync(string opName)
         {
+            CurrentUser.EnsureAdmin("生成全网月度封账快照");
             await EnsureMonthlySnapshotsSchemaAsync();
             var assets = await GetAllAssetsForReportAsync();
             string currentMonth = DateTime.Now.ToString("yyyy-MM");

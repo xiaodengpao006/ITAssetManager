@@ -58,7 +58,7 @@ namespace ITAssetManager
         public decimal TotalValue => (UnitPrice ?? 0m) * CurrentStock;
 
         [Browsable(false)]
-        public string StockStatus => IsLowStock ? "⚠️ 库存不足" : "正常";
+        public string StockStatus => CurrentStock <= 0 ? "已缺货" : (IsLowStock ? "库存不足" : "正常");
 
         // UI 辅助属性
         [Browsable(false)]

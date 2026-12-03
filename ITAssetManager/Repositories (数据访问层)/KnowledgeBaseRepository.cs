@@ -310,6 +310,7 @@ WHERE Article_ID = @id";
 
         public async Task<int> SaveAttachmentAsync(int articleId, string fileName, byte[] data, string uploadedBy)
         {
+            CurrentUser.EnsureCanEdit("上传知识库附件");
             await EnsureSchemaAsync();
             string sql = @"
 INSERT INTO dbo.IT_Knowledge_Attachments (Article_ID, File_Name, File_Size, File_Data, Uploaded_By, Uploaded_At)
@@ -340,6 +341,7 @@ SELECT SCOPE_IDENTITY();";
 
         public async Task<bool> DeleteAttachmentAsync(int attachmentId)
         {
+            CurrentUser.EnsureCanEdit("删除知识库附件");
             await EnsureSchemaAsync();
             string sql = "DELETE FROM dbo.IT_Knowledge_Attachments WHERE Attachment_ID = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", attachmentId));
@@ -373,6 +375,7 @@ SELECT SCOPE_IDENTITY();";
 
         public async Task<int> AddNoteAsync(int articleId, string author, string noteText)
         {
+            CurrentUser.EnsureCanEdit("添加知识库评论笔记");
             await EnsureSchemaAsync();
             string sql = @"
 INSERT INTO dbo.IT_Knowledge_Notes (Article_ID, Author, Note_Text, Created_At)
@@ -390,6 +393,7 @@ SELECT SCOPE_IDENTITY();";
 
         public async Task<bool> DeleteNoteAsync(int noteId)
         {
+            CurrentUser.EnsureCanEdit("删除知识库评论笔记");
             await EnsureSchemaAsync();
             string sql = "DELETE FROM dbo.IT_Knowledge_Notes WHERE Note_ID = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", noteId));
@@ -426,6 +430,7 @@ SELECT SCOPE_IDENTITY();";
 
         public async Task<int> CreateRevisionSnapshotAsync(int articleId, string title, string stepsJson, string summary, string modifiedBy)
         {
+            CurrentUser.EnsureCanEdit("创建知识库版本快照");
             await EnsureSchemaAsync();
             string sql = @"
 DECLARE @nextNo INT;
@@ -449,6 +454,7 @@ SELECT SCOPE_IDENTITY();";
 
         public async Task<bool> RollbackToRevisionAsync(int articleId, int revisionId, string rollbackAuthor)
         {
+            CurrentUser.EnsureCanEdit("回滚知识库历史版本");
             await EnsureSchemaAsync();
             string getSql = "SELECT Title, Steps_Json FROM dbo.IT_Knowledge_Revisions WHERE Revision_ID = @rid AND Article_ID = @aid";
             DataTable dt = await SqlHelper.ExecuteTableAsync(getSql, new SqlParameter("@rid", revisionId), new SqlParameter("@aid", articleId));
@@ -489,6 +495,7 @@ WHERE Article_ID = @id";
         /// </summary>
         public async Task<bool> DeleteArticleAsync(int articleId)
         {
+            CurrentUser.EnsureCanEdit("删除知识库文章");
             await EnsureSchemaAsync();
             string sql = "DELETE FROM dbo.IT_Knowledge_Articles WHERE Article_ID = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", articleId));
@@ -588,7 +595,7 @@ WHERE Article_ID = @id";
                         {
                             StepNo = 2,
                             Title = "配置系统 DCOM 默认安全与身份模拟级别",
-                            Description = "按 Win+R 输入 dcomcnfg 打开组件服务，导航至 [计算机] ➔ [我的电脑] 属性，确保默认身份验证级别为'连接'，默认模拟级别为'标识'。",
+                            Description = "按 Win+R 输入 dcomcnfg 打开组件服务，导航至 [计算机] -> [我的电脑] 属性，确保默认身份验证级别为'连接'，默认模拟级别为'标识'。",
                             Command = "dcomcnfg",
                             WarningNotice = "切勿将默认验证级别改为'无'，否则会导致其他系统服务报 RPC 安全告警。"
                         },
@@ -627,7 +634,7 @@ WHERE Article_ID = @id";
                         {
                             StepNo = 2,
                             Title = "创建 PERC RAID 5 虚拟磁盘",
-                            Description = "登录 iDRAC Web 控制台，进入 [存储] ➔ [虚拟磁盘] ➔ [创建虚拟磁盘]，布局选择 RAID 5，勾选至少 3 块同规格 SAS/SATA 硬盘，条带大小建议 64KB。",
+                            Description = "登录 iDRAC Web 控制台，进入 [存储] -> [虚拟磁盘] -> [创建虚拟磁盘]，布局选择 RAID 5，勾选至少 3 块同规格 SAS/SATA 硬盘，条带大小建议 64KB。",
                             Command = "racadm storage get vdisks",
                             WarningNotice = "RAID 5 容量利用率为 (N-1)*单盘容量，创建时需勾选'快速初始化'以提高创建速度。"
                         }
@@ -681,8 +688,8 @@ WHERE Article_ID = @id";
                 // 为 SOP 1 自动注入离线工具附件与一线踩坑笔记
                 string regContent = "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Control\\Print]\r\n\"RpcAuthnLevelPrivacyEnabled\"=dword:00000000\r\n";
                 byte[] regBytes = System.Text.Encoding.UTF8.GetBytes(regContent);
-                await SaveAttachmentAsync(id1, "Fix_Print_RpcAuthnLevel_0x0000011b.reg", regBytes, "全球IT工程师");
-                await AddNoteAsync(id1, "张工 (现场一线运维)", "实测对 Windows 11 22H2/23H2/24H2 共享打印机报错 100% 修复有效。注意：只需在连接物理打印机的服务端电脑执行，客户端电脑无需修改！");
+                if (CurrentUser.CanEditAssets) await SaveAttachmentAsync(id1, "Fix_Print_RpcAuthnLevel_0x0000011b.reg", regBytes, "全球IT工程师");
+                if (CurrentUser.CanEditAssets) await AddNoteAsync(id1, "张工 (现场一线运维)", "实测对 Windows 11 22H2/23H2/24H2 共享打印机报错 100% 修复有效。注意：只需在连接物理打印机的服务端电脑执行，客户端电脑无需修改！");
             }
             catch (Exception ex)
             {
@@ -724,6 +731,7 @@ WHERE Article_ID = @id";
 
         public async Task<bool> DeleteKnowledgeAsync(string ticketId)
         {
+            CurrentUser.EnsureCanEdit("删除知识库条目");
             await EnsureSchemaAsync();
             string deleteSql = "DELETE FROM IT_Troubleshooting_Logs WHERE Ticket_ID = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(deleteSql, new SqlParameter("@id", ticketId));

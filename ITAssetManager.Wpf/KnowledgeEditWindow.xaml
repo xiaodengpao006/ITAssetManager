@@ -150,9 +150,12 @@
                                         <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center"
                                                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                    Foreground="{DynamicResource TextBrush}" />
-                                        <TextBlock Grid.Column="2" Text="📷" FontSize="11"
-                                                   Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}"
-                                                   ToolTip="已附带实战操作截图" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                        <Border Grid.Column="2" Background="{DynamicResource BrushStatusInUseBg}" BorderBrush="{DynamicResource BrushSemanticSuccess}"
+                                                BorderThickness="1" CornerRadius="4" Padding="4,1" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                Visibility="{Binding HasImage, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="已附带实战操作截图">
+                                            <TextBlock Text="图" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
+                                        </Border>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -201,7 +204,7 @@
                                  ToolTip="如：net stop spooler &amp;&amp; net start spooler" />
 
                         <!-- 避坑提醒 -->
-                        <TextBlock Text="⚠️ 避坑提醒 / 注意事项 (选填)" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="避坑提醒 / 注意事项 (选填)" Style="{StaticResource FieldLabel}" />
                         <TextBox x:Name="txtStepWarning" Style="{StaticResource FieldInput}" Margin="0,0,0,12"
                                  ToolTip="标明容易踩坑的地方，如：必须以管理员身份打开，否则修改无效" />
 
@@ -211,7 +214,7 @@
                             <StackPanel>
                                 <DockPanel LastChildFill="True">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="📸 实战操作截图 (核心痛点)" FontWeight="Bold"
+                                        <TextBlock Text="实战操作截图 (核心痛点)" FontWeight="Bold"
                                                    FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
                                         <TextBlock Text="· 截屏后直接按 Ctrl+V 粘贴" FontSize="{StaticResource FontSizeTiny}"
                                                    Foreground="{DynamicResource BrushPrimary}" Margin="8,0,0,0" />
@@ -239,7 +242,9 @@
                                         <Image x:Name="imgStepThumb" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                RenderOptions.BitmapScalingMode="HighQuality" />
                                         <StackPanel x:Name="pnlImagePlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                            <TextBlock Text="📷" FontSize="26" HorizontalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" />
+                                            <Path Data="{StaticResource IconMonitor}" Style="{StaticResource IconPath}"
+                                                  Stroke="{DynamicResource MutedTextBrush}" Width="28" Height="28"
+                                                  HorizontalAlignment="Center" />
                                             <TextBlock Text="暂无截图。按下 [Win+Shift+S] 截屏后，直接点击上方「粘贴截图」即可！"
                                                        FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,6,0,0" />
                                         </StackPanel>
@@ -248,13 +253,13 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- 📎 步骤附件与工具包下载区 (Payloads & Scripts) -->
+                        <!-- 步骤附件与工具包下载区 (Payloads & Scripts) -->
                         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="12" Margin="0,12,0,0">
                             <StackPanel>
                                 <DockPanel LastChildFill="True">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="📎 附件与运维脚本工具包" FontWeight="Bold"
+                                        <TextBlock Text="附件与运维脚本工具包" FontWeight="Bold"
                                                    FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" />
                                         <TextBlock Text="· 支持 .reg / .bat / .ps1 / .zip 等离线配置包" FontSize="{StaticResource FontSizeTiny}"
                                                    Foreground="{DynamicResource MutedTextBrush}" Margin="8,0,0,0" />

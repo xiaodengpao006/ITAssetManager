@@ -28,11 +28,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticIdle}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="闲置备用" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#120284C7" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="SPARE" FontSize="9" FontWeight="Bold" Foreground="#0284C7" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusIdleBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="SPARE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblIdleTotalCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -52,11 +52,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="累计原值" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ORIGINAL" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ORIGINAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblIdleBuyPrice" Grid.Row="1" Text="¥ 0" FontSize="22" FontWeight="Bold"
@@ -76,11 +76,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="账面净值" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="NET-VALUE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="NET-VALUE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblIdleNetValue" Grid.Row="1" Text="¥ 0" FontSize="22" FontWeight="Bold"
@@ -100,16 +100,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="高配优选" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="PREMIUM" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="PREMIUM" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblHighSpecIdleCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticSuccess}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="优质库存 · 内存≥16G优先推荐" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -165,15 +165,15 @@
 
         <!-- 匹配结果提示卡片 -->
         <ctrl:WorkbenchShell.ToolbarExtraContent>
-            <Border x:Name="bdMatchResult" Background="#1510B981" BorderBrush="#3010B981" BorderThickness="1"
+            <Border x:Name="bdMatchResult" Background="{DynamicResource BrushStatusInUseBg}" BorderBrush="{DynamicResource BrushSemanticSuccess}" BorderThickness="1"
                     CornerRadius="6" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
                 <DockPanel LastChildFill="True">
-                    <Button DockPanel.Dock="Right" Content="一键办理调拨出库" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0"
-                            Click="BtnTransferMatched_Click" />
+                    <Button x:Name="btnTransferMatched" DockPanel.Dock="Right" Content="办理调拨" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0"
+                            Click="BtnTransferMatched_Click" ToolTip="一键办理选中闲置设备的调拨出库" />
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="txtMatchHeadline" Text="推荐调拨设备：SW-XXXX (ThinkPad T14 / i5-1135G7 / 16GB / 512GB)"
-                                   FontSize="12" FontWeight="Bold" Foreground="#10B981" />
-                        <TextBlock x:Name="txtMatchSavings" Text="★ 优先调拨库房闲置设备，可直接满足业务配置要求，为公司节约采购支出约 ¥5,200 元！"
+                                   FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
+                        <TextBlock x:Name="txtMatchSavings" Text="优先调拨库房闲置设备，可直接满足业务配置要求，为公司节约采购支出约 ¥5,200 元！"
                                    FontSize="11" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
                     </StackPanel>
                 </DockPanel>
@@ -199,7 +199,7 @@
                     <DataGridTextColumn Header="内存" Binding="{Binding RAM}" Width="95" />
                     <DataGridTextColumn Header="硬盘" Binding="{Binding HardDisk}" Width="100" />
                     <DataGridTextColumn Header="采购原值" Binding="{Binding BuyPriceDisplay}" Width="100" />
-                    <DataGridTextColumn Header="当前净值" Binding="{Binding NetBookValueDisplay}" Width="100" Foreground="#F59E0B" FontWeight="SemiBold" />
+                    <DataGridTextColumn Header="当前净值" Binding="{Binding NetBookValueDisplay}" Width="100" Foreground="{DynamicResource BrushSemanticWarning}" FontWeight="SemiBold" />
                     <DataGridTextColumn Header="存放位置" Binding="{Binding Floor}" Width="120" />
                     <DataGridTextColumn Header="原使用人" Binding="{Binding OwnerName}" Width="85" />
                     <DataGridTextColumn Header="原部门" Binding="{Binding Department}" Width="95" />

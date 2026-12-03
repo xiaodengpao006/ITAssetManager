@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Data;
 using System.IO;
 using System.Text;
@@ -46,7 +46,7 @@ namespace ITAssetManager.Wpf
             {
                 _currentPivotTable = await _repo.GeneratePivotDataAsync(rowDim, colDim, metricTag);
                 dgvPivot.ItemsSource = _currentPivotTable.DefaultView;
-                lblStatus.Text = $"交叉透视生成完成！行维度：{rowDim}（{_currentPivotTable.Rows.Count - 1} 项） | 列维度：{colDim}（{_currentPivotTable.Columns.Count - 2} 类） | 统计指标：{metricName}";
+                lblStatus.Text = $"交叉透视生成完成！行维度：{rowDim}（{Math.Max(0, _currentPivotTable.Rows.Count - 1)} 项） | 列维度：{colDim}（{Math.Max(0, _currentPivotTable.Columns.Count - 2)} 类） | 统计指标：{metricName}";
                 UpdateKpis(metricTag, metricName);
             }
             catch (Exception ex)
@@ -92,7 +92,7 @@ namespace ITAssetManager.Wpf
         {
             if (e.Column is DataGridTextColumn textCol)
             {
-                if (e.PropertyName == _currentPivotTable?.Columns[0].ColumnName)
+                if (_currentPivotTable != null && _currentPivotTable.Columns.Count > 0 && e.PropertyName == _currentPivotTable.Columns[0].ColumnName)
                 {
                     textCol.FontWeight = FontWeights.SemiBold;
                     textCol.Width = new DataGridLength(140, DataGridLengthUnitType.Auto);

@@ -30,16 +30,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="活跃介质" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiActive" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticSuccess}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="在线挂载 · 24小时内接入" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -55,17 +55,17 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="未受控盘" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiUnauthorized" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#EF4444" VerticalAlignment="Center" Margin="0,1,0,0" />
-                    <TextBlock Text="高危外来 · 未在白名单登记" Grid.Row="2" FontSize="11" Foreground="#EF4444" TextTrimming="CharacterEllipsis" />
+                               Foreground="{DynamicResource BrushSemanticDanger}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="高危外来 · 未在白名单登记" Grid.Row="2" FontSize="11" Foreground="{DynamicResource BrushSemanticDanger}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
 
@@ -80,16 +80,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="大容量盘" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="LARGE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LARGE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiLargeDrive" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticWarning}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="大盘合规 · 大于64G重点防泄密" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -105,11 +105,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="涉及电脑" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="HOSTS" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="HOSTS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiHosts" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
@@ -130,16 +130,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticIdle}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="受控白单" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#120284C7" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="CONTROL" FontSize="9" FontWeight="Bold" Foreground="#0284C7" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusIdleBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="CONTROL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiWhitelist" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#0284C7" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticIdle}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="官方受控 · 已备案硬件序列号" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -152,13 +152,13 @@
                 <RadioButton x:Name="RbFilterAll" Content="全部介质" IsChecked="True" Margin="4,0,12,0"
                              VerticalAlignment="Center" Checked="FilterRadio_Checked" />
                 <RadioButton x:Name="RbFilterUnauthorized" Content="外来黑盘" Margin="0,0,12,0"
-                             Foreground="#EF4444" FontWeight="SemiBold" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                             Foreground="{DynamicResource BrushSemanticDanger}" FontWeight="SemiBold" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
                 <RadioButton x:Name="RbFilterLargeDrive" Content="大容量盘" Margin="0,0,12,0"
-                             Foreground="#F59E0B" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                             Foreground="{DynamicResource BrushSemanticWarning}" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
                 <RadioButton x:Name="RbFilterRecentActive" Content="近期活跃" Margin="0,0,12,0"
-                             Foreground="#10B981" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                             Foreground="{DynamicResource BrushSemanticSuccess}" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
                 <RadioButton x:Name="RbFilterAuthorized" Content="受控白单" Margin="0,0,12,0"
-                             Foreground="#0284C7" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                             Foreground="{DynamicResource BrushSemanticIdle}" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
                 <Border Width="1" Height="14" Background="{DynamicResource BrushBorderModern}" Margin="4,0,10,0" VerticalAlignment="Center" />
                 <CheckBox x:Name="ChkSuppressNoise" Content="屏蔽外设白噪声" IsChecked="True"
                           VerticalAlignment="Center" Checked="ChkSuppressNoise_CheckedChanged" Unchecked="ChkSuppressNoise_CheckedChanged"
@@ -283,10 +283,10 @@
                     <DataGridTemplateColumn Header="合规判定" Width="110" SortMemberPath="StatusBadge">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border x:Name="SecBorder" CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0" Background="#15EF4444">
+                                <Border x:Name="SecBorder" CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0" Background="{DynamicResource BrushSemanticDangerDim}">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse x:Name="SecDot" Width="6" Height="6" Fill="#EF4444" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                        <TextBlock x:Name="SecTxt" Text="{Binding StatusBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#EF4444" />
+                                        <Ellipse x:Name="SecDot" Width="6" Height="6" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SecTxt" Text="{Binding StatusBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushSemanticDanger}" />
                                     </StackPanel>
                                 </Border>
                                 <DataTemplate.Triggers>

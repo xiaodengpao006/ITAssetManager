@@ -53,11 +53,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="评估资产" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiTotalAssets" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
@@ -77,16 +77,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="生效规则" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="RULES" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="RULES" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiActiveRules" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticSuccess}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="规则引擎 · 动态判定规则" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -101,16 +101,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="IPAM 网段" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#123B82F6" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="SUBNET" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="SUBNET" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiSubnetZones" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#3B82F6" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="安全分区 · 网段拓扑映射" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -125,16 +125,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#8B5CF6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticSpare}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="虚拟/云机" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#128B5CF6" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="VIRTUAL" FontSize="9" FontWeight="Bold" Foreground="#8B5CF6" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusSpareBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="VIRTUAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSpare}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiVirtualCount" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#8B5CF6" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticSpare}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="虚拟计算 · 容器与云节点" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -149,16 +149,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="车间工控" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="MES" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="MES" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiIndustrialCount" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticWarning}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="生产制造 · 工业产线主机" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -221,7 +221,7 @@
         <ctrl:WorkbenchShell.MainContent>
             <TabControl x:Name="MainTabControl" Background="Transparent" BorderThickness="0">
             <!-- Tab 1: 规则管理中心 -->
-            <TabItem Header="📋 规则库 (Rules)">
+            <TabItem Header="规则库 (Rules)">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -234,7 +234,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="💡 规则引擎按【优先级数值 (Priority)】升序求值（数值越小越优先）；一旦命中条件组合即赋予相应资产类型与网络模式，不再继续向下匹配。"
+                            <TextBlock Grid.Column="0" Text="规则引擎按【优先级数值 (Priority)】升序求值（数值越小越优先）；一旦命中条件组合即赋予相应资产类型与网络模式，不再继续向下匹配。"
                                        FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
                                        Text="双击表格行即可快速编辑该规则" Foreground="{DynamicResource PrimaryBrush}" FontSize="12" />
@@ -280,7 +280,7 @@
             </TabItem>
 
             <!-- Tab 2: IPAM 网段与安全区域规划 -->
-            <TabItem Header="🌐 IPAM 网段 (Subnets)">
+            <TabItem Header="IPAM 网段 (Subnets)">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -288,7 +288,7 @@
                     </Grid.RowDefinitions>
 
                     <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
-                        <TextBlock Text="💡 企业网段空间治理：设备只要分配在对应 CIDR 子网内，系统将自动继承网络安全属性（生产网隔离/办公网在线）与默认设备类型，杜绝隔离网台账误标。"
+                        <TextBlock Text="企业网段空间治理：设备只要分配在对应 CIDR 子网内，系统将自动继承网络安全属性（生产网隔离/办公网在线）与默认设备类型，杜绝隔离网台账误标。"
                                    FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" />
                     </Border>
 
@@ -323,7 +323,7 @@
             </TabItem>
 
             <!-- Tab 3: 全网试运行仿真与变更对账 -->
-            <TabItem Header="⚡ 仿真对账 (Dry-Run)" x:Name="TabSimulation">
+            <TabItem Header="仿真对账 (Dry-Run)" x:Name="TabSimulation">
                 <Grid Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -337,7 +337,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="🔬 仿真对账视图：高亮显示当前台账 vs 规则引擎最新决策差异。核验无误后，点击上方绿色【确认分类批量生效】一键安全入库。"
+                            <TextBlock Grid.Column="0" Text="仿真对账视图：高亮显示当前台账 vs 规则引擎最新决策差异。核验无误后，点击上方绿色【确认分类批量生效】一键安全入库。"
                                        FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center" />
                             <CheckBox Grid.Column="1" x:Name="ChkOnlyShowChanges" Content="仅显示拟发生变更的资产"
                                       IsChecked="True" VerticalAlignment="Center" FontWeight="Bold"

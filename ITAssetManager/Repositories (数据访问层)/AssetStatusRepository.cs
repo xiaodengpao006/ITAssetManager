@@ -197,6 +197,7 @@ END;";
         /// </summary>
         public async Task<bool> SavePolicyAsync(AssetStatusPolicy policy, string operatorName = "系统")
         {
+            CurrentUser.EnsureAdmin("维护状态自动化规则策略");
             try
             {
                 var dict = new Dictionary<string, string>
@@ -260,6 +261,7 @@ VALUES (@key, @old, @new, @op)",
         /// </summary>
         public async Task<int> ResolveRecommendationsByTicketAsync(int ticketId, bool resolved, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("核销状态治理建议");
             if (ticketId <= 0 || !resolved) return 0;
             try
             {
@@ -317,6 +319,7 @@ FROM dbo.Asset_Status_Policy_Audit ORDER BY Changed_At DESC");
             string triggerType, string reason, int confidence,
             string operatorName, string details = "")
         {
+            CurrentUser.EnsureCanEdit("写入状态变更审计流水");
             try
             {
                 string sql = @"
@@ -350,6 +353,7 @@ VALUES
         /// </summary>
         public async Task<bool> AddRecommendationAsync(StatusRecommendationItem item)
         {
+            CurrentUser.EnsureCanEdit("新增状态治理建议");
             try
             {
                 string checkSql = @"
@@ -504,6 +508,7 @@ WHERE Review_Status = N'待审核'";
         /// </summary>
         public async Task<bool> ApproveRecommendationAsync(int recommendationId, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("批准资产状态变更建议");
             try
             {
                 string queryRecSql = @"
@@ -573,6 +578,7 @@ WHERE Recommendation_Id = @id";
         /// </summary>
         public async Task<bool> DismissRecommendationAsync(int recommendationId, string operatorName, string reason = "管理员人工驳回")
         {
+            CurrentUser.EnsureCanEdit("忽略资产状态变更建议");
             try
             {
                 string updateRecSql = @"
@@ -599,6 +605,7 @@ WHERE Recommendation_Id = @id";
         /// </summary>
         public async Task<int> BatchSetIsolatedModeAsync(List<int> recommendationIds, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("批量设为隔离冻结");
             if (recommendationIds == null || recommendationIds.Count == 0) return 0;
             int count = 0;
             try
@@ -1113,6 +1120,7 @@ WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0)
             string swNo, string currentStatus, string discoveredUser,
             string discoveredIp, bool assignUser, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("执行无接触自动激活");
             try
             {
                 string updateSql;
@@ -1173,6 +1181,7 @@ WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
         /// </summary>
         public async Task<bool> TryAutoCloseRepairAsync(string swNo, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("自动完结维修状态");
             try
             {
                 if (string.IsNullOrWhiteSpace(swNo)) return false;

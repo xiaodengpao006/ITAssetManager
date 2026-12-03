@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,8 +21,10 @@ namespace ITAssetManager.Wpf
         public AssetAnomalyReportWindow()
         {
             InitializeComponent();
+            GridLayoutStore.Register(this);
             Loaded += async (_, _) =>
             {
+                if (btnReturnSelected != null) btnReturnSelected.IsEnabled = CurrentUser.CanEditAssets;
                 _isInitialized = true;
                 await LoadDataAsync();
             };
@@ -136,6 +138,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnReturnSelected_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色无权执行批量退库。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var selected = dgvAnomalies.SelectedItems.Cast<AssetAnomalyItem>().ToList();
             if (selected.Count == 0)
             {

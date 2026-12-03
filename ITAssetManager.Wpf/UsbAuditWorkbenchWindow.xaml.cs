@@ -245,72 +245,68 @@ namespace ITAssetManager.Wpf
             }
         }
 
+        private void ExecuteUsbPolicyChange(UsbPolicyMode mode, string successMsg, string failPrefix)
+        {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：下发移动存储管控策略需要系统管理员权限。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            try
+            {
+                var (ok, msg) = UsbPolicyService.SetPolicyMode(mode);
+                if (ok)
+                {
+                    MessageBox.Show(successMsg, "策略下发成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show($"{failPrefix}：{msg}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("UsbAuditWorkbenchWindow.ExecuteUsbPolicyChange", ex);
+                MessageBox.Show($"{failPrefix}：{ex.Message}", "权限或系统异常", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void BtnSetReadOnly_Click(object sender, RoutedEventArgs e)
         {
-            var (ok, msg) = UsbPolicyService.SetPolicyMode(UsbPolicyMode.ReadOnly);
-            if (ok)
-            {
-                MessageBox.Show("已成功下发【🛡️ 强制只读防泄密】策略！\n\n系统已启用注册表 WriteProtect 写入锁：\n所有插入的移动介质只允许查阅资料，严禁向外拷出任何公司数据。",
-                    "策略下发成功", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else
-            {
-                MessageBox.Show("策略下发失败：" + msg, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            ExecuteUsbPolicyChange(
+                UsbPolicyMode.ReadOnly,
+                "已成功下发【强制只读防泄密】策略！\n\n系统已启用注册表 WriteProtect 写入锁：\n所有插入的移动介质只允许查阅资料，严禁向外拷出任何公司数据。",
+                "策略下发失败");
         }
 
         private void BtnSetBlocked_Click(object sender, RoutedEventArgs e)
         {
-            var (ok, msg) = UsbPolicyService.SetPolicyMode(UsbPolicyMode.Blocked);
-            if (ok)
-            {
-                MessageBox.Show("已成功下发【⛔ 彻底禁用移动存储】策略！\n\n系统已将 USBSTOR 驱动启动项禁用：\n所有移动硬盘与U盘插入后将被物理阻断不识别，鼠标键盘网卡不受影响。",
-                    "策略下发成功", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else
-            {
-                MessageBox.Show("策略下发失败：" + msg, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            ExecuteUsbPolicyChange(
+                UsbPolicyMode.Blocked,
+                "已成功下发【彻底禁用移动存储】策略！\n\n系统已将 USBSTOR 驱动启动项禁用：\n所有移动硬盘与U盘插入后将被物理阻断不识别，鼠标键盘网卡不受影响。",
+                "策略下发失败");
         }
 
         private void BtnSetNormal_Click(object sender, RoutedEventArgs e)
         {
-            var (ok, msg) = UsbPolicyService.SetPolicyMode(UsbPolicyMode.Normal);
-            if (ok)
-            {
-                MessageBox.Show("已成功恢复【🟢 正常放行】模式！\n移动存储介质已解除写入保护或禁用。",
-                    "策略下发成功", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else
-            {
-                MessageBox.Show("策略恢复失败：" + msg, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            ExecuteUsbPolicyChange(
+                UsbPolicyMode.Normal,
+                "已成功恢复【正常放行】模式！\n移动存储介质已解除写入保护或禁用。",
+                "策略恢复失败");
         }
 
         private async void BtnWhitelist_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                var list = await _usbRepo.GetAuthorizedUsbDevicesAsync();
-                var sb = new StringBuilder();
-                sb.AppendLine($"【企业受信移动存储白名单列表（共 {list.Count} 块）】");
-                sb.AppendLine("--------------------------------------------------------------------------------");
-                if (list.Count == 0)
-                {
-                    sb.AppendLine("当前暂无白名单登记介质。可在审计大盘选中介质后点击「加白名单」快速登记。");
-                }
-                else
-                {
-                    foreach (var item in list)
-                    {
-                        sb.AppendLine($"• [{item.SecurityLevel}] {item.DeviceName} (S/N: {item.DeviceSerial}) · 领用人: {item.AssignedTo} ({item.Department}) · 录入时间: {item.CreatedAt:yyyy-MM-dd}");
-                    }
-                }
-                MessageBox.Show(sb.ToString(), "企业官方移动存储白名单", MessageBoxButton.OK, MessageBoxImage.Information);
+                var dlg = new AuthorizedUsbWindow();
+                dlg.ShowDialogCentered(this);
+                await LoadDataAsync();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("查看白名单失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("UsbAuditWorkbenchWindow.BtnWhitelist_Click", ex);
+                MessageBox.Show("打开白名单窗口失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -339,9 +335,9 @@ namespace ITAssetManager.Wpf
                     sb.AppendLine("资产编号,使用人,所属部门,厂区,计算机名,IP地址,介质形态,设备商业名称/型号,盘符/卷标,硬件物理序列号(S/N),合规判定,活跃状态,首次接入时间,最近插拔时间,最后操作账号");
                     foreach (var r in _currentRecords)
                     {
-                        sb.AppendLine($"\"{EscapeCsv(r.SwNo)}\",\"{EscapeCsv(r.OwnerName)}\",\"{EscapeCsv(r.Department)}\",\"{EscapeCsv(r.Site)}\",\"{EscapeCsv(r.HostName)}\",\"{EscapeCsv(r.IpAddress)}\",\"{EscapeCsv(r.StorageTypeCategory)}\",\"{EscapeCsv(r.DeviceName)}\",\"{EscapeCsv(r.VolumeLabel)}\",\"{EscapeCsv(r.DeviceSerial)}\",\"{EscapeCsv(r.StatusBadge)}\",\"{EscapeCsv(r.MountStateBadge)}\",\"{EscapeCsv(r.FirstConnectedDisplay)}\",\"{EscapeCsv(r.LastConnectedDisplay)}\",\"{EscapeCsv(r.LastUser)}\"");
+                        sb.AppendLine(string.Join(",", CsvUtils.Escape(r.SwNo), CsvUtils.Escape(r.OwnerName), CsvUtils.Escape(r.Department), CsvUtils.Escape(r.Site), CsvUtils.Escape(r.HostName), CsvUtils.Escape(r.IpAddress), CsvUtils.Escape(r.StorageTypeCategory), CsvUtils.Escape(r.DeviceName), CsvUtils.Escape(r.VolumeLabel), CsvUtils.Escape(r.DeviceSerial), CsvUtils.Escape(r.StatusBadge), CsvUtils.Escape(r.MountStateBadge), CsvUtils.Escape(r.FirstConnectedDisplay), CsvUtils.Escape(r.LastConnectedDisplay), CsvUtils.Escape(r.LastUser)));
                     }
-                    File.WriteAllText(dlg.FileName, sb.ToString(), new UTF8Encoding(true));
+                    File.WriteAllText(dlg.FileName, sb.ToString(), CsvUtils.Utf8Bom);
                     MessageBox.Show($"审计报告导出成功！\n文件保存在：{dlg.FileName}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
@@ -351,6 +347,5 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private static string EscapeCsv(string? val) => (val ?? "").Replace("\"", "\"\"");
     }
 }

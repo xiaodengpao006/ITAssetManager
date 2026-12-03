@@ -12,7 +12,7 @@ namespace ITAssetManager
     /// </summary>
     public class UsbRepository
     {
-        private static bool _schemaEnsured = false;
+        private static volatile bool _schemaEnsured = false;
         private static readonly SemaphoreSlim _schemaLock = new SemaphoreSlim(1, 1);
 
         public async Task<bool> EnsureSchemaAsync()
@@ -104,6 +104,7 @@ ORDER BY ISNULL(L.Last_Connected, L.First_Connected) DESC, L.Log_ID DESC";
         /// </summary>
         public async Task<int> BatchSaveUsbLogsAsync(string swNo, string hostName, List<UsbHistoryRecord> records)
         {
+            CurrentUser.EnsureCanEdit("写入移动存储取证日志");
             if (string.IsNullOrWhiteSpace(swNo) || records == null || records.Count == 0) return 0;
             await EnsureSchemaAsync();
 
@@ -231,6 +232,7 @@ ORDER BY ISNULL(L.Last_Connected, L.First_Connected) DESC";
         /// </summary>
         public async Task<bool> SaveAuthorizedUsbDeviceAsync(AuthorizedUsbDevice device, string operatorName)
         {
+            CurrentUser.EnsureAdmin("维护企业受信移动存储白名单");
             if (device == null || string.IsNullOrWhiteSpace(device.DeviceSerial)) return false;
             await EnsureSchemaAsync();
 
@@ -271,6 +273,7 @@ END";
         /// </summary>
         public async Task<bool> DeleteAuthorizedUsbDeviceAsync(int id)
         {
+            CurrentUser.EnsureAdmin("移除企业受信移动存储白名单");
             await EnsureSchemaAsync();
             string sql = "DELETE FROM dbo.Authorized_Usb_Devices WHERE ID = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", id));
@@ -286,7 +289,15 @@ END";
             var stats = new UsbAuditStats();
             try
             {
-                string sql = @"
+                string? scopedSite = CurrentUser.ScopedSite;
+                string siteJoin = string.IsNullOrWhiteSpace(scopedSite)
+                    ? string.Empty
+                    : " INNER JOIN dbo.Assets_Master M ON L.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @ScopedSite";
+                var siteParams = string.IsNullOrWhiteSpace(scopedSite)
+                    ? Array.Empty<SqlParameter>()
+                    : new[] { new SqlParameter("@ScopedSite", scopedSite) };
+
+                string sql = $@"
 SELECT 
     COUNT(1) AS TotalLogs,
     COUNT(DISTINCT L.Device_Serial) AS TotalDevices,
@@ -294,9 +305,9 @@ SELECT
     SUM(CASE WHEN A.ID IS NULL THEN 1 ELSE 0 END) AS UnauthorizedCount,
     SUM(CASE WHEN L.Last_Connected >= DATEADD(hour, -24, GETDATE()) THEN 1 ELSE 0 END) AS RecentActiveCount
 FROM dbo.Asset_Usb_Logs L
-LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) = UPPER(LTRIM(RTRIM(A.Device_Serial)))";
+LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) = UPPER(LTRIM(RTRIM(A.Device_Serial))){siteJoin}";
 
-                var dt = await SqlHelper.ExecuteTableAsync(sql);
+                var dt = await SqlHelper.ExecuteTableAsync(sql, siteParams);
                 if (dt.Rows.Count > 0)
                 {
                     var r = dt.Rows[0];
@@ -311,13 +322,16 @@ LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) =
                 var authObj = await SqlHelper.ExecuteScalarAsync(sqlAuth);
                 stats.AuthorizedWhitelistCount = authObj != null && authObj != DBNull.Value ? Convert.ToInt32(authObj) : 0;
 
-                string sqlLarge = @"
-SELECT COUNT(1) FROM dbo.Asset_Usb_Logs 
-WHERE LOWER(Device_Name) LIKE '%hard drive%' OR LOWER(Device_Name) LIKE '%hdd%' OR LOWER(Device_Name) LIKE '%ssd%'
-   OR LOWER(Device_Name) LIKE '%seagate%' OR LOWER(Device_Name) LIKE '%western digital%' OR LOWER(Device_Name) LIKE '%wd %'
-   OR LOWER(Device_Name) LIKE '%elements%' OR LOWER(Device_Name) LIKE '%backup plus%' OR LOWER(Device_Name) LIKE '%passport%'
-   OR LOWER(Device_Name) LIKE '%toshiba%' OR LOWER(Device_Name) LIKE '%portable%'";
-                var largeObj = await SqlHelper.ExecuteScalarAsync(sqlLarge);
+                string sqlLarge = $@"
+SELECT COUNT(1) FROM dbo.Asset_Usb_Logs L{siteJoin}
+WHERE LOWER(L.Device_Name) LIKE '%hard drive%' OR LOWER(L.Device_Name) LIKE '%hdd%' OR LOWER(L.Device_Name) LIKE '%ssd%'
+   OR LOWER(L.Device_Name) LIKE '%seagate%' OR LOWER(L.Device_Name) LIKE '%western digital%' OR LOWER(L.Device_Name) LIKE '%wd %'
+   OR LOWER(L.Device_Name) LIKE '%elements%' OR LOWER(L.Device_Name) LIKE '%backup plus%' OR LOWER(L.Device_Name) LIKE '%passport%'
+   OR LOWER(L.Device_Name) LIKE '%toshiba%' OR LOWER(L.Device_Name) LIKE '%portable%'";
+                var largeParams = string.IsNullOrWhiteSpace(scopedSite)
+                    ? Array.Empty<SqlParameter>()
+                    : new[] { new SqlParameter("@ScopedSite", scopedSite) };
+                var largeObj = await SqlHelper.ExecuteScalarAsync(sqlLarge, largeParams);
                 stats.LargeDriveCount = largeObj != null && largeObj != DBNull.Value ? Convert.ToInt32(largeObj) : 0;
             }
             catch (Exception ex)
@@ -343,6 +357,12 @@ LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) =
 WHERE 1=1 ";
 
             var parameters = new List<SqlParameter>();
+            string? scopedSite = CurrentUser.ScopedSite;
+            if (!string.IsNullOrWhiteSpace(scopedSite))
+            {
+                sql += " AND M.Site = @ScopedSite";
+                parameters.Add(new SqlParameter("@ScopedSite", scopedSite));
+            }
             if (!string.IsNullOrWhiteSpace(keyword))
             {
                 sql += @" AND (

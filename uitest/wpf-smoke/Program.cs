@@ -1598,7 +1598,7 @@ SELECT 1 WHERE OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NOT NULL").GetAwai
                     VolumeLabel = "WORK_BACKUP",
                     LastConnected = DateTime.Now
                 };
-                bool isLarge = testUsb.IsLargeExternalDrive == true && testUsb.StorageTypeCategory == "💽 移动硬盘";
+                bool isLarge = testUsb.IsLargeExternalDrive == true && testUsb.StorageTypeCategory == "移动硬盘";
                 bool isRecent = testUsb.IsRecentlyConnected == true;
 
                 // C. PreflightTriageAsync 本地与探测校验

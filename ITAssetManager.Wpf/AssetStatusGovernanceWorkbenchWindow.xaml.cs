@@ -502,7 +502,7 @@ namespace ITAssetManager.Wpf
                         log.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
                 }
 
-                File.WriteAllText(sfd.FileName, sb.ToString(), Encoding.UTF8);
+                File.WriteAllText(sfd.FileName, sb.ToString(), CsvUtils.Utf8Bom);
                 MessageBox.Show($"成功导出 {_auditLogs.Count} 条状态审计流水至:\n{sfd.FileName}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -567,7 +567,7 @@ namespace ITAssetManager.Wpf
                 }
             }
 
-            MessageBox.Show($"✅ 已成功对 {count} 台超期失联设备执行保全冻结！", "治理生效", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show($"已成功对 {count} 台超期失联设备执行保全冻结！", "治理生效", MessageBoxButton.OK, MessageBoxImage.Information);
             await RefreshAllAsync();
         }
 
@@ -755,7 +755,7 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                MessageBox.Show($"✅ 成功为 {count} 台终端办理静默自动过户并同步部门！", "过户成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"成功为 {count} 台终端办理静默自动过户并同步部门！", "过户成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 await RefreshAllAsync();
             }
             finally
@@ -866,7 +866,7 @@ namespace ITAssetManager.Wpf
             }
 
             var confirm = MessageBox.Show(
-                $"🚨 确定要将检出私拆/缩水的 {tamperedList.Count} 台终端状态紧急变更为【配置异动】并执行安全锁死吗？\n\n该操作将记入最高级安全审计流水，直至桌面运维现场核查完毕。",
+                $"确定要将检出私拆/缩水的 {tamperedList.Count} 台终端状态紧急变更为【配置异动】并执行安全锁死吗？\n\n该操作将记入最高级安全审计流水，直至桌面运维现场核查完毕。",
                 "高危安全锁定确认",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
@@ -886,7 +886,7 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                MessageBox.Show($"🚨 成功对 {count} 台硬件异动终端执行【配置异动】安全锁死！", "锁定生效", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"成功对 {count} 台硬件异动终端执行【配置异动】安全锁死！", "锁定生效", MessageBoxButton.OK, MessageBoxImage.Information);
                 await RefreshAllAsync();
             }
             finally
@@ -982,7 +982,7 @@ namespace ITAssetManager.Wpf
             {
                 string op = CurrentUser.RealName ?? "健康前置预测引擎";
                 int count = await AssetHealthScoringService.Instance.BatchDispatchPreventiveWorkOrdersAsync(criticals, op);
-                MessageBox.Show($"✅ 已成功派发 {count} 份预防性维保工单！已核查可用备件库存并写入工单处置建议。", "派单成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"已成功派发 {count} 份预防性维保工单！已核查可用备件库存并写入工单处置建议。", "派单成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 await RefreshAllAsync();
             }
             finally
@@ -1113,7 +1113,7 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                MessageBox.Show($"✅ 成功解绑并回收 {count} 个商业软件许可证席位！", "回收成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"成功解绑并回收 {count} 个商业软件许可证席位！", "回收成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 await LoadLicenseReclaimAsync();
             }
             finally
