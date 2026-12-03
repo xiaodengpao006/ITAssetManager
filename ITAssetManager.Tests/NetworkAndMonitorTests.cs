@@ -11,6 +11,7 @@ using Xunit;
 
 namespace ITAssetManager.Tests
 {
+    [Collection("CurrentUserSerial")]
     public class NetworkAndMonitorTests
     {
         [Fact]

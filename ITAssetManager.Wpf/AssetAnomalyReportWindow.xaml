@@ -31,11 +31,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="隐患总数" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblTotalAnomalies" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -57,11 +57,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="长久离线" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ZOMBIE" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ZOMBIE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblZombieCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -198,11 +198,11 @@
         <ctrl:WorkbenchShell.ActionContent>
             <!-- 标准 4 字操作动作 + 统一图标 -->
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="批量退库" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
-                        Foreground="#DC2626" Click="BtnReturnSelected_Click" utils:UiIcon.Data="{StaticResource IconTransfer}"
+                <Button x:Name="btnReturnSelected" Content="批量退库" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        Foreground="{DynamicResource BrushSemanticDanger}" Click="BtnReturnSelected_Click" utils:UiIcon.Data="{StaticResource IconTransfer}"
                         ToolTip="对选中的长久离线或悬空设备执行批量退库为闲置" />
                 <Button Content="导出清单" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0" Margin="0,0,8,0"
-                        Click="BtnExport_Click" utils:UiIcon.Data="{StaticResource IconUpload}"
+                        Click="BtnExport_Click" utils:UiIcon.Data="{StaticResource IconDownload}"
                         ToolTip="导出当前异常隐患排查 CSV 报告" />
                 <Button Content="刷新数据" Style="{StaticResource SecondaryButton}" Height="28" Padding="12,0" Margin="0,0,8,0"
                         Click="BtnRefresh_Click" utils:UiIcon.Data="{StaticResource IconRefresh}"
@@ -312,7 +312,7 @@
                                 <StackPanel VerticalAlignment="Center" Margin="6,2">
                                     <TextBlock Text="{Binding RiskDescription}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding RiskDescription}" />
-                                    <TextBlock Text="{Binding SuggestedAction, StringFormat='处置对策: {0}'}" FontSize="11" Foreground="#2563EB"
+                                    <TextBlock Text="{Binding SuggestedAction, StringFormat='处置对策: {0}'}" FontSize="11" Foreground="{DynamicResource BrushPrimary}"
                                                TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding SuggestedAction}" />
                                 </StackPanel>
                             </DataTemplate>

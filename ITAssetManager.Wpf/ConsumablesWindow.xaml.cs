@@ -25,6 +25,10 @@ namespace ITAssetManager.Wpf
             Utils.GridLayoutStore.Register(this);
             Loaded += async (_, _) =>
             {
+                bool canEdit = CurrentUser.CanEditAssets;
+                btnInbound.IsEnabled = canEdit;
+                btnOutbound.IsEnabled = canEdit;
+                btnAddConsumable.IsEnabled = canEdit;
                 _isInitialized = true;
                 await LoadDataAsync();
             };
@@ -35,11 +39,36 @@ namespace ITAssetManager.Wpf
             try
             {
                 _allConsumables = await _repo.GetAllAsync();
+                SyncCategoryFilterOptions();
                 ApplyFilter();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("加载耗材数据失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void SyncCategoryFilterOptions()
+        {
+            string current = (cboCategoryFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "全部品类";
+            var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var obj in cboCategoryFilter.Items)
+            {
+                if (obj is ComboBoxItem ci && ci.Content is string s && !string.IsNullOrWhiteSpace(s))
+                    existing.Add(s);
+            }
+            foreach (var cat in _allConsumables.Select(x => x.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (existing.Add(cat))
+                    cboCategoryFilter.Items.Add(new ComboBoxItem { Content = cat });
+            }
+            foreach (var obj in cboCategoryFilter.Items)
+            {
+                if (obj is ComboBoxItem ci && string.Equals(ci.Content?.ToString(), current, StringComparison.OrdinalIgnoreCase))
+                {
+                    cboCategoryFilter.SelectedItem = ci;
+                    break;
+                }
             }
         }
 
@@ -135,6 +164,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnInbound_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色无权办理耗材入库。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var item = dgvConsumables.SelectedItem as Consumable;
             if (item == null)
             {
@@ -169,6 +203,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnOutbound_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色无权办理耗材出库。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var item = dgvConsumables.SelectedItem as Consumable;
             if (item == null)
             {
@@ -248,7 +287,8 @@ namespace ITAssetManager.Wpf
 
         private void BtnExport_Click(object sender, RoutedEventArgs e)
         {
-            if (_allConsumables.Count == 0)
+            var exportList = dgvConsumables.ItemsSource as List<Consumable> ?? _allConsumables;
+            if (exportList.Count == 0)
             {
                 MessageBox.Show("暂无数据可导出！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
@@ -266,7 +306,7 @@ namespace ITAssetManager.Wpf
             {
                 StringBuilder sb = new();
                 sb.AppendLine("耗材名称,分类,规格型号,单位,当前库存,安全库存,库存状态,单价(元),总金额(元),存放位置,备注");
-                foreach (var c in _allConsumables)
+                foreach (var c in exportList)
                 {
                     sb.AppendLine(string.Join(",",
                         CsvUtils.Escape(c.Name),

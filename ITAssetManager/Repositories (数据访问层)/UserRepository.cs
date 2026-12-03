@@ -44,13 +44,20 @@ namespace ITAssetManager
         public async Task<bool> AddUserAsync(string username, string password, string realName, string role, string assignedSite = "")
         {
             CurrentUser.EnsureAdmin("添加用户");
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("用户名不能为空。", nameof(username));
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
+                throw new ArgumentException("初始密码长度不能少于 6 位。", nameof(password));
+            if (string.IsNullOrWhiteSpace(role) || !AllowedRoles.Contains(role.Trim()))
+                throw new ArgumentException($"无效的角色标识：{role}", nameof(role));
+
             string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role, Assigned_Site) VALUES (@user, @pwd, @realName, @role, @assignedSite)";
             SqlParameter[] parameters = new SqlParameter[]
             {
-                new SqlParameter("@user", username),
+                new SqlParameter("@user", username.Trim()),
                 new SqlParameter("@pwd", CryptoHelper.HashPassword(password)),
-                new SqlParameter("@realName", realName),
-                new SqlParameter("@role", role),
+                new SqlParameter("@realName", (realName ?? string.Empty).Trim()),
+                new SqlParameter("@role", role.Trim()),
                 new SqlParameter("@assignedSite", string.IsNullOrWhiteSpace(assignedSite) ? (object)DBNull.Value : assignedSite.Trim())
             };
 
@@ -76,11 +83,38 @@ namespace ITAssetManager
             return rows > 0 ? tempPwd : null;
         }
 
+        private static readonly HashSet<string> AllowedRoles = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "SuperAdmin", "Admin", "System", "SiteAdmin", "Helpdesk", "Auditor", "User"
+        };
+
+        public static bool IsAdminRole(string? role) =>
+            string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(role, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(role, "System", StringComparison.OrdinalIgnoreCase);
+
         public async Task<bool> DeleteUserAsync(string username)
         {
             CurrentUser.EnsureAdmin("删除用户");
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("用户名不能为空。", nameof(username));
+            if (string.Equals(CurrentUser.Username, username.Trim(), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("禁止删除当前已登录的管理员账号，防止系统管理锁死。");
+
+            // 防止误删系统最后一个管理员
+            string checkSql = "SELECT Role FROM Users WHERE Username = @user";
+            var dt = await SqlHelper.ExecuteTableAsync(checkSql, new SqlParameter("@user", username.Trim()));
+            if (dt != null && dt.Rows.Count > 0 && IsAdminRole(dt.Rows[0]["Role"]?.ToString()))
+            {
+                object? cntObj = await SqlHelper.ExecuteScalarAsync(
+                    "SELECT COUNT(1) FROM Users WHERE LOWER(Role) IN ('admin', 'superadmin', 'system')");
+                int adminCount = cntObj != null && cntObj != DBNull.Value ? Convert.ToInt32(cntObj) : 0;
+                if (adminCount <= 1)
+                    throw new InvalidOperationException("禁止删除系统唯一剩余的管理员账号。");
+            }
+
             string deleteSql = "DELETE FROM Users WHERE Username = @user";
-            int rows = await SqlHelper.ExecuteNonQueryAsync(deleteSql, new SqlParameter("@user", username));
+            int rows = await SqlHelper.ExecuteNonQueryAsync(deleteSql, new SqlParameter("@user", username.Trim()));
             return rows > 0;
         }
 
@@ -99,9 +133,21 @@ namespace ITAssetManager
 
         public async Task<bool> ChangePasswordAsync(string username, string newPassword)
         {
-            if (!CurrentUser.IsAdmin && !string.Equals(CurrentUser.Username, username, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(CurrentUser.Username))
+            {
+                throw new UnauthorizedAccessException("权限不足：请先登录后再修改密码。");
+            }
+            if (string.IsNullOrWhiteSpace(username))
+            {
+                throw new ArgumentException("用户名不能为空。", nameof(username));
+            }
+            if (!CurrentUser.IsAdmin && !string.Equals(CurrentUser.Username, username.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 throw new UnauthorizedAccessException("权限不足：仅允许修改本人密码或由系统管理员重置。");
+            }
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            {
+                throw new ArgumentException("新密码长度不能少于 6 位。", nameof(newPassword));
             }
             string updateSql = "UPDATE Users SET Password = @newPwd WHERE Username = @user";
             SqlParameter[] updateParams = new SqlParameter[]
@@ -206,6 +252,27 @@ namespace ITAssetManager
         public async Task<bool> UpdateUserAsync(string username, string realName, string role, string assignedSite = "")
         {
             CurrentUser.EnsureAdmin("修改用户角色与管辖厂区");
+            if (string.IsNullOrWhiteSpace(username))
+                throw new ArgumentException("用户名不能为空。", nameof(username));
+            if (string.IsNullOrWhiteSpace(role) || !AllowedRoles.Contains(role.Trim()))
+                throw new ArgumentException($"无效的角色标识：{role}", nameof(role));
+
+            if (!IsAdminRole(role.Trim()))
+            {
+                if (string.Equals(CurrentUser.Username, username.Trim(), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("禁止将当前已登录的管理员降级为非管理员角色。");
+
+                var curDt = await SqlHelper.ExecuteTableAsync("SELECT Role FROM Users WHERE Username = @user", new SqlParameter("@user", username.Trim()));
+                if (curDt != null && curDt.Rows.Count > 0 && IsAdminRole(curDt.Rows[0]["Role"]?.ToString()))
+                {
+                    object? cntObj = await SqlHelper.ExecuteScalarAsync(
+                        "SELECT COUNT(1) FROM Users WHERE LOWER(Role) IN ('admin', 'superadmin', 'system')");
+                    int adminCount = cntObj != null && cntObj != DBNull.Value ? Convert.ToInt32(cntObj) : 0;
+                    if (adminCount <= 1)
+                        throw new InvalidOperationException("禁止降级系统唯一剩余的管理员账号。");
+                }
+            }
+
             string sql = "UPDATE Users SET Real_Name = @realName, Role = @role, Assigned_Site = @assignedSite WHERE Username = @user";
             SqlParameter[] parameters = new SqlParameter[]
             {

@@ -22,11 +22,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="用户总数" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" Background="#153B82F6" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
-                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
@@ -46,11 +46,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#8B5CF6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushSemanticSpare}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="管理员数" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" Background="#158B5CF6" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
-                            <TextBlock Text="ADMIN" FontSize="9" FontWeight="Bold" Foreground="#8B5CF6" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource BrushStatusSpareBg}" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="ADMIN" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSpare}" />
                         </Border>
                     </DockPanel>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
@@ -70,11 +70,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="标准用户" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" Background="#1510B981" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
-                            <TextBlock Text="USER" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="USER" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                         </Border>
                     </DockPanel>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
@@ -128,7 +128,7 @@
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <TextBlock x:Name="lblFormTitle" Text="新建系统用户" FontWeight="Bold" FontSize="{StaticResource FontSizeBody}"
                                    Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" />
-                        <Button DockPanel.Dock="Right" Content="✕ 关闭" Style="{StaticResource SecondaryButton}"
+                        <Button DockPanel.Dock="Right" Content="关闭表单" Style="{StaticResource SecondaryButton}"
                                 Padding="8,2" FontSize="{DynamicResource FontSizeTiny}" Click="BtnCloseForm_Click" HorizontalAlignment="Right" />
                     </DockPanel>
 

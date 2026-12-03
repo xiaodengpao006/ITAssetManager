@@ -61,12 +61,12 @@ namespace ITAssetManager
         [SupportedOSPlatform("windows")]
         public static (bool Success, string Message) SetPolicyMode(UsbPolicyMode mode)
         {
+            CurrentUser.EnsureAdmin("下发移动存储管控策略");
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 return (false, "非 Windows 平台不支持该策略");
 
             try
             {
-                CurrentUser.EnsureAdmin("下发移动存储管控策略");
 
                 switch (mode)
                 {
@@ -122,8 +122,8 @@ namespace ITAssetManager
         public static string GetPolicyDescription(UsbPolicyMode mode) => mode switch
         {
             UsbPolicyMode.Normal => "正常放行 (允许全权限读写)",
-            UsbPolicyMode.ReadOnly => "🛡️ 强制只读防泄密 (允许查阅，禁止拷出)",
-            UsbPolicyMode.Blocked => "⛔ 彻底禁用存储 (禁止一切移动介质)",
+            UsbPolicyMode.ReadOnly => "强制只读防泄密 (允许查阅，禁止拷出)",
+            UsbPolicyMode.Blocked => "彻底禁用存储 (禁止一切移动介质)",
             _ => "未知"
         };
     }

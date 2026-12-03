@@ -30,6 +30,20 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
+            if (newPwd.Length < 6)
+            {
+                MessageBox.Show("新密码长度不能少于 6 位！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (newPwd == oldPwd)
+            {
+                MessageBox.Show("新密码不能与原密码相同！", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             if (newPwd != confirmPwd)
             {
                 MessageBox.Show("两次输入的【新密码】不一致，请重新输入！", "提示",

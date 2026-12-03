@@ -113,7 +113,7 @@ namespace ITAssetManager.Wpf
                 bool ok = await _repository.RollbackToRevisionAsync(_articleId, _selectedRevision.RevisionId, operatorName);
                 if (ok)
                 {
-                    MessageBox.Show($"🎉 已成功回滚至版本 #{_selectedRevision.RevisionNo}！", "回滚成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show($"已成功回滚至版本 #{_selectedRevision.RevisionNo}！", "回滚成功", MessageBoxButton.OK, MessageBoxImage.Information);
                     WasRolledBack = true;
                     DialogResult = true;
                     Close();

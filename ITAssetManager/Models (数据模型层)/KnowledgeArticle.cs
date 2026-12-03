@@ -72,7 +72,7 @@ namespace ITAssetManager
         public bool HasImages => ImageCount > 0;
 
         [JsonIgnore]
-        public string ImageBadge => HasImages ? $"📷 {ImageCount}图" : "";
+        public string ImageBadge => HasImages ? $"{ImageCount}图" : "";
 
         [JsonIgnore]
         public string FormattedDate => UpdatedAt.ToString("yyyy-MM-dd HH:mm");
@@ -127,14 +127,14 @@ namespace ITAssetManager
                 string ext = System.IO.Path.GetExtension(FileName).ToLowerInvariant();
                 return ext switch
                 {
-                    ".reg" => "🔧",
-                    ".bat" or ".cmd" => "⚡",
-                    ".ps1" => "📜",
-                    ".zip" or ".rar" or ".7z" => "📦",
-                    ".inf" or ".sys" or ".dll" => "⚙️",
-                    ".txt" or ".log" => "📄",
-                    ".pdf" => "📕",
-                    _ => "📎"
+                    ".reg" => "REG",
+                    ".bat" or ".cmd" => "BAT",
+                    ".ps1" => "PS1",
+                    ".zip" or ".rar" or ".7z" => "ZIP",
+                    ".inf" or ".sys" or ".dll" => "SYS",
+                    ".txt" or ".log" => "TXT",
+                    ".pdf" => "PDF",
+                    _ => "FILE"
                 };
             }
         }

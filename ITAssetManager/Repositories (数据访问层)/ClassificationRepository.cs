@@ -140,7 +140,7 @@ namespace ITAssetManager
                 await UpgradeSangfor2026ClassificationRulesAsync();
 
                 // 5. 按照企业网络规划架构同步与对齐 11 大标准 IPAM 网段安全区域
-                await SyncStandardSubnetZoneRulesAsync();
+                if (CurrentUser.IsAdmin) await SyncStandardSubnetZoneRulesAsync();
 
                 return true;
             }
@@ -586,6 +586,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task SyncStandardSubnetZoneRulesAsync()
         {
+            CurrentUser.EnsureAdmin("同步标准子网分区规则");
             try
             {
                 foreach (var s in StandardEnterpriseSubnets)
@@ -729,6 +730,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<int> SaveRuleAsync(ClassificationRule rule)
         {
+            CurrentUser.EnsureAdmin("保存资产分类规则");
             _cachedRules = null;
             if (rule.RuleId == 0)
             {
@@ -775,6 +777,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<bool> DeleteRuleAsync(int ruleId)
         {
+            CurrentUser.EnsureAdmin("删除资产分类规则");
             _cachedRules = null;
             int count = await SqlHelper.ExecuteNonQueryAsync("DELETE FROM Classification_Rules WHERE Rule_Id = @id", new SqlParameter("@id", ruleId));
             return count > 0;
@@ -785,6 +788,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<int> SaveSubnetRuleAsync(SubnetZoneRule rule)
         {
+            CurrentUser.EnsureAdmin("保存子网分区规则");
             _cachedSubnets = null;
             if (rule.SubnetId == 0)
             {
@@ -845,6 +849,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<bool> DeleteSubnetRuleAsync(int subnetId)
         {
+            CurrentUser.EnsureAdmin("删除子网分区规则");
             _cachedSubnets = null;
             int count = await SqlHelper.ExecuteNonQueryAsync("DELETE FROM Subnet_Zone_Rules WHERE Subnet_Id = @id", new SqlParameter("@id", subnetId));
             return count > 0;
@@ -941,6 +946,7 @@ namespace ITAssetManager
         /// </summary>
         public async Task<int> ApplyClassificationBatchAsync(List<ClassificationChangeItem> changes, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("批量应用资产分类结果");
             int updated = 0;
             var changedList = changes.Where(c => c.HasChanged).ToList();
 

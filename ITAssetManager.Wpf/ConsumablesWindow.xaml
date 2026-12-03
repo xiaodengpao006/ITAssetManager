@@ -14,13 +14,13 @@
             <Setter Property="Padding" Value="9,3" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Background" Value="#1510B981" />
-            <Setter Property="BorderBrush" Value="#3510B981" />
+            <Setter Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushSemanticSuccess}" />
             <Setter Property="BorderThickness" Value="1" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsLowStock}" Value="True">
-                    <Setter Property="Background" Value="#15EF4444" />
-                    <Setter Property="BorderBrush" Value="#40EF4444" />
+                    <Setter Property="Background" Value="{DynamicResource BrushSemanticDangerDim}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource BrushSemanticDanger}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -42,11 +42,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="品类总数" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" Background="#153B82F6" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
-                            <TextBlock Text="SPECS" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="SPECS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
@@ -66,11 +66,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="累计库存" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" Background="#1510B981" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
-                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="TOTAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                         </Border>
                     </DockPanel>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
@@ -90,11 +90,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#0EA5E9" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushSemanticIdle}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="库存总值" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" Background="#150EA5E9" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
-                            <TextBlock Text="VALUE" FontSize="9" FontWeight="Bold" Foreground="#0EA5E9" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource BrushStatusIdleBg}" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="VALUE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
                         </Border>
                     </DockPanel>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
@@ -114,11 +114,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="安全预警" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" Background="#15EF4444" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
-                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        <Border DockPanel.Dock="Right" Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="4" Padding="5,1" HorizontalAlignment="Right">
+                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </Border>
                     </DockPanel>
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,2,0,0">
@@ -198,7 +198,7 @@
              3. 耗材库存表格主卡片 (由 WorkbenchShell 统一承载)
              ============================================================ -->
         <ctrl:WorkbenchShell.MainContent>
-            <DataGrid x:Name="dgvConsumables" AutoGenerateColumns="False" CanUserAddRows="False"
+            <DataGrid x:Name="dgvConsumables" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
                       HeadersVisibility="Column" SelectionMode="Single"
                       Background="Transparent" RowHeight="44"
                       BorderThickness="0" RowHeaderWidth="0"
@@ -261,7 +261,7 @@
                                             <Style TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressEmerald}">
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsLowStock}" Value="True">
-                                                        <Setter Property="Foreground" Value="#EF4444" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource BrushSemanticDanger}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -279,10 +279,10 @@
                                 <Border CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0">
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#1510B981" />
+                                            <Setter Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsLowStock}" Value="True">
-                                                    <Setter Property="Background" Value="#15EF4444" />
+                                                    <Setter Property="Background" Value="{DynamicResource BrushSemanticDangerDim}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -291,10 +291,10 @@
                                         <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center">
                                             <Ellipse.Style>
                                                 <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="#10B981" />
+                                                    <Setter Property="Fill" Value="{DynamicResource BrushSemanticSuccess}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsLowStock}" Value="True">
-                                                            <Setter Property="Fill" Value="#EF4444" />
+                                                            <Setter Property="Fill" Value="{DynamicResource BrushSemanticDanger}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -303,10 +303,10 @@
                                         <TextBlock Text="{Binding StockStatus}" FontSize="11" FontWeight="SemiBold">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#10B981" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource BrushSemanticSuccess}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsLowStock}" Value="True">
-                                                            <Setter Property="Foreground" Value="#EF4444" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource BrushSemanticDanger}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -324,7 +324,7 @@
                             <DataTemplate>
                                 <StackPanel VerticalAlignment="Center" Margin="8,2" HorizontalAlignment="Right">
                                     <TextBlock Text="{Binding TotalValue, StringFormat='¥{0:N2}'}" FontWeight="Bold" FontSize="12"
-                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#10B981" HorizontalAlignment="Right" />
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Right" />
                                     <TextBlock Text="{Binding UnitPrice, StringFormat='单价 ¥{0:N2}'}" FontSize="10"
                                                FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource MutedTextBrush}"
                                                HorizontalAlignment="Right" Margin="0,1,0,0" />
@@ -358,7 +358,7 @@
         <ctrl:WorkbenchShell.FooterContent>
             <Grid>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="💡 操作指南：" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="操作指南：" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                     <TextBlock Text="双击耗材行可直接调出【入库/出库登记】；当前库存低于安全底线时自动标记红标预警并列入采购建议。"
                                VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" />
                 </StackPanel>

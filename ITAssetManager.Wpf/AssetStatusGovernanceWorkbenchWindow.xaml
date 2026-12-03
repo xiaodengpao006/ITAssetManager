@@ -53,11 +53,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="台账 / 在用" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="LEDGER" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LEDGER" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiTotalInUse" Grid.Row="1" Text="0 / 0" FontSize="20" FontWeight="Bold"
@@ -77,16 +77,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="失联待审核" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ZOMBIE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ZOMBIE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiPendingZombies" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticWarning}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="疑似僵尸机 · 建议退库处置" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -101,16 +101,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="自愈激活" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="HEALED" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="HEALED" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiTodayAuto" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticSuccess}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="状态自愈 · 自动跃迁生效" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -125,16 +125,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#3B82F6" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="维修工单" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#123B82F6" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="REPAIR" FontSize="9" FontWeight="Bold" Foreground="#3B82F6" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="REPAIR" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiInRepair" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#3B82F6" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="工单锁定 · 闭环维修联动" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -149,11 +149,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticIdle}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="闲置 / 备用" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#120284C7" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="SPARE" FontSize="9" FontWeight="Bold" Foreground="#0284C7" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusIdleBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="SPARE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiInStockSpare" Grid.Row="1" Text="0 / 0" FontSize="20" FontWeight="Bold"
@@ -173,17 +173,17 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock Text="报废连网告警" FontSize="12" FontWeight="Medium" Foreground="#EF4444" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="报废连网告警" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ROGUE" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ROGUE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiRogueAlerts" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#EF4444" VerticalAlignment="Center" Margin="0,1,0,0" />
-                    <TextBlock Text="红线拦截 · 非法复活检测" Grid.Row="2" FontSize="11" Foreground="#EF4444" TextTrimming="CharacterEllipsis" />
+                               Foreground="{DynamicResource BrushSemanticDanger}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="红线拦截 · 非法复活检测" Grid.Row="2" FontSize="11" Foreground="{DynamicResource BrushSemanticDanger}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
         </Grid>
@@ -220,7 +220,7 @@
         <ctrl:WorkbenchShell.MainContent>
             <TabControl x:Name="TabControlMain">
             <!-- Tab 1: 待审核状态建议池 (Level 2 智能建议) -->
-            <TabItem Header="🚨 待审核建议 (Pending)">
+            <TabItem Header="待审核建议 (Pending)">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -254,12 +254,12 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnSetIsolatedBatch" Content="🛡️ 设为隔离" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                <Button x:Name="BtnSetIsolatedBatch" Content="设为隔离" Height="28" Padding="12,0" Margin="0,0,8,0"
                                         Style="{StaticResource PrimaryButton}" Click="BtnSetIsolatedBatch_Click"
                                         ToolTip="将选中的车间产线/工控设备一键设为【生产网隔离】，永久豁免办公网失联告警" />
-                                <Button x:Name="BtnBatchDismiss" Content="❌ 批量驳回" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                <Button x:Name="BtnBatchDismiss" Content="批量驳回" Height="28" Padding="12,0" Margin="0,0,8,0"
                                         Style="{StaticResource DangerButton}" Click="BtnBatchDismiss_Click" />
-                                <Button x:Name="BtnCreateDispatchTicket" Content="📋 派发工单" Height="28" Padding="12,0"
+                                <Button x:Name="BtnCreateDispatchTicket" Content="派发工单" Height="28" Padding="12,0"
                                         Style="{StaticResource SecondaryButton}" Click="BtnCreateDispatchTicket_Click"
                                         ToolTip="为选中的失联/异常设备生成服务台现场盘点核查任务" />
                             </StackPanel>
@@ -294,7 +294,7 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
 
-                            <!-- 2. 状态跃迁流向胶囊 (原状态 ➔ 建议状态) -->
+                            <!-- 2. 状态跃迁流向胶囊 (原状态 -> 建议状态) -->
                             <DataGridTemplateColumn Header="状态跃迁建议" Width="165" SortMemberPath="CurrentStatus">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -302,11 +302,11 @@
                                             <Border CornerRadius="999" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" Padding="7,2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding CurrentStatus}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                                             </Border>
-                                            <TextBlock Text=" ➔ " FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" Margin="3,0" />
+                                            <TextBlock Text=" -> " FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" Margin="3,0" />
                                             <Border CornerRadius="999" Background="#18F59E0B" BorderBrush="#35F59E0B" BorderThickness="1" Padding="7,2" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Ellipse Width="5" Height="5" Fill="#D97706" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding RecommendedStatus}" FontSize="11" FontWeight="Bold" Foreground="#D97706" />
+                                                    <Ellipse Width="5" Height="5" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding RecommendedStatus}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                                                 </StackPanel>
                                             </Border>
                                         </StackPanel>
@@ -416,7 +416,7 @@
                                     <DataTemplate>
                                         <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding DaysInactive, StringFormat='{}{0} 天'}" FontSize="11" FontWeight="Bold"
-                                                       FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#EF4444" />
+                                                       FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushSemanticDanger}" />
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -462,7 +462,7 @@
             </TabItem>
 
             <!-- Tab 2: 全生命周期状态审计流水 (Audit Trail) -->
-            <TabItem Header="📜 状态审计流水 (Audit Trail)">
+            <TabItem Header="状态审计流水 (Audit Trail)">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -490,7 +490,7 @@
                                     <ComboBoxItem Content="离职交接退库" />
                                     <ComboBoxItem Content="报废非法连网拦截" />
                                 </ComboBox>
-                                <Button x:Name="BtnQueryLogs" Content="🔍 查询" Height="28" Padding="14,0"
+                                <Button x:Name="BtnQueryLogs" Content="查询日志" Height="28" Padding="14,0"
                                         Style="{StaticResource SecondaryButton}" Click="BtnQueryLogs_Click" />
                             </StackPanel>
                         </Grid>
@@ -537,7 +537,7 @@
                                             <Border CornerRadius="999" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" Padding="7,2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding OldStatus}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}" />
                                             </Border>
-                                            <TextBlock Text=" ➔ " Foreground="{DynamicResource BrushPrimary}" FontWeight="Bold" FontSize="11" Margin="3,0" VerticalAlignment="Center" />
+                                            <TextBlock Text=" -> " Foreground="{DynamicResource BrushPrimary}" FontWeight="Bold" FontSize="11" Margin="3,0" VerticalAlignment="Center" />
                                             <Border CornerRadius="999" Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Padding="7,2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding NewStatus}" Foreground="{DynamicResource BrushPrimary}" FontWeight="Bold" FontSize="11" />
                                             </Border>
@@ -550,8 +550,8 @@
                             <DataGridTemplateColumn Header="触发源" Width="130" SortMemberPath="TriggerType">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="4" Background="#122563EB" Padding="6,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
-                                            <TextBlock Text="{Binding TriggerType}" Foreground="#2563EB" FontWeight="SemiBold" FontSize="11" />
+                                        <Border CornerRadius="4" Background="{DynamicResource BrushPrimaryDim}" Padding="6,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
+                                            <TextBlock Text="{Binding TriggerType}" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" FontSize="11" />
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -592,7 +592,7 @@
             </TabItem>
 
             <!-- Tab 3: 有限状态机 (FSM) 自动化策略配置 -->
-            <TabItem Header="⚙️ 状态机策略 (Policies)">
+            <TabItem Header="状态机策略 (Policies)">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="16" MaxWidth="900" HorizontalAlignment="Left">
                         <TextBlock Text="有限状态机 (FSM) 自动化治理策略与置信度护栏"
@@ -645,7 +645,7 @@
                         <Border Style="{StaticResource KpiCard}" Margin="0,0,0,16" Padding="16">
                             <StackPanel>
                                 <TextBlock Text="4. 已报废资产单向不可逆与非法连网拦截 (Rogue Retired Prevention)"
-                                           FontSize="13" FontWeight="Bold" Foreground="#EF4444" Margin="0,0,0,8" />
+                                           FontSize="13" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" Margin="0,0,0,8" />
                                 <TextBlock Text="财务报废资产具备绝对单向锁定性。已报废设备再次联网通电时，坚决不自动复活为在用，立即拉响最高级安全警报。"
                                            FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <CheckBox x:Name="ChkEnableRogueAlert" Content="开启已报废资产非法连网实时拦截与告警（红线防御）" IsChecked="True"
@@ -688,7 +688,7 @@
                         </Border>
 
                         <!-- 保存策略按钮 -->
-                        <Button x:Name="BtnSavePolicies" Content="💾 保存策略" Height="36" Padding="20,0"
+                        <Button x:Name="BtnSavePolicies" Content="保存策略" Height="36" Padding="20,0"
                                 Style="{StaticResource PrimaryButton}"
                                 HorizontalAlignment="Left" Click="BtnSavePolicies_Click" />
                     </StackPanel>
@@ -696,7 +696,7 @@
             </TabItem>
 
             <!-- Tab 4: 三段式失联阶梯降级治理 (Graduated Dormancy) -->
-            <TabItem Header="📶 阶梯治理 (Dormancy)">
+            <TabItem Header="阶梯治理 (Dormancy)">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -772,7 +772,7 @@
                                         <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
                                                 CornerRadius="4" Padding="6,2" HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding DaysOffline, StringFormat='{}{0} 天'}" FontSize="11" FontWeight="Bold"
-                                                       FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#EF4444" />
+                                                       FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushSemanticDanger}" />
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -808,7 +808,7 @@
             </TabItem>
 
             <!-- Tab 5: TCO 成本透视与硬件老旧换新决策预测 (TCO & Refresh Forecast) -->
-            <TabItem Header="📊 预测换新 (TCO Forecast)">
+            <TabItem Header="预测换新 (TCO Forecast)">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -836,14 +836,14 @@
                         <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                             <StackPanel>
                                 <TextBlock Text="急需置换淘汰" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="TxtForecastUrgent" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#EF4444" />
+                                <TextBlock x:Name="TxtForecastUrgent" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                             <StackPanel>
                                 <TextBlock Text="建议周期换新" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="TxtForecastRecommended" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#F59E0B" />
+                                <TextBlock x:Name="TxtForecastRecommended" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                             </StackPanel>
                         </Border>
 
@@ -857,7 +857,7 @@
                         <Border Grid.Column="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
                             <StackPanel>
                                 <TextBlock Text="建议换新总预算" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="TxtForecastBudget" Text="¥0" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
+                                <TextBlock x:Name="TxtForecastBudget" Text="¥0" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -944,7 +944,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding EstimatedReplacementCost, StringFormat='¥{0:N0}'}" FontWeight="Bold" FontSize="12"
-                                                   FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#10B981"
+                                                   FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushSemanticSuccess}"
                                                    VerticalAlignment="Center" Margin="6,0" HorizontalAlignment="Right" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -963,17 +963,17 @@
                             <Button x:Name="BtnRunForecast" Style="{StaticResource SecondaryButton}" Padding="12,6"
                                     Click="BtnRunForecast_Click" Content="重新预测" />
                         </StackPanel>
-                        <TextBlock Text="💡 提示：评分模型综合机龄、CPU/内存瓶颈、历史维修次数与残值，为次年 IT 资本支出 (CAPEX) 预算提供决策依据。"
+                        <TextBlock Text="提示：评分模型综合机龄、CPU/内存瓶颈、历史维修次数与残值，为次年 IT 资本支出 (CAPEX) 预算提供决策依据。"
                                    FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                     </DockPanel>
                 </Grid>
             </TabItem>
 
-            <!-- Tab 6: 🤖 自动识别 (Autonomous AI: 人机识别/基线防私拆/动态健康/许可回收/夜间自治) -->
-            <TabItem Header="🤖 自动识别 (Autonomous AI)">
+            <!-- Tab 6: 自动识别 (Autonomous AI: 人机识别/基线防私拆/动态健康/许可回收/夜间自治) -->
+            <TabItem Header="自动识别 (Autonomous AI)">
                 <TabControl Margin="4" Background="Transparent" BorderThickness="0">
                     <!-- 子Tab 1: 领用人无感自动识别与静默过户 -->
-                    <TabItem Header="👤 领用人识别 (Owner Handover)">
+                    <TabItem Header="领用人识别 (Owner Handover)">
                         <Grid Margin="10">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -1112,7 +1112,7 @@
                     </TabItem>
 
                     <!-- 子Tab 2: 硬件黄金基线防私拆与盗换感知 -->
-                    <TabItem Header="🛡️ 基线防私拆 (Anti-Tamper)">
+                    <TabItem Header="基线防私拆 (Anti-Tamper)">
                         <Grid Margin="10">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -1223,7 +1223,7 @@
                     </TabItem>
 
                     <!-- 子Tab 3: 资产全维动态健康度评分与硬件故障预测 -->
-                    <TabItem Header="🩺 动态健康评分 (Health Scoring)">
+                    <TabItem Header="动态健康评分 (Health Scoring)">
                         <Grid Margin="10">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -1275,19 +1275,19 @@
                                 <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                                     <StackPanel>
                                         <TextBlock Text="健康优良设备" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtHealthGood" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
+                                        <TextBlock x:Name="TxtHealthGood" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="3" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                                     <StackPanel>
                                         <TextBlock Text="亚健康预警设备" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtHealthWarning" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#F59E0B" />
+                                        <TextBlock x:Name="TxtHealthWarning" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
                                     <StackPanel>
                                         <TextBlock Text="高危濒危设备" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtHealthCritical" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#EF4444" />
+                                        <TextBlock x:Name="TxtHealthCritical" Text="0 台" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -1366,7 +1366,7 @@
                                                 <StackPanel VerticalAlignment="Center" Margin="6,2">
                                                     <DockPanel LastChildFill="False" Margin="0,0,0,2">
                                                         <TextBlock Text="SSD健康" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" DockPanel.Dock="Left" />
-                                                        <TextBlock Text="{Binding SsdRemainingLifePercent, StringFormat='{}{0}%'}" FontSize="11" FontWeight="Bold" Foreground="#10B981"
+                                                        <TextBlock Text="{Binding SsdRemainingLifePercent, StringFormat='{}{0}%'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}"
                                                                    FontFamily="{DynamicResource FontFamilyMonospace}" DockPanel.Dock="Right" />
                                                     </DockPanel>
                                                     <ProgressBar Style="{StaticResource MicroProgressEmerald}" Maximum="100" Value="{Binding SsdRemainingLifePercent}" Width="90" HorizontalAlignment="Left" />
@@ -1422,7 +1422,7 @@
                                                 <StackPanel VerticalAlignment="Center" Margin="6,2">
                                                     <TextBlock Text="{Binding IssuesSummary}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}"
                                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding IssuesSummary}" />
-                                                    <TextBlock Text="{Binding PreventativeAction, StringFormat='主动指令: {0}'}" FontSize="11" Foreground="#2563EB"
+                                                    <TextBlock Text="{Binding PreventativeAction, StringFormat='主动指令: {0}'}" FontSize="11" Foreground="{DynamicResource BrushPrimary}"
                                                                TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding PreventativeAction}" />
                                                 </StackPanel>
                                             </DataTemplate>
@@ -1434,7 +1434,7 @@
                     </TabItem>
 
                     <!-- 子Tab 4: 状态联动商业软件许可与云席位自动回收 -->
-                    <TabItem Header="💰 商业许可回收 (License Reclaim)">
+                    <TabItem Header="商业许可回收 (License Reclaim)">
                         <Grid Margin="10">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -1483,25 +1483,25 @@
                                 <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                                     <StackPanel>
                                         <TextBlock Text="已自动回收席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtLicenseSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
+                                        <TextBlock x:Name="TxtLicenseSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="2" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                                     <StackPanel>
                                         <TextBlock Text="冷静期待释放席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtLicenseGraceSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#F59E0B" />
+                                        <TextBlock x:Name="TxtLicenseGraceSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="3" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,6,0">
                                     <StackPanel>
                                         <TextBlock Text="休假在册豁免席位" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtLicenseExemptSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#3B82F6" />
+                                        <TextBlock x:Name="TxtLicenseExemptSeats" Text="0 席" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
                                     <StackPanel>
                                         <TextBlock Text="预计年化节省成本" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        <TextBlock x:Name="TxtLicenseSavings" Text="¥0 / 年" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="#10B981" />
+                                        <TextBlock x:Name="TxtLicenseSavings" Text="¥0 / 年" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -1596,7 +1596,7 @@
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding AnnualSeatCost, StringFormat='¥{0:N0}/年'}" FontWeight="Bold" FontSize="12"
-                                                           FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#10B981"
+                                                           FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushSemanticSuccess}"
                                                            VerticalAlignment="Center" Margin="6,0" HorizontalAlignment="Right" />
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>

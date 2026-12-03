@@ -259,7 +259,7 @@ namespace ITAssetManager.Wpf
                 _currentStep.ImageBase64 = base64!;
                 UpdateStepImagePreview(base64);
                 lstSteps.Items.Refresh();
-                lblSaveStatus.Text = "✅ 剪贴板截图已成功导入当前步骤！";
+                lblSaveStatus.Text = "剪贴板截图已成功导入当前步骤！";
             }
             else
             {
@@ -284,7 +284,7 @@ namespace ITAssetManager.Wpf
                     _currentStep.ImageBase64 = base64!;
                     UpdateStepImagePreview(base64);
                     lstSteps.Items.Refresh();
-                    lblSaveStatus.Text = $"✅ 已成功加载图片：{Path.GetFileName(ofd.FileName)}";
+                    lblSaveStatus.Text = $"已成功加载图片：{Path.GetFileName(ofd.FileName)}";
                 }
                 else
                 {
@@ -307,7 +307,7 @@ namespace ITAssetManager.Wpf
                 _currentStep.ImageBase64 = annotator.ResultBase64;
                 UpdateStepImagePreview(annotator.ResultBase64);
                 lstSteps.Items.Refresh();
-                lblSaveStatus.Text = "✅ 步骤配图标注已更新！";
+                lblSaveStatus.Text = "步骤配图标注已更新！";
             }
         }
 
@@ -338,7 +338,7 @@ namespace ITAssetManager.Wpf
                 };
                 _attachments.Add(att);
                 _newAttachments.Add((fi.Name, bytes));
-                lblSaveStatus.Text = $"✅ 已添加附件：{fi.Name}";
+                lblSaveStatus.Text = $"已添加附件：{fi.Name}";
             }
         }
 
@@ -426,7 +426,7 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                MessageBox.Show("🎉 IT 运维实战手册保存成功！已安全同步入知识库。", "保存完成",
+                MessageBox.Show("IT 运维实战手册保存成功！已安全同步入知识库。", "保存完成",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 DialogResult = true;
                 Close();

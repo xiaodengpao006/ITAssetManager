@@ -21,6 +21,7 @@ namespace ITAssetManager.Wpf
         public OsMigrationWindow()
         {
             InitializeComponent();
+            GridLayoutStore.Register(this);
             Loaded += async (_, _) =>
             {
                 _isInitialized = true;

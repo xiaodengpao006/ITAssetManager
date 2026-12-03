@@ -216,6 +216,16 @@ END;
 
         public async Task<int> SaveConsumableAsync(Consumable item)
         {
+            CurrentUser.EnsureCanEdit("新增或编辑耗材");
+            if (item == null) throw new ArgumentNullException(nameof(item));
+            if (string.IsNullOrWhiteSpace(item.Name))
+                throw new ArgumentException("耗材名称不能为空。", nameof(item));
+            if (item.CurrentStock < 0)
+                throw new ArgumentOutOfRangeException(nameof(item), "当前库存不能为负数。");
+            if (item.SafeStock < 0)
+                throw new ArgumentOutOfRangeException(nameof(item), "安全库存不能为负数。");
+            if (item.UnitPrice.HasValue && item.UnitPrice.Value < 0m)
+                throw new ArgumentOutOfRangeException(nameof(item), "参考单价不能为负数。");
             await EnsureSchemaAsync();
             if (item.ConsumableId > 0)
             {
@@ -270,6 +280,7 @@ SELECT SCOPE_IDENTITY();";
         {
             CurrentUser.EnsureCanEdit("耗材入库");
             if (quantity <= 0) return false;
+            if (unitPrice.HasValue && unitPrice.Value < 0m) return false;
             await EnsureSchemaAsync();
 
             return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>

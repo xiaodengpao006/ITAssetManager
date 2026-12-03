@@ -50,7 +50,7 @@
             <RowDefinition Height="Auto" /> <!-- 底部按钮 -->
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="🏷️ 配置自动化分类与属性赋予规则"
+        <TextBlock Grid.Row="0" Text="配置自动化分类与属性赋予规则"
                    FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
                    Foreground="{DynamicResource TextBrush}" Margin="0,0,0,12" />
 

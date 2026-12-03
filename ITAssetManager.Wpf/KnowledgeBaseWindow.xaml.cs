@@ -328,7 +328,7 @@ namespace ITAssetManager.Wpf
                     if (sfd.ShowDialog() == true)
                     {
                         await System.IO.File.WriteAllBytesAsync(sfd.FileName, result.Value.Data);
-                        MessageBox.Show($"🎉 附件已成功保存至：\n{sfd.FileName}", "下载完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                        MessageBox.Show($"附件已成功保存至：\n{sfd.FileName}", "下载完成", MessageBoxButton.OK, MessageBoxImage.Information);
                     }
                 }
                 catch (Exception ex)
@@ -363,7 +363,7 @@ namespace ITAssetManager.Wpf
                 lblNoteCount.Text = $"（共 {notes.Count} 条实战经验）";
                 txtEmptyNotesNotice.Visibility = notes.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
 
-                MessageBox.Show("🎉 现场实战踩坑笔记已成功追加！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("现场实战踩坑笔记已成功追加！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
@@ -417,7 +417,7 @@ namespace ITAssetManager.Wpf
                     System.IO.File.WriteAllText(sfd.FileName, md, Encoding.UTF8);
                 }
 
-                MessageBox.Show($"🎉 手册已成功导出至：\n{sfd.FileName}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"手册已成功导出至：\n{sfd.FileName}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
@@ -484,7 +484,7 @@ namespace ITAssetManager.Wpf
                 }
                 if (!string.IsNullOrWhiteSpace(step.WarningNotice))
                 {
-                    sb.AppendLine($"> ⚠️ **避坑提醒**: {step.WarningNotice}");
+                    sb.AppendLine($"> **避坑提醒**: {step.WarningNotice}");
                     sb.AppendLine();
                 }
                 if (!string.IsNullOrWhiteSpace(step.Command))
@@ -569,7 +569,7 @@ namespace ITAssetManager.Wpf
                 }
                 if (!string.IsNullOrWhiteSpace(step.WarningNotice))
                 {
-                    sb.AppendLine($"        <div class=\"warning\">⚠️ <strong>避坑提醒：</strong>{H(step.WarningNotice)}</div>");
+                    sb.AppendLine($"        <div class=\"warning\"><strong>避坑提醒：</strong>{H(step.WarningNotice)}</div>");
                 }
                 if (!string.IsNullOrWhiteSpace(step.Command))
                 {
@@ -588,7 +588,7 @@ namespace ITAssetManager.Wpf
             if (art.Notes.Count > 0)
             {
                 sb.AppendLine("    <div class=\"notes-section\">");
-                sb.AppendLine("        <h3>💬 一线实战踩坑笔记</h3>");
+                sb.AppendLine("        <h3>一线实战踩坑笔记</h3>");
                 foreach (var n in art.Notes)
                 {
                     sb.AppendLine("        <div class=\"note-item\">");

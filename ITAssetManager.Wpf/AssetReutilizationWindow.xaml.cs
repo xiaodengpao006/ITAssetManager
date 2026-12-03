@@ -21,7 +21,11 @@ namespace ITAssetManager.Wpf
         {
             InitializeComponent();
             Utils.GridLayoutStore.Register(this);
-            Loaded += async (_, _) => await LoadDataAsync();
+            Loaded += async (_, _) =>
+            {
+                if (btnTransferMatched != null) btnTransferMatched.IsEnabled = CurrentUser.CanEditAssets;
+                await LoadDataAsync();
+            };
         }
 
         private async Task LoadDataAsync()
@@ -107,18 +111,21 @@ namespace ITAssetManager.Wpf
             // 按配置与成色评分：优先选择较新且满足要求的设备
             var best = candidates.OrderByDescending(a => a.BuyPrice ?? 0m).ThenByDescending(a => a.NetBookValue).FirstOrDefault();
 
+            bool isFallback = false;
             if (best == null)
             {
-                // 如果严格要求没有匹配到，则在现有闲置机中推荐原值最高的一台
+                // 若严格要求未命中，标记降级备选并明确提示用户，避免误配低配机
                 best = _idleAssets.OrderByDescending(a => a.BuyPrice ?? 0m).FirstOrDefault();
+                isFallback = best != null;
             }
 
             if (best != null)
             {
                 _matchedAsset = best;
-                txtMatchHeadline.Text = $"推荐调拨设备：{best.SwNo} ({best.Model} | {best.Processor} | {best.RAM} | 存放:{best.Floor})";
+                string prefix = isFallback ? "[降级备选 · 未完全满足筛选条件] " : "推荐调拨设备：";
+                txtMatchHeadline.Text = $"{prefix}{best.SwNo} ({best.Model} | {best.Processor} | {best.RAM} | 存放:{best.Floor})";
                 decimal savedAmount = best.BuyPrice.HasValue && best.BuyPrice.Value > 0 ? best.BuyPrice.Value : 4500m;
-                txtMatchSavings.Text = $"★ 调拨此闲置设备可直接盘活现有资产，建议优先调拨给 [{txtReqDept.Text.Trim()} - {txtReqOwner.Text.Trim()}]，直接节约采购资金约 ¥{savedAmount:N0} 元！";
+                txtMatchSavings.Text = $"调拨此闲置设备可直接盘活现有资产，建议优先调拨给 [{txtReqDept.Text.Trim()} - {txtReqOwner.Text.Trim()}]，预计节约采购资金约 ¥{savedAmount:N0} 元。";
                 bdMatchResult.Visibility = Visibility.Visible;
                 dgvIdleAssets.SelectedItem = best;
                 dgvIdleAssets.ScrollIntoView(best);
@@ -157,23 +164,22 @@ namespace ITAssetManager.Wpf
 
             if (confirm != MessageBoxResult.Yes) return;
 
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色无权办理闲置资产调拨。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             try
             {
-                // 更新资产状态为在用、更新责任人与部门
-                string sql = @"
-UPDATE Assets_Master 
-SET STATUS = N'在用', 
-    Owner_Chinese_Name = @Owner, 
-    Department = @Dept, 
-    UpdatedAt = GETDATE()
-WHERE SW_No = @SwNo";
-
-                await SqlHelper.ExecuteNonQueryAsync(sql,
-                    new Microsoft.Data.SqlClient.SqlParameter("@Owner", targetOwner),
-                    new Microsoft.Data.SqlClient.SqlParameter("@Dept", targetDept),
-                    new Microsoft.Data.SqlClient.SqlParameter("@SwNo", _matchedAsset.SwNo));
-
-                await SqlHelper.WriteLogAsync(_matchedAsset.SwNo, "闲置调拨", $"闲置设备调拨领用给员工 [{targetOwner}]（部门:{targetDept}），节约采购支出", CurrentUser.RealName ?? "IT管理员");
+                bool ok = await _repo.AllocateIdleAssetAsync(
+                    _matchedAsset.SwNo, targetOwner, targetDept, CurrentUser.RealName ?? "IT管理员");
+                if (!ok)
+                {
+                    MessageBox.Show($"调拨未完成：资产【{_matchedAsset.SwNo}】当前可能已被其他同事领用、不属于您管辖的厂区或已非闲置状态。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    await LoadDataAsync();
+                    return;
+                }
 
                 MessageBox.Show($"调拨成功！资产【{_matchedAsset.SwNo}】已更新为在用状态，领用人：{targetOwner}。", "调拨完成", MessageBoxButton.OK, MessageBoxImage.Information);
 

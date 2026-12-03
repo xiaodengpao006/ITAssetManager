@@ -160,6 +160,7 @@ namespace ITAssetManager.Tests
         }
     }
 
+    [Collection("CurrentUserSerial")]
     public sealed class CurrentUserAndLoggerTests
     {
         [Fact]
