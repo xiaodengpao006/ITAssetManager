@@ -105,6 +105,7 @@ namespace ITAssetManager
 
         public async Task<bool> AddRelationshipAsync(CiRelationship rel)
         {
+            CurrentUser.EnsureCanEdit("新增资产拓扑关系");
             await EnsureTableAsync();
             string sql = """
             INSERT INTO CI_Relationships (Source_SwNo, Target_SwNo, Relation_Type, Description, Impact_Weight, Created_At, Created_By)
@@ -122,6 +123,7 @@ namespace ITAssetManager
 
         public async Task<bool> DeleteRelationshipAsync(int relationId)
         {
+            CurrentUser.EnsureCanEdit("删除资产拓扑关系");
             await EnsureTableAsync();
             string sql = "DELETE FROM CI_Relationships WHERE Relation_ID = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", relationId));
@@ -130,6 +132,7 @@ namespace ITAssetManager
 
         private async Task SeedEnterpriseRelationshipsAsync()
         {
+            if (!CurrentUser.CanEditAssets) return;
             try
             {
                 // 获取当前已有的前几个资产编号做关联种子

@@ -1447,7 +1447,7 @@ namespace ITAssetManager.Wpf
                             {
                                 try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
                                 AppendLog("--------------------------------------------------------------------------------");
-                                AppendLog("🚨【安全合规熔断器紧急触发】：");
+                                AppendLog("【安全合规熔断器紧急触发】：");
                                 AppendLog($"   连续检测到 {denied} 台机器报告认证/访问被拒绝（{result.ErrorMessage}）！");
                                 AppendLog("   系统已紧急熔断中止本次扫描，强制保护企业域控管理员账号防被锁定 (Account Lockout Policy)！");
                                 AppendLog("   排查建议：请在顶部凭据栏检查当前域账号与密码是否过期或失效。");
@@ -1565,7 +1565,7 @@ namespace ITAssetManager.Wpf
 
                 if (_consecutiveAccessDenied >= 3)
                 {
-                    GlobalTaskCenter.Instance.CompleteTask("subnet_scan", "雷达子网清点", "🚨 域控防锁熔断器触发，已紧急暂停", isWarning: true, targetWorkbench: "discovery");
+                    GlobalTaskCenter.Instance.CompleteTask("subnet_scan", "雷达子网清点", "域控防锁熔断器触发，已紧急暂停", isWarning: true, targetWorkbench: "discovery");
                 }
                 else
                 {
@@ -2044,7 +2044,7 @@ namespace ITAssetManager.Wpf
                     old.DiskModel, result.DiskModel,
                     old.MemorySlots, result.MemorySlots);
                 result.HardwareChange = hardwareChanges.Count > 0
-                    ? "🚨 " + string.Join("；", hardwareChanges)
+                    ? "[告警] " + string.Join("；", hardwareChanges)
                     : string.Empty;
                 if (hardwareChanges.Count > 0)
                 {
@@ -2138,7 +2138,7 @@ namespace ITAssetManager.Wpf
                 AppendLog($"检测到 {selected.Count - distinct.Count} 条重复机器记录（同一台机器多个 IP），已自动去重，实际入库 {distinct.Count} 台。");
             }
 
-            // 🚨 全球 IT 审计防盗与减配拦截：
+            // 全球 IT 审计防盗与减配拦截：
             // 检测勾选项中是否存在硬件缩水/私拆/调包盗窃嫌疑设备，严禁直接常规入库洗白
             List<MachineDiscoveryResult> downgrades = distinct.Where(x => x.IsUnauthorizedDowngrade).ToList();
             if (downgrades.Count > 0)
@@ -2154,10 +2154,10 @@ namespace ITAssetManager.Wpf
                 {
                     sb.AppendLine($"... 等共 {downgrades.Count} 台设备\n");
                 }
-                sb.AppendLine("⚠️ 严密防盗守则：为杜绝高价值内存条、独显等配件被私自拔取后借由常规批量入库被“合法洗白”，系统已自动锁定并阻断常规入库。");
-                sb.AppendLine("若确属正常报废拆解、原厂保修降频或合规硬件调拨，请点击【⚠️ 减配审计复核】录入审批工单号与复核主管后合规入库！");
+                sb.AppendLine("严密防盗守则：为杜绝高价值内存条、独显等配件被私自拔取后借由常规批量入库被“合法洗白”，系统已自动锁定并阻断常规入库。");
+                sb.AppendLine("若确属正常报废拆解、原厂保修降频或合规硬件调拨，请点击【减配复核】录入审批工单号与复核主管后合规入库！");
 
-                MessageBox.Show(sb.ToString(), "🚨 硬件防盗与非授权减配阻断", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(sb.ToString(), "硬件防盗与非授权减配阻断", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

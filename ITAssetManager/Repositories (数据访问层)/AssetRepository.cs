@@ -3384,12 +3384,11 @@ WHERE SW_No = @swNo
             string operatorName,
             string? remark = null)
         {
+            CurrentUser.EnsureCanEdit("硬件扩容联动");
             if (string.IsNullOrWhiteSpace(swNo)) return (false, "资产编号不能为空");
             if (consumableId <= 0) return (false, "请选择有效的加装耗材配件");
             if (quantity <= 0) return (false, "加装数量必须大于 0");
             if (string.IsNullOrWhiteSpace(newSpecValue)) return (false, "扩容后的新规格配置不能为空");
-
-            CurrentUser.EnsureCanEdit("硬件扩容联动");
 
             // 1. 获取目标资产当前信息（含厂区隔离）
             Asset? asset = await GetAssetBySwNoAsync(swNo.Trim());

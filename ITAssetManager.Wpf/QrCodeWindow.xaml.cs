@@ -206,7 +206,7 @@ namespace ITAssetManager.Wpf
 
             {
 
-                cbTemplate.SelectedIndex = 0; // 默认：✨ 硅谷极简科技版 (Apple / Stripe 风格)
+                cbTemplate.SelectedIndex = 0; // 默认：硅谷极简科技版 (Apple / Stripe 风格)
 
                 cbSize.ItemsSource = Sizes.Select(s => s.Label).ToList();
 
@@ -717,7 +717,7 @@ namespace ITAssetManager.Wpf
 
 
 
-        // ==================== 模板 0: ✨ 2026 工业新美学 · 极简旗舰版 (全新重构 · 绝对网格对齐 · 呼吸感留白 · 旗舰质感) ====================
+        // ==================== 模板 0: 2026 工业新美学 · 极简旗舰版 (全新重构 · 绝对网格对齐 · 呼吸感留白 · 旗舰质感) ====================
         private FrameworkElement BuildSiliconValleyMinimalistTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
         {
             double scale = Math.Clamp(Math.Min(size.WidthMm / 70.0, size.HeightMm / 50.0), 0.65, 1.5);
@@ -1095,7 +1095,7 @@ namespace ITAssetManager.Wpf
             parent.Children.Add(g);
         }
 
-        // ==================== 模板 1: 🏢 大厂数字化流转版 (字节跳动 / 腾讯 飞书企微风格) ====================
+        // ==================== 模板 1: 大厂数字化流转版 (字节跳动 / 腾讯 飞书企微风格) ====================
 
         private FrameworkElement BuildByteDanceDigitalTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
@@ -1557,7 +1557,7 @@ namespace ITAssetManager.Wpf
 
 
 
-        // ==================== 模板 2: 🛡️ 高端哑银工业耐候版 (华为 / 3M / Brady 风格) ====================
+        // ==================== 模板 2: 高端哑银工业耐候版 (华为 / 3M / Brady 风格) ====================
 
         private FrameworkElement BuildHuaweiMatteSilverTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
@@ -2013,7 +2013,7 @@ namespace ITAssetManager.Wpf
 
 
 
-        // ------------ 模板 3: 🖨️ 2026 热敏高保真版 (斑马/得力等热敏机 · 纯黑白零毛刺) ------------
+        // ------------ 模板 3: 2026 热敏高保真版 (斑马/得力等热敏机 · 纯黑白零毛刺) ------------
 
         private FrameworkElement BuildThermalProTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 
@@ -2434,7 +2434,7 @@ namespace ITAssetManager.Wpf
 
 
 
-        // ==================== 模板 4: 💎 瑞士国际主义排版 (Helvetica / 纯黑白几何 · 极简几何网格) ====================
+        // ==================== 模板 4: 瑞士国际主义排版 (Helvetica / 纯黑白几何 · 极简几何网格) ====================
 
         private FrameworkElement BuildSwissGridTemplate(AssetCardData data, CardSize size, bool showQr, bool showBar, ImageSource? qrBmp, ImageSource? barBmp)
 

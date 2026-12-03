@@ -1527,19 +1527,19 @@ SELECT 1 WHERE OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NOT NULL").GetAwai
                     DeviceType = "交换机",
                     Brand = "Cisco",
                     Model = "Catalyst 2960",
-                    ReconciliationStatus = "🔥 影子IT",
+                    ReconciliationStatus = "影子IT",
                     Status = "未纳管(影子IT)"
                 };
-                bool shadowOk = testItem.ReconciliationStatus == "🔥 影子IT" && testItem.StatusDisplay == "未纳管(影子IT)";
+                bool shadowOk = testItem.ReconciliationStatus == "影子IT" && testItem.StatusDisplay == "未纳管(影子IT)";
 
                 testItem.ExistingSwNo = "SW-CORE-01";
-                testItem.ReconciliationStatus = "⚠️ 属性漂移";
+                testItem.ReconciliationStatus = "属性漂移";
                 testItem.Status = "IP漂移";
-                bool driftOk = testItem.ReconciliationStatus == "⚠️ 属性漂移" && testItem.StatusDisplay.Contains("SW-CORE-01");
+                bool driftOk = testItem.ReconciliationStatus == "属性漂移" && testItem.StatusDisplay.Contains("SW-CORE-01");
 
-                testItem.ReconciliationStatus = "🔄 同名待归并";
+                testItem.ReconciliationStatus = "同名待归并";
                 testItem.Status = "同名待归并";
-                bool mergeOk = testItem.ReconciliationStatus == "🔄 同名待归并" && testItem.StatusDisplay.Contains("SW-CORE-01");
+                bool mergeOk = testItem.ReconciliationStatus == "同名待归并" && testItem.StatusDisplay.Contains("SW-CORE-01");
 
                 // 测试同名设备匹配打分 (FQDN 与纯主机名对齐，即使无 SN / MAC 也能通过 70 分门槛)
                 var nameDisc = new MachineDiscoveryResult

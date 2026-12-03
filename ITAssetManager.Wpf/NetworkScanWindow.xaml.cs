@@ -111,12 +111,12 @@ namespace ITAssetManager.Wpf
                 if (isOtZone)
                 {
                     cboScanProfile.SelectedIndex = 2; // 工控温和档
-                    AppendLog($"[安全策略联动] 检测到【{rule.ZoneName}】属于工业工控/生产车间网段，已自动切换至「🛡️ 工控温和档」，并发收敛至 2 并开启 40ms 缓冲防冲击。");
+                    AppendLog($"[安全策略联动] 检测到【{rule.ZoneName}】属于工业工控/生产车间网段，已自动切换至「工控温和档」，并发收敛至 2 并开启 40ms 缓冲防冲击。");
                 }
                 else if (isDcZone)
                 {
                     cboScanProfile.SelectedIndex = 1; // 极速模式
-                    AppendLog($"[速率联动] 检测到【{rule.ZoneName}】属于机房核心网段，已自动切换至「🚀 极速模式」，开启 32 并发高速探测。");
+                    AppendLog($"[速率联动] 检测到【{rule.ZoneName}】属于机房核心网段，已自动切换至「极速模式」，开启 32 并发高速探测。");
                 }
                 else
                 {
@@ -364,7 +364,7 @@ namespace ITAssetManager.Wpf
                 if (coreInfraCount > 0 && endpointCount > 0)
                 {
                     AppendLog("--------------------------------------------------------------------------------");
-                    AppendLog("⚠️【网络架构安全合规基线警报】：");
+                    AppendLog("【网络架构安全合规基线警报】：");
                     AppendLog($"   本次探测网段内混合存在【核心骨干网络设备 ({coreInfraCount}台)】与【普通办公电脑/移动平板 ({endpointCount}台)】！");
                     AppendLog("   该拓扑特征属于典型「扁平化网络 (Flat Network)」，违反 CIS Controls 与等保三级管理面物理/逻辑隔离规范。");
                     AppendLog("   安全治理建议：请尽快规划独立的带外管理网段 (OOBM / Management VLAN)，彻底杜绝来自终端的横向渗透风险。");
@@ -704,13 +704,13 @@ namespace ITAssetManager.Wpf
                                              .Any(x => string.Equals(x.Trim(), item.Ip?.Trim(), StringComparison.OrdinalIgnoreCase));
                         if (ipMatches)
                         {
-                            item.ReconciliationStatus = "✅ 完全吻合";
+                            item.ReconciliationStatus = "完全吻合";
                             item.Status = "已纳管";
                             item.IsSelected = false; // 已完全吻合的默认不勾选入库
                         }
                         else
                         {
-                            item.ReconciliationStatus = "⚠️ 属性漂移";
+                            item.ReconciliationStatus = "属性漂移";
                             item.Status = "IP漂移";
                             item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") +
                                                 $"台账原IP: {matchedByMac.IPAddress} (SwNo:{matchedByMac.SwNo})";
@@ -722,7 +722,7 @@ namespace ITAssetManager.Wpf
                         // IP 吻合但 MAC 不同（可能是换机冒用、或DHCP重新分配给新设备）
                         matchedSwNos.Add(matchedByIp.SwNo);
                         item.ExistingSwNo = matchedByIp.SwNo;
-                        item.ReconciliationStatus = "⚠️ 属性漂移";
+                        item.ReconciliationStatus = "属性漂移";
                         item.Status = "MAC变动";
                         item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") +
                                             $"台账原MAC: {matchedByIp.MacAddress} (SwNo:{matchedByIp.SwNo})";
@@ -733,7 +733,7 @@ namespace ITAssetManager.Wpf
                         // 发现与手工建档资产同名（尚未绑定或已上线未填MAC）：标记为待归并，避免新建重复实体
                         matchedSwNos.Add(matchedByName.SwNo);
                         item.ExistingSwNo = matchedByName.SwNo;
-                        item.ReconciliationStatus = "🔄 同名待归并";
+                        item.ReconciliationStatus = "同名待归并";
                         item.Status = "同名待归并";
                         item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") +
                                             $"与手工台账【{matchedByName.AssetName} ({matchedByName.SwNo})】同名，确认入库将自动归并补全网络信息";
@@ -742,7 +742,7 @@ namespace ITAssetManager.Wpf
                     else
                     {
                         // 既无 MAC 又无 IP 且无同名匹配 → 真正的影子IT
-                        item.ReconciliationStatus = "🔥 影子IT";
+                        item.ReconciliationStatus = "影子IT";
                         item.Status = "未纳管(影子IT)";
                         item.IsSelected = item.DeviceType != "PC共享打印机" && item.DeviceType != "平板电脑";
                     }
@@ -789,7 +789,7 @@ namespace ITAssetManager.Wpf
                             Brand = off.Brand ?? "-",
                             Model = off.Model ?? "-",
                             ExistingSwNo = off.SwNo,
-                            ReconciliationStatus = "💤 存量失联",
+                            ReconciliationStatus = "存量失联",
                             Status = "脱机失联",
                             ExtraDetails = $"责任人: {(string.IsNullOrWhiteSpace(off.OwnerName) ? "-" : off.OwnerName)} · 部门: {(string.IsNullOrWhiteSpace(off.Department) ? "-" : off.Department)} · 状态: {off.Status}",
                             IsSelected = false,
@@ -814,19 +814,19 @@ namespace ITAssetManager.Wpf
                 int offlineCount = _results.Count(r => r.ReconciliationStatus.Contains("存量失联"));
 
                 AppendLog("--------------------------------------------------------------------------------");
-                AppendLog("📊【企业级 CMDB 差异对账与资产审计报告】：");
-                AppendLog($"   ✅ 完全吻合：{matchCount} 台 (台账与网络一致，正常在线)");
-                AppendLog($"   🔄 同名待归并：{mergeCount} 台 (扫描发现与手工台账同名，可自动实体归并补全)");
-                AppendLog($"   ⚠️ 属性漂移：{driftCount} 台 (MAC已登记但IP变动/或IP重分配)");
-                AppendLog($"   🔥 影子IT：{shadowCount} 台 (网络在线但从未在台账建档的高危资产)");
-                AppendLog($"   💤 存量失联：{offlineCount} 台 (台账记录在用但未响应Ping/ARP脱机设备)");
+                AppendLog("【企业级 CMDB 差异对账与资产审计报告】：");
+                AppendLog($"   [吻合] 完全吻合：{matchCount} 台 (台账与网络一致，正常在线)");
+                AppendLog($"   [归并] 同名待归并：{mergeCount} 台 (扫描发现与手工台账同名，可自动实体归并补全)");
+                AppendLog($"   [漂移] 属性漂移：{driftCount} 台 (MAC已登记但IP变动/或IP重分配)");
+                AppendLog($"   [高危] 影子IT：{shadowCount} 台 (网络在线但从未在台账建档的高危资产)");
+                AppendLog($"   [失联] 存量失联：{offlineCount} 台 (台账记录在用但未响应Ping/ARP脱机设备)");
                 if (mergeCount > 0)
                 {
-                    AppendLog($"   🔄【实体归并提示】：检测到 {mergeCount} 台设备与手工台账同名，点击上方「🔄 仅选待归并」并执行「入库 / 归并至台账」可自动合并，杜绝重名双份资产！");
+                    AppendLog($"   【实体归并提示】：检测到 {mergeCount} 台设备与手工台账同名，点击上方「仅选归并」并执行「归并入库」可自动合并，杜绝重名双份资产！");
                 }
                 if (shadowCount > 0)
                 {
-                    AppendLog("   🚨【合规行动指引】：检测到全网存在未建档的【影子IT】，请点击上方「🔥 仅选影子IT」并执行「入库 / 归并至台账」纳管！");
+                    AppendLog("   【合规行动指引】：检测到全网存在未建档的【影子IT】，请点击上方「仅选影子」并执行「归并入库」纳管！");
                 }
                 AppendLog("--------------------------------------------------------------------------------");
 
@@ -1132,7 +1132,7 @@ namespace ITAssetManager.Wpf
                             merged++;
                             item.Status = "已归并补全";
                             item.ExistingSwNo = swNo;
-                            item.ReconciliationStatus = "✅ 完全吻合";
+                            item.ReconciliationStatus = "完全吻合";
                             item.ExtraDetails = (string.IsNullOrWhiteSpace(item.ExtraDetails) ? "" : item.ExtraDetails + " | ") + "已完成同名实体对账归并";
                         }
                         else
@@ -1140,7 +1140,7 @@ namespace ITAssetManager.Wpf
                             added++;
                             item.Status = "已入库";
                             item.ExistingSwNo = swNo;
-                            item.ReconciliationStatus = "✅ 完全吻合";
+                            item.ReconciliationStatus = "完全吻合";
                         }
                     }
                     else
@@ -1226,7 +1226,7 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private string _reconciliationStatus = "🔥 影子IT";
+        private string _reconciliationStatus = "影子IT";
         public string ReconciliationStatus
         {
             get => _reconciliationStatus;
@@ -1267,18 +1267,18 @@ namespace ITAssetManager.Wpf
 
         public string DeviceTypeDisplay => DeviceType switch
         {
-            "网络打印机" => "🖨️ 网络打印机",
-            "打印机" => "🖨️ 网络打印机",
-            "PC共享打印机" => "⚠️ PC共享打印机",
-            "无线控制器(AC)" => "📡 无线控制器(AC)",
-            "无线控制器" => "📡 无线控制器(AC)",
-            "无线AP" => "📶 无线AP",
-            "无线AP(瘦)" => "📶 无线AP",
-            "平板电脑" => "📱 移动平板/PDA",
-            "交换机" => "🔀 交换机",
-            "路由器" => "🌐 路由器",
-            "防火墙" => "🛡️ 防火墙",
-            "网络存储" => "💾 网络存储",
+            "网络打印机" => "网络打印机",
+            "打印机" => "网络打印机",
+            "PC共享打印机" => "PC共享打印机",
+            "无线控制器(AC)" => "无线控制器(AC)",
+            "无线控制器" => "无线控制器(AC)",
+            "无线AP" => "无线AP",
+            "无线AP(瘦)" => "无线AP",
+            "平板电脑" => "移动平板/PDA",
+            "交换机" => "交换机",
+            "路由器" => "路由器",
+            "防火墙" => "防火墙",
+            "网络存储" => "网络存储",
             _ => DeviceType
         };
 

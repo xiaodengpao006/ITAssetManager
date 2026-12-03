@@ -56,7 +56,7 @@ namespace ITAssetManager.Wpf
 
                     MessageBox.Show(
                         $"【U 盘免安装绿色离线采集工具包制作成功】\n\n" +
-                        $"📁 目标路径: {targetDir}\n\n" +
+                        $"目标路径: {targetDir}\n\n" +
                         $"已生成文件清单：\n" +
                         $"  • 一键采集(Windows双击运行).bat (支持 XP/7/8/10/11 与工控平板)\n" +
                         $"  • 一键采集(Linux终端运行).sh   (支持 Ubuntu/CentOS/Debian/国产系统)\n" +
@@ -138,7 +138,7 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            // 🚨 全球 IT 审计防盗与减配拦截：
+            // 全球 IT 审计防盗与减配拦截：
             var downgrades = selected.Where(x => x.IsUnauthorizedDowngrade).ToList();
             if (downgrades.Count > 0)
             {
@@ -153,10 +153,10 @@ namespace ITAssetManager.Wpf
                 {
                     sb.AppendLine($"... 等共 {downgrades.Count} 台设备\n");
                 }
-                sb.AppendLine("⚠️ 严密防盗守则：为杜绝高价值内存条、独显等配件被私自拔取后借由离线批量入库被“合法洗白”，建议先现场复核！");
+                sb.AppendLine("严密防盗守则：为杜绝高价值内存条、独显等配件被私自拔取后借由离线批量入库被“合法洗白”，建议先现场复核！");
                 sb.AppendLine("是否确认为正常业务降配并强制合流？");
 
-                var confirm = MessageBox.Show(sb.ToString(), "🚨 硬件防盗减配拦截警告", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                var confirm = MessageBox.Show(sb.ToString(), "硬件防盗减配拦截警告", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (confirm != MessageBoxResult.Yes)
                 {
                     return;
@@ -174,9 +174,9 @@ namespace ITAssetManager.Wpf
 
                 MessageBox.Show(
                     $"【离线资产批量合流完成】\n\n" +
-                    $"✨ 新增设备录入: {res.Added} 台\n" +
-                    $"✅ 存量对账更新: {res.Updated} 台 (已自动标记【生产网隔离】并刷新现场核验打卡)\n" +
-                    $"❌ 失败记录数: {res.Failed} 台",
+                    $"• 新增设备录入: {res.Added} 台\n" +
+                    $"• 存量对账更新: {res.Updated} 台 (已自动标记【生产网隔离】并刷新现场核验打卡)\n" +
+                    $"• 失败记录数: {res.Failed} 台",
                     "入库成功", MessageBoxButton.OK, MessageBoxImage.Information);
 
                 // 重新刷新当前目录的比对状态
