@@ -436,33 +436,42 @@ WHERE t.Hosts_Failed LIKE N'%' + @kw + N'%'";
         }
 
         /// <summary>
-        /// 获取待审核建议池列表
+        /// 获取待审核建议池列表（强多厂区隔离）
         /// </summary>
         public async Task<List<StatusRecommendationItem>> GetPendingRecommendationsAsync(string? triggerType = null)
         {
             var list = new List<StatusRecommendationItem>();
             try
             {
-                string sql = @"
+                string scopedSite = CurrentUser.ScopedSite;
+                string siteJoin = string.IsNullOrWhiteSpace(scopedSite)
+                    ? string.Empty
+                    : " INNER JOIN dbo.Assets_Master M ON R.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @scopedSite";
+
+                string sql = $@"
 SELECT 
-    Recommendation_Id, SW_No, ISNULL(Asset_Name, '') AS Asset_Name,
-    ISNULL(Device_Type, '') AS Device_Type, ISNULL(Brand, '') AS Brand,
-    ISNULL(Model, '') AS Model, Current_Status, Recommended_Status,
-    Trigger_Type, Reason, Risk_Level, Confidence, Days_Inactive,
-    ISNULL(Department, '') AS Department, ISNULL(Owner_Name, '') AS Owner_Name,
-    ISNULL(IP_Address, '') AS IP_Address, Last_Seen_Date, Review_Status, Created_At,
-    ISNULL(Evidence_Source, '') AS Evidence_Source, Evidence_Count, Last_Inventory_Date, Linked_Ticket_ID
-FROM dbo.Asset_Status_Recommendations
-WHERE Review_Status = N'待审核'";
+    R.Recommendation_Id, R.SW_No, ISNULL(R.Asset_Name, '') AS Asset_Name,
+    ISNULL(R.Device_Type, '') AS Device_Type, ISNULL(R.Brand, '') AS Brand,
+    ISNULL(R.Model, '') AS Model, R.Current_Status, R.Recommended_Status,
+    R.Trigger_Type, R.Reason, R.Risk_Level, R.Confidence, R.Days_Inactive,
+    ISNULL(R.Department, '') AS Department, ISNULL(R.Owner_Name, '') AS Owner_Name,
+    ISNULL(R.IP_Address, '') AS IP_Address, R.Last_Seen_Date, R.Review_Status, R.Created_At,
+    ISNULL(R.Evidence_Source, '') AS Evidence_Source, R.Evidence_Count, R.Last_Inventory_Date, R.Linked_Ticket_ID
+FROM dbo.Asset_Status_Recommendations R{siteJoin}
+WHERE R.Review_Status = N'待审核'";
 
                 var paramList = new List<SqlParameter>();
+                if (!string.IsNullOrWhiteSpace(scopedSite))
+                {
+                    paramList.Add(new SqlParameter("@scopedSite", scopedSite));
+                }
                 if (!string.IsNullOrEmpty(triggerType) && triggerType != "全部")
                 {
-                    sql += " AND Trigger_Type = @trigger";
+                    sql += " AND R.Trigger_Type = @trigger";
                     paramList.Add(new SqlParameter("@trigger", triggerType));
                 }
 
-                sql += " ORDER BY Days_Inactive DESC, Created_At DESC";
+                sql += " ORDER BY R.Days_Inactive DESC, R.Created_At DESC";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, paramList.ToArray());
                 foreach (DataRow r in dt.Rows)
@@ -504,138 +513,210 @@ WHERE Review_Status = N'待审核'";
         }
 
         /// <summary>
-        /// 批准建议并落库变更主台账资产状态
+        /// 批准建议并落库变更主台账资产状态（单一数据库事务 + 多厂区隔离 + 主表受影响行数校验）
         /// </summary>
         public async Task<bool> ApproveRecommendationAsync(int recommendationId, string operatorName)
         {
             CurrentUser.EnsureCanEdit("批准资产状态变更建议");
+            string scopedSite = CurrentUser.ScopedSite;
+            string safeOp = string.IsNullOrWhiteSpace(operatorName) ? "系统状态引擎" : operatorName;
             try
             {
-                string queryRecSql = @"
+                return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+                {
+                    string queryRecSql = @"
 SELECT SW_No, Current_Status, Recommended_Status, Trigger_Type, Reason, Confidence
-FROM dbo.Asset_Status_Recommendations
+FROM dbo.Asset_Status_Recommendations WITH (UPDLOCK, ROWLOCK)
 WHERE Recommendation_Id = @id AND Review_Status = N'待审核'";
 
-                DataTable dt = await SqlHelper.ExecuteTableAsync(queryRecSql, new SqlParameter("@id", recommendationId));
-                if (dt.Rows.Count == 0) return false;
+                    string swNo, oldStatus, newStatus, trigger, reason;
+                    int conf;
+                    using (var qCmd = new SqlCommand(queryRecSql, conn, tx))
+                    {
+                        qCmd.Parameters.Add(new SqlParameter("@id", recommendationId));
+                        using var reader = await qCmd.ExecuteReaderAsync();
+                        if (!await reader.ReadAsync()) return false;
+                        swNo = reader["SW_No"]?.ToString() ?? string.Empty;
+                        oldStatus = reader["Current_Status"]?.ToString() ?? string.Empty;
+                        newStatus = reader["Recommended_Status"]?.ToString() ?? string.Empty;
+                        trigger = reader["Trigger_Type"]?.ToString() ?? string.Empty;
+                        reason = reader["Reason"]?.ToString() ?? string.Empty;
+                        conf = reader["Confidence"] != DBNull.Value ? Convert.ToInt32(reader["Confidence"]) : 90;
+                    }
 
-                DataRow row = dt.Rows[0];
-                string swNo = row["SW_No"].ToString()!;
-                string oldStatus = row["Current_Status"].ToString()!;
-                string newStatus = row["Recommended_Status"].ToString()!;
-                string trigger = row["Trigger_Type"].ToString()!;
-                string reason = row["Reason"].ToString()!;
-                int conf = Convert.ToInt32(row["Confidence"]);
+                    if (string.IsNullOrWhiteSpace(swNo)) return false;
 
-                // 1. 更新主台账
-                string updateAssetSql;
-                if (newStatus == AssetStatus.InStock)
-                {
-                    // 若转为闲置，清空原使用人并记录更新
-                    updateAssetSql = @"
-UPDATE dbo.Assets_Master 
+                    // 1. 更新主台账（强制软删过滤 + 多厂区隔离）
+                    string siteFilter = string.IsNullOrWhiteSpace(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+                    string updateAssetSql = newStatus == AssetStatus.InStock
+                        ? $@"
+UPDATE dbo.Assets_Master
 SET STATUS = @newStatus, Owner_Chinese_Name = '', UpdatedAt = GETDATE()
-WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
-                }
-                else
-                {
-                    updateAssetSql = @"
-UPDATE dbo.Assets_Master 
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteFilter}"
+                        : $@"
+UPDATE dbo.Assets_Master
 SET STATUS = @newStatus, UpdatedAt = GETDATE()
-WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
-                }
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteFilter}";
 
-                await SqlHelper.ExecuteNonQueryAsync(updateAssetSql,
-                    new SqlParameter("@newStatus", newStatus),
-                    new SqlParameter("@swNo", swNo));
+                    int affected;
+                    using (var uCmd = new SqlCommand(updateAssetSql, conn, tx))
+                    {
+                        uCmd.Parameters.Add(new SqlParameter("@newStatus", newStatus));
+                        uCmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                        if (!string.IsNullOrWhiteSpace(scopedSite))
+                        {
+                            uCmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                        }
+                        affected = await uCmd.ExecuteNonQueryAsync();
+                    }
 
-                // 2. 更新建议表状态
-                string updateRecSql = @"
+                    // 主表未命中（资产已软删或不属于当前厂区），绝不标记建议为已批准
+                    if (affected <= 0) return false;
+
+                    // 2. 更新建议表状态
+                    string updateRecSql = @"
 UPDATE dbo.Asset_Status_Recommendations
 SET Review_Status = N'已批准', Processed_At = GETDATE(), Processed_By = @op
-WHERE Recommendation_Id = @id";
-                await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
-                    new SqlParameter("@op", operatorName),
-                    new SqlParameter("@id", recommendationId));
+WHERE Recommendation_Id = @id AND Review_Status = N'待审核'";
+                    using (var rCmd = new SqlCommand(updateRecSql, conn, tx))
+                    {
+                        rCmd.Parameters.Add(new SqlParameter("@op", safeOp));
+                        rCmd.Parameters.Add(new SqlParameter("@id", recommendationId));
+                        await rCmd.ExecuteNonQueryAsync();
+                    }
 
-                // 3. 记录全量审计日志
-                await RecordStatusAuditLogAsync(swNo, oldStatus, newStatus,
-                    StatusTransitionTrigger.RecommendationApproved,
-                    $"管理员批准 [{trigger}] 建议: {reason}",
-                    conf, operatorName);
+                    // 3. 在同一事务中双写状态审计日志与主资产审计日志
+                    string auditReason = $"管理员批准 [{trigger}] 建议: {reason}";
+                    string insertStatusLogSql = @"
+INSERT INTO dbo.Asset_Status_Audit_Logs
+(SW_No, Old_Status, New_Status, Trigger_Type, Reason, Confidence, Operator, Details, Created_At)
+VALUES
+(@swNo, @oldStatus, @newStatus, @triggerType, @reason, @confidence, @operator, N'', GETDATE())";
+                    using (var lCmd = new SqlCommand(insertStatusLogSql, conn, tx))
+                    {
+                        lCmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                        lCmd.Parameters.Add(new SqlParameter("@oldStatus", oldStatus));
+                        lCmd.Parameters.Add(new SqlParameter("@newStatus", newStatus));
+                        lCmd.Parameters.Add(new SqlParameter("@triggerType", StatusTransitionTrigger.RecommendationApproved));
+                        lCmd.Parameters.Add(new SqlParameter("@reason", auditReason));
+                        lCmd.Parameters.Add(new SqlParameter("@confidence", conf));
+                        lCmd.Parameters.Add(new SqlParameter("@operator", safeOp));
+                        await lCmd.ExecuteNonQueryAsync();
+                    }
 
-                return true;
+                    string mainLog = $"[{StatusTransitionTrigger.RecommendationApproved}] 状态变更: {oldStatus} -> {newStatus}。原因: {auditReason}";
+                    var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "状态流转", mainLog, safeOp);
+                    using (var mCmd = new SqlCommand(logSql, conn, tx))
+                    {
+                        mCmd.Parameters.AddRange(logParams);
+                        await mCmd.ExecuteNonQueryAsync();
+                    }
+
+                    return true;
+                });
             }
             catch (Exception ex)
             {
-                Console.WriteLine("ApproveRecommendationAsync 异常: " + ex.Message);
+                AppLogger.Error("AssetStatusRepository.ApproveRecommendationAsync", ex);
                 return false;
             }
         }
 
         /// <summary>
-        /// 驳回或忽略建议（保留原状态）
+        /// 驳回或忽略建议（保留原状态，强多厂区隔离）
         /// </summary>
         public async Task<bool> DismissRecommendationAsync(int recommendationId, string operatorName, string reason = "管理员人工驳回")
         {
             CurrentUser.EnsureCanEdit("忽略资产状态变更建议");
+            string scopedSite = CurrentUser.ScopedSite;
             try
             {
-                string updateRecSql = @"
+                string siteClause = string.IsNullOrWhiteSpace(scopedSite)
+                    ? string.Empty
+                    : " AND EXISTS (SELECT 1 FROM dbo.Assets_Master M WHERE M.SW_No = dbo.Asset_Status_Recommendations.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @scopedSite)";
+
+                string updateRecSql = $@"
 UPDATE dbo.Asset_Status_Recommendations
 SET Review_Status = N'已驳回', Processed_At = GETDATE(), Processed_By = @op, Reason = Reason + N' [驳回说明: ' + @reason + N']'
-WHERE Recommendation_Id = @id";
+WHERE Recommendation_Id = @id AND Review_Status = N'待审核'{siteClause}";
 
-                int affected = await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
+                var paramList = new List<SqlParameter>
+                {
                     new SqlParameter("@op", operatorName),
                     new SqlParameter("@reason", reason),
-                    new SqlParameter("@id", recommendationId));
+                    new SqlParameter("@id", recommendationId)
+                };
+                if (!string.IsNullOrWhiteSpace(scopedSite))
+                {
+                    paramList.Add(new SqlParameter("@scopedSite", scopedSite));
+                }
 
+                int affected = await SqlHelper.ExecuteNonQueryAsync(updateRecSql, paramList.ToArray());
                 return affected > 0;
             }
             catch (Exception ex)
             {
-                Console.WriteLine("DismissRecommendationAsync 异常: " + ex.Message);
+                AppLogger.Error("AssetStatusRepository.DismissRecommendationAsync", ex);
                 return false;
             }
         }
 
         /// <summary>
-        /// 批量将建议项对应的资产设为【生产网隔离】，并结案待审核建议（豁免办公网心跳检测，杜绝误报）
+        /// 批量将建议项对应的资产设为【生产网隔离】，并结案待审核建议（单一数据库事务 + 多厂区隔离）
         /// </summary>
         public async Task<int> BatchSetIsolatedModeAsync(List<int> recommendationIds, string operatorName)
         {
             CurrentUser.EnsureCanEdit("批量设为隔离冻结");
             if (recommendationIds == null || recommendationIds.Count == 0) return 0;
-            int count = 0;
+            string scopedSite = CurrentUser.ScopedSite;
+            string safeOp = string.IsNullOrWhiteSpace(operatorName) ? "系统状态引擎" : operatorName;
             try
             {
-                foreach (int recId in recommendationIds)
+                return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
                 {
-                    string selectSql = @"
-SELECT SW_No, Current_Status, Department, Trigger_Type, Reason
-FROM dbo.Asset_Status_Recommendations
+                    int count = 0;
+                    string siteFilter = string.IsNullOrWhiteSpace(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+
+                    foreach (int recId in recommendationIds)
+                    {
+                        string selectSql = @"
+SELECT SW_No, Current_Status, Department
+FROM dbo.Asset_Status_Recommendations WITH (UPDLOCK, ROWLOCK)
 WHERE Recommendation_Id = @id";
 
-                    DataTable dt = await SqlHelper.ExecuteTableAsync(selectSql, new SqlParameter("@id", recId));
-                    if (dt.Rows.Count == 0) continue;
+                        string swNo, currStatus, dept;
+                        using (var sCmd = new SqlCommand(selectSql, conn, tx))
+                        {
+                            sCmd.Parameters.Add(new SqlParameter("@id", recId));
+                            using var reader = await sCmd.ExecuteReaderAsync();
+                            if (!await reader.ReadAsync()) continue;
+                            swNo = reader["SW_No"]?.ToString() ?? string.Empty;
+                            currStatus = reader["Current_Status"]?.ToString() ?? "在用";
+                            dept = reader["Department"]?.ToString() ?? string.Empty;
+                        }
 
-                    DataRow r = dt.Rows[0];
-                    string swNo = r["SW_No"]?.ToString() ?? string.Empty;
-                    string currStatus = r["Current_Status"]?.ToString() ?? "在用";
-                    string dept = r["Department"]?.ToString() ?? string.Empty;
+                        if (string.IsNullOrEmpty(swNo)) continue;
 
-                    if (string.IsNullOrEmpty(swNo)) continue;
-
-                    // 1. 将资产的 Network_Mode 更新为 '生产网隔离'，保持原有在用状态
-                    string updateAssetSql = @"
+                        // 1. 将资产的 Network_Mode 更新为 '生产网隔离'（强制软删过滤 + 多厂区隔离）
+                        string updateAssetSql = $@"
 UPDATE dbo.Assets_Master
 SET Network_Mode = N'生产网隔离', UpdatedAt = GETDATE()
-WHERE SW_No = @swNo";
-                    await SqlHelper.ExecuteNonQueryAsync(updateAssetSql, new SqlParameter("@swNo", swNo));
+WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteFilter}";
+                        int affected;
+                        using (var uCmd = new SqlCommand(updateAssetSql, conn, tx))
+                        {
+                            uCmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                            if (!string.IsNullOrWhiteSpace(scopedSite))
+                            {
+                                uCmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                            }
+                            affected = await uCmd.ExecuteNonQueryAsync();
+                        }
 
-                    // 2. 将建议项标记为已批准
-                    string updateRecSql = @"
+                        if (affected <= 0) continue;
+
+                        // 2. 将建议项标记为已批准
+                        string updateRecSql = @"
 UPDATE dbo.Asset_Status_Recommendations
 SET Review_Status = N'已批准',
     Recommended_Status = N'在用(生产网隔离)',
@@ -643,24 +724,48 @@ SET Review_Status = N'已批准',
     Processed_By = @op,
     Reason = Reason + N' [确权治理: 经核查为车间离线在用设备，已标记为【生产网隔离】并免除办公网心跳告警]'
 WHERE Recommendation_Id = @id";
-                    await SqlHelper.ExecuteNonQueryAsync(updateRecSql,
-                        new SqlParameter("@op", operatorName),
-                        new SqlParameter("@id", recId));
+                        using (var rCmd = new SqlCommand(updateRecSql, conn, tx))
+                        {
+                            rCmd.Parameters.Add(new SqlParameter("@op", safeOp));
+                            rCmd.Parameters.Add(new SqlParameter("@id", recId));
+                            await rCmd.ExecuteNonQueryAsync();
+                        }
 
-                    // 3. 记录状态审计日志
-                    await RecordStatusAuditLogAsync(swNo, currStatus, currStatus,
-                        "生产隔离确权",
-                        $"部门 [{dept}] 设备确权为车间生产在用，网络模式标记为【生产网隔离】，永久豁免办公网心跳考核",
-                        98, operatorName);
+                        // 3. 在同一事务中双写状态审计日志与主台账日志
+                        string isoReason = $"部门 [{dept}] 设备确权为车间生产在用，网络模式标记为【生产网隔离】，永久豁免办公网心跳考核";
+                        string insertStatusLogSql = @"
+INSERT INTO dbo.Asset_Status_Audit_Logs
+(SW_No, Old_Status, New_Status, Trigger_Type, Reason, Confidence, Operator, Details, Created_At)
+VALUES
+(@swNo, @oldStatus, @newStatus, N'生产隔离确权', @reason, 98, @operator, N'', GETDATE())";
+                        using (var lCmd = new SqlCommand(insertStatusLogSql, conn, tx))
+                        {
+                            lCmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                            lCmd.Parameters.Add(new SqlParameter("@oldStatus", currStatus));
+                            lCmd.Parameters.Add(new SqlParameter("@newStatus", currStatus));
+                            lCmd.Parameters.Add(new SqlParameter("@reason", isoReason));
+                            lCmd.Parameters.Add(new SqlParameter("@operator", safeOp));
+                            await lCmd.ExecuteNonQueryAsync();
+                        }
 
-                    count++;
-                }
+                        string mainLog = $"[生产隔离确权] 状态变更: {currStatus} -> {currStatus}。原因: {isoReason}";
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "状态流转", mainLog, safeOp);
+                        using (var mCmd = new SqlCommand(logSql, conn, tx))
+                        {
+                            mCmd.Parameters.AddRange(logParams);
+                            await mCmd.ExecuteNonQueryAsync();
+                        }
+
+                        count++;
+                    }
+                    return count;
+                });
             }
             catch (Exception ex)
             {
-                Console.WriteLine("BatchSetIsolatedModeAsync 异常: " + ex.Message);
+                AppLogger.Error("AssetStatusRepository.BatchSetIsolatedModeAsync", ex);
+                return 0;
             }
-            return count;
         }
 
         /// <summary>

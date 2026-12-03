@@ -83,11 +83,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F97316" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="责任悬空" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F97316" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ORPHAN" FontSize="9" FontWeight="Bold" Foreground="#F97316" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ORPHAN" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblNoOwnerCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -109,11 +109,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#EAB308" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticBorrowed}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="维保临期" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EAB308" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="EXPIRING" FontSize="9" FontWeight="Bold" Foreground="#EAB308" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusBorrowedBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="EXPIRING" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticBorrowed}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblWarrantyExpiringCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -135,11 +135,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#06B6D4" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticIdle}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="老旧卡顿" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1206B6D4" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="LEGACY" FontSize="9" FontWeight="Bold" Foreground="#06B6D4" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusIdleBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LEGACY" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblUnderpoweredCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"

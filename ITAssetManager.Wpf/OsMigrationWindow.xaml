@@ -136,11 +136,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#E11D48" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="停更旧系统" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12E11D48" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="LEGACY" FontSize="9" FontWeight="Bold" Foreground="#E11D48" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LEGACY" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblLegacyCount" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
@@ -160,11 +160,11 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#06B6D4" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticIdle}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="置换预算" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1206B6D4" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="BUDGET" FontSize="9" FontWeight="Bold" Foreground="#06B6D4" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusIdleBg}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="BUDGET" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="lblEstimatedBudget" Grid.Row="1" Text="¥ 0" FontSize="20" FontWeight="Bold"

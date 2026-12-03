@@ -27,8 +27,25 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            await _repo.EnsureClassificationSchemaAsync();
-            await LoadRulesAndSubnetsAsync();
+            ApplyRolePermissions();
+            try
+            {
+                await _repo.EnsureClassificationSchemaAsync();
+                await LoadRulesAndSubnetsAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetClassificationWorkbenchWindow.Window_Loaded", ex);
+                TxtStatus.Text = "初始化失败: " + ex.Message;
+            }
+        }
+
+        private void ApplyRolePermissions()
+        {
+            bool isAdmin = CurrentUser.IsAdmin;
+            BtnAddRule.IsEnabled = isAdmin;
+            BtnAddSubnet.IsEnabled = isAdmin;
+            BtnApplyBatch.IsEnabled = CurrentUser.CanEditAssets && (_dryRunResult?.ChangedCount > 0);
         }
 
         private async Task LoadRulesAndSubnetsAsync()
@@ -68,6 +85,11 @@ namespace ITAssetManager.Wpf
 
         private void BtnAddRule_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：新增分类规则需要系统管理员权限。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var win = new ClassificationRuleEditWindow();
             if (win.ShowDialogCentered() == true)
             {
@@ -77,6 +99,11 @@ namespace ITAssetManager.Wpf
 
         private void BtnEditRule_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：编辑分类规则需要系统管理员权限。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (sender is Button btn && btn.DataContext is ClassificationRule rule)
             {
                 EditRule(rule);
@@ -85,6 +112,7 @@ namespace ITAssetManager.Wpf
 
         private void DgvRules_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (!CurrentUser.IsAdmin) return;
             if (DgvRules.SelectedItem is ClassificationRule rule)
             {
                 EditRule(rule);
@@ -102,19 +130,37 @@ namespace ITAssetManager.Wpf
 
         private async void BtnDeleteRule_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：删除分类规则需要系统管理员权限。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (sender is Button btn && btn.DataContext is ClassificationRule rule)
             {
                 var confirm = MessageBox.Show($"确定要删除规则【{rule.RuleName}】吗？", "删除确认", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (confirm == MessageBoxResult.Yes)
                 {
-                    await _repo.DeleteRuleAsync(rule.RuleId);
-                    await LoadRulesAndSubnetsAsync();
+                    try
+                    {
+                        await _repo.DeleteRuleAsync(rule.RuleId);
+                        await LoadRulesAndSubnetsAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.Error("AssetClassificationWorkbenchWindow.BtnDeleteRule_Click", ex);
+                        MessageBox.Show("删除分类规则失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
                 }
             }
         }
 
         private void BtnAddSubnet_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：新增网段规划需要系统管理员权限。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var win = new SubnetZoneRuleEditWindow();
             if (win.ShowDialogCentered() == true)
             {
@@ -124,6 +170,11 @@ namespace ITAssetManager.Wpf
 
         private void BtnEditSubnet_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：编辑网段规划需要系统管理员权限。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (sender is Button btn && btn.DataContext is SubnetZoneRule subnet)
             {
                 EditSubnet(subnet);
@@ -132,6 +183,7 @@ namespace ITAssetManager.Wpf
 
         private void DgvSubnets_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (!CurrentUser.IsAdmin) return;
             if (DgvSubnets.SelectedItem is SubnetZoneRule subnet)
             {
                 EditSubnet(subnet);
@@ -149,13 +201,26 @@ namespace ITAssetManager.Wpf
 
         private async void BtnDeleteSubnet_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：删除网段规划需要系统管理员权限。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (sender is Button btn && btn.DataContext is SubnetZoneRule subnet)
             {
                 var confirm = MessageBox.Show($"确定要删除网段规则【{subnet.SubnetCidr} - {subnet.ZoneName}】吗？", "删除确认", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (confirm == MessageBoxResult.Yes)
                 {
-                    await _repo.DeleteSubnetRuleAsync(subnet.SubnetId);
-                    await LoadRulesAndSubnetsAsync();
+                    try
+                    {
+                        await _repo.DeleteSubnetRuleAsync(subnet.SubnetId);
+                        await LoadRulesAndSubnetsAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.Error("AssetClassificationWorkbenchWindow.BtnDeleteSubnet_Click", ex);
+                        MessageBox.Show("删除网段规则失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
                 }
             }
         }
@@ -177,7 +242,7 @@ namespace ITAssetManager.Wpf
                 ApplySimulationFilter();
 
                 TabSimulation.IsSelected = true;
-                BtnApplyBatch.IsEnabled = _dryRunResult.ChangedCount > 0;
+                BtnApplyBatch.IsEnabled = CurrentUser.CanEditAssets && _dryRunResult.ChangedCount > 0;
 
                 TxtStatus.Text = $"仿真试运行完成！评估 {_dryRunResult.TotalEvaluated} 台资产，其中 {_dryRunResult.ChangedCount} 台属性拟发生更新，{_dryRunResult.VirtualCount} 台虚机，{_dryRunResult.IndustrialCount} 台工控机。";
             }

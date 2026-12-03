@@ -116,17 +116,17 @@ namespace ITAssetManager.Wpf
 
                 var scTotal = plot.Add.Scatter(xs, ysTotal);
                 scTotal.LegendText = "资产总数";
-                scTotal.Color = ScottPlot.Color.FromHex("#2563eb");
+                scTotal.Color = ChartTheme.Palette(0);
                 scTotal.LineWidth = 2.5f;
 
                 var scInUse = plot.Add.Scatter(xs, ysInUse);
                 scInUse.LegendText = "在用设备";
-                scInUse.Color = ScottPlot.Color.FromHex("#10b981");
+                scInUse.Color = ChartTheme.Palette(1);
                 scInUse.LineWidth = 2.5f;
 
                 var scIdle = plot.Add.Scatter(xs, ysIdle);
                 scIdle.LegendText = "闲置备用";
-                scIdle.Color = ScottPlot.Color.FromHex("#f59e0b");
+                scIdle.Color = ChartTheme.Palette(3);
                 scIdle.LineWidth = 2.0f;
             }
             else if (trendType.Contains("资金与净值"))
@@ -136,12 +136,12 @@ namespace ITAssetManager.Wpf
 
                 var scBuy = plot.Add.Scatter(xs, ysBuy);
                 scBuy.LegendText = "采购总原值 (万元)";
-                scBuy.Color = ScottPlot.Color.FromHex("#0284c7");
+                scBuy.Color = ChartTheme.Palette(2);
                 scBuy.LineWidth = 2.5f;
 
                 var scNet = plot.Add.Scatter(xs, ysNet);
                 scNet.LegendText = "账面净值 (万元)";
-                scNet.Color = ScottPlot.Color.FromHex("#f59e0b");
+                scNet.Color = ChartTheme.Palette(3);
                 scNet.LineWidth = 2.5f;
             }
             else // 系统合规走势
@@ -152,17 +152,17 @@ namespace ITAssetManager.Wpf
 
                 var scW11 = plot.Add.Scatter(xs, ysW11);
                 scW11.LegendText = "Win 11 已合规";
-                scW11.Color = ScottPlot.Color.FromHex("#10b981");
+                scW11.Color = ChartTheme.Palette(1);
                 scW11.LineWidth = 2.5f;
 
                 var scW10 = plot.Add.Scatter(xs, ysW10);
                 scW10.LegendText = "Win 10 待升级";
-                scW10.Color = ScottPlot.Color.FromHex("#f59e0b");
+                scW10.Color = ChartTheme.Palette(3);
                 scW10.LineWidth = 2.5f;
 
                 var scLeg = plot.Add.Scatter(xs, ysLeg);
                 scLeg.LegendText = "停更旧系统";
-                scLeg.Color = ScottPlot.Color.FromHex("#ef4444");
+                scLeg.Color = ChartTheme.Palette(5);
                 scLeg.LineWidth = 2.0f;
             }
 

@@ -291,9 +291,9 @@
                                 </Border>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsAuthorized}" Value="True">
-                                        <Setter TargetName="SecBorder" Property="Background" Value="#1510B981" />
-                                        <Setter TargetName="SecDot" Property="Fill" Value="#10B981" />
-                                        <Setter TargetName="SecTxt" Property="Foreground" Value="#10B981" />
+                                        <Setter TargetName="SecBorder" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                                        <Setter TargetName="SecDot" Property="Fill" Value="{DynamicResource BrushSemanticSuccess}" />
+                                        <Setter TargetName="SecTxt" Property="Foreground" Value="{DynamicResource BrushSemanticSuccess}" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
@@ -354,7 +354,7 @@
                                 Style="{StaticResource SecondaryButton}" Click="BtnSetReadOnly_Click"
                                 ToolTip="锁定该机器移动存储为只读模式：允许查阅资料，严禁向外拷出任何数据" />
                         <Button x:Name="BtnSetBlocked" Content="禁用存储" Height="28" Padding="12,0" Margin="0,0,8,0"
-                                Style="{StaticResource SecondaryButton}" Foreground="#DC2626" utils:UiIcon.Data="{StaticResource IconLock}" Click="BtnSetBlocked_Click"
+                                Style="{StaticResource SecondaryButton}" Foreground="{DynamicResource BrushSemanticDanger}" utils:UiIcon.Data="{StaticResource IconLock}" Click="BtnSetBlocked_Click"
                                 ToolTip="禁用该机器的 USBSTOR 服务，插上任何移动硬盘/U盘均不响应" />
                         <Button x:Name="BtnSetNormal" Content="恢复放行" Height="28" Padding="14,0"
                                 Style="{StaticResource PrimaryButton}" Click="BtnSetNormal_Click"

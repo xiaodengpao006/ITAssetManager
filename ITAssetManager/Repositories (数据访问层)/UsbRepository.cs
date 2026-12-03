@@ -81,26 +81,36 @@ END";
         }
 
         /// <summary>
-        /// 查询指定设备的历史 U 盘插拔记录（联动白名单标记是否受信）
+        /// 查询指定设备的历史 U 盘插拔记录（联动白名单标记是否受信 + 多厂区隔离）
         /// </summary>
         public async Task<List<UsbHistoryRecord>> GetUsbLogsBySwNoAsync(string swNo)
         {
             if (string.IsNullOrWhiteSpace(swNo)) return new List<UsbHistoryRecord>();
             await EnsureSchemaAsync();
 
-            string sql = @"
+            string scopedSite = CurrentUser.ScopedSite;
+            string siteJoin = string.IsNullOrWhiteSpace(scopedSite)
+                ? string.Empty
+                : " INNER JOIN dbo.Assets_Master M ON L.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @ScopedSite";
+
+            string sql = $@"
 SELECT L.*, 
        CASE WHEN A.ID IS NOT NULL THEN 1 ELSE 0 END AS Is_Authorized
-FROM dbo.Asset_Usb_Logs L
+FROM dbo.Asset_Usb_Logs L{siteJoin}
 LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) = UPPER(LTRIM(RTRIM(A.Device_Serial)))
 WHERE L.SW_No = @SwNo
 ORDER BY ISNULL(L.Last_Connected, L.First_Connected) DESC, L.Log_ID DESC";
 
-            return await SqlHelper.ExecuteReaderAsync(sql, MapUsbRow, new SqlParameter("@SwNo", swNo.Trim()));
+            var parameters = new List<SqlParameter> { new SqlParameter("@SwNo", swNo.Trim()) };
+            if (!string.IsNullOrWhiteSpace(scopedSite))
+            {
+                parameters.Add(new SqlParameter("@ScopedSite", scopedSite));
+            }
+            return await SqlHelper.ExecuteReaderAsync(sql, MapUsbRow, parameters.ToArray());
         }
 
         /// <summary>
-        /// 批量保存或更新设备的 U 盘插拔痕迹（根据 SW_No 与 Device_Serial 幂等更新）
+        /// 批量保存或更新设备的 U 盘插拔痕迹（根据 SW_No 与 Device_Serial 幂等更新，单一数据库事务原子落库）
         /// </summary>
         public async Task<int> BatchSaveUsbLogsAsync(string swNo, string hostName, List<UsbHistoryRecord> records)
         {
@@ -108,12 +118,7 @@ ORDER BY ISNULL(L.Last_Connected, L.First_Connected) DESC, L.Log_ID DESC";
             if (string.IsNullOrWhiteSpace(swNo) || records == null || records.Count == 0) return 0;
             await EnsureSchemaAsync();
 
-            int saved = 0;
-            foreach (var r in records)
-            {
-                if (string.IsNullOrWhiteSpace(r.DeviceSerial)) continue;
-
-                string sql = @"
+            const string sql = @"
 IF EXISTS (SELECT 1 FROM dbo.Asset_Usb_Logs WHERE SW_No = @swNo AND Device_Serial = @serial)
 BEGIN
     UPDATE dbo.Asset_Usb_Logs
@@ -135,25 +140,30 @@ BEGIN
     (@swNo, @hostName, @name, @serial, @vid, @letter, @volume, @first, @last, @user);
 END";
 
-                var parameters = new SqlParameter[]
+            string safeSwNo = swNo.Trim();
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+            {
+                int saved = 0;
+                foreach (var r in records)
                 {
-                    new SqlParameter("@swNo", swNo.Trim()),
-                    new SqlParameter("@hostName", hostName ?? string.Empty),
-                    new SqlParameter("@name", r.DeviceName ?? string.Empty),
-                    new SqlParameter("@serial", r.DeviceSerial.Trim()),
-                    new SqlParameter("@vid", r.VendorId ?? string.Empty),
-                    new SqlParameter("@letter", r.DriveLetter ?? string.Empty),
-                    new SqlParameter("@volume", r.VolumeLabel ?? string.Empty),
-                    new SqlParameter("@first", (object?)r.FirstConnected ?? DBNull.Value),
-                    new SqlParameter("@last", (object?)r.LastConnected ?? DBNull.Value),
-                    new SqlParameter("@user", r.LastUser ?? string.Empty)
-                };
+                    if (string.IsNullOrWhiteSpace(r.DeviceSerial)) continue;
 
-                await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
-                saved++;
-            }
-
-            return saved;
+                    using var cmd = new SqlCommand(sql, conn, tx);
+                    cmd.Parameters.Add(new SqlParameter("@swNo", safeSwNo));
+                    cmd.Parameters.Add(new SqlParameter("@hostName", hostName ?? string.Empty));
+                    cmd.Parameters.Add(new SqlParameter("@name", r.DeviceName ?? string.Empty));
+                    cmd.Parameters.Add(new SqlParameter("@serial", r.DeviceSerial.Trim()));
+                    cmd.Parameters.Add(new SqlParameter("@vid", r.VendorId ?? string.Empty));
+                    cmd.Parameters.Add(new SqlParameter("@letter", r.DriveLetter ?? string.Empty));
+                    cmd.Parameters.Add(new SqlParameter("@volume", r.VolumeLabel ?? string.Empty));
+                    cmd.Parameters.Add(new SqlParameter("@first", (object?)r.FirstConnected ?? DBNull.Value));
+                    cmd.Parameters.Add(new SqlParameter("@last", (object?)r.LastConnected ?? DBNull.Value));
+                    cmd.Parameters.Add(new SqlParameter("@user", r.LastUser ?? string.Empty));
+                    await cmd.ExecuteNonQueryAsync();
+                    saved++;
+                }
+                return saved;
+            });
         }
 
         /// <summary>

@@ -890,7 +890,8 @@ namespace ITAssetManager
             subnets ??= await GetAllSubnetRulesAsync(enabledOnly: true);
 
             var repo = new AssetRepository();
-            var assets = await repo.GetFilteredAssetListAsync("", "", "", "", showRetired: false, searchKey: "", onlySuspicious: false);
+            string scopedSite = CurrentUser.ScopedSite;
+            var assets = await repo.GetFilteredAssetListAsync(scopedSite, "", "", "", showRetired: false, searchKey: "", onlySuspicious: false);
 
             var result = new ClassificationDryRunResult
             {
@@ -942,17 +943,23 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 批量应用试运行对账决策至真实数据库
+        /// 批量应用试运行对账决策至真实数据库（单一数据库事务 + 多厂区隔离 + 软删过滤）
         /// </summary>
         public async Task<int> ApplyClassificationBatchAsync(List<ClassificationChangeItem> changes, string operatorName)
         {
             CurrentUser.EnsureCanEdit("批量应用资产分类结果");
-            int updated = 0;
+            if (changes == null || changes.Count == 0) return 0;
             var changedList = changes.Where(c => c.HasChanged).ToList();
+            if (changedList.Count == 0) return 0;
 
-            foreach (var item in changedList)
+            string scopedSite = CurrentUser.ScopedSite;
+            string siteFilter = string.IsNullOrWhiteSpace(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string safeOp = string.IsNullOrWhiteSpace(operatorName) ? "IT管理员" : operatorName;
+
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                string sql = @"
+                int updated = 0;
+                string sql = $@"
                     UPDATE dbo.Assets_Master SET
                         Device_Type = @devType,
                         Network_Mode = @netMode,
@@ -961,32 +968,43 @@ namespace ITAssetManager
                         Classification_Confidence = @conf,
                         Classified_By_Rule = @rule,
                         UpdatedAt = GETDATE()
-                    WHERE SW_No = @swNo";
+                    WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteFilter}";
 
-                var ps = new[]
+                foreach (var item in changedList)
                 {
-                    new SqlParameter("@devType", item.NewDeviceType),
-                    new SqlParameter("@netMode", item.NewNetworkMode),
-                    new SqlParameter("@isVirt", item.NewIsVirtual),
-                    new SqlParameter("@platform", item.NewPlatform),
-                    new SqlParameter("@conf", item.Confidence),
-                    new SqlParameter("@rule", item.MatchedRuleName),
-                    new SqlParameter("@swNo", item.SwNo)
-                };
+                    int r;
+                    using (var cmd = new SqlCommand(sql, conn, tx))
+                    {
+                        cmd.Parameters.Add(new SqlParameter("@devType", item.NewDeviceType));
+                        cmd.Parameters.Add(new SqlParameter("@netMode", item.NewNetworkMode));
+                        cmd.Parameters.Add(new SqlParameter("@isVirt", item.NewIsVirtual));
+                        cmd.Parameters.Add(new SqlParameter("@platform", item.NewPlatform));
+                        cmd.Parameters.Add(new SqlParameter("@conf", item.Confidence));
+                        cmd.Parameters.Add(new SqlParameter("@rule", item.MatchedRuleName));
+                        cmd.Parameters.Add(new SqlParameter("@swNo", item.SwNo));
+                        if (!string.IsNullOrWhiteSpace(scopedSite))
+                        {
+                            cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                        }
+                        r = await cmd.ExecuteNonQueryAsync();
+                    }
 
-                int r = await SqlHelper.ExecuteNonQueryAsync(sql, ps);
-                if (r > 0)
-                {
-                    updated++;
-                    await SqlHelper.WriteLogAsync(
-                        item.SwNo,
-                        "分类规则对账",
-                        $"系统自动化分类引擎批量应用：{item.ChangeSummary} (命中规则:{item.MatchedRuleName}, 置信度:{item.Confidence}%)",
-                        operatorName);
+                    if (r > 0)
+                    {
+                        updated++;
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(
+                            item.SwNo,
+                            "分类规则对账",
+                            $"系统自动化分类引擎批量应用：{item.ChangeSummary} (命中规则:{item.MatchedRuleName}, 置信度:{item.Confidence}%)",
+                            safeOp);
+                        using var logCmd = new SqlCommand(logSql, conn, tx);
+                        logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
                 }
-            }
 
-            return updated;
+                return updated;
+            });
         }
     }
 }

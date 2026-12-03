@@ -150,7 +150,7 @@
                     </Border>
 
                     <!-- 操作动作按钮组 (严格四字动作) -->
-                    <Button Style="{StaticResource PrimaryButton}" Height="34" Padding="16,0" Margin="0,0,8,0"
+                    <Button x:Name="btnNewArticle" Style="{StaticResource PrimaryButton}" Height="34" Padding="16,0" Margin="0,0,8,0"
                             Click="BtnNewArticle_Click" Content="新建手册" ToolTip="创建新的一篇图文实战手册或配置步骤" />
                     <Button x:Name="btnEditArticle" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
                             Click="BtnEditArticle_Click" Content="编辑手册" ToolTip="修改当前选中的实战手册" />
@@ -162,7 +162,7 @@
                             Click="BtnArticleHistory_Click" Content="版本历史" ToolTip="查看本手册的历史修改记录并支持一键回滚" />
                     <Button x:Name="btnDeleteArticle" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0" Margin="0,0,8,0"
                             Click="BtnDeleteArticle_Click" Content="删除手册" ToolTip="删除选中的实战手册" />
-                    <Button Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0"
+                    <Button x:Name="btnAddWorkOrder" Style="{StaticResource SecondaryButton}" Height="34" Padding="14,0"
                             Click="BtnAddWorkOrder_Click" Content="登记报修" ToolTip="快速发起新的故障维修工单" />
                 </StackPanel>
             </DockPanel>
@@ -587,7 +587,7 @@
                                             <DockPanel Grid.Row="1" Margin="0,8,0,0" LastChildFill="False">
                                                 <TextBlock Text="补充笔记不会修改手册主文，将作为一线工匠经验持久沉淀并在全网同步共享"
                                                            FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0"
+                                                <Button x:Name="btnAddNote" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="28" Padding="14,0"
                                                         Click="BtnAddNote_Click" Content="追加笔记" ToolTip="提交并追加一条现场实战排错笔记" />
                                             </DockPanel>
                                         </Grid>
@@ -636,7 +636,7 @@
                         </Border>
                         <Button Style="{StaticResource PrimaryButton}" Height="34" Padding="16,0" Margin="0,0,8,0"
                                 Click="BtnSearch_Click" Content="检索知识" />
-                        <Button Style="{StaticResource SecondaryButton}" Height="34" Padding="16,0"
+                        <Button x:Name="btnConvertToSop" Style="{StaticResource SecondaryButton}" Height="34" Padding="16,0"
                                 Click="BtnConvertToSop_Click" Content="沉淀手册" ToolTip="将选中的工单排查方案转化为实战手册" />
                         <TextBlock x:Name="lblStatus" Text="" VerticalAlignment="Center" Margin="10,0,0,0"
                                    Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" />

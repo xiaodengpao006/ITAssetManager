@@ -121,7 +121,7 @@ namespace ITAssetManager.Wpf
             txtUsername.IsEnabled = true;
             txtUsername.Text = "";
             txtPassword.IsEnabled = true;
-            txtPassword.Text = "123456";
+            txtPassword.Text = UserRepository.GenerateTemporaryPassword();
             txtRealName.Text = "";
             cmbRole.SelectedItem = "User";
             cmbSite.SelectedIndex = 0;
@@ -172,8 +172,8 @@ namespace ITAssetManager.Wpf
                 }
                 else
                 {
-                    // 新建用户
-                    if (string.IsNullOrEmpty(password)) password = "123456";
+                    // 新建用户：留空时自动生成 12 位加密随机临时密码
+                    if (string.IsNullOrEmpty(password)) password = UserRepository.GenerateTemporaryPassword();
 
                     bool exists = await _userRepository.IsUsernameExistsAsync(username);
                     if (exists)
@@ -217,7 +217,7 @@ namespace ITAssetManager.Wpf
 
         private async void BtnQuickAdd_Click(object sender, RoutedEventArgs e)
         {
-            string? name = InputDialog.Show(this, "【一键快捷新建用户】\n请输入员工的真实姓名（系统将自动生成拼音账号与默认密码 123456）：", "");
+            string? name = InputDialog.Show(this, "【一键快捷新建用户】\n请输入员工的真实姓名（系统将自动生成拼音账号与 12 位随机临时密码）：", "");
             if (string.IsNullOrEmpty(name)) return;
             name = name.Trim();
 
@@ -235,10 +235,11 @@ namespace ITAssetManager.Wpf
                     return;
                 }
 
+                string tempPwd = UserRepository.GenerateTemporaryPassword();
                 User u = new User
                 {
                     Username = username,
-                    Password = "123456",
+                    Password = tempPwd,
                     RealName = name,
                     Role = "User"
                 };
@@ -246,7 +247,8 @@ namespace ITAssetManager.Wpf
                 bool success = await _userRepository.AddUserAsync(u);
                 if (success)
                 {
-                    MessageBox.Show($"用户【{name}】已一键创建完成！\n\n登录账号：{username}\n初始密码：123456\n角色权限：标准用户",
+                    try { Clipboard.SetText($"{username}\t{tempPwd}"); } catch { }
+                    MessageBox.Show($"用户【{name}】已一键创建完成！\n\n登录账号：{username}\n随机临时密码：{tempPwd}\n角色权限：标准用户\n（账号与临时密码已复制到剪贴板，请提醒用户首次登录后尽快修改）",
                         "一键创建成功", MessageBoxButton.OK, MessageBoxImage.Information);
                     await LoadUserDataAsync();
                 }
@@ -277,21 +279,41 @@ namespace ITAssetManager.Wpf
                 if (candidates.Count > 12) preview += $" 等共 {candidates.Count} 人";
 
                 MessageBoxResult ask = MessageBox.Show(
-                    $"扫描到资产台账中有以下 {candidates.Count} 名设备使用人尚未开通登录账号：\n\n{preview}\n\n是否一键为他们全部批量开通系统登录账号？\n（初始密码统一为 123456，角色为标准用户）",
+                    $"扫描到资产台账中有以下 {candidates.Count} 名设备使用人尚未开通登录账号：\n\n{preview}\n\n是否一键为他们全部批量开通系统登录账号？\n（系统将为每名员工生成独立 12 位随机临时密码，角色为标准用户）",
                     "一键批量生成用户", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
                 if (ask != MessageBoxResult.Yes) return;
 
                 var batchList = candidates.Select(c => (c.suggestedUsername, c.realName, "User")).ToList();
-                int created = await _userRepository.BatchCreateUsersAsync(batchList);
+                var created = await _userRepository.BatchCreateUsersWithTempPasswordsAsync(batchList);
 
-                MessageBox.Show($"批量开通完成！成功为 {created} 名员工建立了系统登录账号。\n初始密码：123456", "批量开通成功",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                if (created.Count > 0)
+                {
+                    var sb = new StringBuilder();
+                    sb.AppendLine("账号\t姓名\t随机临时密码");
+                    foreach (var item in created)
+                    {
+                        sb.AppendLine($"{item.Username}\t{item.RealName}\t{item.TempPassword}");
+                    }
+                    try { Clipboard.SetText(sb.ToString()); } catch { }
+
+                    string sampleLines = string.Join("\n", created.Take(8).Select(c => $"• {c.RealName} ({c.Username})：{c.TempPassword}"));
+                    if (created.Count > 8) sampleLines += $"\n... 其余 {created.Count - 8} 条已完整复制到剪贴板";
+
+                    MessageBox.Show(
+                        $"批量开通完成！成功为 {created.Count} 名员工建立了系统登录账号。\n\n{sampleLines}\n\n完整【账号-临时密码】清单已复制到剪贴板，请安全分发并提醒首次登录修改密码。",
+                        "批量开通成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show("未新增任何账号（可能均已存在）。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
 
                 await LoadUserDataAsync();
             }
             catch (Exception ex)
             {
+                AppLogger.Error("UserManagementWindow.BtnImportFromLedger_Click", ex);
                 MessageBox.Show("批量开通失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -376,11 +398,20 @@ namespace ITAssetManager.Wpf
                 "重置密码", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (ask != MessageBoxResult.Yes) return;
 
-            string? temp = await _userRepository.ResetPasswordAsync(u.Username);
-            if (temp != null)
+            try
             {
-                MessageBox.Show($"用户【{u.RealName}】的临时密码已生成：{temp}\n请告知用户登录后尽快修改密码。", "重置成功",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                string? temp = await _userRepository.ResetPasswordAsync(u.Username);
+                if (temp != null)
+                {
+                    try { Clipboard.SetText(temp); } catch { }
+                    MessageBox.Show($"用户【{u.RealName}】的临时密码已生成：{temp}\n（已复制到剪贴板，请告知用户登录后尽快修改密码）", "重置成功",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("UserManagementWindow.MiResetPwdRandom_Click", ex);
+                MessageBox.Show("重置密码失败：" + ex.Message, "报错", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -414,21 +445,23 @@ namespace ITAssetManager.Wpf
         private async Task DoResetPasswordDefault(User user)
         {
             MessageBoxResult result = MessageBox.Show(
-                $"确定要将用户【{user.RealName} ({user.Username})】的密码重置为默认初始密码【123456】吗？",
+                $"确定要为用户【{user.RealName} ({user.Username})】重置为 12 位随机临时密码吗？",
                 "确认重置密码", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (result != MessageBoxResult.Yes) return;
 
             try
             {
-                bool success = await _userRepository.ChangePasswordAsync(user.Username, "123456");
-                if (success)
+                string? tempPwd = await _userRepository.ResetPasswordAsync(user.Username);
+                if (!string.IsNullOrEmpty(tempPwd))
                 {
-                    MessageBox.Show($"用户【{user.RealName}】的密码已重置为：123456", "成功",
+                    try { Clipboard.SetText(tempPwd); } catch { }
+                    MessageBox.Show($"用户【{user.RealName}】的新随机临时密码为：{tempPwd}\n（已复制到剪贴板，请提醒用户登录后尽快修改）", "重置成功",
                         MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
             catch (Exception ex)
             {
+                AppLogger.Error("UserManagementWindow.DoResetPasswordDefault", ex);
                 MessageBox.Show("重置密码失败：" + ex.Message, "报错", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
