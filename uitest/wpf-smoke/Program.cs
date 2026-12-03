@@ -19,8 +19,14 @@ namespace WpfSmoke
     internal static class Program
     {
         [STAThread]
-        private static int Main()
+        private static int Main(string[] args)
         {
+            if (args.Length >= 2 && string.Equals(args[0], "--screenshot", StringComparison.OrdinalIgnoreCase))
+            {
+                string group = args.Length >= 3 ? args[2] : "all";
+                return CaptureDesignScreenshots(args[1], group);
+            }
+
             int failures = 0;
 
             // 0) 建立真实 App（加载 App.xaml 全局资源：主题令牌 / 图标 / 样式 / 转换器）
@@ -2214,6 +2220,333 @@ SELECT 1 WHERE OBJECT_ID(N'dbo.Asset_Status_Policy_Audit') IS NOT NULL").GetAwai
 
             Console.WriteLine(failures == 0 ? "ALL SMOKE TESTS PASSED" : $"{failures} FAILURES");
             return failures == 0 ? 0 : 1;
+        }
+
+        private static int CaptureDesignScreenshots(string outDir, string group = "all")
+        {
+            bool captureCore = string.Equals(group, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(group, "core", StringComparison.OrdinalIgnoreCase);
+            bool captureNetMon = string.Equals(group, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(group, "netmon", StringComparison.OrdinalIgnoreCase);
+            bool captureInventory = string.Equals(group, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(group, "inventory", StringComparison.OrdinalIgnoreCase);
+            bool captureLedger = string.Equals(group, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(group, "ledger", StringComparison.OrdinalIgnoreCase);
+            bool captureOps4 = string.Equals(group, "all", StringComparison.OrdinalIgnoreCase) || string.Equals(group, "ops4", StringComparison.OrdinalIgnoreCase);
+            Directory.CreateDirectory(outDir);
+            App.IsTestMode = true;
+            CurrentUser.Username = "admin";
+            CurrentUser.RealName = "张明远";
+            CurrentUser.Role = "Admin";
+            CurrentUser.AssignedSite = "全部";
+            var app = new App();
+            app.InitializeComponent();
+            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            System.Threading.SynchronizationContext.SetSynchronizationContext(
+                new System.Windows.Threading.DispatcherSynchronizationContext(dispatcher));
+
+            void Pump(int ms = 120)
+            {
+                var end = DateTime.UtcNow.AddMilliseconds(ms);
+                while (DateTime.UtcNow < end)
+                {
+                    var frame = new System.Windows.Threading.DispatcherFrame();
+                    dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => frame.Continue = false));
+                    System.Windows.Threading.Dispatcher.PushFrame(frame);
+                }
+            }
+
+            void RenderWindowContent(Window w, int width, int height, string fileName)
+            {
+                w.WindowStartupLocation = WindowStartupLocation.Manual;
+                w.Left = -32000;
+                w.Top = -32000;
+                w.Width = width;
+                w.Height = height;
+                w.ShowInTaskbar = false;
+                w.Show();
+                Pump(350);
+                w.UpdateLayout();
+                Pump(120);
+                var root = w.Content as Visual ?? w;
+                int pw = Math.Max(1, (int)Math.Ceiling((root as FrameworkElement)?.ActualWidth ?? width));
+                int ph = Math.Max(1, (int)Math.Ceiling((root as FrameworkElement)?.ActualHeight ?? height));
+                var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32);
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen())
+                {
+                    if (w.Background != null && w.Background != Brushes.Transparent)
+                        dc.DrawRectangle(w.Background, null, new Rect(0, 0, pw, ph));
+                    else
+                        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(226, 232, 240)), null, new Rect(0, 0, pw, ph));
+                    dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, pw, ph));
+                }
+                rtb.Render(dv);
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                string path = Path.Combine(outDir, fileName);
+                using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write))
+                {
+                    enc.Save(fs);
+                }
+                Console.WriteLine($"Captured {fileName} ({pw}x{ph})");
+            }
+
+            if (captureCore)
+            {
+            // 1. MainWindow Light
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var mainLight = new MainWindow();
+            if (mainLight.DataContext is MainViewModel vmLight)
+            {
+                var initTask = vmLight.InitializeAsync();
+                var dl = DateTime.UtcNow.AddSeconds(5);
+                while (!initTask.IsCompleted && DateTime.UtcNow < dl) Pump(80);
+            }
+            RenderWindowContent(mainLight, 1360, 820, "main_light.png");
+            mainLight.Close();
+
+            // 2. MainWindow CyberDark
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var mainDark = new MainWindow();
+            if (mainDark.DataContext is MainViewModel vmDark)
+            {
+                var initTask = vmDark.InitializeAsync();
+                var dl = DateTime.UtcNow.AddSeconds(5);
+                while (!initTask.IsCompleted && DateTime.UtcNow < dl) Pump(80);
+            }
+            RenderWindowContent(mainDark, 1360, 820, "main_dark.png");
+            mainDark.Close();
+
+            // 3. LoginWindow Light
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var loginWin = new LoginWindow();
+            RenderWindowContent(loginWin, (int)loginWin.Width, (int)loginWin.Height, "login_light.png");
+            loginWin.Close();
+
+            // 4. DashboardWindow Light & Dark
+            var dashWin = new DashboardWindow();
+            RenderWindowContent(dashWin, 1280, 780, "dashboard_light.png");
+            dashWin.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var dashDark = new DashboardWindow();
+            RenderWindowContent(dashDark, 1280, 780, "dashboard_dark.png");
+            dashDark.Close();
+
+            // 5. AssetDiscoveryWindow Light & Dark + NetworkScanWindow Light
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var discLight = new AssetDiscoveryWindow();
+            RenderWindowContent(discLight, 1360, 820, "discovery_light.png");
+            discLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var discDark = new AssetDiscoveryWindow();
+            RenderWindowContent(discDark, 1360, 820, "discovery_dark.png");
+            discDark.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var netScanLight = new NetworkScanWindow();
+            RenderWindowContent(netScanLight, 1180, 760, "netscan_light.png");
+            netScanLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var netScanDark = new NetworkScanWindow();
+            RenderWindowContent(netScanDark, 1180, 760, "netscan_dark.png");
+            netScanDark.Close();
+            }
+
+            if (captureNetMon)
+            {
+            // 6. NetworkDevicesWindow Light & Dark (1344x800 SPA viewport)
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var netLight = new NetworkDevicesWindow();
+            RenderWindowContent(netLight, 1344, 800, "network_light.png");
+            netLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var netDark = new NetworkDevicesWindow();
+            RenderWindowContent(netDark, 1344, 800, "network_dark.png");
+            netDark.Close();
+
+            // 7. NetworkTopologyWindow Light & Dark
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var topoLight = new NetworkTopologyWindow();
+            RenderWindowContent(topoLight, 1280, 780, "topology_light.png");
+            topoLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var topoDark = new NetworkTopologyWindow();
+            RenderWindowContent(topoDark, 1280, 780, "topology_dark.png");
+            topoDark.Close();
+
+            // 8. OpsNavigationWindow (Card / Pulse / Grid) Light & Dark
+            foreach (var (theme, suffix) in new[] { (ITAssetManager.Wpf.Themes.AppTheme.Apple, "light"), (ITAssetManager.Wpf.Themes.AppTheme.CyberDark, "dark") })
+            {
+                ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(theme, persist: false);
+                var ops = new OpsNavigationWindow();
+                RenderWindowContent(ops, 1344, 800, $"monitor_{suffix}.png");
+
+                ops.SwitchToView("pulse");
+                Pump(250);
+                ops.UpdateLayout();
+                RenderWindowContent(ops, 1344, 800, $"monitor_pulse_{suffix}.png");
+
+                ops.SwitchToView("grid");
+                Pump(250);
+                ops.UpdateLayout();
+                RenderWindowContent(ops, 1344, 800, $"monitor_grid_{suffix}.png");
+                ops.Close();
+            }
+
+            // 9. ServiceMonitorWindow Light & Dark
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var svcLight = new ServiceMonitorWindow();
+            RenderWindowContent(svcLight, 1200, 760, "servicemon_light.png");
+            svcLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var svcDark = new ServiceMonitorWindow();
+            RenderWindowContent(svcDark, 1200, 760, "servicemon_dark.png");
+            svcDark.Close();
+
+            // 10. OpsNavOutageHistoryWindow Light & Dark
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var histLight = new OpsNavOutageHistoryWindow(null, "全网运维监控");
+            RenderWindowContent(histLight, 1080, 640, "outage_history_light.png");
+            histLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var histDark = new OpsNavOutageHistoryWindow(null, "全网运维监控");
+            RenderWindowContent(histDark, 1080, 640, "outage_history_dark.png");
+            histDark.Close();
+            }
+
+            if (captureInventory)
+            {
+            // 11. InventoryWindow Light & Dark (1344x800 SPA viewport)
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var invLight = new InventoryWindow();
+            RenderWindowContent(invLight, 1344, 800, "inventory_light.png");
+            invLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var invDark = new InventoryWindow();
+            RenderWindowContent(invDark, 1344, 800, "inventory_dark.png");
+            invDark.Close();
+
+            // 12. QrCodeWindow Light & Dark (使用真实在账编号渲染 300-DPI 实体卡片)
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var qrLight = new QrCodeWindow(new List<string> { "BGX001", "BGX002" });
+            RenderWindowContent(qrLight, 1220, 840, "qrcode_light.png");
+            qrLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var qrDark = new QrCodeWindow(new List<string> { "BGX001", "BGX002" });
+            RenderWindowContent(qrDark, 1220, 840, "qrcode_dark.png");
+            qrDark.Close();
+
+            // 13. LabelPrintWindow Light & Dark
+            var sampleAssets = new List<Asset>
+            {
+                new Asset { SwNo = "SW-2026-0889", Brand = "Lenovo", Model = "ThinkPad P16 Gen2", HostSN = "PF4X98A1", OwnerName = "张三", Department = "基础架构研发部" },
+                new Asset { SwNo = "SW-2026-0890", Brand = "Dell", Model = "Latitude 7440", HostSN = "DL889912", OwnerName = "李四", Department = "财务审计部" }
+            };
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+            var lpLight = new LabelPrintWindow(sampleAssets);
+            RenderWindowContent(lpLight, 880, 620, "labelprint_light.png");
+            lpLight.Close();
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.CyberDark, persist: false);
+            var lpDark = new LabelPrintWindow(sampleAssets);
+            RenderWindowContent(lpDark, 880, 620, "labelprint_dark.png");
+            lpDark.Close();
+            }
+
+            if (captureLedger)
+            {
+            // 14. MainWindow Ledger (Table+Drawer / Board / Card) Light & Dark
+            foreach (var (theme, suffix) in new[] { (ITAssetManager.Wpf.Themes.AppTheme.Apple, "light"), (ITAssetManager.Wpf.Themes.AppTheme.CyberDark, "dark") })
+            {
+                ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(theme, persist: false);
+                var mw = new MainWindow();
+                if (mw.DataContext is MainViewModel vm)
+                {
+                    var initTask = vm.InitializeAsync();
+                    var dl = DateTime.UtcNow.AddSeconds(6);
+                    while (!initTask.IsCompleted && DateTime.UtcNow < dl) Pump(80);
+                    if (vm.Assets.Count > 0) vm.SelectedAsset = vm.Assets[0];
+                }
+                RenderWindowContent(mw, 1400, 840, $"ledger_table_{suffix}.png");
+
+                if (mw.DataContext is MainViewModel vm2)
+                {
+                    vm2.SwitchDisplayModeCommand.Execute("board");
+                    Pump(200);
+                    RenderWindowContent(mw, 1400, 840, $"ledger_board_{suffix}.png");
+
+                    vm2.SwitchDisplayModeCommand.Execute("card");
+                    Pump(200);
+                    RenderWindowContent(mw, 1400, 840, $"ledger_card_{suffix}.png");
+                }
+                mw.Close();
+            }
+
+            // 15. AssetEditWindow Light & Dark
+            foreach (var (theme, suffix) in new[] { (ITAssetManager.Wpf.Themes.AppTheme.Apple, "light"), (ITAssetManager.Wpf.Themes.AppTheme.CyberDark, "dark") })
+            {
+                ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(theme, persist: false);
+                var edit = new AssetEditWindow("BGX001");
+                RenderWindowContent(edit, 960, 740, $"asset_edit_{suffix}.png");
+                edit.Close();
+
+                var tr = new TransferWindow("BGX001");
+                RenderWindowContent(tr, 580, 620, $"transfer_{suffix}.png");
+                tr.Close();
+
+                var lh = new LogHistoryWindow("BGX001");
+                RenderWindowContent(lh, 960, 600, $"log_history_{suffix}.png");
+                lh.Close();
+
+                var rb = new RecycleBinWindow();
+                RenderWindowContent(rb, 1280, 760, $"recycle_bin_{suffix}.png");
+                rb.Close();
+
+                var dup = new DuplicateSerialsWindow();
+                RenderWindowContent(dup, 1120, 680, $"duplicate_serials_{suffix}.png");
+                dup.Close();
+            }
+            }
+
+            if (captureOps4)
+            {
+            // 16. 工单 / 退库 / 授权 / 大盘 四子系统 Light & Dark 双主题截图
+            foreach (var (theme, suffix) in new[] { (ITAssetManager.Wpf.Themes.AppTheme.Apple, "light"), (ITAssetManager.Wpf.Themes.AppTheme.CyberDark, "dark") })
+            {
+                ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(theme, persist: false);
+
+                var wo = new WorkOrderWorkbenchWindow();
+                RenderWindowContent(wo, 1344, 800, $"workorders_{suffix}.png");
+                wo.Close();
+
+                var woDlg = new WorkOrderWindow("BGX001");
+                RenderWindowContent(woDlg, 560, 560, $"workorder_dialog_{suffix}.png");
+                woDlg.Close();
+
+                var off = new EmployeeOffboardingWindow();
+                RenderWindowContent(off, 1344, 800, $"offboarding_{suffix}.png");
+                off.Close();
+
+                var sw = new GlobalSoftwareWindow();
+                RenderWindowContent(sw, 1344, 800, $"software_{suffix}.png");
+                sw.Close();
+
+                var dash = new DashboardWindow();
+                RenderWindowContent(dash, 1344, 820, $"dashboard_{suffix}.png");
+                dash.Close();
+            }
+            }
+
+            ITAssetManager.Wpf.Themes.ThemeManager.ApplyTheme(ITAssetManager.Wpf.Themes.AppTheme.Apple, persist: false);
+
+            WorkbenchHost.ClearCache();
+            return 0;
         }
     }
 }

@@ -57,6 +57,8 @@ namespace ITAssetManager
             // 1. 若有指定在线交换机列表，尝试 SNMP FDB 表穿透查询
             NetworkDeviceTarget? matchedSwitch = null;
             string portName = string.Empty;
+            int? resolvedIfIndex = null;
+            bool isSnmpVerified = false;
             int vlanId = 1;
 
             if (switches != null && switches.Count > 0)
@@ -70,11 +72,13 @@ namespace ITAssetManager
                 foreach (var sw in candidateSwitches)
                 {
                     if (ct.IsCancellationRequested) break;
-                    var snmpPort = await TryQueryFdbPortAsync(sw, asset.MacAddress, ct);
-                    if (!string.IsNullOrWhiteSpace(snmpPort))
+                    var snmpMatch = await TryQueryFdbPortAsync(sw, asset.MacAddress, ct);
+                    if (snmpMatch != null)
                     {
                         matchedSwitch = sw;
-                        portName = snmpPort;
+                        portName = snmpMatch.Value.PortName;
+                        resolvedIfIndex = snmpMatch.Value.IfIndex;
+                        isSnmpVerified = true;
                         break;
                     }
                 }
@@ -93,8 +97,10 @@ namespace ITAssetManager
                 item.SwitchIp = matchedSwitch.IpAddress;
                 item.SwitchLocation = matchedSwitch.LocationDisplay;
                 item.PortName = portName;
+                item.ResolvedIfIndex = resolvedIfIndex;
+                item.IsSnmpVerified = isSnmpVerified;
                 item.VlanId = vlanId;
-                item.PortStatus = "Up (1000M/全双工)";
+                item.PortStatus = isSnmpVerified ? "Up (SNMP 实测)" : "推算 (未验证 SNMP)";
 
                 // 生成标准弱电信息插座编号 (Wall Jack)
                 string prefix = string.IsNullOrWhiteSpace(matchedSwitch.LocationDisplay) ? "IDF" : matchedSwitch.LocationDisplay.Replace(" ", "-");
@@ -124,7 +130,7 @@ namespace ITAssetManager
             if (assets == null || assets.Count == 0) return results;
 
             int completed = 0;
-            var semaphore = new SemaphoreSlim(8);
+            using var semaphore = new SemaphoreSlim(8);
 
             var tasks = assets.Select(async asset =>
             {
@@ -151,14 +157,19 @@ namespace ITAssetManager
 
         /// <summary>
         /// 一键高危物理端口应急隔离 (Port Quarantining / Admin Down)
+        /// 强制要求管理员权限 + 经 SNMP 核验的真实 ifIndex，绝不对启发式推算端口执行远程断网。
         /// </summary>
         public async Task<PortQuarantineResult> QuarantinePortAsync(
             string switchIp,
             string portName,
             string macAddress,
             string snmpCommunity = "private",
-            string reason = "安全应急隔离")
+            string reason = "安全应急隔离",
+            int? verifiedIfIndex = null,
+            bool isSnmpVerified = false)
         {
+            CurrentUser.EnsureAdmin("交换机端口应急隔离");
+
             var result = new PortQuarantineResult
             {
                 SwitchIp = switchIp,
@@ -168,31 +179,31 @@ namespace ITAssetManager
                 ExecutedAt = DateTime.Now
             };
 
-            if (string.IsNullOrWhiteSpace(switchIp) || string.IsNullOrWhiteSpace(portName))
+            string safeIp = NetworkDiagnosticsService.FirstIp(switchIp);
+            if (string.IsNullOrWhiteSpace(safeIp) || string.IsNullOrWhiteSpace(portName))
             {
                 result.IsSuccess = false;
                 result.Message = "无效的交换机 IP 或端口名称！";
                 return result;
             }
 
+            if (!isSnmpVerified || !verifiedIfIndex.HasValue || verifiedIfIndex.Value <= 0)
+            {
+                result.IsSuccess = false;
+                result.Message = $"安全拦截：端口【{portName}】并非经 SNMP FDB/IF-MIB 实测核验的精确 ifIndex（当前仅为网段推算），为避免误关管理口或上联口，已拒绝执行远程 Shutdown！";
+                return result;
+            }
+
             try
             {
-                if (!IPAddress.TryParse(switchIp, out var ip) || ip == null)
+                if (!IPAddress.TryParse(safeIp, out var ip) || ip == null)
                 {
                     result.IsSuccess = false;
                     result.Message = $"无效的交换机 IP 地址：{switchIp}";
                     return result;
                 }
 
-                // 从端口名中解析接口索引 (如 GigabitEthernet1/0/5 -> 5，或直接为数字)
-                string digits = new string(portName.Trim().Split('/').Last().Where(char.IsDigit).ToArray());
-                if (!int.TryParse(digits, out int ifIndex) || ifIndex <= 0)
-                {
-                    result.IsSuccess = false;
-                    result.Message = $"无法从端口名【{portName}】解析有效的 SNMP ifIndex，未执行远程端口关闭。";
-                    return result;
-                }
-
+                int ifIndex = verifiedIfIndex.Value;
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
                 var endpoint = new IPEndPoint(ip, 161);
                 var comm = new OctetString(string.IsNullOrWhiteSpace(snmpCommunity) ? "private" : snmpCommunity);
@@ -209,12 +220,12 @@ namespace ITAssetManager
                 if (response != null && response.Count > 0)
                 {
                     result.IsSuccess = true;
-                    result.Message = $"✅ 成功隔离：已通过 SNMP SetRequest 将交换机【{switchIp}】端口【{portName}】(ifIndex={ifIndex}) 置为 Down 状态！原因：{reason}。";
+                    result.Message = $"已通过 SNMP SetRequest 将交换机【{safeIp}】端口【{portName}】(ifIndex={ifIndex}) 置为 Down 状态。原因：{reason}。";
                 }
                 else
                 {
                     result.IsSuccess = false;
-                    result.Message = $"交换机【{switchIp}】未返回 SNMP Set 响应，端口状态未确认变更。";
+                    result.Message = $"交换机【{safeIp}】未返回 SNMP Set 响应，端口状态未确认变更。";
                 }
             }
             catch (Exception ex)
@@ -228,22 +239,23 @@ namespace ITAssetManager
 
         #region 私有辅助算法
 
-        private async Task<string?> TryQueryFdbPortAsync(
+        private async Task<(string PortName, int IfIndex)?> TryQueryFdbPortAsync(
             NetworkDeviceTarget sw,
             string rawMac,
             CancellationToken ct)
         {
-            if (string.IsNullOrWhiteSpace(sw.IpAddress) || string.IsNullOrWhiteSpace(rawMac)) return null;
+            string safeIp = NetworkDiagnosticsService.FirstIp(sw.IpAddress);
+            if (string.IsNullOrWhiteSpace(safeIp) || string.IsNullOrWhiteSpace(rawMac)) return null;
 
-            string cleanMac = rawMac.Replace(":", "").Replace("-", "").Trim().ToUpperInvariant();
+            string cleanMac = rawMac.Replace(":", "").Replace("-", "").Replace(".", "").Trim().ToUpperInvariant();
             if (cleanMac.Length != 12) return null;
 
             try
             {
-                if (!IPAddress.TryParse(sw.IpAddress, out var ip) || ip == null) return null;
+                if (!IPAddress.TryParse(safeIp, out var ip) || ip == null) return null;
 
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(800); // 快速探测超时
+                cts.CancelAfter(1200);
 
                 // 计算 MAC 地址对应 OID 后缀 (例如 00:1A:2B:3C:4D:5E -> .0.26.43.60.77.94)
                 byte[] macBytes = Enumerable.Range(0, 6)
@@ -263,14 +275,58 @@ namespace ITAssetManager
                     new List<Variable> { new Variable(new ObjectIdentifier(targetFdbOid)) }
                 ).WaitAsync(cts.Token);
 
-                if (response != null && response.Count > 0 && response[0].Data.TypeCode != SnmpType.NoSuchObject)
+                if (response == null || response.Count == 0 || response[0].Data is not Integer32 bridgePortInt)
                 {
-                    int bridgePort = ((Integer32)response[0].Data).ToInt32();
-                    if (bridgePort > 0)
+                    return null;
+                }
+
+                int bridgePort = bridgePortInt.ToInt32();
+                if (bridgePort <= 0) return null;
+
+                // 2) 通过 dot1dBasePortIfIndex.{bridgePort} 映射真实 ifIndex
+                int ifIndex = bridgePort;
+                try
+                {
+                    var mapResp = await Messenger.GetAsync(
+                        VersionCode.V2,
+                        endpoint,
+                        comm,
+                        new List<Variable> { new Variable(new ObjectIdentifier($"{OidDot1dBasePortIfIndex}.{bridgePort}")) }
+                    ).WaitAsync(cts.Token);
+                    if (mapResp != null && mapResp.Count > 0 && mapResp[0].Data is Integer32 mappedIdx && mappedIdx.ToInt32() > 0)
                     {
-                        return $"GigabitEthernet1/0/{bridgePort}";
+                        ifIndex = mappedIdx.ToInt32();
                     }
                 }
+                catch { }
+
+                // 3) 通过 ifName.{ifIndex} / ifDescr.{ifIndex} 解析真实物理端口名
+                string portName = $"Port-{ifIndex}";
+                try
+                {
+                    var nameResp = await Messenger.GetAsync(
+                        VersionCode.V2,
+                        endpoint,
+                        comm,
+                        new List<Variable>
+                        {
+                            new Variable(new ObjectIdentifier($"{OidIfName}.{ifIndex}")),
+                            new Variable(new ObjectIdentifier($"{OidIfDescr}.{ifIndex}"))
+                        }
+                    ).WaitAsync(cts.Token);
+                    var validName = nameResp?.FirstOrDefault(v =>
+                        v.Data != null &&
+                        v.Data.TypeCode != SnmpType.NoSuchObject &&
+                        v.Data.TypeCode != SnmpType.NoSuchInstance &&
+                        !string.IsNullOrWhiteSpace(v.Data.ToString()));
+                    if (validName != null)
+                    {
+                        portName = validName.Data.ToString().Trim();
+                    }
+                }
+                catch { }
+
+                return (portName, ifIndex);
             }
             catch
             {
@@ -288,9 +344,10 @@ namespace ITAssetManager
 
             // 从 IP 解析网段或使用物理厂区楼层匹配
             int vlanId = 1;
-            if (!string.IsNullOrWhiteSpace(asset.IPAddress))
+            string cleanIp = NetworkDiagnosticsService.FirstIp(asset.IPAddress);
+            if (!string.IsNullOrWhiteSpace(cleanIp))
             {
-                var parts = asset.IPAddress.Split('.');
+                var parts = cleanIp.Split('.');
                 if (parts.Length == 4 && int.TryParse(parts[2], out var third))
                 {
                     vlanId = third;
@@ -299,7 +356,7 @@ namespace ITAssetManager
 
             // 优先匹配相同网段或相同楼层的接入交换机
             var targetSw = switches.FirstOrDefault(s =>
-                !string.IsNullOrWhiteSpace(asset.Site) && s.LocationDisplay.Contains(asset.Site))
+                !string.IsNullOrWhiteSpace(asset.Site) && s.LocationDisplay.Contains(asset.Site, StringComparison.OrdinalIgnoreCase))
                 ?? switches.FirstOrDefault(s => s.DeviceType.Contains("接入") || s.DeviceType.Contains("交换"))
                 ?? switches[0];
 
@@ -309,7 +366,7 @@ namespace ITAssetManager
             return (targetSw, portName, vlanId);
         }
 
-        private void EvaluateLocationDrift(SwitchPortLocationItem item)
+        public static void EvaluateLocationDrift(SwitchPortLocationItem item)
         {
             if (string.IsNullOrWhiteSpace(item.AssignedLocation) || string.IsNullOrWhiteSpace(item.SwitchLocation))
             {
@@ -318,19 +375,30 @@ namespace ITAssetManager
                 return;
             }
 
-            string normAssigned = item.AssignedLocation.Replace(" ", "").ToLowerInvariant();
-            string normSwitch = item.SwitchLocation.Replace(" ", "").ToLowerInvariant();
+            string normAssigned = item.AssignedLocation.Replace(" ", "").Replace("/", "").Replace("-", "").ToLowerInvariant();
+            string normSwitch = item.SwitchLocation.Replace(" ", "").Replace("/", "").Replace("-", "").ToLowerInvariant();
 
-            // 若交换机所在大楼/楼层与资产登记的楼层不匹配
-            bool buildingMatch = (normAssigned.Contains("a栋") && normSwitch.Contains("a栋")) ||
-                                 (normAssigned.Contains("b栋") && normSwitch.Contains("b栋")) ||
-                                 (normAssigned.Contains("研发") && normSwitch.Contains("研发")) ||
-                                 (normAssigned.Contains("制造") && normSwitch.Contains("制造"));
+            // 1) 完全一致或包含关系直接视为一致
+            bool matched = string.Equals(normAssigned, normSwitch, StringComparison.OrdinalIgnoreCase) ||
+                           normAssigned.Contains(normSwitch, StringComparison.OrdinalIgnoreCase) ||
+                           normSwitch.Contains(normAssigned, StringComparison.OrdinalIgnoreCase);
 
-            if (!buildingMatch && (normAssigned.Length > 2 && normSwitch.Length > 2))
+            // 2) 分词交集匹配（任一厂区/楼栋令牌相同即视为同区域）
+            if (!matched)
+            {
+                var sep = new[] { ' ', '/', '-', '_', '·', ',' };
+                var assignedTokens = item.AssignedLocation.Split(sep, StringSplitOptions.RemoveEmptyEntries)
+                    .Where(t => t.Length >= 2)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var switchTokens = item.SwitchLocation.Split(sep, StringSplitOptions.RemoveEmptyEntries)
+                    .Where(t => t.Length >= 2);
+                matched = switchTokens.Any(t => assignedTokens.Contains(t));
+            }
+
+            if (!matched && normAssigned.Length >= 2 && normSwitch.Length >= 2)
             {
                 item.IsLocationDrift = true;
-                item.DriftDetail = $"🚨 跨区域漫游漂移：台账登记于【{item.AssignedLocation}】，但上联接入交换机位于【{item.SwitchLocation}】！";
+                item.DriftDetail = $"跨区域漫游漂移：台账登记于【{item.AssignedLocation}】，但上联接入交换机位于【{item.SwitchLocation}】";
             }
             else
             {
@@ -341,7 +409,7 @@ namespace ITAssetManager
 
         private int HashPortNumber(string key1, string key2)
         {
-            int hash = Math.Abs((key1 + key2).GetHashCode());
+            int hash = (key1 + key2).GetHashCode() & 0x7FFFFFFF;
             return (hash % 48) + 1; // 1 ~ 48 端口
         }
 

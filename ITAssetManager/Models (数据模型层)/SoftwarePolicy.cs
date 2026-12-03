@@ -29,6 +29,7 @@ namespace ITAssetManager
         public int PolicyId { get; set; }
         public string SoftwarePattern { get; set; } = string.Empty;
         public string PolicyType { get; set; } = SoftwarePolicyTypes.Blacklist; // Blacklist 或 License
+        public string PolicyTypeDisplay => string.Equals(PolicyType, SoftwarePolicyTypes.License, StringComparison.OrdinalIgnoreCase) ? "商业授权" : "黑名单";
         public int MaxSeats { get; set; } // 购买授权席位数（对 License 生效）
         public string RiskLevel { get; set; } = RiskLevels.High;
         public string Remark { get; set; } = string.Empty;
@@ -52,7 +53,7 @@ namespace ITAssetManager
         {
             get
             {
-                if (InstalledSeats > MaxSeats) return "⚠ 超配违规";
+                if (InstalledSeats > MaxSeats) return "超配违规";
                 if (InstalledSeats == MaxSeats) return "满额达标";
                 if (RemainingSeats > (MaxSeats * 0.4)) return "闲置富余";
                 return "正常使用";
@@ -63,7 +64,7 @@ namespace ITAssetManager
         {
             get
             {
-                if (MaxSeats <= 0) return "100%";
+                if (MaxSeats <= 0) return InstalledSeats > 0 ? "超配" : "0.0%";
                 double rate = (double)InstalledSeats / MaxSeats * 100.0;
                 return $"{rate:F1}%";
             }

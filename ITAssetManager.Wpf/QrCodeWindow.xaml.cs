@@ -96,7 +96,7 @@ namespace ITAssetManager.Wpf
 
             new("40 × 20 mm（机房交换机狭窄条形贴纸）", 40, 20),
 
-            new("📐 自定义尺寸 (宽 × 高 mm)...", 0, 0)
+            new("自定义尺寸 (宽 × 高 mm)...", 0, 0)
 
         };
 
@@ -106,7 +106,13 @@ namespace ITAssetManager.Wpf
 
         private string _mobileBaseUrl = DefaultMobileBase;
 
-        private static readonly string ConfigPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "qrconfig.json");
+        private static readonly string ConfigDir = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ITAssetManager");
+
+        private static readonly string ConfigPath = System.IO.Path.Combine(ConfigDir, "qrconfig.json");
+
+        private static readonly string LegacyConfigPath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "qrconfig.json");
 
 
 
@@ -244,13 +250,7 @@ namespace ITAssetManager.Wpf
 
 
 
-                foreach (var sw in _swNos)
-
-                {
-
-                    _cache[sw] = await LoadAssetAsync(sw);
-
-                }
+                await LoadAssetsBatchAsync(_swNos);
 
 
 
@@ -272,78 +272,86 @@ namespace ITAssetManager.Wpf
 
 
 
-        private async Task<AssetCardData?> LoadAssetAsync(string swNo)
-
+        private async Task LoadAssetsBatchAsync(IReadOnlyList<string> swNos)
         {
+            if (swNos == null || swNos.Count == 0) return;
 
-            const string sql = "SELECT SW_No, Model, [Host_SN], Owner_Chinese_Name, Department, Brand, " +
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
 
-                               "Buy_Date, IP_Address, Floor, Site, Device_Type, Processor, RAM, Hard_Disk FROM Assets_Master WHERE SW_No = @swNo";
-
-            try
-
+            // 分块 IN 批量查询（每批 200 条），彻底消除 500x N+1 SQL 风暴并强制隔离厂区与软删除记录
+            const int chunkSize = 200;
+            for (int offset = 0; offset < swNos.Count; offset += chunkSize)
             {
+                var batch = swNos.Skip(offset).Take(chunkSize).ToList();
+                var parameters = new List<SqlParameter>(batch.Count + 1);
+                var paramNames = new List<string>(batch.Count);
 
-                DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@swNo", swNo));
-
-                if (dt == null || dt.Rows.Count == 0) return null;
-
-
-
-                DataRow r = dt.Rows[0];
-
-                string buy = r["Buy_Date"] == System.DBNull.Value
-
-                    ? ""
-
-                    : System.Convert.ToDateTime(r["Buy_Date"]).ToString("yyyy-MM-dd");
-
-
-
-                return new AssetCardData
-
+                for (int i = 0; i < batch.Count; i++)
                 {
+                    string pName = $"@sw{i}";
+                    paramNames.Add(pName);
+                    parameters.Add(new SqlParameter(pName, batch[i]));
+                }
+                if (!string.IsNullOrEmpty(scopedSite))
+                {
+                    parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                }
 
-                    SwNo = swNo,
+                string sql = "SELECT SW_No, Model, [Host_SN], Owner_Chinese_Name, Department, Brand, " +
+                             "Buy_Date, IP_Address, Floor, Site, Device_Type, Processor, RAM, Hard_Disk " +
+                             $"FROM Assets_Master WHERE (IsDeleted IS NULL OR IsDeleted = 0) AND SW_No IN ({string.Join(",", paramNames)}){siteClause}";
 
-                    Model = r["Model"]?.ToString() ?? "",
+                try
+                {
+                    DataTable dt = await SqlHelper.ExecuteTableAsync(sql, parameters.ToArray());
+                    if (dt == null) continue;
 
-                    Sn = r["Host_SN"]?.ToString() ?? "未填写",
+                    foreach (DataRow r in dt.Rows)
+                    {
+                        string sw = r["SW_No"]?.ToString()?.Trim() ?? string.Empty;
+                        if (string.IsNullOrEmpty(sw)) continue;
 
-                    Owner = r["Owner_Chinese_Name"]?.ToString() ?? "未指定",
+                        string buy = string.Empty;
+                        object rawBuy = r["Buy_Date"];
+                        if (rawBuy != null && rawBuy != DBNull.Value)
+                        {
+                            if (rawBuy is DateTime dtBuy)
+                                buy = dtBuy.ToString("yyyy-MM-dd");
+                            else if (DateTime.TryParse(rawBuy.ToString(), out DateTime parsedBuy))
+                                buy = parsedBuy.ToString("yyyy-MM-dd");
+                            else
+                                buy = rawBuy.ToString() ?? string.Empty;
+                        }
 
-                    Dept = r["Department"]?.ToString() ?? "未指定",
+                        var card = new AssetCardData
+                        {
+                            SwNo = sw,
+                            Model = r["Model"]?.ToString() ?? "",
+                            Sn = r["Host_SN"]?.ToString() ?? "未填写",
+                            Owner = r["Owner_Chinese_Name"]?.ToString() ?? "未指定",
+                            Dept = r["Department"]?.ToString() ?? "未指定",
+                            Brand = r["Brand"]?.ToString() ?? "",
+                            BuyDate = buy,
+                            Ip = r["IP_Address"]?.ToString() ?? "",
+                            Floor = r["Floor"]?.ToString() ?? "",
+                            Site = r["Site"]?.ToString() ?? "",
+                            DeviceType = r["Device_Type"]?.ToString() ?? "固定资产",
+                            Processor = r["Processor"]?.ToString() ?? "",
+                            RAM = r["RAM"]?.ToString() ?? "",
+                            HardDisk = r["Hard_Disk"]?.ToString() ?? ""
+                        };
 
-                    Brand = r["Brand"]?.ToString() ?? "",
-
-                    BuyDate = buy,
-
-                    Ip = r["IP_Address"]?.ToString() ?? "",
-
-                    Floor = r["Floor"]?.ToString() ?? "",
-
-                    Site = r["Site"]?.ToString() ?? "",
-
-                    DeviceType = r["Device_Type"]?.ToString() ?? "固定资产",
-
-                    Processor = r["Processor"]?.ToString() ?? "",
-
-                    RAM = r["RAM"]?.ToString() ?? "",
-
-                    HardDisk = r["Hard_Disk"]?.ToString() ?? ""
-
-                };
-
+                        // 按原始请求大小写回填缓存键
+                        string matchedKey = batch.FirstOrDefault(b => string.Equals(b, sw, StringComparison.OrdinalIgnoreCase)) ?? sw;
+                        _cache[matchedKey] = card;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error("QrCodeWindow.LoadAssetsBatchAsync", ex);
+                }
             }
-
-            catch
-
-            {
-
-                return null;
-
-            }
-
         }
 
 
@@ -373,25 +381,18 @@ namespace ITAssetManager.Wpf
 
 
         private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-
         {
+            if (System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)
+                return;
 
             if (e.Key == System.Windows.Input.Key.Left && btnPrev.IsEnabled)
-
             {
-
                 BtnPrev_Click(sender, e); e.Handled = true;
-
             }
-
             else if (e.Key == System.Windows.Input.Key.Right && btnNext.IsEnabled)
-
             {
-
                 BtnNext_Click(sender, e); e.Handled = true;
-
             }
-
         }
 
 
@@ -3599,11 +3600,10 @@ namespace ITAssetManager.Wpf
 
             {
 
-                if (File.Exists(ConfigPath))
-
+                string? pathToRead = File.Exists(ConfigPath) ? ConfigPath : (File.Exists(LegacyConfigPath) ? LegacyConfigPath : null);
+                if (!string.IsNullOrEmpty(pathToRead))
                 {
-
-                    string json = File.ReadAllText(ConfigPath);
+                    string json = File.ReadAllText(pathToRead);
 
                     using var doc = JsonDocument.Parse(json);
 
@@ -3675,6 +3675,7 @@ namespace ITAssetManager.Wpf
 
                 };
 
+                Directory.CreateDirectory(ConfigDir);
                 File.WriteAllText(ConfigPath, JsonSerializer.Serialize(dict));
 
             }

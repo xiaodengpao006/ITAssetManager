@@ -119,6 +119,12 @@ namespace ITAssetManager.Wpf.ViewModels
             else
             {
                 SwitchToWorkbench(tag);
+                if (tag == "workOrders" && !string.IsNullOrWhiteSpace(keyword) &&
+                    WorkbenchHost.TryGetCachedWindow("workOrders", out var woWin) &&
+                    woWin is WorkOrderWorkbenchWindow woWorkbench)
+                {
+                    _ = woWorkbench.ApplyFilterKeywordAsync(keyword);
+                }
             }
         }
 
@@ -141,17 +147,15 @@ namespace ITAssetManager.Wpf.ViewModels
             _suppressFilterLoad = true;
             try
             {
+                // 每次下钻先清空前次残留条件，避免跨维度叠加导致结果为空
                 SelectedTopicFilter = "all";
+                SelectedStatus = "全部状态";
+                SelectedDept = "全部部门";
+                SelectedType = "全部类型";
+                SelectedSite = string.IsNullOrWhiteSpace(CurrentUser.ScopedSite) ? "全部厂区" : CurrentUser.ScopedSite!;
+                SearchText = string.Empty;
 
-                if (string.IsNullOrEmpty(value) || value == "全部")
-                {
-                    SelectedStatus = "全部状态";
-                    SelectedDept = "全部部门";
-                    SelectedType = "全部类型";
-                    SelectedSite = "全部厂区";
-                    SearchText = string.Empty;
-                }
-                else
+                if (!string.IsNullOrEmpty(value) && value != "全部")
                 {
                     switch (dimension)
                     {
@@ -159,39 +163,36 @@ namespace ITAssetManager.Wpf.ViewModels
                             SelectedTopicFilter = value;
                             break;
                         case "状态":
-                            SelectedStatus = value;
+                            if (value != "未登记状态") SelectedStatus = value;
                             break;
                         case "部门":
-                            SelectedDept = value;
+                            if (value != "未分配") SelectedDept = value;
                             break;
                         case "类型":
-                            SelectedType = value;
+                            if (value != "未分类") SelectedType = value;
                             break;
                         case "厂区":
-                            SelectedSite = value;
+                            if (value != "未分配" && string.IsNullOrWhiteSpace(CurrentUser.ScopedSite))
+                                SelectedSite = value;
                             break;
                         case "役龄":
                             if (value.Contains(">5年") || value.Contains("超期"))
-                            {
                                 SelectedTopicFilter = "overdue_age";
-                            }
-                            else
-                            {
-                                SearchText = value;
-                            }
                             break;
                         case "系统":
                             if (value.Contains("11")) SelectedTopicFilter = "win11";
                             else if (value.Contains("10")) SelectedTopicFilter = "win10";
                             else if (value.Contains("7") || value.Contains("停更")) SelectedTopicFilter = "legacy_os";
-                            else SearchText = value;
+                            else if (!value.Contains("未登记") && !value.Contains("其他")) SearchText = value;
                             break;
                         case "保修":
-                            SearchText = value.Contains("临期") ? "临期" : (value.Contains("脱保") || value.Contains("过保") ? "过保" : value);
+                            if (value.Contains("临期")) SearchText = "临期";
+                            else if (value.Contains("脱保") || value.Contains("过保")) SearchText = "过保";
                             break;
                         case "价值":
-                            if (value.Contains("高净值") || value.Contains("10,000")) SelectedTopicFilter = "high_value_idle";
-                            else SearchText = value;
+                            // 仅在点击明确专题时走 high_value_idle，避免把所有高净值在用设备误筛为空
+                            if (string.Equals(value, "high_value_idle", StringComparison.OrdinalIgnoreCase))
+                                SelectedTopicFilter = "high_value_idle";
                             break;
                         case "品牌":
                         case "内存":
@@ -199,10 +200,13 @@ namespace ITAssetManager.Wpf.ViewModels
                         case "纳管":
                         case "search":
                         case "搜索":
-                            string kw = value;
-                            int parenIdx = kw.IndexOf('(');
-                            if (parenIdx > 0) kw = kw.Substring(0, parenIdx).Trim();
-                            SearchText = kw;
+                            if (!value.Contains("未登记") && !value.Contains("其他"))
+                            {
+                                string kw = value;
+                                int parenIdx = kw.IndexOf('(');
+                                if (parenIdx > 0) kw = kw.Substring(0, parenIdx).Trim();
+                                SearchText = kw;
+                            }
                             break;
                     }
                 }
@@ -395,8 +399,62 @@ namespace ITAssetManager.Wpf.ViewModels
 
         public IEnumerable<Asset> BoardInUseAssets => Assets.Where(a => a.Status == "在用" || a.Status == "在使用" || a.Status == "In Use");
         public IEnumerable<Asset> BoardSpareAssets => Assets.Where(a => a.Status == "闲置" || a.Status == "备用" || a.Status == "In Stock" || a.Status == "Spare");
-        public IEnumerable<Asset> BoardAlertAssets => Assets.Where(a => a.Status == "维修中" || a.Status == "借出" || !string.IsNullOrEmpty(a.DiscoveryCompare));
+        public IEnumerable<Asset> BoardAlertAssets => Assets.Where(IsBoardAlertAsset);
         public IEnumerable<Asset> BoardRetiredAssets => Assets.Where(a => a.Status == "报废" || a.Status == "Retired");
+
+        public int BoardInUseCount => BoardInUseAssets.Count();
+        public int BoardSpareCount => BoardSpareAssets.Count();
+        public int BoardAlertCount => BoardAlertAssets.Count();
+        public int BoardRetiredCount => BoardRetiredAssets.Count();
+
+        /// <summary>
+        /// 看板「巡检异常」列判定：仅纳入维修中、借出、硬件基线完整性异常或真实采集比对异常资产，
+        /// 严禁把正常的“与台账一致”或普通巡检备注误归入异常列。
+        /// </summary>
+        public static bool IsBoardAlertAsset(Asset? a)
+        {
+            if (a == null) return false;
+            if (a.Status == "维修中" || a.Status == "借出" ||
+                string.Equals(a.Status, "Repairing", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a.Status, "Borrowed", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (a.HasHardwareIntegrityIssue) return true;
+
+            string cmp = (a.DiscoveryCompare ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(cmp)) return false;
+            if (cmp.Contains("一致", StringComparison.OrdinalIgnoreCase) &&
+                !cmp.Contains("不一致", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return cmp.Contains("疑似", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("换机", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("新机", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("新资产", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("配置变化", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("变更", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("不一致", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("失败", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("私拆", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("调包", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("异常", StringComparison.OrdinalIgnoreCase) ||
+                   cmp.Contains("差异", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void NotifyBoardPropertiesChanged()
+        {
+            OnPropertyChanged(nameof(BoardInUseAssets));
+            OnPropertyChanged(nameof(BoardSpareAssets));
+            OnPropertyChanged(nameof(BoardAlertAssets));
+            OnPropertyChanged(nameof(BoardRetiredAssets));
+            OnPropertyChanged(nameof(BoardInUseCount));
+            OnPropertyChanged(nameof(BoardSpareCount));
+            OnPropertyChanged(nameof(BoardAlertCount));
+            OnPropertyChanged(nameof(BoardRetiredCount));
+        }
 
         [RelayCommand]
         public void SwitchDisplayMode(string? mode)
@@ -405,10 +463,7 @@ namespace ITAssetManager.Wpf.ViewModels
             LedgerDisplayMode = mode.ToLowerInvariant();
             if (IsBoardDisplayMode)
             {
-                OnPropertyChanged(nameof(BoardInUseAssets));
-                OnPropertyChanged(nameof(BoardSpareAssets));
-                OnPropertyChanged(nameof(BoardAlertAssets));
-                OnPropertyChanged(nameof(BoardRetiredAssets));
+                NotifyBoardPropertiesChanged();
             }
         }
 
@@ -712,9 +767,9 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         private string aiHealthColor = "#10B981";
 
-        /// <summary>AI 评级背景色</summary>
+        /// <summary>AI 评级背景色（双主题自适应半透明浅底）</summary>
         [ObservableProperty]
-        private string aiHealthBg = "#ECFDF5";
+        private string aiHealthBg = "#1810B981";
 
         /// <summary>AI 诊断与决策摘要</summary>
         [ObservableProperty]
@@ -844,6 +899,7 @@ namespace ITAssetManager.Wpf.ViewModels
                     default: // "all"
                         SelectedStatus = "全部状态";
                         OnlySuspicious = false;
+                        ShowRetired = false;
                         CurrentViewMode = LedgerViewMode.All;
                         break;
                 }
@@ -853,6 +909,43 @@ namespace ITAssetManager.Wpf.ViewModels
                 _suppressFilterLoad = false;
             }
             OnFilterChanged();
+        }
+
+        /// <summary>一键清空全部筛选条件（厂区/部门/类型/状态/关键字/业务专题/异常/报废）并重新加载全量台账</summary>
+        [RelayCommand]
+        private void ResetAllFilters()
+        {
+            _suppressFilterLoad = true;
+            try
+            {
+                SelectedSite = !string.IsNullOrWhiteSpace(CurrentUser.ScopedSite) ? CurrentUser.ScopedSite! : "全部厂区";
+                SelectedDept = "全部部门";
+                SelectedType = "全部类型";
+                SelectedStatus = "全部状态";
+                SearchText = string.Empty;
+                SelectedTopicFilter = "all";
+                OnlySuspicious = false;
+                ShowRetired = false;
+                CurrentViewMode = LedgerViewMode.All;
+                CurrentPage = 0;
+
+                OnPropertyChanged(nameof(IsTopicAll));
+                OnPropertyChanged(nameof(IsTopicWin10));
+                OnPropertyChanged(nameof(IsTopicWin11));
+                OnPropertyChanged(nameof(IsTopicIncompatible));
+                OnPropertyChanged(nameof(IsTopicLegacyOs));
+                OnPropertyChanged(nameof(IsTopicHighValueIdle));
+                OnPropertyChanged(nameof(IsTopicOverdueAge));
+                OnPropertyChanged(nameof(IsTopicDepreciated));
+                OnPropertyChanged(nameof(IsTopicOfficeZombie));
+                OnPropertyChanged(nameof(IsTopicAirGapped));
+            }
+            finally
+            {
+                _suppressFilterLoad = false;
+            }
+            OnFilterChanged();
+            _ = RefreshTopicCountsAsync();
         }
 
                 private void InitTopicOptions()
@@ -1017,6 +1110,11 @@ namespace ITAssetManager.Wpf.ViewModels
             _drawerLoadCts = new CancellationTokenSource();
             var token = _drawerLoadCts.Token;
 
+            // 每次展开抽屉重新拉取时重置履历游标，避免关闭重开后履历重复叠加
+            _logOffset = 0;
+            SelectedLogs.Clear();
+            HasMoreLogs = false;
+
             _ = LoadDrawerDetailsConcurrentlyAsync(asset, token);
         }
 
@@ -1026,10 +1124,10 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 string swNo = asset.SwNo;
                 await Task.WhenAll(
-                    LoadLogPageAsync(swNo),
-                    LoadRelationsAsync(swNo),
-                    LoadSoftwareAsync(swNo),
-                    LoadUsbHistoriesAsync(swNo),
+                    LoadLogPageAsync(swNo, ct),
+                    LoadRelationsAsync(swNo, ct),
+                    LoadSoftwareAsync(swNo, ct),
+                    LoadUsbHistoriesAsync(swNo, ct),
                     LoadRecommendedSopsAsync(asset, ct)
                 );
             }
@@ -1144,15 +1242,15 @@ namespace ITAssetManager.Wpf.ViewModels
             if (hasHdd && !hasSsd)
             {
                 score -= 25;
-                tips.Add("⚠️ 硬盘瓶颈：当前仅搭载机械硬盘(HDD)，读写I/O为整机性能主要瓶颈。建议加装/升级 NVMe 或 SATA SSD 固态硬盘，系统响应与开机速度可大幅提升。");
+                tips.Add("[性能瓶颈] 硬盘瓶颈：当前仅搭载机械硬盘(HDD)，读写I/O为整机性能主要瓶颈。建议加装/升级 NVMe 或 SATA SSD 固态硬盘，系统响应与开机速度可大幅提升。");
                 AiInsights.Add(new AiAssetInsightItem
                 {
                     Category = "性能瓶颈",
-                    Icon = "💾",
+                    Icon = "HDD",
                     Title = "机械硬盘 I/O 严重受限",
                     Detail = "当前仅搭载机械硬盘(HDD)，随机读写仅 80~120 MB/s，为系统运行核心瓶颈。建议升级为 NVMe/SATA SSD，预计开机与多任务响应提速 300% 以上。",
                     TagColor = "#D97706",
-                    TagBg = "#FEF3C7"
+                    TagBg = "#1FF59E0B"
                 });
             }
 
@@ -1174,15 +1272,15 @@ namespace ITAssetManager.Wpf.ViewModels
             if (isSingleChannel && hasFreeSlot)
             {
                 score -= 10;
-                tips.Add("💡 通道扩容：当前检测为单通道内存且主板尚有空余插槽，建议加装同频内存条组建双通道，核显性能与数据吞吐可提升 20%~40%。");
+                tips.Add("[通道扩容] 当前检测为单通道内存且主板尚有空余插槽，建议加装同频内存条组建双通道，核显性能与数据吞吐可提升 20%~40%。");
                 AiInsights.Add(new AiAssetInsightItem
                 {
                     Category = "通道扩容",
-                    Icon = "⚡",
+                    Icon = "RAM",
                     Title = "单通道内存带宽受限",
                     Detail = "检测为主板已插 1 根单通道内存且具备空闲插槽。建议加装同频内存条组建双通道，核显性能与数据吞吐可提升 20%~40%。",
                     TagColor = "#2563EB",
-                    TagBg = "#EFF6FF"
+                    TagBg = "#1F3B82F6"
                 });
             }
 
@@ -1190,30 +1288,30 @@ namespace ITAssetManager.Wpf.ViewModels
             if (ram.StartsWith("4 GB", StringComparison.OrdinalIgnoreCase) || ram.StartsWith("4GB", StringComparison.OrdinalIgnoreCase))
             {
                 score -= 20;
-                tips.Add("⚠️ 内存偏小：当前整机内存仅 4GB，易出现多任务卡顿，建议扩容至 16GB 以上。");
+                tips.Add("[性能瓶颈] 内存偏小：当前整机内存仅 4GB，易出现多任务卡顿，建议扩容至 16GB 以上。");
                 AiInsights.Add(new AiAssetInsightItem
                 {
                     Category = "性能瓶颈",
-                    Icon = "⚠️",
+                    Icon = "4GB",
                     Title = "物理内存过小 (仅 4GB)",
                     Detail = "当前整机内存仅 4GB，易发生高频内存交换导致系统假死，建议直接升级至 16GB 双通道标准办公规格。",
-                    TagColor = "#DC2626",
-                    TagBg = "#FEE2E2"
+                    TagColor = "#EF4444",
+                    TagBg = "#1FEF4444"
                 });
             }
             else if (ram.StartsWith("8 GB", StringComparison.OrdinalIgnoreCase) || ram.StartsWith("8GB", StringComparison.OrdinalIgnoreCase))
             {
                 if (!tips.Any(t => t.Contains("通道扩容")))
                 {
-                    tips.Add("💡 内存容量：当前为 8GB 内存，如有重度多任务办公需求，建议升级至 16GB。");
+                    tips.Add("[性能优化] 内存容量：当前为 8GB 内存，如有重度多任务办公需求，建议升级至 16GB。");
                     AiInsights.Add(new AiAssetInsightItem
                     {
                         Category = "性能优化",
-                        Icon = "💡",
+                        Icon = "8GB",
                         Title = "标准 8GB 办公内存",
                         Detail = "满足基础轻办公需求。若涉及复杂多表格、CAD 或大型 IDE 研发，建议升级至 16GB 以消除资源吃紧。",
-                        TagColor = "#059669",
-                        TagBg = "#ECFDF5"
+                        TagColor = "#10B981",
+                        TagBg = "#1F10B981"
                     });
                 }
             }
@@ -1222,15 +1320,15 @@ namespace ITAssetManager.Wpf.ViewModels
             if (!string.IsNullOrEmpty(a.DiscoveryCompare) && (a.DiscoveryCompare.Contains("疑似硬件私拆") || a.DiscoveryCompare.Contains("调包")))
             {
                 score -= 35;
-                tips.Add($"🚨 安全审计：{a.DiscoveryCompare}");
+                tips.Add($"[安全审计] {a.DiscoveryCompare}");
                 AiInsights.Add(new AiAssetInsightItem
                 {
                     Category = "安全审计",
-                    Icon = "🚨",
+                    Icon = "SEC",
                     Title = "硬件防盗异常告警",
                     Detail = $"硬件防盗基线审计异常：{a.DiscoveryCompare}。原装核心配件疑似被私拆或调包，建议立即启动现场实物核验与责任倒查！",
-                    TagColor = "#DC2626",
-                    TagBg = "#FEE2E2"
+                    TagColor = "#EF4444",
+                    TagBg = "#1FEF4444"
                 });
             }
 
@@ -1241,11 +1339,11 @@ namespace ITAssetManager.Wpf.ViewModels
                 AiInsights.Add(new AiAssetInsightItem
                 {
                     Category = "生命周期",
-                    Icon = "⏳",
+                    Icon = "AGE",
                     Title = "设备已达 5 年超期服役期",
                     Detail = $"当前设备役龄达 {a.AgeBadgeText}，硬件失效率进入浴盆曲线高危区，账面残值已归零，建议列入下一财年换新或转为备用机。",
-                    TagColor = "#6B7280",
-                    TagBg = "#F3F4F6"
+                    TagColor = "#64748B",
+                    TagBg = "#1F64748B"
                 });
             }
 
@@ -1256,11 +1354,11 @@ namespace ITAssetManager.Wpf.ViewModels
                 AiInsights.Add(new AiAssetInsightItem
                 {
                     Category = "维保风险",
-                    Icon = "🛡️",
+                    Icon = "SLA",
                     Title = "原厂维保服务已到期",
                     Detail = "该设备已脱保，故障时需依赖企业内部备件库或第三方有偿维修，请做好业务连续性准备。",
                     TagColor = "#D97706",
-                    TagBg = "#FEF3C7"
+                    TagBg = "#1FF59E0B"
                 });
             }
 
@@ -1271,11 +1369,11 @@ namespace ITAssetManager.Wpf.ViewModels
                 AiInsights.Add(new AiAssetInsightItem
                 {
                     Category = "终端纳管",
-                    Icon = "🌐",
+                    Icon = "MDM",
                     Title = "未纳管至云端端点基线",
                     Detail = "未检索到 Microsoft Intune 或 Automox 纳管 Agent，建议下发组策略统一纳入资产合规防线。",
-                    TagColor = "#4F46E5",
-                    TagBg = "#EEF2FF"
+                    TagColor = "#6366F1",
+                    TagBg = "#1F6366F1"
                 });
             }
 
@@ -1284,29 +1382,29 @@ namespace ITAssetManager.Wpf.ViewModels
             if (AiHealthScore >= 90)
             {
                 AiHealthGrade = "极佳运行";
-                AiHealthColor = "#059669";
-                AiHealthBg = "#ECFDF5";
+                AiHealthColor = "#10B981";
+                AiHealthBg = "#1F10B981";
                 AiSummaryBrief = "AI 诊断评级为【极佳运行】。核心配件状态优良，无明显 I/O 或内存瓶颈，合规纳管健康。";
             }
             else if (AiHealthScore >= 75)
             {
                 AiHealthGrade = "健康运行";
-                AiHealthColor = "#2563EB";
-                AiHealthBg = "#EFF6FF";
+                AiHealthColor = "#3B82F6";
+                AiHealthBg = "#1F3B82F6";
                 AiSummaryBrief = "AI 诊断评级为【健康运行】。整机性能满足标准日常办公，存在轻微优化空间。";
             }
             else if (AiHealthScore >= 50)
             {
                 AiHealthGrade = "亚健康需调优";
-                AiHealthColor = "#D97706";
-                AiHealthBg = "#FEF3C7";
+                AiHealthColor = "#F59E0B";
+                AiHealthBg = "#1FF59E0B";
                 AiSummaryBrief = "AI 诊断评级为【亚健康需调优】。检测到关键硬件性能瓶颈或役龄过高，建议升级固态/内存。";
             }
             else
             {
                 AiHealthGrade = "高危预警";
-                AiHealthColor = "#DC2626";
-                AiHealthBg = "#FEE2E2";
+                AiHealthColor = "#EF4444";
+                AiHealthBg = "#1FEF4444";
                 AiSummaryBrief = "AI 诊断评级为【高危预警】！存在严重的硬件私拆调包、核心降级或濒临报废，需立即介入处置。";
             }
 
@@ -1338,14 +1436,14 @@ namespace ITAssetManager.Wpf.ViewModels
         {
             if (SelectedAsset == null) return;
             var sb = new StringBuilder();
-            sb.AppendLine("✨【AI 资产健康与智能决策报告】");
+            sb.AppendLine("【AI 资产健康与智能决策报告】");
             sb.AppendLine($"资产编号: {SelectedAsset.SwNo} ({SelectedAsset.HostName})");
             sb.AppendLine($"设备型号: {SelectedAsset.Brand} {SelectedAsset.Model}");
             sb.AppendLine($"使用人员: {SelectedAsset.OwnerName} / 部门: {SelectedAsset.Department}");
             sb.AppendLine($"整机健康评分: {AiHealthScore} 分 ({AiHealthGrade})");
             sb.AppendLine($"AI 研判综述: {AiSummaryBrief}");
             sb.AppendLine("----------------------------------------");
-            sb.AppendLine("📋 详细诊断洞察：");
+            sb.AppendLine("详细诊断洞察：");
             foreach (var item in AiInsights)
             {
                 sb.AppendLine($"• [{item.Category}] {item.Title}：{item.Detail}");
@@ -1372,7 +1470,8 @@ namespace ITAssetManager.Wpf.ViewModels
             _isLoadingLogs = true;
             try
             {
-                await LoadLogPageAsync(SelectedAsset.SwNo);
+                var token = _drawerLoadCts?.Token ?? CancellationToken.None;
+                await LoadLogPageAsync(SelectedAsset.SwNo, token);
             }
             finally
             {
@@ -1384,15 +1483,15 @@ namespace ITAssetManager.Wpf.ViewModels
         /// 分页拉取变更履历：一次取 LogPageSize + 1 条，多出的 1 条用于判断是否还有下一页。
         /// 与 LogHistoryWindow 同口径（按时间倒序）。
         /// </summary>
-        private async Task LoadLogPageAsync(string swNo)
+        private async Task LoadLogPageAsync(string swNo, CancellationToken ct = default)
         {
             try
             {
                 // 与 LogHistoryWindow 同口径（按时间倒序、分页），SQL 集中在 AssetRepository
                 DataTable dt = await _assetRepository.GetAssetLogsPageAsync(swNo, _logOffset, LogPageSize + 1);
 
-                // 竞态保护：查询期间用户可能已切换到其它资产，旧数据不得写入新资产抽屉
-                if (SelectedAsset?.SwNo != swNo) return;
+                // 竞态保护：查询期间用户可能已关闭抽屉或切换到其它资产，旧数据不得写入新资产抽屉
+                if (ct.IsCancellationRequested || SelectedAsset?.SwNo != swNo) return;
 
                 int added = 0;
                 foreach (DataRow row in dt.Rows)
@@ -1411,6 +1510,7 @@ namespace ITAssetManager.Wpf.ViewModels
                 _logOffset += added;
                 HasMoreLogs = dt.Rows.Count > LogPageSize;
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 AppLogger.Warn("MainViewModel.LoadLogPageAsync 抽屉履历加载失败", ex);
@@ -1440,13 +1540,13 @@ namespace ITAssetManager.Wpf.ViewModels
         }
 
         /// <summary>加载选中资产的已装软件清单（抽屉「软件」Tab）</summary>
-        private async Task LoadSoftwareAsync(string swNo)
+        private async Task LoadSoftwareAsync(string swNo, CancellationToken ct = default)
         {
             try
             {
                 var list = await _softwareRepository.GetSoftwareBySwNoAsync(swNo);
                 var risks = await _softwareRepository.CheckRiskSoftwareForAssetAsync(swNo);
-                if (SelectedAsset?.SwNo != swNo) return;
+                if (ct.IsCancellationRequested || SelectedAsset?.SwNo != swNo) return;
 
                 SelectedSoftwareRaw.Clear();
                 SelectedSoftwareRaw.AddRange(list);
@@ -1468,9 +1568,10 @@ namespace ITAssetManager.Wpf.ViewModels
                     RiskSoftwareSummary = string.Empty;
                 }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                Console.WriteLine("抽屉软件加载失败：" + ex.Message);
+                AppLogger.Warn("抽屉软件加载失败：" + ex.Message);
             }
         }
 
@@ -1497,13 +1598,13 @@ namespace ITAssetManager.Wpf.ViewModels
             set => SetProperty(ref _usbRiskSummary, value);
         }
 
-        public async Task LoadUsbHistoriesAsync(string swNo)
+        public async Task LoadUsbHistoriesAsync(string swNo, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(swNo)) return;
             try
             {
                 var list = await _usbRepository.GetUsbLogsBySwNoAsync(swNo);
-                if (SelectedAsset?.SwNo != swNo) return;
+                if (ct.IsCancellationRequested || SelectedAsset?.SwNo != swNo) return;
 
                 SelectedUsbHistories.Clear();
                 foreach (var item in list) SelectedUsbHistories.Add(item);
@@ -1514,7 +1615,7 @@ namespace ITAssetManager.Wpf.ViewModels
                 if (unauthorizedCount > 0)
                 {
                     HasUncontrolledUsb = true;
-                    UsbRiskSummary = $"🚨 该终端存在 {unauthorizedCount} 个未经 IT 白名单认证的私人外来移动介质历史接入记录！";
+                    UsbRiskSummary = $"安全告警：该终端存在 {unauthorizedCount} 个未经 IT 白名单认证的私人外来移动介质历史接入记录！";
                 }
                 else
                 {
@@ -1522,15 +1623,16 @@ namespace ITAssetManager.Wpf.ViewModels
                     UsbRiskSummary = string.Empty;
                 }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 AppLogger.Error("LoadUsbHistoriesAsync 异常", ex);
             }
         }
 
-        /// <summary>导出当前选中资产的软件清单为 CSV</summary>
+        /// <summary>导出当前选中资产的软件清单为 CSV（后台线程写盘，零 UI 阻塞）</summary>
         [RelayCommand]
-        private void ExportAssetSoftware()
+        private async Task ExportAssetSoftwareAsync()
         {
             if (SelectedAsset == null || SelectedSoftwareRaw.Count == 0)
             {
@@ -1538,10 +1640,15 @@ namespace ITAssetManager.Wpf.ViewModels
                 return;
             }
 
+            string swNo = SelectedAsset.SwNo;
+            string assetName = SelectedAsset.AssetName ?? "";
+            string ownerName = SelectedAsset.OwnerName ?? "";
+            var snapshot = SelectedSoftwareRaw.ToList();
+
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
                 Title = "导出设备软件清单",
-                FileName = $"{SelectedAsset.SwNo}_软件清单_{DateTime.Now:yyyyMMddHHmmss}.csv",
+                FileName = $"{swNo}_软件清单_{DateTime.Now:yyyyMMddHHmmss}.csv",
                 Filter = "CSV 文件 (*.csv)|*.csv"
             };
 
@@ -1549,13 +1656,17 @@ namespace ITAssetManager.Wpf.ViewModels
             {
                 try
                 {
-                    using var sw = new System.IO.StreamWriter(dialog.FileName, false, CsvUtils.Utf8Bom);
-                    sw.WriteLine("资产编号,设备名称,使用人,软件名称,版本,发布商,安装日期,安装路径,采集时间");
-                    foreach (var s in SelectedSoftwareRaw)
+                    string filePath = dialog.FileName;
+                    await Task.Run(() =>
                     {
-                        sw.WriteLine($"{CsvUtils.Escape(SelectedAsset.SwNo)},{CsvUtils.Escape(SelectedAsset.AssetName)},{CsvUtils.Escape(SelectedAsset.OwnerName)},{CsvUtils.Escape(s.DisplayName)},{CsvUtils.Escape(s.DisplayVersion)},{CsvUtils.Escape(s.Publisher)},{CsvUtils.Escape(s.InstallDate)},{CsvUtils.Escape(s.InstallLocation)},{CsvUtils.Escape(s.CollectedAt)}");
-                    }
-                    MessageBox.Show($"已成功导出 {SelectedSoftwareRaw.Count} 条软件记录！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                        using var sw = new System.IO.StreamWriter(filePath, false, CsvUtils.Utf8Bom);
+                        sw.WriteLine("资产编号,设备名称,使用人,软件名称,版本,发布商,安装日期,安装路径,采集时间");
+                        foreach (var s in snapshot)
+                        {
+                            sw.WriteLine($"{CsvUtils.Escape(swNo)},{CsvUtils.Escape(assetName)},{CsvUtils.Escape(ownerName)},{CsvUtils.Escape(s.DisplayName)},{CsvUtils.Escape(s.DisplayVersion)},{CsvUtils.Escape(s.Publisher)},{CsvUtils.Escape(s.InstallDate)},{CsvUtils.Escape(s.InstallLocation)},{CsvUtils.Escape(s.CollectedAt)}");
+                        }
+                    });
+                    MessageBox.Show($"已成功导出 {snapshot.Count} 条软件记录！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {
@@ -1565,14 +1676,14 @@ namespace ITAssetManager.Wpf.ViewModels
         }
 
         /// <summary>加载选中资产的关联资产（抽屉「关联资产」段）</summary>
-        private async Task LoadRelationsAsync(string swNo)
+        private async Task LoadRelationsAsync(string swNo, CancellationToken ct = default)
         {
             try
             {
                 DataTable dt = await _assetRepository.GetAssetRelationsAsync(swNo);
 
                 // 竞态保护：查询期间用户可能已切换到其它资产，旧数据不得写入新资产抽屉
-                if (SelectedAsset?.SwNo != swNo) return;
+                if (ct.IsCancellationRequested || SelectedAsset?.SwNo != swNo) return;
 
                 SelectedRelations.Clear();
                 if (dt == null) return;
@@ -1589,9 +1700,10 @@ namespace ITAssetManager.Wpf.ViewModels
                     });
                 }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                Console.WriteLine("抽屉关联资产加载失败：" + ex.Message);
+                AppLogger.Warn("抽屉关联资产加载失败：" + ex.Message);
             }
         }
 
@@ -1753,6 +1865,11 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand(CanExecute = nameof(HasSelectionOrMulti))]
         private async Task BatchSetAirGappedAsync()
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("修改设备网络隔离模式需要资产编辑权限，当前账号无权操作！", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var targets = GetOperableSwNos();
             if (targets.Count == 0) return;
             var confirm = MessageBox.Show($"确定将选中的 {targets.Count} 台设备设置为【生产网隔离】模式吗？\n设置为隔离模式后，设备将纳入受控物理隔离台账，免于网络掉线失联超时告警，支持现场核验打卡与离线巡检收集。",
@@ -1775,6 +1892,11 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand(CanExecute = nameof(HasSelectionOrMulti))]
         private async Task BatchSetOfficeOnlineAsync()
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("修改设备网络在线模式需要资产编辑权限，当前账号无权操作！", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var targets = GetOperableSwNos();
             if (targets.Count == 0) return;
             var confirm = MessageBox.Show($"确定将选中的 {targets.Count} 台设备恢复为【办公网在线】模式吗？\n恢复后将受日常全自动网络扫描探测与心跳监测，超 90 天未通信将自动触发失联预警。",
@@ -1797,6 +1919,11 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand(CanExecute = nameof(HasSelectionOrMulti))]
         private async Task BatchMarkAuditedAsync()
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("执行现场核验打卡需要资产编辑权限，当前账号无权操作！", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var targets = GetOperableSwNos();
             if (targets.Count == 0) return;
             var confirm = MessageBox.Show($"确定对选中的 {targets.Count} 台设备执行【现场核验打卡】吗？\n系统将记录核验人【{CurrentUser.RealName ?? "IT管理员"}】与核验时间为今日，刷新受控巡检周期状态。",
@@ -1897,7 +2024,17 @@ namespace ITAssetManager.Wpf.ViewModels
 
                 await Task.WhenAll(siteTask, deptTask, typeTask, statusTask);
 
-                SiteOptions = await siteTask;
+                var sites = await siteTask;
+                if (!string.IsNullOrWhiteSpace(CurrentUser.ScopedSite))
+                {
+                    SiteOptions = new[] { CurrentUser.ScopedSite! };
+                    SelectedSite = CurrentUser.ScopedSite!;
+                }
+                else
+                {
+                    SiteOptions = sites;
+                    SelectedSite = "全部厂区";
+                }
                 DeptOptions = await deptTask;
                 TypeOptions = await typeTask;
                 var statusList = (await statusTask).ToList();
@@ -1909,7 +2046,6 @@ namespace ITAssetManager.Wpf.ViewModels
                 }
                 StatusOptions = statusList.ToArray();
 
-                SelectedSite = "全部厂区";
                 SelectedDept = "全部部门";
                 SelectedType = "全部类型";
                 SelectedStatus = "全部状态";
@@ -1948,9 +2084,21 @@ namespace ITAssetManager.Wpf.ViewModels
         }
 
         // 筛选变化 → 自动重载（双向绑定驱动）
-        partial void OnSelectedSiteChanged(string value) => OnFilterChanged();
-        partial void OnSelectedDeptChanged(string value) => OnFilterChanged();
-        partial void OnSelectedTypeChanged(string value) => OnFilterChanged();
+        partial void OnSelectedSiteChanged(string value)
+        {
+            OnFilterChanged();
+            if (!_suppressFilterLoad) _ = RefreshTopicCountsAsync();
+        }
+        partial void OnSelectedDeptChanged(string value)
+        {
+            OnFilterChanged();
+            if (!_suppressFilterLoad) _ = RefreshTopicCountsAsync();
+        }
+        partial void OnSelectedTypeChanged(string value)
+        {
+            OnFilterChanged();
+            if (!_suppressFilterLoad) _ = RefreshTopicCountsAsync();
+        }
         partial void OnSelectedStatusChanged(string value)
         {
             if (value == AssetStatus.Retired)
@@ -2069,27 +2217,45 @@ namespace ITAssetManager.Wpf.ViewModels
 
                 // 同步专题快速切片计数值
                 var topicCounts = await topicTask;
-                TopicCountAll = topicCounts.GetValueOrDefault("all");
-                TopicCountWin10 = topicCounts.GetValueOrDefault("win10");
-                TopicCountWin11 = topicCounts.GetValueOrDefault("win11");
-                TopicCountLegacyOs = topicCounts.GetValueOrDefault("legacy_os");
-                TopicCountHighValueIdle = topicCounts.GetValueOrDefault("high_value_idle");
-                TopicCountOverdueAge = topicCounts.GetValueOrDefault("overdue_age");
-                TopicCountDepreciated = topicCounts.GetValueOrDefault("depreciated");
-                TopicCountOfficeZombie = topicCounts.GetValueOrDefault("office_zombie");
-                TopicCountAirGapped = topicCounts.GetValueOrDefault("air_gapped");
-
-                foreach (var opt in TopicOptions)
-                {
-                    if (topicCounts.TryGetValue(opt.Key, out int count))
-                    {
-                        opt.Count = count;
-                    }
-                }
+                ApplyTopicCounts(topicCounts);
             }
             catch (Exception ex)
             {
                 AppLogger.Warn("MainViewModel.LoadDashboardAsync KPI 加载失败", ex);
+            }
+        }
+
+        private async Task RefreshTopicCountsAsync()
+        {
+            try
+            {
+                var topicCounts = await _assetRepository.GetTopicCountsAsync(SelectedSite, SelectedDept, SelectedType);
+                ApplyTopicCounts(topicCounts);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("MainViewModel.RefreshTopicCountsAsync 专题计数刷新失败", ex);
+            }
+        }
+
+        private void ApplyTopicCounts(Dictionary<string, int> topicCounts)
+        {
+            TopicCountAll = topicCounts.GetValueOrDefault("all");
+            TopicCountWin10 = topicCounts.GetValueOrDefault("win10");
+            TopicCountWin11 = topicCounts.GetValueOrDefault("win11");
+            TopicCountLegacyOs = topicCounts.GetValueOrDefault("legacy_os");
+            TopicCountHighValueIdle = topicCounts.GetValueOrDefault("high_value_idle");
+            TopicCountOverdueAge = topicCounts.GetValueOrDefault("overdue_age");
+            TopicCountDepreciated = topicCounts.GetValueOrDefault("depreciated");
+            TopicCountOfficeZombie = topicCounts.GetValueOrDefault("office_zombie");
+            TopicCountAirGapped = topicCounts.GetValueOrDefault("air_gapped");
+
+            foreach (var opt in TopicOptions)
+            {
+                if (topicCounts.TryGetValue(opt.Key, out int count))
+                {
+                    opt.Count = count;
+                }
             }
         }
 
@@ -2106,13 +2272,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
         private void UpdateStatusSummary()
         {
-            if (IsBoardDisplayMode)
-            {
-                OnPropertyChanged(nameof(BoardInUseAssets));
-                OnPropertyChanged(nameof(BoardSpareAssets));
-                OnPropertyChanged(nameof(BoardAlertAssets));
-                OnPropertyChanged(nameof(BoardRetiredAssets));
-            }
+            NotifyBoardPropertiesChanged();
 
             string topicDesc = SelectedTopicFilter switch
             {
@@ -2135,6 +2295,33 @@ namespace ITAssetManager.Wpf.ViewModels
             StatusText = $"共 {TotalCount} 条记录" + (OnlySuspicious ? " · 仅可疑" : "") + topicDesc + multiDesc;
         }
 
+        private string BuildFastCacheKey()
+            => $"{CurrentUser.ScopedSite ?? "ALL"}|{SelectedSite}|{SelectedDept}|{SelectedType}|{SelectedStatus}|{ShowRetired}|{SearchText.Trim()}|{OnlySuspicious}|{CurrentPage}|{SelectedPageSize}|{SortColumn}|{SortAscending}|{SelectedTopicFilter}";
+
+        private void ApplyLoadedAssets(int total, List<Asset> list)
+        {
+            string? preserveSwNo = IsDrawerOpen ? SelectedAsset?.SwNo : null;
+            TotalCount = total;
+            TargetPageInput = (CurrentPage + 1).ToString();
+            Assets.ReplaceAll(list);
+
+            if (!string.IsNullOrEmpty(preserveSwNo))
+            {
+                var matched = list.FirstOrDefault(a => string.Equals(a.SwNo, preserveSwNo, StringComparison.OrdinalIgnoreCase));
+                SelectedAsset = matched;
+                MultiSelectedAssets.Clear();
+                if (matched != null) MultiSelectedAssets.Add(matched);
+                MultiSelectedCount = MultiSelectedAssets.Count;
+            }
+            else
+            {
+                SelectedAsset = null;
+                MultiSelectedAssets.Clear();
+                MultiSelectedCount = 0;
+            }
+            UpdateStatusSummary();
+        }
+
         private async Task LoadAssetsAsync()
         {
             _queryCts?.Cancel();
@@ -2143,16 +2330,10 @@ namespace ITAssetManager.Wpf.ViewModels
             var ct = _queryCts.Token;
 
             // 0ms 高速读模型缓存命中（同一筛选往返切换即刻呈现，零网络与零 SQL 开销）
-            string cacheKey = $"{SelectedSite}|{SelectedDept}|{SelectedType}|{SelectedStatus}|{ShowRetired}|{SearchText.Trim()}|{OnlySuspicious}|{CurrentPage}|{SelectedPageSize}|{SortColumn}|{SortAscending}|{SelectedTopicFilter}";
+            string cacheKey = BuildFastCacheKey();
             if (_queryFastCache.TryGetValue(cacheKey, out var entry) && DateTime.UtcNow < entry.ExpireAt)
             {
-                TotalCount = entry.Total;
-                TargetPageInput = (CurrentPage + 1).ToString();
-                Assets.ReplaceAll(entry.List);
-                SelectedAsset = null;
-                MultiSelectedAssets.Clear();
-                MultiSelectedCount = 0;
-                UpdateStatusSummary();
+                ApplyLoadedAssets(entry.Total, entry.List);
                 SetLoading(false);
                 return;
             }
@@ -2168,7 +2349,7 @@ namespace ITAssetManager.Wpf.ViewModels
 
                 if (version != _loadVersion || ct.IsCancellationRequested) return; // 过期结果丢弃
 
-                // 当前页超出范围（筛选后数据变少）时回退到最后一页并二次获取
+                // 当前页超出范围（筛选后数据变少）时回退到最后一页并二次获取，并重算最终缓存键避免污染
                 int maxPage = Math.Max(0, (total + SelectedPageSize - 1) / SelectedPageSize - 1);
                 if (CurrentPage > maxPage)
                 {
@@ -2180,6 +2361,7 @@ namespace ITAssetManager.Wpf.ViewModels
                     if (version != _loadVersion || ct.IsCancellationRequested) return;
                 }
 
+                string finalCacheKey = BuildFastCacheKey();
                 if (_queryFastCache.Count >= MaxFastCacheEntries)
                 {
                     DateTime nowUtc = DateTime.UtcNow;
@@ -2189,15 +2371,9 @@ namespace ITAssetManager.Wpf.ViewModels
                     }
                     if (_queryFastCache.Count >= MaxFastCacheEntries) _queryFastCache.Clear();
                 }
-                _queryFastCache[cacheKey] = (DateTime.UtcNow.AddSeconds(20), total, list);
+                _queryFastCache[finalCacheKey] = (DateTime.UtcNow.AddSeconds(20), total, list);
 
-                TotalCount = total;
-                TargetPageInput = (CurrentPage + 1).ToString();
-                Assets.ReplaceAll(list);
-                SelectedAsset = null;
-                MultiSelectedAssets.Clear();
-                MultiSelectedCount = 0;
-                UpdateStatusSummary();
+                ApplyLoadedAssets(total, list);
             }
             catch (OperationCanceledException)
             {
@@ -2243,11 +2419,16 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand]
         private async Task RefreshAsync() => await ReloadAsync();
 
-        /// <summary>重复序列号检测：列出同一序列号对应多条资产的记录，便于自查</summary>
+        /// <summary>重复序列号检测：列出同一序列号对应多条资产的记录，合并或编辑后自动刷新主台账</summary>
         [RelayCommand]
-        private void ShowDuplicateSerials()
+        private async Task ShowDuplicateSerialsAsync()
         {
-            new DuplicateSerialsWindow().ShowDialogCentered();
+            var win = new DuplicateSerialsWindow();
+            win.ShowDialogCentered();
+            if (win.HasMergedOrEdited)
+            {
+                await ReloadAsync();
+            }
         }
 
         /// <summary>批量导入：打开 Excel 批量导入资产台账向导并在完成后刷新台账</summary>
@@ -2344,12 +2525,21 @@ namespace ITAssetManager.Wpf.ViewModels
         /// <summary>CSV 单元格转义：RFC4180 引号包裹 + 防 Excel 公式注入（与共享 CsvUtils 一致）</summary>
         private static string CsvEscape(string value) => CsvUtils.Escape(value);
 
-        /// <summary>登记设备报修：预填选中设备的资产编号（与 WinForms 版右键入口一致）</summary>
+        /// <summary>登记设备报修：预填选中设备的资产编号（需要编辑权限，提交成功后刷新主台账）</summary>
         [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
-        private void ReportWorkOrder(Asset? asset)
+        private async Task ReportWorkOrderAsync(Asset? asset)
         {
             if (asset == null) return;
-            new WorkOrderWindow(asset.SwNo).ShowDialogCentered();
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("登记设备报修需要资产编辑权限，当前账号无权操作！", "权限不足",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (new WorkOrderWindow(asset.SwNo).ShowDialogCentered() == true)
+            {
+                await ReloadAsync();
+            }
         }
 
         [RelayCommand]
@@ -2361,6 +2551,12 @@ namespace ITAssetManager.Wpf.ViewModels
         [RelayCommand]
         private async Task AddAssetAsync()
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("新增资产设备需要资产编辑权限，当前账号无权操作！", "权限不足",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             AssetEditWindow addWin = new();
             if (addWin.ShowDialogCentered() == true)
             {
@@ -2429,8 +2625,15 @@ namespace ITAssetManager.Wpf.ViewModels
             sb.AppendLine($"IP地址：{asset.IPAddress}");
             sb.AppendLine($"楼层：{asset.Floor}");
 
-            Clipboard.SetText(sb.ToString().TrimEnd());
-            MessageBox.Show("设备信息已复制到剪贴板！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            try
+            {
+                Clipboard.SetText(sb.ToString().TrimEnd());
+                MessageBox.Show("设备信息已复制到剪贴板！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("复制到剪贴板失败（剪贴板可能被其他程序占用）：" + ex.Message, "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         [RelayCommand(CanExecute = nameof(HasSelectedAsset))]
@@ -2452,8 +2655,15 @@ namespace ITAssetManager.Wpf.ViewModels
                 return;
             }
 
-            Clipboard.SetText(ip);
-            StatusText = $"已复制设备【{asset.SwNo}】IP 地址：{ip}";
+            try
+            {
+                Clipboard.SetText(ip);
+                StatusText = $"已复制设备【{asset.SwNo}】IP 地址：{ip}";
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"复制 IP 失败：{ex.Message}";
+            }
         }
 
         /// <summary>批量复制所选设备的 IP 地址（换行分隔，去重并过滤空值）</summary>
@@ -2477,8 +2687,15 @@ namespace ITAssetManager.Wpf.ViewModels
             }
 
             string text = string.Join(Environment.NewLine, ipList);
-            Clipboard.SetText(text);
-            StatusText = $"已批量复制 {ipList.Count} 个唯一 IP 地址至剪贴板（换行分隔）";
+            try
+            {
+                Clipboard.SetText(text);
+                StatusText = $"已批量复制 {ipList.Count} 个唯一 IP 地址至剪贴板（换行分隔）";
+            }
+            catch (Exception ex)
+            {
+                StatusText = $"批量复制 IP 失败：{ex.Message}";
+            }
         }
 
         /// <summary>对所选设备发起即时 ICMP Ping 连通性测试并反馈 RTT / TTL</summary>
@@ -2757,6 +2974,18 @@ namespace ITAssetManager.Wpf.ViewModels
         /// </summary>
         public void SwitchToWorkbench(string tag)
         {
+            if (string.IsNullOrWhiteSpace(tag)) return;
+
+            // 管理员专属工作台路由级 RBAC 兜底拦截（防止通过命令面板或历史栈越权访问）
+            if (!CurrentUser.IsAdmin && tag is ("recycleBin" or "userManagement" or "classification" or "discovery" or "agentConsole"))
+            {
+                MessageBox.Show("该工作台为管理员专属模块，当前账号无权访问！", "权限不足",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string previousTag = CurrentModuleTag;
+
             if (!_isNavigatingHistory)
             {
                 if (!string.IsNullOrEmpty(CurrentModuleTag) && CurrentModuleTag != tag)
@@ -2874,6 +3103,12 @@ namespace ITAssetManager.Wpf.ViewModels
                 SetLoading(false);
             }
             UpdateCanNavigateState();
+
+            // 从可能修改主台账的工作台（回收站/离职退库/扫描归并/状态治理/盘点/工单）返回终端台账时，自动失效缓存并刷新
+            if (tag == "ledger" && previousTag is ("recycleBin" or "offboarding" or "discovery" or "statusGovernance" or "inventory" or "workOrders"))
+            {
+                _ = ReloadAsync();
+            }
         }
 
         public void UpdateCanNavigateState()
@@ -2969,8 +3204,8 @@ namespace ITAssetManager.Wpf.ViewModels
         public string Title { get; set; } = string.Empty;
         public string Detail { get; set; } = string.Empty;
         public string TagColor { get; set; } = "#3B82F6";
-        public string TagBg { get; set; } = "#EFF6FF";
-        public string Icon { get; set; } = "⚡";
+        public string TagBg { get; set; } = "#1F3B82F6";
+        public string Icon { get; set; } = "AI";
     }
 
     /// <summary>台账情境化视图模式（由 KPI 卡片或状态选择驱动，自适应表格列展示）</summary>

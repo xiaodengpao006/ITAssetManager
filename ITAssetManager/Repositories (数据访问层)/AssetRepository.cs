@@ -336,11 +336,16 @@ OPTION (RECOMPILE);";
             WHERE IsDeleted IS NULL OR IsDeleted = 0";
 
         /// <summary>
-        /// 异步版 KPI 统计
+        /// 异步版 KPI 统计（强制遵循当前用户 ScopedSite 厂区隔离边界）
         /// </summary>
         public async Task<DataTable> GetKpiStatisticsAsync()
         {
-            return await SqlHelper.ExecuteTableAsync(KpiStatisticsSql);
+            string? scopedSite = CurrentUser.ScopedSite;
+            if (string.IsNullOrEmpty(scopedSite))
+                return await SqlHelper.ExecuteTableAsync(KpiStatisticsSql);
+
+            string sql = KpiStatisticsSql + " AND Site = @scopedSite";
+            return await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@scopedSite", scopedSite));
         }
 
         /// <summary>
@@ -1034,57 +1039,77 @@ OPTION (RECOMPILE);";
         }
 
         /// <summary>
-        /// 异步版软删除
+        /// 异步版软删除（强制管理员权限与厂区隔离）
         /// </summary>
         public async Task<int> SoftDeleteAssetAsync(string swNo)
         {
-            string sql = @"UPDATE Assets_Master 
-                           SET IsDeleted = 1, DeletedAt = GETDATE(), UpdatedAt = GETDATE()
-                           WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
-            return await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@swNo", swNo));
+            CurrentUser.EnsureAdmin("移入回收站");
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string sql = $@"UPDATE Assets_Master
+                            SET IsDeleted = 1, DeletedAt = GETDATE(), UpdatedAt = GETDATE()
+                            WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}";
+            var prms = string.IsNullOrEmpty(scopedSite)
+                ? new[] { new SqlParameter("@swNo", swNo) }
+                : new[] { new SqlParameter("@swNo", swNo), new SqlParameter("@scopedSite", scopedSite) };
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, prms);
+            if (rows > 0) CachedAssetService.InvalidateCache(swNo);
+            return rows;
         }
 
         /// <summary>
-        /// 异步版恢复设备
+        /// 异步版恢复设备（强制管理员权限与厂区隔离）
         /// </summary>
         public async Task<int> RestoreAssetAsync(string swNo)
         {
             CurrentUser.EnsureAdmin("恢复资产");
-            string sql = @"UPDATE Assets_Master 
-                           SET IsDeleted = 0, DeletedAt = NULL, UpdatedAt = GETDATE()
-                           WHERE SW_No = @swNo AND IsDeleted = 1";
-            return await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@swNo", swNo));
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string sql = $@"UPDATE Assets_Master
+                            SET IsDeleted = 0, DeletedAt = NULL, UpdatedAt = GETDATE()
+                            WHERE SW_No = @swNo AND IsDeleted = 1{siteClause}";
+            var prms = string.IsNullOrEmpty(scopedSite)
+                ? new[] { new SqlParameter("@swNo", swNo) }
+                : new[] { new SqlParameter("@swNo", swNo), new SqlParameter("@scopedSite", scopedSite) };
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, prms);
+            if (rows > 0) CachedAssetService.InvalidateCache(swNo);
+            return rows;
         }
 
         /// <summary>
-        /// 办理设备报废（事务）：状态更新与报废日志在同一个事务内完成，任一步失败整体回滚，
-        /// 不会出现“状态已改但日志丢失”的半成品；仅对存在、未软删除且**尚未报废**的资产生效
-        /// （STATUS 兼容中英文规范值），已报废设备重复报废会命中守卫整体回滚，不产生重复日志。
+        /// 办理设备报废（事务）：状态更新与报废日志在同一个事务内完成，任一步失败整体回滚；
+        /// 修复 SQL NULL 三值逻辑并强制厂区隔离。
         /// </summary>
         public async Task<bool> RetireAssetAsync(string swNo, string operatorName)
         {
             CurrentUser.EnsureAdmin("办理设备报废");
-            string updateSql = @"
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string updateSql = $@"
         UPDATE Assets_Master
         SET STATUS = @status, UpdatedAt = GETDATE()
-        WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)
-          AND STATUS NOT IN (N'报废', N'Retired');
+        WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+          AND ISNULL(STATUS, N'') NOT IN (N'报废', N'Retired');
         IF @@ROWCOUNT = 0
         BEGIN
             THROW 50002, N'资产不存在、已删除或已报废，报废已回滚。', 1;
         END";
 
-            SqlParameter[] updateParams = new SqlParameter[]
+            var paramList = new List<SqlParameter>
             {
-        new SqlParameter("@swNo", swNo),
-        new SqlParameter("@status", AssetStatus.Retired)
+                new SqlParameter("@swNo", swNo),
+                new SqlParameter("@status", AssetStatus.Retired)
             };
+            if (!string.IsNullOrEmpty(scopedSite))
+                paramList.Add(new SqlParameter("@scopedSite", scopedSite));
 
             try
             {
                 await SqlHelper.ExecuteInTransactionAsync(
-                    (updateSql, updateParams),
+                    (updateSql, paramList.ToArray()),
                     SqlHelper.BuildLogCommand(swNo, "设备报废", "管理员办理设备报废操作", operatorName));
+
+                CachedAssetService.InvalidateCache(swNo);
 
                 // 全生命周期状态机级联：自动释放软件席位、闭环维修工单、记录配件警示
                 await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
@@ -1099,40 +1124,80 @@ OPTION (RECOMPILE);";
         }
 
         /// <summary>
-        /// 异步版彻底删除：级联清理所有关联表（工单关联解耦/日志/转移/盘点明细/软件清单/授权席位/耗材解耦/状态审计/关联关系），避免遗留孤儿数据
+        /// 异步版彻底删除：事务首句先用 UPDLOCK 校验目标确实在回收站（IsDeleted = 1 且归属当前厂区），
+        /// 彻底杜绝误传在役资产编号时清空其子表履历与软件授权；保留已归档盘点单快照，仅返回主表删除行数（0/1）。
         /// </summary>
         public async Task<int> PurgeAssetAsync(string swNo)
         {
             CurrentUser.EnsureAdmin("彻底删除资产");
+            if (string.IsNullOrWhiteSpace(swNo)) return 0;
 
-            SqlParameter[] ticketP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] logP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] transferP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] invP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] swP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] relP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] licP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] consP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] statusLogP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] statusRecP = { new SqlParameter("@swNo", swNo) };
-            SqlParameter[] masterP = { new SqlParameter("@swNo", swNo) };
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
 
-            return await SqlHelper.ExecuteInTransactionAsync(
-                ("UPDATE IT_Troubleshooting_Logs SET SW_No = NULL WHERE SW_No = @swNo", ticketP),
-                ("DELETE FROM Asset_Logs WHERE SW_No = @swNo", logP),
-                ("DELETE FROM Assets_Transfer_Logs WHERE SW_No = @swNo", transferP),
-                ("DELETE FROM Inventory_Details WHERE SW_No = @swNo", invP),
-                ("DELETE FROM Assets_Software WHERE SW_No = @swNo", swP),
-                ("DELETE FROM Asset_Relations WHERE SW_No = @swNo OR Related_SW_No = @swNo", relP),
-                ("IF OBJECT_ID('dbo.Software_License_Seats') IS NOT NULL DELETE FROM dbo.Software_License_Seats WHERE SW_No = @swNo", licP),
-                ("IF OBJECT_ID('dbo.Consumables_Logs') IS NOT NULL UPDATE dbo.Consumables_Logs SET Related_SW_No = NULL WHERE Related_SW_No = @swNo", consP),
-                ("IF OBJECT_ID('dbo.Asset_Status_Audit_Logs') IS NOT NULL DELETE FROM dbo.Asset_Status_Audit_Logs WHERE SW_No = @swNo", statusLogP),
-                ("IF OBJECT_ID('dbo.Asset_Status_Recommendations') IS NOT NULL DELETE FROM dbo.Asset_Status_Recommendations WHERE SW_No = @swNo", statusRecP),
-                ("DELETE FROM Assets_Master WHERE SW_No = @swNo AND IsDeleted = 1", masterP));
+            try
+            {
+                int masterDeleted = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+                {
+                    // 1) 首句排他锁校验：目标必须真实处于回收站且在权限厂区内，否则立即回滚不触碰任何子表
+                    string guardSql = $@"
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.Assets_Master WITH (UPDLOCK, HOLDLOCK)
+    WHERE SW_No = @swNo AND IsDeleted = 1{siteClause}
+)
+BEGIN
+    THROW 50003, N'资产不在回收站或无权跨厂区删除，已拒绝彻底清理。', 1;
+END";
+                    using (var guardCmd = new SqlCommand(guardSql, conn, tx))
+                    {
+                        guardCmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                        if (!string.IsNullOrEmpty(scopedSite))
+                            guardCmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                        await guardCmd.ExecuteNonQueryAsync();
+                    }
+
+                    string[] childSteps =
+                    {
+                        "UPDATE IT_Troubleshooting_Logs SET SW_No = NULL WHERE SW_No = @swNo",
+                        "DELETE FROM Asset_Logs WHERE SW_No = @swNo",
+                        "DELETE FROM Assets_Transfer_Logs WHERE SW_No = @swNo",
+                        "DELETE d FROM Inventory_Details d INNER JOIN Inventory_Tasks t ON d.Task_ID = t.Task_ID WHERE d.SW_No = @swNo AND ISNULL(t.STATUS, N'进行中') <> N'已完成'",
+                        "DELETE FROM Assets_Software WHERE SW_No = @swNo",
+                        "DELETE FROM Asset_Relations WHERE SW_No = @swNo OR Related_SW_No = @swNo",
+                        "IF OBJECT_ID('dbo.Software_License_Seats') IS NOT NULL DELETE FROM dbo.Software_License_Seats WHERE SW_No = @swNo",
+                        "IF OBJECT_ID('dbo.Consumables_Logs') IS NOT NULL UPDATE dbo.Consumables_Logs SET Related_SW_No = NULL WHERE Related_SW_No = @swNo",
+                        "IF OBJECT_ID('dbo.Asset_Status_Audit_Logs') IS NOT NULL DELETE FROM dbo.Asset_Status_Audit_Logs WHERE SW_No = @swNo",
+                        "IF OBJECT_ID('dbo.Asset_Status_Recommendations') IS NOT NULL DELETE FROM dbo.Asset_Status_Recommendations WHERE SW_No = @swNo",
+                        "IF OBJECT_ID('dbo.Assets_Security') IS NOT NULL DELETE FROM dbo.Assets_Security WHERE SW_No = @swNo",
+                        "IF OBJECT_ID('dbo.Ci_Relationships') IS NOT NULL DELETE FROM dbo.Ci_Relationships WHERE Source_SW_No = @swNo OR Target_SW_No = @swNo"
+                    };
+
+                    foreach (string step in childSteps)
+                    {
+                        using var cmd = new SqlCommand(step, conn, tx);
+                        cmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                        await cmd.ExecuteNonQueryAsync();
+                    }
+
+                    string delMasterSql = $"DELETE FROM dbo.Assets_Master WHERE SW_No = @swNo AND IsDeleted = 1{siteClause}";
+                    using var masterCmd = new SqlCommand(delMasterSql, conn, tx);
+                    masterCmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                    if (!string.IsNullOrEmpty(scopedSite))
+                        masterCmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                    return await masterCmd.ExecuteNonQueryAsync();
+                });
+
+                if (masterDeleted > 0) CachedAssetService.InvalidateCache(swNo);
+                return masterDeleted;
+            }
+            catch (SqlException ex) when (ex.Number == 50003)
+            {
+                return 0;
+            }
         }
 
         /// <summary>
-        /// 异步版回收站列表
+        /// 异步版回收站列表（遵循 ScopedSite 厂区隔离）
         /// </summary>
         public async Task<DataTable> GetRecycleBinAssetsAsync()
         {
@@ -1142,23 +1207,28 @@ OPTION (RECOMPILE);";
 
         private static (string Sql, SqlParameter[] Parameters) BuildRecycleBinQuery()
         {
-            string sql = @"
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string sql = $@"
             SELECT 
-                SW_No AS '资产编号', 
-                Owner_Chinese_Name AS '姓名', 
-                Department AS '使用部门', 
-                Host_Name AS '主机名', 
-                STATUS AS '状态', 
-                Device_Type AS '设备类型', 
-                Site AS '厂区', 
-                Brand AS '品牌', 
-                Model AS '型号',
-                DeletedAt AS '删除时间'
+                SW_No AS N'资产编号', 
+                Owner_Chinese_Name AS N'姓名', 
+                Department AS N'使用部门', 
+                Host_Name AS N'主机名', 
+                STATUS AS N'状态', 
+                Device_Type AS N'设备类型', 
+                Site AS N'厂区', 
+                Brand AS N'品牌', 
+                Model AS N'型号',
+                DeletedAt AS N'删除时间'
             FROM Assets_Master 
-            WHERE IsDeleted = 1
+            WHERE IsDeleted = 1{siteClause}
             ORDER BY DeletedAt DESC";
 
-            return (sql, Array.Empty<SqlParameter>());
+            var prms = string.IsNullOrEmpty(scopedSite)
+                ? Array.Empty<SqlParameter>()
+                : new[] { new SqlParameter("@scopedSite", scopedSite) };
+            return (sql, prms);
         }
 
         /// <summary>
@@ -1187,27 +1257,38 @@ OPTION (RECOMPILE);";
                 kpi.BorrowedCount = assets.Count(a => a.Status != null && (a.Status.Contains("借出") || a.Status.Equals("Borrowed", StringComparison.OrdinalIgnoreCase)));
                 kpi.RetiredCount = assets.Count(a => a.Status != null && (a.Status.Contains("报废") || a.Status.Equals("Retired", StringComparison.OrdinalIgnoreCase)));
 
+                // 排除已报废资产计算在役梯队役龄、维保与 Win11 升级需求
+                var activeAssets = assets.Where(a => a.Status == null || (!a.Status.Contains("报废") && !a.Status.Equals("Retired", StringComparison.OrdinalIgnoreCase))).ToList();
+
                 kpi.TotalBuyPrice = assets.Sum(a => a.BuyPrice ?? 0m);
                 kpi.TotalNetBookValue = assets.Sum(a => a.NetBookValue);
-                kpi.IdleCapitalTrap = assets.Where(a => a.Status != null && (a.Status.Contains("闲置") || a.Status.Contains("备用"))).Sum(a => a.NetBookValue > 0 ? a.NetBookValue : (a.BuyPrice ?? 0m));
+                kpi.IdleCapitalTrap = activeAssets
+                    .Where(a => a.Status != null && (a.Status.Contains("闲置") || a.Status.Contains("库存") || a.Status.Contains("备用") || a.Status.Equals("In Stock", StringComparison.OrdinalIgnoreCase) || a.Status.Equals("Spare", StringComparison.OrdinalIgnoreCase)))
+                    .Sum(a => a.NetBookValue > 0 ? a.NetBookValue : (a.BuyPrice ?? 0m));
 
-                var validAges = assets.Where(a => a.AgeYears.HasValue).Select(a => a.AgeYears!.Value).ToList();
+                var validAges = activeAssets.Where(a => a.AgeYears.HasValue).Select(a => a.AgeYears!.Value).ToList();
                 kpi.AvgFleetAgeYears = validAges.Count > 0 ? Math.Round(validAges.Average(), 1) : 0;
-                kpi.OverdueFleetCount = assets.Count(a => a.IsOverdueService);
+                kpi.OverdueFleetCount = activeAssets.Count(a => a.IsOverdueService);
 
                 var now = DateTime.Today;
-                kpi.WarrantyExpiringCount = assets.Count(a => !string.IsNullOrWhiteSpace(a.Warranty) &&
+                kpi.WarrantyExpiringCount = activeAssets.Count(a => !string.IsNullOrWhiteSpace(a.Warranty) &&
                     DateTime.TryParse(a.Warranty.Trim(), out DateTime wDate) &&
-                    wDate >= now && (wDate - now).TotalDays <= 90);
+                    wDate.Date >= now && (wDate.Date - now).TotalDays <= 90);
 
-                kpi.Win11ReadyCount = assets.Count(a => a.IsWin11);
-                kpi.Win11NeedUpgradeCount = assets.Count(a => a.IsWin10 || a.IsLegacyOs);
+                kpi.Win11ReadyCount = activeAssets.Count(a => a.IsWin11);
+                kpi.Win11NeedUpgradeCount = activeAssets.Count(a => a.IsWin10 || a.IsLegacyOs);
 
-                // ITSM 工单度量（尝试统计故障日志，若表不存在则跳过）
+                // ITSM 工单度量（强制叠加 ScopedSite 厂区隔离，防止跨厂区越权汇总）
                 try
                 {
-                    string ticketSql = "SELECT COUNT(*) AS Total, ISNULL(SUM(CASE WHEN Is_Resolved = 1 THEN 1 ELSE 0 END), 0) AS Resolved FROM IT_Troubleshooting_Logs";
-                    DataTable dtTickets = await SqlHelper.ExecuteTableAsync(ticketSql);
+                    string scopedSite = CurrentUser.ScopedSite ?? string.Empty;
+                    string ticketSql = @"
+                        SELECT COUNT(*) AS Total,
+                               ISNULL(SUM(CASE WHEN t.Is_Resolved = 1 THEN 1 ELSE 0 END), 0) AS Resolved
+                        FROM IT_Troubleshooting_Logs t
+                        LEFT JOIN Assets_Master m ON t.SW_No = m.SW_No
+                        WHERE (@site = '' OR m.Site = @site)";
+                    DataTable dtTickets = await SqlHelper.ExecuteTableAsync(ticketSql, new SqlParameter("@site", scopedSite));
                     if (dtTickets != null && dtTickets.Rows.Count > 0)
                     {
                         kpi.TotalTickets = Convert.ToInt32(dtTickets.Rows[0]["Total"]);
@@ -1215,19 +1296,38 @@ OPTION (RECOMPILE);";
                         kpi.PendingTickets = Math.Max(0, kpi.TotalTickets - kpi.ResolvedTickets);
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    AppLogger.Warn("AssetRepository.GetExecutiveDashboardKpiAsync.Tickets", ex);
+                }
 
-                // 探针与合规态势
-                kpi.ActiveProbeCount = assets.Count(a =>
-                    (a.UpdatedAt.HasValue && (now - a.UpdatedAt.Value.Date).TotalDays <= 7) ||
-                    (!string.IsNullOrWhiteSpace(a.LastBoot) && DateTime.TryParse(a.LastBoot, out DateTime lbDate) && (now - lbDate.Date).TotalDays <= 7));
-                kpi.DriftSuspiciousCount = assets.Count(a =>
+                // 探针与合规态势（综合 Agent_LastSeen / Last_Network_Seen / UpdatedAt / Last_Boot，豁免生产网隔离设备）
+                static DateTime? ResolveLastAlive(Asset a)
+                {
+                    DateTime? best = a.AgentLastSeen;
+                    if (a.LastNetworkSeen.HasValue && (!best.HasValue || a.LastNetworkSeen.Value > best.Value))
+                        best = a.LastNetworkSeen;
+                    if (a.UpdatedAt.HasValue && (!best.HasValue || a.UpdatedAt.Value > best.Value))
+                        best = a.UpdatedAt;
+                    if (!string.IsNullOrWhiteSpace(a.LastBoot) && DateTime.TryParse(a.LastBoot, out DateTime lb) && (!best.HasValue || lb > best.Value))
+                        best = lb;
+                    return best;
+                }
+
+                kpi.ActiveProbeCount = activeAssets.Count(a =>
+                {
+                    var lastAlive = ResolveLastAlive(a);
+                    return lastAlive.HasValue && (now - lastAlive.Value.Date).TotalDays <= 7;
+                });
+                kpi.DriftSuspiciousCount = activeAssets.Count(a =>
                     !string.IsNullOrWhiteSpace(a.DiscoveryCompare) &&
                     (a.DiscoveryCompare.Contains("疑似换机") || a.DiscoveryCompare.Contains("新机") || a.DiscoveryCompare.Contains("新资产") || a.DiscoveryCompare.Contains("配置变化") || a.DiscoveryCompare.Contains("比对失败")));
-                kpi.ZombieCount = assets.Count(a => a.Status != null && a.Status.Contains("在用") &&
-                    ((a.UpdatedAt.HasValue && (now - a.UpdatedAt.Value.Date).TotalDays >= 60) ||
+                kpi.ZombieCount = activeAssets.Count(a =>
+                    !a.IsAirGapped &&
+                    a.Status != null && a.Status.Contains("在用") &&
+                    ((ResolveLastAlive(a) is DateTime la && (now - la.Date).TotalDays >= 60) ||
                      (a.DiscoveryCompare != null && a.DiscoveryCompare.Contains("比对失败") && !string.IsNullOrEmpty(a.IPAddress))));
-                kpi.NoOwnerCount = assets.Count(a => a.Status != null && a.Status.Contains("在用") && string.IsNullOrWhiteSpace(a.OwnerName));
+                kpi.NoOwnerCount = activeAssets.Count(a => a.Status != null && a.Status.Contains("在用") && string.IsNullOrWhiteSpace(a.OwnerName));
 
                 // 运营健康度评分 (45 ~ 100)
                 int score = 100;
@@ -1241,60 +1341,62 @@ OPTION (RECOMPILE);";
 
                 if (kpi.HealthScore >= 90)
                 {
-                    kpi.HealthRating = "🟢 卓越健康 (EXCELLENT)";
+                    kpi.HealthRating = "卓越健康 (EXCELLENT)";
                     kpi.HealthColor = "#10B981";
                 }
                 else if (kpi.HealthScore >= 75)
                 {
-                    kpi.HealthRating = "🟡 良好平稳 (STABLE)";
+                    kpi.HealthRating = "良好平稳 (STABLE)";
                     kpi.HealthColor = "#F59E0B";
                 }
                 else
                 {
-                    kpi.HealthRating = "🔴 关注调优 (ATTENTION)";
+                    kpi.HealthRating = "关注调优 (ATTENTION)";
                     kpi.HealthColor = "#EF4444";
                 }
 
                 // AI 执行摘要综述
                 string idlePart = kpi.InStockSpareCount > 0 ? $"闲置/备用 {kpi.InStockSpareCount} 台（沉淀净值 ¥{kpi.IdleCapitalTrap:N0}）" : "全网资产在用率极高";
                 string fleetPart = kpi.OverdueFleetCount > 0 ? $"服役超 5 年设备 {kpi.OverdueFleetCount} 台需置换" : "梯队健康年轻";
-                kpi.AiSummary = $"全网管控终端 {kpi.TotalCount} 台（在用率 {kpi.InUseRate:F1}%，账面净值 ¥{kpi.TotalNetBookValue:N0}）。全网平均役龄 {kpi.AvgFleetAgeYears} 年，服务工单闭环率 {kpi.TicketResolutionRate:F1}%。{idlePart}，{fleetPart}。";
+                string ticketPart = kpi.TotalTickets > 0 ? $"服务工单闭环率 {kpi.TicketResolutionRate:F1}%" : "当前无积压工单";
+                kpi.AiSummary = $"全网管控终端 {kpi.TotalCount} 台（在用率 {kpi.InUseRate:F1}%，账面净值 ¥{kpi.TotalNetBookValue:N0}）。全网平均役龄 {kpi.AvgFleetAgeYears} 年，{ticketPart}。{idlePart}，{fleetPart}。";
 
-                // 决策建议列表
+                // 决策建议列表（无原生 Emoji，保持统一企业排版）
                 var recs = new List<string>();
                 if (kpi.InStockSpareCount > 0)
                 {
-                    recs.Add($"💡 【闲置利旧调拨】检测到 {kpi.InStockSpareCount} 台闲置/备用设备沉淀资金 ¥{kpi.IdleCapitalTrap:N0}，新员工入职与部门扩容建议优先调用盘活。");
+                    recs.Add($"【闲置利旧调拨】检测到 {kpi.InStockSpareCount} 台闲置/备用设备沉淀资金 ¥{kpi.IdleCapitalTrap:N0}，新员工入职与部门扩容建议优先调用盘活。");
                 }
                 else
                 {
-                    recs.Add("💡 【闲置利旧调拨】当前在库闲置设备利用充分，建议建立动态安全备件池（维持在 5%~8%）。");
+                    recs.Add("【闲置利旧调拨】当前在库闲置设备利用充分，建议建立动态安全备件池（维持在 5%~8%）。");
                 }
 
                 if (kpi.OverdueFleetCount > 0 || kpi.Win11NeedUpgradeCount > 0)
                 {
-                    recs.Add($"💡 【梯队超期置换】全网存在 {kpi.OverdueFleetCount} 台超期服役(>=5年)及 {kpi.Win11NeedUpgradeCount} 台待升级/不满足Win11设备，建议纳入年度换新预算。");
+                    recs.Add($"【梯队超期置换】全网存在 {kpi.OverdueFleetCount} 台超期服役(>=5年)及 {kpi.Win11NeedUpgradeCount} 台待升级/不满足Win11设备，建议纳入年度换新预算。");
                 }
                 else
                 {
-                    recs.Add("💡 【梯队超期置换】当前全网终端平均役龄健康，全线硬件配置均在主流维保与系统生命周期内。");
+                    recs.Add("【梯队超期置换】当前全网终端平均役龄健康，全线硬件配置均在主流维保与系统生命周期内。");
                 }
 
                 if (kpi.ZombieCount > 0 || kpi.DriftSuspiciousCount > 0 || kpi.NoOwnerCount > 0)
                 {
-                    recs.Add($"💡 【安全与合规治理】检出 {kpi.ZombieCount} 台长久离线僵尸机、{kpi.DriftSuspiciousCount} 处配置异动及 {kpi.NoOwnerCount} 台无责任人设备，建议发起现场核验与合规闭环。");
+                    recs.Add($"【安全与合规治理】检出 {kpi.ZombieCount} 台长久离线僵尸机、{kpi.DriftSuspiciousCount} 处配置异动及 {kpi.NoOwnerCount} 台无责任人设备，建议发起现场核验与合规闭环。");
                 }
                 else
                 {
-                    recs.Add("💡 【安全与合规治理】探针心跳与合规基线运行优良，无长久失联或未经授权的硬件配置漂移。");
+                    recs.Add("【安全与合规治理】探针心跳与合规基线运行优良，无长久失联或未经授权的硬件配置漂移。");
                 }
                 kpi.TacticalRecommendations = recs;
             }
             catch (Exception ex)
             {
+                AppLogger.Warn("AssetRepository.GetExecutiveDashboardKpiAsync", ex);
                 kpi.AiSummary = $"大盘诊断数据计算遇到异常：{ex.Message}";
                 kpi.HealthScore = 80;
-                kpi.HealthRating = "🟡 良好平稳 (STABLE)";
+                kpi.HealthRating = "良好平稳 (STABLE)";
                 kpi.HealthColor = "#F59E0B";
             }
             return kpi;
@@ -1306,73 +1408,73 @@ OPTION (RECOMPILE);";
             switch (dimension)
             {
                 case "部门":
-                    groupExpr = "ISNULL(NULLIF(Department, ''), '未分配')";
+                    groupExpr = "ISNULL(NULLIF(LTRIM(RTRIM(Department)), ''), N'未分配')";
                     break;
                 case "类型":
-                    groupExpr = "ISNULL(NULLIF(Device_Type, ''), '未分类')";
+                    groupExpr = "ISNULL(NULLIF(LTRIM(RTRIM(Device_Type)), ''), N'未分类')";
                     break;
                 case "厂区":
-                    groupExpr = "ISNULL(NULLIF(Site, ''), '未分配')";
+                    groupExpr = "ISNULL(NULLIF(LTRIM(RTRIM(Site)), ''), N'未分配')";
                     break;
                 case "役龄":
                     groupExpr = @"CASE
-                        WHEN Buy_Date IS NULL THEN N'未登记日期'
-                        WHEN DATEDIFF(day, Buy_Date, GETDATE()) < 365 THEN N'<1年 (新入网)'
-                        WHEN DATEDIFF(day, Buy_Date, GETDATE()) < 1095 THEN N'1-3年 (主力期)'
-                        WHEN DATEDIFF(day, Buy_Date, GETDATE()) < 1825 THEN N'3-5年 (成熟期)'
+                        WHEN TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Buy_Date)), '')) IS NULL THEN N'未登记日期'
+                        WHEN DATEDIFF(day, TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Buy_Date)), '')), CAST(GETDATE() AS DATE)) < 365 THEN N'<1年 (新入网)'
+                        WHEN DATEDIFF(day, TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Buy_Date)), '')), CAST(GETDATE() AS DATE)) < 1095 THEN N'1-3年 (主力期)'
+                        WHEN DATEDIFF(day, TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Buy_Date)), '')), CAST(GETDATE() AS DATE)) < 1825 THEN N'3-5年 (成熟期)'
                         ELSE N'>5年 (超期汰换)'
                     END";
                     break;
                 case "系统":
                     groupExpr = @"CASE
-                        WHEN OS LIKE '%Windows 11%' OR OS LIKE '%Win 11%' OR OS LIKE '%Win11%' THEN N'Windows 11'
-                        WHEN OS LIKE '%Windows 10%' OR OS LIKE '%Win 10%' OR OS LIKE '%Win10%' THEN N'Windows 10'
-                        WHEN OS LIKE '%Windows 7%' OR OS LIKE '%Win 7%' OR OS LIKE '%Win7%' THEN N'Windows 7 (停更)'
-                        WHEN OS LIKE '%Server%' THEN N'Windows Server'
-                        WHEN OS LIKE '%Mac%' OR OS LIKE '%OS X%' THEN N'macOS'
-                        WHEN OS LIKE '%Linux%' OR OS LIKE '%Ubuntu%' OR OS LIKE '%CentOS%' THEN N'Linux'
+                        WHEN OS LIKE N'%Windows 11%' OR OS LIKE N'%Win 11%' OR OS LIKE N'%Win11%' THEN N'Windows 11'
+                        WHEN OS LIKE N'%Windows 10%' OR OS LIKE N'%Win 10%' OR OS LIKE N'%Win10%' THEN N'Windows 10'
+                        WHEN OS LIKE N'%Windows 7%' OR OS LIKE N'%Win 7%' OR OS LIKE N'%Win7%' THEN N'Windows 7 (停更)'
+                        WHEN OS LIKE N'%Server%' THEN N'Windows Server'
+                        WHEN OS LIKE N'%Mac%' OR OS LIKE N'%OS X%' THEN N'macOS'
+                        WHEN OS LIKE N'%Linux%' OR OS LIKE N'%Ubuntu%' OR OS LIKE N'%CentOS%' THEN N'Linux'
                         WHEN OS IS NULL OR LTRIM(RTRIM(OS)) = '' THEN N'未登记系统'
-                        ELSE ISNULL(NULLIF(OS, ''), N'其他系统')
+                        ELSE ISNULL(NULLIF(LTRIM(RTRIM(OS)), ''), N'其他系统')
                     END";
                     break;
                 case "品牌":
                     groupExpr = @"CASE
-                        WHEN Brand IS NOT NULL AND LTRIM(RTRIM(Brand)) <> '' THEN Brand
-                        WHEN Vendor IS NOT NULL AND LTRIM(RTRIM(Vendor)) <> '' THEN Vendor
-                        WHEN Model LIKE '%ThinkPad%' OR Model LIKE '%Lenovo%' OR Model LIKE '%联想%' THEN N'联想 (Lenovo)'
-                        WHEN Model LIKE '%Dell%' OR Model LIKE '%戴尔%' OR Model LIKE '%Latitude%' OR Model LIKE '%OptiPlex%' THEN N'戴尔 (Dell)'
-                        WHEN Model LIKE '%HP%' OR Model LIKE '%惠普%' OR Model LIKE '%EliteBook%' OR Model LIKE '%ProBook%' THEN N'惠普 (HP)'
-                        WHEN Model LIKE '%Apple%' OR Model LIKE '%MacBook%' OR Model LIKE '%苹果%' THEN N'苹果 (Apple)'
-                        WHEN Model LIKE '%Huawei%' OR Model LIKE '%华为%' OR Model LIKE '%MateBook%' THEN N'华为 (Huawei)'
-                        WHEN Model LIKE '%Cisco%' OR Model LIKE '%思科%' THEN N'思科 (Cisco)'
-                        WHEN Model LIKE '%H3C%' OR Model LIKE '%华三%' THEN N'华三 (H3C)'
+                        WHEN Brand IS NOT NULL AND LTRIM(RTRIM(Brand)) <> '' THEN LTRIM(RTRIM(Brand))
+                        WHEN Vendor IS NOT NULL AND LTRIM(RTRIM(Vendor)) <> '' THEN LTRIM(RTRIM(Vendor))
+                        WHEN Model LIKE N'%ThinkPad%' OR Model LIKE N'%Lenovo%' OR Model LIKE N'%联想%' THEN N'联想 (Lenovo)'
+                        WHEN Model LIKE N'%Dell%' OR Model LIKE N'%戴尔%' OR Model LIKE N'%Latitude%' OR Model LIKE N'%OptiPlex%' THEN N'戴尔 (Dell)'
+                        WHEN Model LIKE N'%HP%' OR Model LIKE N'%惠普%' OR Model LIKE N'%EliteBook%' OR Model LIKE N'%ProBook%' THEN N'惠普 (HP)'
+                        WHEN Model LIKE N'%Apple%' OR Model LIKE N'%MacBook%' OR Model LIKE N'%苹果%' THEN N'苹果 (Apple)'
+                        WHEN Model LIKE N'%Huawei%' OR Model LIKE N'%华为%' OR Model LIKE N'%MateBook%' THEN N'华为 (Huawei)'
+                        WHEN Model LIKE N'%Cisco%' OR Model LIKE N'%思科%' THEN N'思科 (Cisco)'
+                        WHEN Model LIKE N'%H3C%' OR Model LIKE N'%华三%' THEN N'华三 (H3C)'
                         ELSE N'其他/未登记品牌'
                     END";
                     break;
                 case "保修":
                     groupExpr = @"CASE
                         WHEN Warranty IS NULL OR LTRIM(RTRIM(Warranty)) = '' THEN N'未登记维保'
-                        WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL AND TRY_CAST(Warranty AS DATE) < GETDATE() THEN N'已脱保/过保'
-                        WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL AND DATEDIFF(day, GETDATE(), TRY_CAST(Warranty AS DATE)) <= 90 THEN N'90天内临期'
-                        WHEN TRY_CAST(Warranty AS DATE) IS NOT NULL THEN N'正常维保期内'
-                        ELSE ISNULL(NULLIF(Warranty, ''), N'其他维保状态')
+                        WHEN TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Warranty)), '')) IS NOT NULL AND TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Warranty)), '')) < CAST(GETDATE() AS DATE) THEN N'已脱保/过保'
+                        WHEN TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Warranty)), '')) IS NOT NULL AND DATEDIFF(day, CAST(GETDATE() AS DATE), TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Warranty)), ''))) <= 90 THEN N'90天内临期'
+                        WHEN TRY_CONVERT(DATE, NULLIF(LTRIM(RTRIM(Warranty)), '')) IS NOT NULL THEN N'正常维保期内'
+                        ELSE ISNULL(NULLIF(LTRIM(RTRIM(Warranty)), ''), N'其他维保状态')
                     END";
                     break;
                 case "内存":
                     groupExpr = @"CASE
-                        WHEN RAM LIKE '%128%' OR RAM LIKE '%64%' OR RAM LIKE '%32%' THEN N'32GB及以上 (高性能)'
-                        WHEN RAM LIKE '%16%' THEN N'16GB (主流办公)'
-                        WHEN RAM LIKE '%8%' THEN N'8GB (基础配置)'
-                        WHEN RAM LIKE '%4%' OR RAM LIKE '%2%' THEN N'4GB及以下 (低配淘汰)'
                         WHEN RAM IS NULL OR LTRIM(RTRIM(RAM)) = '' THEN N'未登记规格'
+                        WHEN TRY_CAST(LEFT(LTRIM(RAM), PATINDEX('%[^0-9]%', LTRIM(RAM) + ' ') - 1) AS INT) >= 32 THEN N'32GB及以上 (高性能)'
+                        WHEN TRY_CAST(LEFT(LTRIM(RAM), PATINDEX('%[^0-9]%', LTRIM(RAM) + ' ') - 1) AS INT) >= 16 THEN N'16GB (主流办公)'
+                        WHEN TRY_CAST(LEFT(LTRIM(RAM), PATINDEX('%[^0-9]%', LTRIM(RAM) + ' ') - 1) AS INT) >= 8 THEN N'8GB (基础配置)'
+                        WHEN TRY_CAST(LEFT(LTRIM(RAM), PATINDEX('%[^0-9]%', LTRIM(RAM) + ' ') - 1) AS INT) > 0 THEN N'4GB及以下 (低配淘汰)'
                         ELSE N'其他规格'
                     END";
                     break;
                 case "硬盘":
                     groupExpr = @"CASE
-                        WHEN Disk_Type LIKE '%NVMe%' OR Hard_disk LIKE '%NVMe%' THEN N'NVMe 高速固态'
-                        WHEN Disk_Type LIKE '%SSD%' OR Hard_disk LIKE '%SSD%' OR Disk_Type LIKE '%固态%' OR Hard_disk LIKE '%固态%' THEN N'SATA 固态硬盘'
-                        WHEN Disk_Type LIKE '%HDD%' OR Hard_disk LIKE '%HDD%' OR Disk_Type LIKE '%机械%' OR Hard_disk LIKE '%机械%' THEN N'传统机械硬盘 (建议淘汰)'
+                        WHEN Disk_Type LIKE N'%NVMe%' OR Hard_disk LIKE N'%NVMe%' THEN N'NVMe 高速固态'
+                        WHEN Disk_Type LIKE N'%SSD%' OR Hard_disk LIKE N'%SSD%' OR Disk_Type LIKE N'%固态%' OR Hard_disk LIKE N'%固态%' THEN N'SATA 固态硬盘'
+                        WHEN Disk_Type LIKE N'%HDD%' OR Hard_disk LIKE N'%HDD%' OR Disk_Type LIKE N'%机械%' OR Hard_disk LIKE N'%机械%' THEN N'传统机械硬盘 (建议淘汰)'
                         WHEN Hard_disk IS NULL OR LTRIM(RTRIM(Hard_disk)) = '' THEN N'未登记介质'
                         ELSE N'其他磁盘介质'
                     END";
@@ -1388,15 +1490,15 @@ OPTION (RECOMPILE);";
                     break;
                 case "纳管":
                     groupExpr = @"CASE
-                        WHEN InTune = '1' OR InTune = 'True' OR InTune = '已纳管' OR InTune = '是' THEN N'InTune 纳管合规'
-                        WHEN Automox = '1' OR Automox = 'True' OR Automox = '已纳管' OR Automox = '是' THEN N'Automox 纳管合规'
-                        WHEN Net_Status = '在线' OR (UpdatedAt IS NOT NULL AND DATEDIFF(day, UpdatedAt, GETDATE()) <= 7) THEN N'本地探针在线'
+                        WHEN InTune IN (N'1', N'True', N'已纳管', N'是') THEN N'InTune 纳管合规'
+                        WHEN Automox IN (N'1', N'True', N'已纳管', N'是') THEN N'Automox 纳管合规'
+                        WHEN Net_Status = N'在线' OR (UpdatedAt IS NOT NULL AND DATEDIFF(day, UpdatedAt, GETDATE()) <= 7) THEN N'本地探针在线'
                         WHEN UpdatedAt IS NOT NULL AND DATEDIFF(day, UpdatedAt, GETDATE()) > 60 THEN N'长久离线/失联'
                         ELSE N'独立离线管控'
                     END";
                     break;
                 default:
-                    groupExpr = "STATUS";
+                    groupExpr = "ISNULL(NULLIF(LTRIM(RTRIM(STATUS)), ''), N'未登记状态')";
                     break;
             }
 
@@ -1602,6 +1704,7 @@ OPTION (RECOMPILE);";
         /// </summary>
         public async Task<(bool Success, string Message)> MergeDuplicateAssetsAsync(string masterSwNo, string duplicateSwNo, string operatorName)
         {
+            CurrentUser.EnsureAdmin("合并重复资产");
             if (string.IsNullOrWhiteSpace(masterSwNo) || string.IsNullOrWhiteSpace(duplicateSwNo))
                 return (false, "主副资产编号不能为空。");
             if (string.Equals(masterSwNo.Trim(), duplicateSwNo.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -1610,12 +1713,29 @@ OPTION (RECOMPILE);";
             Asset? master = await GetAssetBySwNoAsync(masterSwNo.Trim());
             Asset? duplicate = await GetAssetBySwNoAsync(duplicateSwNo.Trim());
 
-            if (master == null) return (false, $"主资产 [{masterSwNo}] 未找到。");
-            if (duplicate == null) return (false, $"待合并副资产 [{duplicateSwNo}] 未找到。");
+            if (master == null) return (false, $"主资产 [{masterSwNo}] 未找到或不在当前权限厂区内。");
+            if (duplicate == null) return (false, $"待合并副资产 [{duplicateSwNo}] 未找到或不在当前权限厂区内。");
 
             List<(string Sql, SqlParameter[] Parameters)> commands = new();
 
-            // 1. 补齐主资产缺失的历史/财务信息 (Data Enrichment)
+            // 1. 先软删除副资产并置为规范终态 N'报废' (IsDeleted = 1)，释放 UX_Assets_Master_HostSN 唯一索引后再回填主资产，避免 SQL 2601 冲突！
+            string mergeRemark = $"[重复合并至主资产 {master.SwNo} ({master.DeviceTag}), 注销人: {operatorName}]";
+            string updateDupSql = @"
+                UPDATE Assets_Master
+                SET STATUS = @retiredStatus,
+                    IsDeleted = 1,
+                    DeletedAt = GETDATE(),
+                    UpdatedAt = GETDATE(),
+                    Remark = CONCAT(ISNULL(Remark, N''), N' ', @mergeRemark)
+                WHERE SW_No = @dupSwNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+            commands.Add((updateDupSql, new SqlParameter[]
+            {
+                new SqlParameter("@retiredStatus", AssetStatus.Retired),
+                new SqlParameter("@dupSwNo", duplicate.SwNo),
+                new SqlParameter("@mergeRemark", mergeRemark)
+            }));
+
+            // 2. 补齐主资产缺失的历史/财务/硬件标识信息 (Data Enrichment)
             List<string> updateFields = new();
             List<SqlParameter> updateParams = new()
             {
@@ -1657,25 +1777,9 @@ OPTION (RECOMPILE);";
 
             if (updateFields.Count > 0)
             {
-                string updateMasterSql = $"UPDATE Assets_Master SET {string.Join(", ", updateFields)}, UpdatedAt = GETDATE() WHERE SW_No = @masterSwNo";
+                string updateMasterSql = $"UPDATE Assets_Master SET {string.Join(", ", updateFields)}, UpdatedAt = GETDATE() WHERE SW_No = @masterSwNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
                 commands.Add((updateMasterSql, updateParams.ToArray()));
             }
-
-            // 2. 将副资产状态置为已报废并软删除归档 (IsDeleted = 1)
-            string mergeRemark = $"[重复合并至主资产 {master.SwNo} ({master.DeviceTag}), 注销人: {operatorName}]";
-            string updateDupSql = @"
-                UPDATE Assets_Master 
-                SET STATUS = N'已报废',
-                    IsDeleted = 1,
-                    DeletedAt = GETDATE(),
-                    UpdatedAt = GETDATE(),
-                    Remark = CONCAT(ISNULL(Remark, ''), ' ', @mergeRemark)
-                WHERE SW_No = @dupSwNo";
-            commands.Add((updateDupSql, new SqlParameter[]
-            {
-                new SqlParameter("@dupSwNo", duplicate.SwNo),
-                new SqlParameter("@mergeRemark", mergeRemark)
-            }));
 
             // 3. CMDB 资产关联表 (Asset_Relations)
             string relSql = @"
@@ -1811,6 +1915,7 @@ OPTION (RECOMPILE);";
         /// </summary>
         public async Task<string?> AddAssetRelationAsync(string swNo, string relatedSwNo, string relationType, string? remark, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("新增资产关联");
             if (string.Equals(swNo, relatedSwNo, StringComparison.OrdinalIgnoreCase))
                 return "不能将资产与自身建立关联。";
 
@@ -1843,6 +1948,7 @@ OPTION (RECOMPILE);";
         /// </summary>
         public async Task RemoveAssetRelationAsync(int relationId, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("解除资产关联");
             DataTable row = await SqlHelper.ExecuteTableAsync(
                 "SELECT SW_No, Related_SW_No, Relation_Type FROM Asset_Relations WHERE Relation_ID = @id",
                 new SqlParameter("@id", relationId));
@@ -1861,109 +1967,218 @@ OPTION (RECOMPILE);";
         }
 
         /// <summary>
-        /// 批量修改资产状态：单事务内对多台资产更新状态并逐台写履历，任一出错整体回滚。
-        /// 跳过已报废资产（报废请走专用批量报废，避免误改历史）。
+        /// 批量修改资产状态：单事务内仅对真实发生变更的行写履历并返回真实影响台数（杜绝幽灵日志与 2x 虚高计数）。
         /// </summary>
         public async Task<int> BatchUpdateStatusAsync(string[] swNos, string newStatus, string operatorName)
         {
-            var commands = new List<(string Sql, SqlParameter[] Parameters)>();
-            foreach (string swNo in swNos)
+            CurrentUser.EnsureCanEdit("批量修改状态");
+            var list = swNos?.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (list == null || list.Count == 0) return 0;
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string updateSql = $@"
+                UPDATE Assets_Master SET STATUS = @status, UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  AND ISNULL(STATUS, N'') NOT IN (N'报废', N'Retired')";
+
+            var updatedSwNos = new List<string>();
+            int affected = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                commands.Add((
-                    "UPDATE Assets_Master SET STATUS = @status, UpdatedAt = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0) AND STATUS NOT IN (N'报废', N'Retired')",
-                    new SqlParameter[] { new SqlParameter("@status", newStatus), new SqlParameter("@swNo", swNo) }));
-                commands.Add(SqlHelper.BuildLogCommand(swNo, "批量改状态",
-                    $"批量操作：状态改为【{newStatus}】", operatorName));
-            }
-            int affected = await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
-            if (affected > 0)
-            {
-                foreach (string swNo in swNos)
+                int count = 0;
+                foreach (string swNo in list)
                 {
-                    _ = AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
-                        swNo, "批量改状态", newStatus, operatorName);
+                    using var cmd = new SqlCommand(updateSql, conn, tx);
+                    cmd.Parameters.Add(new SqlParameter("@status", newStatus));
+                    cmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                    if (!string.IsNullOrEmpty(scopedSite)) cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                    int r = await cmd.ExecuteNonQueryAsync();
+                    if (r > 0)
+                    {
+                        count++;
+                        updatedSwNos.Add(swNo);
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "批量改状态", $"批量操作：状态改为【{newStatus}】", operatorName);
+                        using var logCmd = new SqlCommand(logSql, conn, tx);
+                        if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
+                }
+                return count;
+            });
+
+            if (updatedSwNos.Count > 0)
+            {
+                CachedAssetService.InvalidateCache();
+                foreach (string swNo in updatedSwNos)
+                {
+                    try
+                    {
+                        await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                            swNo, "批量改状态", newStatus, operatorName);
+                    }
+                    catch (Exception ex) { AppLogger.Error($"BatchUpdateStatus.Cascade({swNo})", ex); }
                 }
             }
             return affected;
         }
 
         /// <summary>
-        /// 批量转移：单事务内将多台资产的责任人/部门统一变更并逐台写履历（含转出→转入描述）。
+        /// 批量转移：单事务内仅对真实受影响资产写入转移日志与履历，返回真实转移台数。
         /// </summary>
         public async Task<int> BatchTransferAsync(string[] swNos, string toOwner, string toDept, DateTime toDate, string operatorName)
         {
-            var commands = new List<(string Sql, SqlParameter[] Parameters)>();
-            foreach (string swNo in swNos)
+            CurrentUser.EnsureCanEdit("批量转移资产");
+            var list = swNos?.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (list == null || list.Count == 0) return 0;
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string updateSql = $@"
+                UPDATE Assets_Master SET Owner_Chinese_Name = @owner, Department = @dept, UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  AND ISNULL(STATUS, N'') NOT IN (N'报废', N'Retired')";
+            const string transferSql = "INSERT INTO Assets_Transfer_Logs (SW_No, From_Owner, From_Dept, To_Owner, To_Dept, To_Date, Remark) VALUES (@swNo, N'批量转移', N'-', @owner, @dept, @toDate, @remark)";
+
+            int affected = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                commands.Add((
-                    "UPDATE Assets_Master SET Owner_Chinese_Name = @owner, Department = @dept, UpdatedAt = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0) AND STATUS NOT IN (N'报废', N'Retired')",
-                    new SqlParameter[] { new SqlParameter("@swNo", swNo), new SqlParameter("@owner", toOwner), new SqlParameter("@dept", toDept) }));
-                commands.Add((
-                    "INSERT INTO Assets_Transfer_Logs (SW_No, From_Owner, From_Dept, To_Owner, To_Dept, To_Date, Remark) VALUES (@swNo, N'批量转移', N'-', @owner, @dept, @toDate, @remark)",
-                    new SqlParameter[]
+                int count = 0;
+                foreach (string swNo in list)
+                {
+                    using var cmd = new SqlCommand(updateSql, conn, tx);
+                    cmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                    cmd.Parameters.Add(new SqlParameter("@owner", toOwner));
+                    cmd.Parameters.Add(new SqlParameter("@dept", toDept));
+                    if (!string.IsNullOrEmpty(scopedSite)) cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                    int r = await cmd.ExecuteNonQueryAsync();
+                    if (r > 0)
                     {
-                        new SqlParameter("@swNo", swNo),
-                        new SqlParameter("@owner", toOwner),
-                        new SqlParameter("@dept", toDept),
-                        new SqlParameter("@toDate", toDate),
-                        new SqlParameter("@remark", $"批量转移至【{toOwner}】（{toDept}）")
-                    }));
-                commands.Add(SqlHelper.BuildLogCommand(swNo, "批量转移",
-                    $"批量操作：转移至【{toOwner}】（{toDept}）", operatorName));
-            }
-            return await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
+                        count++;
+                        using var trCmd = new SqlCommand(transferSql, conn, tx);
+                        trCmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                        trCmd.Parameters.Add(new SqlParameter("@owner", toOwner));
+                        trCmd.Parameters.Add(new SqlParameter("@dept", toDept));
+                        trCmd.Parameters.Add(new SqlParameter("@toDate", toDate));
+                        trCmd.Parameters.Add(new SqlParameter("@remark", $"批量转移至【{toOwner}】（{toDept}）"));
+                        await trCmd.ExecuteNonQueryAsync();
+
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "批量转移", $"批量操作：转移至【{toOwner}】（{toDept}）", operatorName);
+                        using var logCmd = new SqlCommand(logSql, conn, tx);
+                        if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
+                }
+                return count;
+            });
+
+            if (affected > 0) CachedAssetService.InvalidateCache();
+            return affected;
         }
 
         /// <summary>
-        /// 批量报废：单事务内将多台资产置为报废并逐台写履历；已报废资产自动跳过（不报错）。
+        /// 批量报废：单事务内仅对真实报废资产写日志与级联释放，返回真实报废台数。
         /// </summary>
         public async Task<int> BatchRetireAsync(string[] swNos, string operatorName)
         {
             CurrentUser.EnsureAdmin("批量报废设备");
-            var commands = new List<(string Sql, SqlParameter[] Parameters)>();
-            foreach (string swNo in swNos)
+            var list = swNos?.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (list == null || list.Count == 0) return 0;
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string updateSql = $@"
+                UPDATE Assets_Master SET STATUS = @status, UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  AND ISNULL(STATUS, N'') NOT IN (N'报废', N'Retired')";
+
+            var retiredSwNos = new List<string>();
+            int affected = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                commands.Add((
-                    "UPDATE Assets_Master SET STATUS = @status, UpdatedAt = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0) AND STATUS NOT IN (N'报废', N'Retired')",
-                    new SqlParameter[] { new SqlParameter("@swNo", swNo), new SqlParameter("@status", AssetStatus.Retired) }));
-                commands.Add(SqlHelper.BuildLogCommand(swNo, "批量报废",
-                    "批量操作：管理员办理设备报废", operatorName));
-            }
-            int affected = await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
-            if (affected > 0)
-            {
-                foreach (string swNo in swNos)
+                int count = 0;
+                foreach (string swNo in list)
                 {
-                    _ = AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
-                        swNo, "在用", AssetStatus.Retired, operatorName);
+                    using var cmd = new SqlCommand(updateSql, conn, tx);
+                    cmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                    cmd.Parameters.Add(new SqlParameter("@status", AssetStatus.Retired));
+                    if (!string.IsNullOrEmpty(scopedSite)) cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                    int r = await cmd.ExecuteNonQueryAsync();
+                    if (r > 0)
+                    {
+                        count++;
+                        retiredSwNos.Add(swNo);
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "批量报废", "批量操作：管理员办理设备报废", operatorName);
+                        using var logCmd = new SqlCommand(logSql, conn, tx);
+                        if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
+                }
+                return count;
+            });
+
+            if (retiredSwNos.Count > 0)
+            {
+                CachedAssetService.InvalidateCache();
+                foreach (string swNo in retiredSwNos)
+                {
+                    try
+                    {
+                        await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                            swNo, "在用", AssetStatus.Retired, operatorName);
+                    }
+                    catch (Exception ex) { AppLogger.Error($"BatchRetire.Cascade({swNo})", ex); }
                 }
             }
             return affected;
         }
 
         /// <summary>
-        /// 批量移入回收站：单事务内将多台资产软删除（IsDeleted=1, DeletedAt=GETDATE()）并逐台写履历，
-        /// 仅对存在且未软删除的资产生效；已删除的资产自动跳过（不报错、不重复写日志）。
+        /// 批量移入回收站：单事务内仅对真实软删除的资产写日志与级联释放，返回真实移入台数（不再翻倍）。
         /// </summary>
         public async Task<int> BatchSoftDeleteAsync(string[] swNos, string operatorName)
         {
             CurrentUser.EnsureAdmin("批量移入回收站");
-            var commands = new List<(string Sql, SqlParameter[] Parameters)>();
-            foreach (string swNo in swNos)
+            var list = swNos?.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (list == null || list.Count == 0) return 0;
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string updateSql = $@"
+                UPDATE Assets_Master SET IsDeleted = 1, DeletedAt = GETDATE(), UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}";
+
+            var deletedSwNos = new List<string>();
+            int affected = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                commands.Add((
-                    "UPDATE Assets_Master SET IsDeleted = 1, DeletedAt = GETDATE(), UpdatedAt = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)",
-                    new SqlParameter[] { new SqlParameter("@swNo", swNo) }));
-                commands.Add(SqlHelper.BuildLogCommand(swNo, "删除设备",
-                    "批量操作：设备移入回收站", operatorName));
-            }
-            int affected = await SqlHelper.ExecuteInTransactionAsync(commands.ToArray());
-            if (affected > 0)
-            {
-                foreach (string swNo in swNos)
+                int count = 0;
+                foreach (string swNo in list)
                 {
-                    _ = AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
-                        swNo, "在用", "已删除", operatorName);
+                    using var cmd = new SqlCommand(updateSql, conn, tx);
+                    cmd.Parameters.Add(new SqlParameter("@swNo", swNo));
+                    if (!string.IsNullOrEmpty(scopedSite)) cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                    int r = await cmd.ExecuteNonQueryAsync();
+                    if (r > 0)
+                    {
+                        count++;
+                        deletedSwNos.Add(swNo);
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(swNo, "删除设备", "批量操作：设备移入回收站", operatorName);
+                        using var logCmd = new SqlCommand(logSql, conn, tx);
+                        if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
+                }
+                return count;
+            });
+
+            if (deletedSwNos.Count > 0)
+            {
+                CachedAssetService.InvalidateCache();
+                foreach (string swNo in deletedSwNos)
+                {
+                    try
+                    {
+                        await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                            swNo, "在用", "已删除", operatorName);
+                    }
+                    catch (Exception ex) { AppLogger.Error($"BatchSoftDelete.Cascade({swNo})", ex); }
                 }
             }
             return affected;
@@ -2079,86 +2294,89 @@ OPTION (RECOMPILE);";
             string toOwner, string toEmpNo, string toTitle, string toDept, DateTime toDate,
             string remark, string operatorName)
         {
-            // 预检资产存在且未软删除，避免对不存在的资产写入"幽灵"转移日志
-            DataTable exists = await SqlHelper.ExecuteTableAsync(
-                "SELECT COUNT(*) FROM Assets_Master WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)",
-                new SqlParameter("@swNo", swNo));
-            if (exists == null || exists.Rows.Count == 0 || Convert.ToInt32(exists.Rows[0][0]) == 0)
-            {
-                return false;
-            }
+            CurrentUser.EnsureCanEdit("办理设备转移");
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
 
-            // 预检与更新在同一事务内由 SQL 的 @@ROWCOUNT 守卫兜底：
-            // 若预检后资产被并发删除，UPDATE 影响 0 行即 THROW 触发整体回滚，杜绝"幽灵"转移日志。
+            string updateSql = $@"
+        UPDATE Assets_Master 
+        SET Owner_Chinese_Name = @toOwner, 
+            Department = @toDept, 
+            UpdatedAt = GETDATE() 
+        WHERE SW_No = @swNo 
+          AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+          AND ISNULL(STATUS, N'') NOT IN (N'报废', N'Retired');
+        IF @@ROWCOUNT = 0
+        BEGIN
+            THROW 50001, N'资产不存在、已删除、已报废或无权跨厂区操作，转移已回滚。', 1;
+        END";
+
             string insertSql = @"
         INSERT INTO Assets_Transfer_Logs 
         (SW_No, Host_Name, From_Owner, From_EmpNo, From_Dept, From_Date, To_Owner, To_EmpNo, To_Title, To_Dept, To_Date, Remark)
         VALUES 
         (@swNo, @hostName, @fromOwner, @fromEmpNo, @fromDept, @fromDate, @toOwner, @toEmpNo, @toTitle, @toDept, @toDate, @remark);";
 
-            string updateSql = @"
-        UPDATE Assets_Master 
-        SET Owner_Chinese_Name = @toOwner, 
-            Department = @toDept, 
-            UpdatedAt = GETDATE() 
-        WHERE SW_No = @swNo 
-          AND (IsDeleted IS NULL OR IsDeleted = 0)
-          AND STATUS <> '报废';
-        IF @@ROWCOUNT = 0
-        BEGIN
-            THROW 50001, N'资产不存在、已删除或已报废，转移已回滚。', 1;
-        END";
+            var ownerParamsList = new List<SqlParameter>
+            {
+                new SqlParameter("@swNo", swNo),
+                new SqlParameter("@toOwner", toOwner),
+                new SqlParameter("@toDept", toDept)
+            };
+            if (!string.IsNullOrEmpty(scopedSite))
+                ownerParamsList.Add(new SqlParameter("@scopedSite", scopedSite));
 
             SqlParameter[] logParams = new SqlParameter[]
             {
-        new SqlParameter("@swNo", swNo),
-        new SqlParameter("@hostName", hostName),
-        new SqlParameter("@fromOwner", fromOwner),
-        new SqlParameter("@fromEmpNo", fromEmpNo),
-        new SqlParameter("@fromDept", fromDept),
-        new SqlParameter("@fromDate", fromDate),
-        new SqlParameter("@toOwner", toOwner),
-        new SqlParameter("@toEmpNo", toEmpNo),
-        new SqlParameter("@toTitle", toTitle),
-        new SqlParameter("@toDept", toDept),
-        new SqlParameter("@toDate", toDate),
-        new SqlParameter("@remark", remark)
+                new SqlParameter("@swNo", swNo),
+                new SqlParameter("@hostName", hostName),
+                new SqlParameter("@fromOwner", fromOwner),
+                new SqlParameter("@fromEmpNo", fromEmpNo),
+                new SqlParameter("@fromDept", fromDept),
+                new SqlParameter("@fromDate", fromDate),
+                new SqlParameter("@toOwner", toOwner),
+                new SqlParameter("@toEmpNo", toEmpNo),
+                new SqlParameter("@toTitle", toTitle),
+                new SqlParameter("@toDept", toDept),
+                new SqlParameter("@toDate", toDate),
+                new SqlParameter("@remark", remark)
             };
 
-            SqlParameter[] ownerParams = new SqlParameter[]
-            {
-        new SqlParameter("@swNo", swNo),
-        new SqlParameter("@toOwner", toOwner),
-        new SqlParameter("@toDept", toDept)
-            };
+            string logDetails = $"【设备转移】转出人:[{fromOwner}]({fromDept}) -> 接收人:[{toOwner}]({toDept})";
 
             try
             {
-                await SqlHelper.ExecuteInTransactionAsync((insertSql, logParams), (updateSql, ownerParams));
+                await SqlHelper.ExecuteInTransactionAsync(
+                    (updateSql, ownerParamsList.ToArray()),
+                    (insertSql, logParams),
+                    SqlHelper.BuildLogCommand(swNo, "设备转移", logDetails, operatorName));
+                CachedAssetService.InvalidateCache(swNo);
+                return true;
             }
             catch (SqlException ex) when (ex.Number == 50001)
             {
                 return false;
             }
-
-            string logDetails = $"【设备转移】转出人:[{fromOwner}]({fromDept}) -> 接收人:[{toOwner}]({toDept})";
-            await SqlHelper.WriteLogAsync(swNo, "设备转移", logDetails, operatorName);
-            return true;
         }
         /// <summary>
-        /// 根据资产编号获取单条设备完整实体对象（强类型）
+        /// 根据资产编号获取单条设备完整实体对象（强类型，强制遵循 ScopedSite 厂区隔离）
         /// </summary>
         public async Task<Asset?> GetAssetBySwNoAsync(string swNo)
         {
-            string sql = "SELECT * FROM Assets_Master WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
-            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@swNo", swNo));
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string sql = $"SELECT * FROM Assets_Master WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}";
+            var prms = string.IsNullOrEmpty(scopedSite)
+                ? new[] { new SqlParameter("@swNo", swNo) }
+                : new[] { new SqlParameter("@swNo", swNo), new SqlParameter("@scopedSite", scopedSite) };
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, prms);
 
             if (dt == null || dt.Rows.Count == 0) return null;
             return MapAssetRow(dt.Rows[0]);
         }
 
         /// <summary>
-        /// 批量获取多台资产完整实体映射（用于 Excel 导入对账与增量补丁）
+        /// 批量获取多台资产完整实体映射（用于 Excel 导入对账与增量补丁，遵循 ScopedSite）
         /// </summary>
         public async Task<Dictionary<string, Asset>> GetAssetsBySwNosBatchAsync(IEnumerable<string> swNos)
         {
@@ -2166,12 +2384,17 @@ OPTION (RECOMPILE);";
             var list = swNos?.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
             if (list == null || list.Count == 0) return dict;
 
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+
             for (int i = 0; i < list.Count; i += 800)
             {
                 var batch = list.Skip(i).Take(800).ToList();
                 var pNames = batch.Select((_, idx) => $"@p{idx}").ToList();
-                string sql = $"SELECT * FROM dbo.Assets_Master WHERE SW_No IN ({string.Join(",", pNames)}) AND (IsDeleted IS NULL OR IsDeleted = 0)";
-                var ps = batch.Select((s, idx) => new SqlParameter($"@p{idx}", s)).ToArray();
+                string sql = $"SELECT * FROM dbo.Assets_Master WHERE SW_No IN ({string.Join(",", pNames)}) AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}";
+                var psList = batch.Select((s, idx) => new SqlParameter($"@p{idx}", s)).ToList();
+                if (!string.IsNullOrEmpty(scopedSite)) psList.Add(new SqlParameter("@scopedSite", scopedSite));
+                var ps = psList.ToArray();
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, ps);
                 foreach (DataRow r in dt.Rows)
@@ -2337,7 +2560,11 @@ OPTION (RECOMPILE);";
                 ClassifiedByRule = SafeRowValue(row, "Classified_By_Rule"),
                 SsdRemainingLifePercent = row.Table.Columns.Contains("Ssd_Wear_Life") && row["Ssd_Wear_Life"] != DBNull.Value ? Convert.ToInt32(row["Ssd_Wear_Life"]) : null,
                 BsodCount30d = row.Table.Columns.Contains("Bsod_Count_30d") && row["Bsod_Count_30d"] != DBNull.Value ? Convert.ToInt32(row["Bsod_Count_30d"]) : null,
-                PrimaryUser14d = SafeRowValue(row, "Primary_User_14d")
+                PrimaryUser14d = SafeRowValue(row, "Primary_User_14d"),
+                DiscoveryCompare = SafeRowValue(row, "Discovery_Compare"),
+                Currency = row.Table.Columns.Contains("Currency") && !string.IsNullOrWhiteSpace(row["Currency"]?.ToString()) ? row["Currency"]!.ToString()! : "CNY",
+                LastNetworkSeen = row.Table.Columns.Contains("Last_Network_Seen") && row["Last_Network_Seen"] != DBNull.Value ? Convert.ToDateTime(row["Last_Network_Seen"]) : null,
+                AgentLastSeen = row.Table.Columns.Contains("Agent_LastSeen") && row["Agent_LastSeen"] != DBNull.Value ? Convert.ToDateTime(row["Agent_LastSeen"]) : null
             };
         }
 
@@ -2346,7 +2573,12 @@ OPTION (RECOMPILE);";
         /// </summary>
         public async Task<bool> UpdateAssetAsync(Asset asset, string logDetails, string operatorName, DateTime? expectedUpdatedAt = null)
         {
-            string sql = @"
+            CurrentUser.EnsureCanEdit("更新设备资料");
+            string? scopedSite = CurrentUser.ScopedSite;
+            string effectiveSite = !string.IsNullOrEmpty(scopedSite) ? scopedSite! : asset.Site;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+
+            string sql = $@"
                 UPDATE Assets_Master 
                 SET Site = @site, 
                     Department = @department,
@@ -2391,15 +2623,16 @@ OPTION (RECOMPILE);";
                     Network_Mode = @networkMode,
                     UpdatedAt = GETDATE()
                 WHERE SW_No = @swNo
-                  -- 状态机守卫：报废为终态，禁止从报废改回其他状态（仓储层兜底，防绕过 UI 校验）
-                  AND NOT (STATUS IN (N'报废', N'Retired') AND @status NOT IN (N'报废', N'Retired'))
+                  AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  -- 状态机守卫：报废为终态，禁止从报废改回其他状态（兼容 NULL 状态三值逻辑）
+                  AND NOT (ISNULL(STATUS, N'') IN (N'报废', N'Retired') AND ISNULL(@status, N'') NOT IN (N'报废', N'Retired'))
                   -- 乐观并发防护：若传入预期时间戳，冲突时拒绝写入（防覆盖他人修改）
                   AND (@expectedUpdatedAt IS NULL OR UpdatedAt = @expectedUpdatedAt OR DATEDIFF(SECOND, UpdatedAt, @expectedUpdatedAt) = 0)";
 
-            SqlParameter[] parameters = new SqlParameter[]
+            var paramList = new List<SqlParameter>
             {
                 new SqlParameter("@swNo", SafeTruncate(asset.SwNo, 20)),
-                new SqlParameter("@site", SafeTruncate(asset.Site, 50)),
+                new SqlParameter("@site", SafeTruncate(effectiveSite, 50)),
                 new SqlParameter("@department", SafeTruncate(asset.Department, 100)),
                 new SqlParameter("@deviceType", SafeTruncate(asset.DeviceType, 50)),
                 new SqlParameter("@brand", SafeTruncate(asset.Brand, 100)),
@@ -2431,8 +2664,8 @@ OPTION (RECOMPILE);";
                 new SqlParameter("@poNumber", SafeTruncate(asset.PoNumber, 50)),
                 new SqlParameter("@invoiceNo", SafeTruncate(asset.InvoiceNo, 50)),
                 new SqlParameter("@vendor", SafeTruncate(asset.Vendor, 100)),
-                new SqlParameter("@depYears", asset.DepreciationYears),
-                new SqlParameter("@salvageRate", asset.SalvageRate),
+                new SqlParameter("@deprYears", asset.DepreciationYears),
+                new SqlParameter("@salvageRate", Math.Clamp(asset.SalvageRate, 0m, 100m)),
                 new SqlParameter("@warrantyLevel", SafeTruncate(asset.WarrantyLevel, 50)),
                 new SqlParameter("@supportContact", SafeTruncate(asset.SupportContact, 100)),
                 new SqlParameter("@warranty", SafeTruncate(asset.Warranty, 50)),
@@ -2442,10 +2675,13 @@ OPTION (RECOMPILE);";
                 new SqlParameter("@networkMode", SafeTruncate(string.IsNullOrWhiteSpace(asset.NetworkMode) ? "办公网在线" : asset.NetworkMode, 50)),
                 new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value)
             };
+            if (!string.IsNullOrEmpty(scopedSite))
+                paramList.Add(new SqlParameter("@scopedSite", scopedSite));
 
-            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, paramList.ToArray());
             if (rows > 0)
             {
+                CachedAssetService.InvalidateCache(asset.SwNo);
                 await SqlHelper.WriteLogAsync(asset.SwNo, "修改设备", logDetails, operatorName);
 
                 if (!string.IsNullOrWhiteSpace(asset.Status))
@@ -2471,6 +2707,7 @@ OPTION (RECOMPILE);";
             string operatorName,
             DateTime? expectedUpdatedAt = null)
         {
+            CurrentUser.EnsureCanEdit("局部更新资产字段");
             if (string.IsNullOrWhiteSpace(swNo)) return false;
             if (changedFields == null || changedFields.Count == 0) return true;
 
@@ -2561,21 +2798,29 @@ OPTION (RECOMPILE);";
 
             if (setClauses.Count == 0) return true;
 
+            CurrentUser.EnsureCanEdit("增量更新设备资料");
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+
             setClauses.Add("UpdatedAt = GETDATE()");
 
             string sql = $@"
 UPDATE Assets_Master
 SET {string.Join(", ", setClauses)}
 WHERE SW_No = @swNo
-  AND NOT (STATUS IN (N'报废', N'Retired') AND @statusParam NOT IN (N'报废', N'Retired'))
+  AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+  AND NOT (ISNULL(STATUS, N'') IN (N'报废', N'Retired') AND @statusParam IS NOT NULL AND @statusParam NOT IN (N'报废', N'Retired'))
   AND (@expectedUpdatedAt IS NULL OR UpdatedAt = @expectedUpdatedAt OR DATEDIFF(SECOND, UpdatedAt, @expectedUpdatedAt) = 0);";
 
             parameters.Add(new SqlParameter("@statusParam", (object?)newStatusValue ?? DBNull.Value));
             parameters.Add(new SqlParameter("@expectedUpdatedAt", expectedUpdatedAt.HasValue ? (object)expectedUpdatedAt.Value : DBNull.Value));
+            if (!string.IsNullOrEmpty(scopedSite))
+                parameters.Add(new SqlParameter("@scopedSite", scopedSite));
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters.ToArray());
             if (rows > 0)
             {
+                CachedAssetService.InvalidateCache(swNo);
                 await SqlHelper.WriteLogAsync(swNo, "增量修改", logDetails, operatorName);
 
                 if (!string.IsNullOrWhiteSpace(newStatusValue))
@@ -2590,19 +2835,24 @@ WHERE SW_No = @swNo
         }
 
         /// <summary>
-        /// 更新台账责任人（如 Agent 采集登录人变更同步）
+        /// 更新台账责任人（强制权限与厂区隔离，修复 NULL 状态三值逻辑）
         /// </summary>
         public async Task<bool> UpdateOwnerAsync(string swNo, string newOwner, string operatorName)
         {
-            string sql = @"
+            CurrentUser.EnsureCanEdit("更新责任人");
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string sql = $@"
                 UPDATE Assets_Master 
                 SET Owner_Chinese_Name = @owner, UpdatedAt = GETDATE() 
                 WHERE SW_No = @swNo 
-                  AND (IsDeleted IS NULL OR IsDeleted = 0)
-                  AND STATUS NOT IN (N'报废', N'Retired')";
-            int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
-                new SqlParameter("@owner", newOwner ?? string.Empty),
-                new SqlParameter("@swNo", swNo));
+                  AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  AND ISNULL(STATUS, N'') NOT IN (N'报废', N'Retired')";
+            var prms = string.IsNullOrEmpty(scopedSite)
+                ? new[] { new SqlParameter("@owner", newOwner ?? string.Empty), new SqlParameter("@swNo", swNo) }
+                : new[] { new SqlParameter("@owner", newOwner ?? string.Empty), new SqlParameter("@swNo", swNo), new SqlParameter("@scopedSite", scopedSite) };
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, prms);
+            if (rows > 0) CachedAssetService.InvalidateCache(swNo);
             return rows > 0;
         }
 
@@ -2755,17 +3005,24 @@ WHERE SW_No = @swNo
         /// </summary>
         public async Task<bool> AddAssetAsync(Asset asset, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("新增设备入库");
+            if (!string.IsNullOrEmpty(CurrentUser.ScopedSite))
+            {
+                asset.Site = CurrentUser.ScopedSite!;
+            }
+
             var (sql, parameters) = BuildAssetInsert(asset);
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, parameters);
             if (rows > 0)
             {
+                CachedAssetService.InvalidateCache(asset.SwNo);
                 await SqlHelper.WriteLogAsync(asset.SwNo, "新增设备", $"新设备入库 {asset.DeviceTag}，姓名:[{asset.OwnerName}]", operatorName);
                 return true;
             }
             return false;
         }
 
-        /// <summary>构建 Assets_Master 完整 INSERT 语句与参数（AddAssetAsync / AddAssetWithSoftwareAsync 共用）</summary>
+        /// <summary>构建 Assets_Master 完整 INSERT 语句与参数（含 Network_Mode 与 Remark）</summary>
         private static (string Sql, SqlParameter[] Parameters) BuildAssetInsert(Asset asset)
         {
             string sql = @"
@@ -2775,14 +3032,14 @@ WHERE SW_No = @swNo
                  Disk_Type, Disk_Model, Memory_Type, Memory_Detail, Memory_Slots, Monitor, Battery, Last_Boot, Floor, Disk_Serials, Video_Controller,
                  InTune, Automox, Automox_Remark, CanupgradeToWin11, UpgradeToWin11_Remark,
                  Buy_Price, PO_Number, Invoice_No, Vendor, Depreciation_Years, Salvage_Rate, Warranty_Level, Support_Contact, Warranty,
-                 Baseline_Specs, Hardware_Integrity_Rate, Security_Baseline, UpdatedAt)
+                 Baseline_Specs, Hardware_Integrity_Rate, Security_Baseline, Network_Mode, Remark, UpdatedAt)
                 VALUES 
                 (@swNo, @site, @department, @deviceType, @brand, @model, @ownerCN, @hostSN, @hostName,
                  @cpu, @ram, @disk, @os, @antivirus, @buyDate, @status, @assetName, @ipAddress, @macAddress,
                  @diskType, @diskModel, @memoryType, @memoryDetail, @memorySlots, @monitor, @battery, @lastBoot, @floor, @diskSerials, @videoController,
                  @inTune, @automox, @automoxRemark, @canupgradeToWin11, @upgradeToWin11Remark,
                  @buyPrice, @poNumber, @invoiceNo, @vendor, @depYears, @salvageRate, @warrantyLevel, @supportContact, @warranty,
-                 @baselineSpecs, @hardwareIntegrityRate, @securityBaseline, GETDATE())";
+                 @baselineSpecs, @hardwareIntegrityRate, @securityBaseline, @networkMode, @remark, GETDATE())";
 
             SqlParameter[] parameters = new SqlParameter[]
             {
@@ -2825,14 +3082,16 @@ WHERE SW_No = @swNo
                 new SqlParameter("@poNumber", SafeTruncate(asset.PoNumber, 50)),
                 new SqlParameter("@invoiceNo", SafeTruncate(asset.InvoiceNo, 50)),
                 new SqlParameter("@vendor", SafeTruncate(asset.Vendor, 100)),
-                new SqlParameter("@depYears", asset.DepreciationYears),
-                new SqlParameter("@salvageRate", asset.SalvageRate),
+                new SqlParameter("@depYears", asset.DepreciationYears > 0 ? asset.DepreciationYears : 3),
+                new SqlParameter("@salvageRate", Math.Clamp(asset.SalvageRate, 0m, 100m)),
                 new SqlParameter("@warrantyLevel", SafeTruncate(asset.WarrantyLevel, 50)),
                 new SqlParameter("@supportContact", SafeTruncate(asset.SupportContact, 100)),
                 new SqlParameter("@warranty", SafeTruncate(asset.Warranty, 50)),
                 new SqlParameter("@baselineSpecs", SafeTruncate(string.IsNullOrWhiteSpace(asset.BaselineSpecs) ? $"{asset.Processor} | {asset.RAM} | {asset.HardDisk} | {asset.VideoController} | {asset.HostSN}" : asset.BaselineSpecs, 1000)),
                 new SqlParameter("@hardwareIntegrityRate", asset.HardwareIntegrityRate > 0 ? asset.HardwareIntegrityRate : 100),
-                new SqlParameter("@securityBaseline", SafeTruncate(asset.SecurityBaseline, 300))
+                new SqlParameter("@securityBaseline", SafeTruncate(asset.SecurityBaseline, 300)),
+                new SqlParameter("@networkMode", SafeTruncate(string.IsNullOrWhiteSpace(asset.NetworkMode) ? "办公网在线" : asset.NetworkMode, 50)),
+                new SqlParameter("@remark", SafeTruncate(asset.Remark, 500))
             };
             return (sql, parameters);
         }
@@ -3023,7 +3282,15 @@ WHERE SW_No = @swNo
                 Console.WriteLine("自动化状态流转触发异常: " + ex.Message);
             }
 
-            if (changes.Count == 0) return string.Empty;
+            if (changes.Count == 0)
+            {
+                // 即使硬件配置无变化，仍同步保存本次新发现的移动存储插拔取证日志
+                if (result.UsbHistories != null && result.UsbHistories.Count > 0)
+                {
+                    try { await new UsbRepository().BatchSaveUsbLogsAsync(swNo, result.HostName ?? string.Empty, result.UsbHistories); } catch { }
+                }
+                return string.Empty;
+            }
 
             string sql = @"
                 UPDATE Assets_Master
@@ -3122,59 +3389,107 @@ WHERE SW_No = @swNo
             if (quantity <= 0) return (false, "加装数量必须大于 0");
             if (string.IsNullOrWhiteSpace(newSpecValue)) return (false, "扩容后的新规格配置不能为空");
 
-            // 1. 获取目标资产当前信息
-            Asset? asset = await GetAssetBySwNoAsync(swNo);
-            if (asset == null) return (false, $"未找到资产编号为【{swNo}】的资产记录");
+            CurrentUser.EnsureCanEdit("硬件扩容联动");
 
-            // 2. 调用 ConsumableRepository 执行耗材出库扣减
+            // 1. 获取目标资产当前信息（含厂区隔离）
+            Asset? asset = await GetAssetBySwNoAsync(swNo.Trim());
+            if (asset == null) return (false, $"未找到资产编号为【{swNo}】的资产记录或无权跨厂区操作");
+
             ConsumableRepository consRepo = new();
+            await consRepo.EnsureSchemaAsync();
+
             string recipient = !string.IsNullOrWhiteSpace(asset.OwnerName) ? asset.OwnerName : "";
             string dept = asset.Department ?? "";
-            string consRemark = $"【电脑硬件加装】{asset.DeviceType} {swNo}，加装{upgradeType}：{newSpecValue}。{remark}".Trim();
-
-            var (outSuccess, outMsg) = await consRepo.OutboundAsync(
-                consumableId, quantity, recipient, dept, swNo, operatorName, consRemark);
-
-            if (!outSuccess)
-            {
-                return (false, $"配件库存扣减失败：{outMsg}");
-            }
-
-            // 3. 更新台账硬件配置字段并写资产履历
+            string consRemark = $"【电脑硬件加装】{asset.DeviceType} {asset.SwNo}，加装{upgradeType}：{newSpecValue.Trim()}。{remark}".Trim();
             string oldSpec = upgradeType switch
             {
                 "硬盘" => asset.HardDisk ?? "",
                 "内存" => asset.RAM ?? "",
                 _ => ""
             };
+            string logDetail = $"硬件扩容联动：消耗配件 [ID:{consumableId}] x{quantity}，{upgradeType} 由【{oldSpec}】升级至【{newSpecValue.Trim()}】。备注：{remark}".Trim();
 
-            string updateSql;
-            List<SqlParameter> prms = new()
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+
+            string updateAssetSql = upgradeType switch
             {
-                new SqlParameter("@swNo", swNo),
-                new SqlParameter("@newSpec", newSpecValue.Trim())
+                "内存" => $"UPDATE dbo.Assets_Master SET RAM = @newSpec, UpdatedAt = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}",
+                "硬盘" => $"UPDATE dbo.Assets_Master SET Hard_disk = @newSpec, UpdatedAt = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}",
+                _ => $"UPDATE dbo.Assets_Master SET UpdatedAt = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}"
             };
 
-            if (upgradeType == "内存")
+            // 2. 单一原子事务闭环：扣减耗材库存 + 写耗材出库流水 + 更新 Assets_Master(UpdatedAt) + 写 Asset_Logs，任一步失败整体回滚！
+            try
             {
-                updateSql = "UPDATE Assets_Master SET RAM = @newSpec, Updated_At = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+                {
+                    int balanceAfter = 0;
+                    const string deductSql = @"
+                        UPDATE dbo.Consumables
+                        SET Current_Stock = Current_Stock - @qty, Updated_At = GETDATE()
+                        OUTPUT INSERTED.Current_Stock
+                        WHERE Consumable_ID = @id AND Current_Stock >= @qty;";
+                    using (var cmd = new SqlCommand(deductSql, conn, tx))
+                    {
+                        cmd.Parameters.Add(new SqlParameter("@qty", quantity));
+                        cmd.Parameters.Add(new SqlParameter("@id", consumableId));
+                        object? balObj = await cmd.ExecuteScalarAsync();
+                        if (balObj == null || balObj == DBNull.Value)
+                            throw new InvalidOperationException("所选配件不存在或当前库存不足，无法完成硬件加装扣减。");
+                        balanceAfter = Convert.ToInt32(balObj);
+                    }
+
+                    const string insertConsLogSql = @"
+                        INSERT INTO dbo.Consumables_Logs (Consumable_ID, Action_Type, Quantity, Balance_After, Recipient_Name, Department, Related_SW_No, Operator, Remark)
+                        VALUES (@id, N'加装出库', @qty, @balance, @recipient, @dept, @swNo, @op, @remark)";
+                    using (var cmd = new SqlCommand(insertConsLogSql, conn, tx))
+                    {
+                        cmd.Parameters.Add(new SqlParameter("@id", consumableId));
+                        cmd.Parameters.Add(new SqlParameter("@qty", quantity));
+                        cmd.Parameters.Add(new SqlParameter("@balance", balanceAfter));
+                        cmd.Parameters.Add(new SqlParameter("@recipient", recipient));
+                        cmd.Parameters.Add(new SqlParameter("@dept", dept));
+                        cmd.Parameters.Add(new SqlParameter("@swNo", asset.SwNo));
+                        cmd.Parameters.Add(new SqlParameter("@op", operatorName));
+                        cmd.Parameters.Add(new SqlParameter("@remark", consRemark));
+                        await cmd.ExecuteNonQueryAsync();
+                    }
+
+                    using (var cmd = new SqlCommand(updateAssetSql, conn, tx))
+                    {
+                        cmd.Parameters.Add(new SqlParameter("@swNo", asset.SwNo));
+                        if (upgradeType is "内存" or "硬盘")
+                            cmd.Parameters.Add(new SqlParameter("@newSpec", SafeTruncate(newSpecValue.Trim(), 500)));
+                        if (!string.IsNullOrEmpty(scopedSite))
+                            cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                        int assetRows = await cmd.ExecuteNonQueryAsync();
+                        if (assetRows == 0)
+                            throw new InvalidOperationException("目标资产状态已变更或已被删除，硬件加装已整体回滚。");
+                    }
+
+                    var (logSql, logParams) = SqlHelper.BuildLogCommand(asset.SwNo, "硬件扩容", logDetail, operatorName);
+                    using (var logCmd = new SqlCommand(logSql, conn, tx))
+                    {
+                        if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
+
+                    return 1;
+                });
+
+                CachedAssetService.InvalidateCache(asset.SwNo);
+                return (true, $"硬件加装成功！电脑台账【{asset.SwNo}】的{upgradeType}已更新为「{newSpecValue.Trim()}」，配件库存已扣减 {quantity} 件，双向审计日志已闭环。");
             }
-            else if (upgradeType == "硬盘")
+            catch (SqlException ex) when (ex.Number == 50011)
             {
-                updateSql = "UPDATE Assets_Master SET Hard_disk = @newSpec, Updated_At = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                return (false, $"配件库存扣减失败：{ex.Message}");
             }
-            else
+            catch (Exception ex)
             {
-                updateSql = "UPDATE Assets_Master SET Updated_At = GETDATE() WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                AppLogger.Error("AssetRepository.ApplyHardwareUpgradeAsync", ex);
+                return (false, $"硬件加装失败（已自动回滚库存与台账）：{ex.Message}");
             }
-
-            await SqlHelper.ExecuteNonQueryAsync(updateSql, prms.ToArray());
-
-            // 4. 写入资产变更日志
-            string logDetail = $"硬件扩容联动：消耗配件 [ID:{consumableId}] x{quantity}，{upgradeType} 由【{oldSpec}】升级至【{newSpecValue}】。备注：{remark}".Trim();
-            await SqlHelper.WriteLogAsync(swNo, "硬件扩容", logDetail, operatorName);
-
-            return (true, $"硬件加装成功！电脑台账【{swNo}】的{upgradeType}已更新为「{newSpecValue}」，配件库存已扣减 {quantity} 件，双向审计日志已闭环。");
         }
 
         /// <summary>读行中某列（老库未迁移时列不存在，防御性跳过，与 MapAssetRow 同约定）</summary>
@@ -3478,11 +3793,13 @@ WHERE SW_No = @swNo
         /// </summary>
         public async Task<string?> FindNetworkDeviceByIpAsync(string ip)
         {
+            // 归一化去除多 IP 分号后的空格（兼容 "10.0.0.1; 10.0.0.2" 与 "10.0.0.1;10.0.0.2"）
+            string cleanIp = (ip ?? string.Empty).Trim();
             string sql = @"
                 SELECT TOP 1 SW_No FROM Assets_Master
                 WHERE (IsDeleted IS NULL OR IsDeleted = 0)
-                  AND (IP_Address = @ip OR IP_Address LIKE @ip + ';%' OR IP_Address LIKE '%;' + @ip OR IP_Address LIKE '%;' + @ip + ';%')";
-            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@ip", ip));
+                  AND (';' + REPLACE(ISNULL(IP_Address, ''), ' ', '') + ';' LIKE '%;' + @ip + ';%')";
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@ip", cleanIp));
             if (dt == null || dt.Rows.Count == 0) return null;
             return dt.Rows[0][0]?.ToString();
         }
@@ -3559,7 +3876,7 @@ WHERE SW_No = @swNo
         public async Task<(bool Added, string SwNo, string Reason)> AddDiscoveredNetworkDeviceAsync(
             string ip, string name, string mac, string operatorName,
             string deviceType = "交换机", string brand = "", string model = "",
-            string? targetSwNo = null)
+            string? targetSwNo = null, string site = "")
         {
             // 1. 尝试查找存量同名/指定资产进行对齐归并
             Asset? targetAsset = null;
@@ -3592,13 +3909,17 @@ WHERE SW_No = @swNo
                         END,
                         Net_Status = N'在线',
                         Last_Check_Time = GETDATE(),
+                        Last_Network_Seen = GETDATE(),
                         Model = CASE WHEN (Model IS NULL OR Model = '') THEN @model ELSE Model END,
                         Brand = CASE WHEN (Brand IS NULL OR Brand = '') THEN @brand ELSE Brand END,
                         Host_Name = CASE WHEN (Host_Name IS NULL OR Host_Name = '') THEN @hostName ELSE Host_Name END,
+                        Site = CASE WHEN (Site IS NULL OR Site = '') AND @site <> '' THEN @site ELSE Site END,
                         Device_Type = CASE WHEN (Device_Type IS NULL OR Device_Type = '' OR Device_Type = N'其他') THEN @deviceType ELSE Device_Type END,
                         UpdatedAt = GETDATE()
-                    WHERE SW_No = @swNo";
+                    WHERE SW_No = @swNo
+                      AND (IsDeleted IS NULL OR IsDeleted = 0)";
 
+                string resolvedSite = !string.IsNullOrWhiteSpace(site) ? site.Trim() : CurrentUser.ScopedSite;
                 SqlParameter[] updateParams = {
                     new SqlParameter("@swNo", swNo),
                     new SqlParameter("@ip", SafeTruncate(ip, 255)),
@@ -3606,6 +3927,7 @@ WHERE SW_No = @swNo
                     new SqlParameter("@model", SafeTruncate(model, 100)),
                     new SqlParameter("@brand", SafeTruncate(brand, 100)),
                     new SqlParameter("@hostName", SafeTruncate(name, 100)),
+                    new SqlParameter("@site", SafeTruncate(resolvedSite, 100)),
                     new SqlParameter("@deviceType", SafeTruncate(deviceType, 50))
                 };
 
@@ -3651,7 +3973,7 @@ WHERE SW_No = @swNo
                     IPAddress = ip,
                     MacAddress = mac ?? "",
                     Status = AssetStatus.InStock,
-                    Site = "",
+                    Site = !string.IsNullOrWhiteSpace(site) ? site.Trim() : CurrentUser.ScopedSite,
                     Department = "",
                     Brand = brand ?? "",
                     Model = model ?? "",
@@ -3663,7 +3985,7 @@ WHERE SW_No = @swNo
                 var (insertSql, insertParams) = BuildAssetInsert(asset);
                 string updateSql = @"
                     UPDATE Assets_Master
-                    SET Net_Status = N'在线', Last_Check_Time = GETDATE()
+                    SET Net_Status = N'在线', Last_Check_Time = GETDATE(), Last_Network_Seen = GETDATE()
                     WHERE SW_No = @swNo";
                 SqlParameter[] updateParams = { new SqlParameter("@swNo", swNo) };
 
@@ -3767,7 +4089,7 @@ WHERE SW_No = @swNo
             }
             else if (showRetired.HasValue && showRetired.Value == false)
             {
-                whereSql += " AND STATUS != 'Retired' AND STATUS != '报废'";
+                whereSql += " AND ISNULL(STATUS, N'') NOT IN (N'Retired', N'报废')";
             }
 
             if (!string.IsNullOrWhiteSpace(searchKey) && searchKey != "输入姓名" && searchKey != "搜索")
@@ -3879,7 +4201,7 @@ WHERE SW_No = @swNo
                         whereSql += " AND Buy_Date IS NOT NULL AND Buy_Date <> '' AND DATEDIFF(day, TRY_CONVERT(date, Buy_Date), GETDATE()) >= 1826";
                         break;
                     case "depreciated":
-                        whereSql += " AND Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(Depreciation_Years, 5) * 12)";
+                        whereSql += " AND Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(NULLIF(Depreciation_Years, 0), 3) * 12)";
                         break;
                     case "incompatible":
                         whereSql += @" AND (
@@ -4051,20 +4373,42 @@ WHERE SW_No = @swNo
         }
 
         /// <summary>
-        /// 离职资产交接：按员工姓名或域账号模糊查询其名下领用的所有有效资产
+        /// 离职资产交接：按员工中文名、英文名、域账号、资产编号或主机名检索名下有效资产（强厂区隔离 + LIKE 通配符转义 + NULL 安全）
         /// </summary>
-        public async Task<List<Asset>> GetAssetsByEmployeeAsync(string keyword)
+        public async Task<List<Asset>> GetAssetsByEmployeeAsync(string keyword, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(keyword)) return new List<Asset>();
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string escaped = keyword.Trim()
+                .Replace("\\", "\\\\")
+                .Replace("%", "\\%")
+                .Replace("_", "\\_")
+                .Replace("[", "\\[");
+
             string sql = @"
-                SELECT * FROM Assets_Master
-                WHERE IsDeleted = 0 
-                  AND STATUS != N'报废'
-                  AND (Owner_Chinese_Name LIKE @kw OR SW_No LIKE @kw OR Host_Name LIKE @kw)
-                ORDER BY SW_No ASC";
-            SqlParameter[] ps = { new SqlParameter("@kw", "%" + keyword.Trim() + "%") };
-            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, ps);
-            List<Asset> list = new();
+                SELECT * FROM dbo.Assets_Master
+                WHERE (IsDeleted IS NULL OR IsDeleted = 0)
+                  AND ISNULL(STATUS, N'') NOT IN (N'报废', N'已报废', N'Retired')
+                  AND (
+                      Owner_Chinese_Name LIKE @kw ESCAPE '\'
+                      OR Owner_English_Name LIKE @kw ESCAPE '\'
+                      OR Primary_User_14d LIKE @kw ESCAPE '\'
+                      OR SW_No LIKE @kw ESCAPE '\'
+                      OR Host_Name LIKE @kw ESCAPE '\'
+                  )";
+
+            var ps = new List<SqlParameter> { new("@kw", "%" + escaped + "%") };
+            if (!string.IsNullOrWhiteSpace(scopedSite))
+            {
+                sql += " AND Site = @scopedSite";
+                ps.Add(new SqlParameter("@scopedSite", scopedSite));
+            }
+            sql += " ORDER BY SW_No ASC";
+
+            ct.ThrowIfCancellationRequested();
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, ps.ToArray());
+            List<Asset> list = new(dt.Rows.Count);
             foreach (DataRow row in dt.Rows)
             {
                 list.Add(MapAssetRow(row));
@@ -4073,33 +4417,125 @@ WHERE SW_No = @swNo
         }
 
         /// <summary>
-        /// 离职资产一键批量退库：将指定资产置为闲置、清空领用人并落流水审计日志
+        /// 离职资产一键批量退库：单事务清空责任人/英文名/部门/主使用人并置为闲置，
+        /// 同步触发 AssetLifecycleCascadeManager 生命周期级联（释放软件席位/工单联动）并单次写入审计日志。
         /// </summary>
         public async Task<int> BatchReturnAssetsAsync(List<string> swNos, string operatorName, string remark)
         {
+            CurrentUser.EnsureCanEdit("离职资产退库");
             if (swNos == null || swNos.Count == 0) return 0;
-            int count = 0;
-            foreach (var sw in swNos.Distinct())
+
+            string cleanOp = !string.IsNullOrWhiteSpace(operatorName)
+                ? operatorName.Trim()
+                : (!string.IsNullOrWhiteSpace(CurrentUser.RealName) ? CurrentUser.RealName : "IT管理员");
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+
+            string selectPrevSql = $@"
+                SELECT ISNULL(STATUS, N'') AS PrevStatus, ISNULL(Owner_Chinese_Name, N'') AS PrevOwner, ISNULL(Department, N'') AS PrevDept
+                FROM dbo.Assets_Master WITH (UPDLOCK, HOLDLOCK)
+                WHERE SW_No = @swNo
+                  AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  AND ISNULL(STATUS, N'') NOT IN (N'报废', N'已报废', N'Retired')";
+
+            string updateSql = $@"
+                UPDATE dbo.Assets_Master
+                SET STATUS = N'闲置',
+                    Owner_Chinese_Name = N'',
+                    Owner_English_Name = N'',
+                    Department = N'',
+                    Primary_User_14d = N'',
+                    UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo
+                  AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}
+                  AND ISNULL(STATUS, N'') NOT IN (N'报废', N'已报废', N'Retired')";
+
+            int count = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                string sql = @"
-                    UPDATE Assets_Master
-                    SET STATUS = N'闲置',
-                        Owner_Chinese_Name = '',
-                        UpdatedAt = GETDATE()
-                    WHERE SW_No = @swNo AND IsDeleted = 0";
-                int r = await SqlHelper.ExecuteNonQueryAsync(sql, new[] { new SqlParameter("@swNo", sw) });
-                if (r > 0)
+                int affected = 0;
+                foreach (var sw in swNos.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    count++;
-                    await SqlHelper.WriteLogAsync(sw, "离职退库", $"员工离职资产退库：{remark}", operatorName);
-                    try
+                    string prevStatus;
+                    string prevOwner;
+                    string prevDept;
+                    using (var selCmd = new SqlCommand(selectPrevSql, conn, tx))
                     {
-                        await AssetStatusAutomationEngine.Instance.Repository.RecordStatusAuditLogAsync(
-                            sw, AssetStatus.InUse, AssetStatus.InStock, StatusTransitionTrigger.OffboardingReturn,
-                            $"员工离职交接批量退库: {remark}", 100, operatorName);
+                        selCmd.Parameters.AddWithValue("@swNo", sw);
+                        if (!string.IsNullOrEmpty(scopedSite)) selCmd.Parameters.AddWithValue("@scopedSite", scopedSite);
+                        using var reader = await selCmd.ExecuteReaderAsync();
+                        if (!await reader.ReadAsync()) continue;
+                        prevStatus = reader["PrevStatus"]?.ToString() ?? string.Empty;
+                        prevOwner = reader["PrevOwner"]?.ToString() ?? string.Empty;
+                        prevDept = reader["PrevDept"]?.ToString() ?? string.Empty;
                     }
-                    catch { }
+
+                    // 幂等防护：已处于闲置且责任人/部门均为空的设备跳过，不重复计数与写脏日志
+                    if (string.Equals(prevStatus, AssetStatus.InStock, StringComparison.OrdinalIgnoreCase) &&
+                        string.IsNullOrWhiteSpace(prevOwner) && string.IsNullOrWhiteSpace(prevDept))
+                    {
+                        continue;
+                    }
+
+                    int r;
+                    using (var cmd = new SqlCommand(updateSql, conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@swNo", sw);
+                        if (!string.IsNullOrEmpty(scopedSite)) cmd.Parameters.AddWithValue("@scopedSite", scopedSite);
+                        r = await cmd.ExecuteNonQueryAsync();
+                    }
+
+                    if (r > 0)
+                    {
+                        affected++;
+                        string detail = $"员工离职资产退库（原状态:[{(string.IsNullOrEmpty(prevStatus) ? "未登记" : prevStatus)}]，原责任人:[{prevOwner}]，原部门:[{prevDept}]）：{remark}";
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(sw, "离职退库", detail, cleanOp);
+                        using (var logCmd = new SqlCommand(logSql, conn, tx))
+                        {
+                            if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                            await logCmd.ExecuteNonQueryAsync();
+                        }
+
+                        // 同事务写入状态治理审计表（避免再调 RecordStatusAuditLogAsync 重复写入 Asset_Logs）
+                        const string auditSql = @"
+IF OBJECT_ID(N'dbo.Asset_Status_Audit_Logs') IS NOT NULL
+BEGIN
+    INSERT INTO dbo.Asset_Status_Audit_Logs (SW_No, Old_Status, New_Status, Trigger_Source, Reason, Confidence, Operator_Name, Created_At)
+    VALUES (@swNo, @oldStatus, N'闲置', N'OffboardingReturn', @reason, 100, @op, GETDATE());
+END;
+IF OBJECT_ID(N'dbo.Asset_Status_Recommendations') IS NOT NULL
+BEGIN
+    UPDATE dbo.Asset_Status_Recommendations
+    SET Review_Status = N'Approved', Reviewed_By = @op, Reviewed_At = GETDATE(), Review_Remark = N'离职退库已自动闭环'
+    WHERE SW_No = @swNo AND Review_Status = N'Pending' AND Trigger_Type = N'OffboardingReturn';
+END;";
+                        using (var auditCmd = new SqlCommand(auditSql, conn, tx))
+                        {
+                            auditCmd.Parameters.AddWithValue("@swNo", sw);
+                            auditCmd.Parameters.AddWithValue("@oldStatus", string.IsNullOrEmpty(prevStatus) ? AssetStatus.InUse : prevStatus);
+                            auditCmd.Parameters.AddWithValue("@reason", $"员工离职交接批量退库: {remark}");
+                            auditCmd.Parameters.AddWithValue("@op", cleanOp);
+                            await auditCmd.ExecuteNonQueryAsync();
+                        }
+
+                        // 同步触发全链路生命周期级联（回收商业软件席位等）
+                        try
+                        {
+                            await AssetLifecycleCascadeManager.Instance.CascadeStatusTransitionAsync(
+                                sw, string.IsNullOrEmpty(prevStatus) ? AssetStatus.InUse : prevStatus,
+                                AssetStatus.InStock, cleanOp, tx);
+                        }
+                        catch (Exception ex)
+                        {
+                            AppLogger.Warn($"BatchReturnAssetsAsync 级联处置警告 ({sw})", ex);
+                        }
+                    }
                 }
+                return affected;
+            });
+
+            if (count > 0)
+            {
+                CachedAssetService.InvalidateCache();
             }
             return count;
         }
@@ -4109,25 +4545,40 @@ WHERE SW_No = @swNo
         /// </summary>
         public async Task<int> BatchUpdateNetworkModeAsync(List<string> swNos, string mode, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("变更网络维护模式");
             if (swNos == null || swNos.Count == 0) return 0;
-            int count = 0;
-            foreach (var sw in swNos.Distinct())
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string updateSql = $@"
+                UPDATE Assets_Master
+                SET Network_Mode = @mode,
+                    UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}";
+
+            int count = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                string sql = @"
-                    UPDATE Assets_Master
-                    SET Network_Mode = @mode,
-                        UpdatedAt = GETDATE()
-                    WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
-                int r = await SqlHelper.ExecuteNonQueryAsync(sql, new[] {
-                    new SqlParameter("@swNo", sw),
-                    new SqlParameter("@mode", mode)
-                });
-                if (r > 0)
+                int affected = 0;
+                foreach (var sw in swNos.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    count++;
-                    await SqlHelper.WriteLogAsync(sw, "网络维护模式变更", $"网络维护模式批量变更为【{mode}】", operatorName);
+                    using var cmd = new SqlCommand(updateSql, conn, tx);
+                    cmd.Parameters.Add(new SqlParameter("@swNo", sw));
+                    cmd.Parameters.Add(new SqlParameter("@mode", mode));
+                    if (!string.IsNullOrEmpty(scopedSite)) cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                    int r = await cmd.ExecuteNonQueryAsync();
+                    if (r > 0)
+                    {
+                        affected++;
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(sw, "网络维护模式变更", $"网络维护模式批量变更为【{mode}】", operatorName);
+                        using var logCmd = new SqlCommand(logSql, conn, tx);
+                        if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
                 }
-            }
+                return affected;
+            });
+
+            if (count > 0) CachedAssetService.InvalidateCache();
             return count;
         }
 
@@ -4136,50 +4587,70 @@ WHERE SW_No = @swNo
         /// </summary>
         public async Task<int> BatchMarkAuditedAsync(List<string> swNos, string operatorName, string remark = "现场实物核验打卡")
         {
+            CurrentUser.EnsureCanEdit("现场实物核验打卡");
             if (swNos == null || swNos.Count == 0) return 0;
-            int count = 0;
-            foreach (var sw in swNos.Distinct())
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND Site = @scopedSite";
+            string updateSql = $@"
+                UPDATE Assets_Master
+                SET Last_Audit_Date = GETDATE(),
+                    Audit_Operator = @op,
+                    UpdatedAt = GETDATE()
+                WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0){siteClause}";
+
+            int count = await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                string sql = @"
-                    UPDATE Assets_Master
-                    SET Last_Audit_Date = GETDATE(),
-                        Audit_Operator = @op,
-                        UpdatedAt = GETDATE()
-                    WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
-                int r = await SqlHelper.ExecuteNonQueryAsync(sql, new[] {
-                    new SqlParameter("@swNo", sw),
-                    new SqlParameter("@op", operatorName)
-                });
-                if (r > 0)
+                int affected = 0;
+                foreach (var sw in swNos.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    count++;
-                    await SqlHelper.WriteLogAsync(sw, "现场核验打卡", $"{remark} (核验人: {operatorName})", operatorName);
+                    using var cmd = new SqlCommand(updateSql, conn, tx);
+                    cmd.Parameters.Add(new SqlParameter("@swNo", sw));
+                    cmd.Parameters.Add(new SqlParameter("@op", operatorName));
+                    if (!string.IsNullOrEmpty(scopedSite)) cmd.Parameters.Add(new SqlParameter("@scopedSite", scopedSite));
+                    int r = await cmd.ExecuteNonQueryAsync();
+                    if (r > 0)
+                    {
+                        affected++;
+                        var (logSql, logParams) = SqlHelper.BuildLogCommand(sw, "现场核验打卡", $"{remark} (核验人: {operatorName})", operatorName);
+                        using var logCmd = new SqlCommand(logSql, conn, tx);
+                        if (logParams is { Length: > 0 }) logCmd.Parameters.AddRange(logParams);
+                        await logCmd.ExecuteNonQueryAsync();
+                    }
                 }
-            }
+                return affected;
+            });
+
+            if (count > 0) CachedAssetService.InvalidateCache();
             return count;
         }
 
         /// <summary>
-        /// 知识库机型排障日志联动：按品牌与型号检索历史运维处置记录与排障方案
+        /// 知识库机型排障日志联动：修复表列名 Change_Details / Log_Time 并过滤软删除与厂区
         /// </summary>
         public async Task<DataTable> GetTroubleshootingLogsForModelAsync(string brand, string model)
         {
-            string sql = @"
-                SELECT TOP 30 l.Log_ID, l.SW_No, a.Brand, a.Model, l.Action_Type, l.Details, l.Operator, l.Timestamp
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND a.Site = @scopedSite";
+            string sql = $@"
+                SELECT TOP 30 l.Log_ID, l.SW_No, a.Brand, a.Model, l.Action_Type, l.Change_Details AS Details, l.Operator, l.Log_Time AS [Timestamp]
                 FROM Asset_Logs l
                 JOIN Assets_Master a ON l.SW_No = a.SW_No
-                WHERE (a.Brand = @brand OR @brand = '') 
+                WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0){siteClause}
+                  AND (a.Brand = @brand OR @brand = '') 
                   AND (a.Model = @model OR @model = '')
-                  AND (l.Action_Type LIKE N'%修%' OR l.Action_Type LIKE N'%换%' OR l.Action_Type LIKE N'%障%' OR l.Action_Type LIKE N'%升级%' OR l.Details LIKE N'%故%')
-                ORDER BY l.Timestamp DESC";
-            SqlParameter[] ps = {
+                  AND (l.Action_Type LIKE N'%修%' OR l.Action_Type LIKE N'%换%' OR l.Action_Type LIKE N'%障%' OR l.Action_Type LIKE N'%升级%' OR l.Change_Details LIKE N'%故%')
+                ORDER BY l.Log_Time DESC";
+            var ps = new List<SqlParameter>
+            {
                 new SqlParameter("@brand", brand ?? ""),
                 new SqlParameter("@model", model ?? "")
             };
-            return await SqlHelper.ExecuteTableAsync(sql, ps);
+            if (!string.IsNullOrEmpty(scopedSite)) ps.Add(new SqlParameter("@scopedSite", scopedSite));
+            return await SqlHelper.ExecuteTableAsync(sql, ps.ToArray());
         }
         /// <summary>
-        /// 统计专题快速切片的数据数量（Win10、Win11、硬件不兼容、旧版停更、高价值闲置、超期服役、已提足折旧）
+        /// 统计专题快速切片的数据数量（补齐 deviceType 筛选、对齐 3 年折旧默认值及权威心跳判定）
         /// </summary>
         public async Task<Dictionary<string, int>> GetTopicCountsAsync(string site, string dept, string deviceType)
         {
@@ -4203,6 +4674,11 @@ WHERE SW_No = @swNo
                     whereBase += " AND Department = @dept";
                     pList.Add(new SqlParameter("@dept", dept));
                 }
+                if (!string.IsNullOrEmpty(deviceType) && deviceType != "全部类型")
+                {
+                    whereBase += " AND Device_Type = @dtype";
+                    pList.Add(new SqlParameter("@dtype", deviceType));
+                }
 
                 string sql = $@"
 SELECT 
@@ -4210,14 +4686,14 @@ SELECT
     ISNULL(SUM(CASE WHEN (OS LIKE '%Windows 10%' OR OS LIKE '%Win 10%') AND OS NOT LIKE '%Windows 11%' THEN 1 ELSE 0 END), 0) AS Win10,
     ISNULL(SUM(CASE WHEN OS LIKE '%Windows 11%' OR OS LIKE '%Win 11%' THEN 1 ELSE 0 END), 0) AS Win11,
     ISNULL(SUM(CASE WHEN (OS LIKE '%Windows 7%' OR OS LIKE '%Win 7%' OR OS LIKE '%Windows 8%' OR OS LIKE '%Windows XP%' OR OS LIKE '%Win XP%' OR OS LIKE '%2003%' OR OS LIKE '%2008%') THEN 1 ELSE 0 END), 0) AS LegacyOs,
-    ISNULL(SUM(CASE WHEN (STATUS LIKE '%闲置%' OR STATUS LIKE '%备用%' OR STATUS LIKE '%In Stock%') AND ISNULL(Buy_Price, 0) >= 3000 THEN 1 ELSE 0 END), 0) AS HighValueIdle,
+    ISNULL(SUM(CASE WHEN (STATUS LIKE N'%闲置%' OR STATUS LIKE N'%备用%' OR STATUS LIKE '%In Stock%') AND ISNULL(Buy_Price, 0) >= 3000 THEN 1 ELSE 0 END), 0) AS HighValueIdle,
     ISNULL(SUM(CASE WHEN Buy_Date IS NOT NULL AND Buy_Date <> '' AND DATEDIFF(day, TRY_CONVERT(date, Buy_Date), GETDATE()) >= 1826 THEN 1 ELSE 0 END), 0) AS OverdueAge,
-    ISNULL(SUM(CASE WHEN Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(Depreciation_Years, 5) * 12) THEN 1 ELSE 0 END), 0) AS Depreciated,
-    ISNULL(SUM(CASE WHEN ISNULL(Network_Mode, '办公网在线') <> '生产网隔离' 
-                    AND (STATUS LIKE '%在用%' OR STATUS LIKE '%In Use%') 
-                    AND (UpdatedAt IS NULL OR UpdatedAt < DATEADD(day, -90, GETDATE())) THEN 1 ELSE 0 END), 0) AS OfficeZombie,
-    ISNULL(SUM(CASE WHEN ISNULL(Network_Mode, '') = '生产网隔离' THEN 1 ELSE 0 END), 0) AS AirGapped
-FROM Assets_Master WITH (NOLOCK) {whereBase}";
+    ISNULL(SUM(CASE WHEN Buy_Price > 0 AND DATEDIFF(month, TRY_CONVERT(date, Buy_Date), GETDATE()) >= (ISNULL(NULLIF(Depreciation_Years, 0), 3) * 12) THEN 1 ELSE 0 END), 0) AS Depreciated,
+    ISNULL(SUM(CASE WHEN ISNULL(Network_Mode, N'办公网在线') <> N'生产网隔离' 
+                    AND (STATUS LIKE N'%在用%' OR STATUS LIKE '%In Use%') 
+                    AND (COALESCE(Agent_LastSeen, Last_Network_Seen, UpdatedAt) IS NULL OR COALESCE(Agent_LastSeen, Last_Network_Seen, UpdatedAt) < DATEADD(day, -90, GETDATE())) THEN 1 ELSE 0 END), 0) AS OfficeZombie,
+    ISNULL(SUM(CASE WHEN ISNULL(Network_Mode, N'') = N'生产网隔离' THEN 1 ELSE 0 END), 0) AS AirGapped
+FROM Assets_Master {whereBase}";
 
                 DataTable dt = await SqlHelper.ExecuteTableAsync(sql, pList.ToArray());
                 if (dt.Rows.Count > 0)
@@ -4689,18 +5165,26 @@ END;";
                 }
             }
 
-            // 8. 【深信服2026终端安全体检】防病毒实时防护与主机防火墙关闭排查
+            // 8. 【深信服2026终端安全体检】防病毒实时防护与主机防火墙关闭排查（修复 Owner_Chinese_Name 列名、过滤软删除与厂区）
             try
             {
-                DataTable secDt = await SqlHelper.ExecuteTableAsync(@"
+                string? scopedSite = CurrentUser.ScopedSite;
+                string siteClause = string.IsNullOrEmpty(scopedSite) ? string.Empty : " AND a.Site = @scopedSite";
+                string secSql = $@"
                     IF OBJECT_ID('Assets_Security') IS NOT NULL
                     BEGIN
                         SELECT sec.SW_No, sec.AV_Product_Name, sec.AV_RealTime_Protection, sec.Firewall_Enabled, sec.Updated_At,
-                               a.Asset_Name, a.Host_Name, a.Owner_Name, a.Department, a.Site, a.Device_Type, a.Model, a.Processor, a.RAM, a.IP_Address
+                               a.Asset_Name, a.Host_Name, a.Owner_Chinese_Name AS Owner_Name, a.Department, a.Site, a.Device_Type, a.Model, a.Processor, a.RAM, a.IP_Address
                         FROM Assets_Security sec
                         JOIN dbo.Assets_Master a ON a.SW_No = sec.SW_No
-                        WHERE a.Status LIKE '%在用%' AND (sec.AV_RealTime_Protection = 0 OR sec.Firewall_Enabled = 0)
-                    END");
+                        WHERE (a.IsDeleted IS NULL OR a.IsDeleted = 0){siteClause}
+                          AND (a.STATUS LIKE N'%在用%' OR a.STATUS LIKE '%In Use%')
+                          AND (sec.AV_RealTime_Protection = 0 OR sec.Firewall_Enabled = 0)
+                    END";
+                var secPrms = string.IsNullOrEmpty(scopedSite)
+                    ? Array.Empty<SqlParameter>()
+                    : new[] { new SqlParameter("@scopedSite", scopedSite) };
+                DataTable secDt = await SqlHelper.ExecuteTableAsync(secSql, secPrms);
 
                 if (secDt != null && secDt.Rows.Count > 0)
                 {

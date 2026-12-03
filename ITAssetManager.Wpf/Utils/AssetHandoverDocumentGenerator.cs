@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -32,7 +32,7 @@ namespace ITAssetManager.Wpf.Utils
             string recipient = !string.IsNullOrWhiteSpace(recipientName) ? recipientName : (first.OwnerName ?? "未指定");
             string dept = !string.IsNullOrWhiteSpace(department) ? department : (first.Department ?? "未指定");
             string op = !string.IsNullOrWhiteSpace(operatorName) ? operatorName : (CurrentUser.RealName ?? "IT管理员");
-            string docNo = $"HD-{DateTime.Now:yyyyMMdd}-{Math.Abs((first.SwNo ?? "").GetHashCode() % 9000 + 1000)}";
+            string docNo = $"HD-{DateTime.Now:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
             string dateStr = DateTime.Now.ToString("yyyy 年 MM 月 dd 日");
 
             string title = docType switch
@@ -48,6 +48,7 @@ namespace ITAssetManager.Wpf.Utils
             sb.AppendLine("<html lang=\"zh-CN\">");
             sb.AppendLine("<head>");
             sb.AppendLine("  <meta charset=\"UTF-8\">");
+            sb.AppendLine("  <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">");
             sb.AppendLine($"  <title>{title} - {docNo}</title>");
             sb.AppendLine("  <style>");
             sb.AppendLine("    @page { size: A4 portrait; margin: 15mm; }");
@@ -207,7 +208,7 @@ namespace ITAssetManager.Wpf.Utils
                 {
                     sb.AppendLine("    <div style=\"margin-bottom:20px; border:2px dashed #b45309; background:#fffbeb; border-radius:6px; padding:12px 16px;\">");
                     sb.AppendLine("      <div style=\"font-size:14px; font-weight:800; color:#b45309; margin-bottom:8px;\">");
-                    sb.AppendLine($"        🚨 【离职前夕外接移动存储(U盘)审计与泄密风险警示】（近 {usbRisk.RecentDays} 天内曾有 {usbRisk.UncontrolledUsbCount} 个未受控设备接入）");
+                    sb.AppendLine($"        【离职前夕外接移动存储(U盘)审计与泄密风险警示】（近 {usbRisk.RecentDays} 天内曾有 {usbRisk.UncontrolledUsbCount} 个未受控设备接入）");
                     sb.AppendLine("      </div>");
                     sb.AppendLine("      <div style=\"font-size:12px; color:#92400e; margin-bottom:10px; line-height:1.5;\">");
                     sb.AppendLine("        系统底层取证检测到：该退库设备在离职前夕曾接入过以下【未经 IT 资产白名单认证的私人外来移动存储】。按集团信息安全审计守则，移交人必须声明未私自拷贝公司商业机密、源代码与客户资产，使用部门主管必须审核确认签字！");
@@ -216,11 +217,12 @@ namespace ITAssetManager.Wpf.Utils
                     sb.AppendLine("        <thead>");
                     sb.AppendLine("          <tr style=\"background:#fef3c7; color:#92400e;\">");
                     sb.AppendLine("            <th style=\"width:35px;\">#</th>");
+                    sb.AppendLine("            <th style=\"width:95px;\">关联资产</th>");
                     sb.AppendLine("            <th>移动介质型号与名称</th>");
                     sb.AppendLine("            <th>硬件唯一序列号 (S/N)</th>");
-                    sb.AppendLine("            <th style=\"width:60px;\">盘符</th>");
-                    sb.AppendLine("            <th style=\"width:130px;\">最近插拔接入时间</th>");
-                    sb.AppendLine("            <th style=\"width:100px;\">安全合规判定</th>");
+                    sb.AppendLine("            <th style=\"width:55px;\">盘符</th>");
+                    sb.AppendLine("            <th style=\"width:125px;\">最近插拔接入时间</th>");
+                    sb.AppendLine("            <th style=\"width:105px;\">安全合规判定</th>");
                     sb.AppendLine("          </tr>");
                     sb.AppendLine("        </thead>");
                     sb.AppendLine("        <tbody>");
@@ -229,11 +231,12 @@ namespace ITAssetManager.Wpf.Utils
                         var dev = usbRisk.RiskyDevices[u];
                         sb.AppendLine("          <tr>");
                         sb.AppendLine($"            <td style=\"text-align:center;\">{u + 1}</td>");
-                        sb.AppendLine($"            <td><strong>{dev.DeviceName}</strong></td>");
-                        sb.AppendLine($"            <td style=\"font-family:monospace;font-size:11px;\">{dev.DeviceSerial}</td>");
-                        sb.AppendLine($"            <td style=\"text-align:center;\">{dev.DriveLetter}</td>");
-                        sb.AppendLine($"            <td>{dev.LastConnectedDisplay}</td>");
-                        sb.AppendLine("            <td style=\"color:#b45309;font-weight:bold;\">⚠️ 未受控私人 U 盘</td>");
+                        sb.AppendLine($"            <td style=\"font-family:monospace;\">{H(dev.SwNo)}</td>");
+                        sb.AppendLine($"            <td><strong>{H(dev.DeviceName)}</strong></td>");
+                        sb.AppendLine($"            <td style=\"font-family:monospace;font-size:11px;\">{H(dev.DeviceSerial)}</td>");
+                        sb.AppendLine($"            <td style=\"text-align:center;\">{H(dev.DriveLetter)}</td>");
+                        sb.AppendLine($"            <td>{H(dev.LastConnectedDisplay)}</td>");
+                        sb.AppendLine("            <td style=\"color:#b45309;font-weight:bold;\">未受控私人 U 盘</td>");
                         sb.AppendLine("          </tr>");
                     }
                     sb.AppendLine("        </tbody>");
@@ -243,7 +246,7 @@ namespace ITAssetManager.Wpf.Utils
                 else
                 {
                     sb.AppendLine("    <div style=\"margin-bottom:16px; border:1px solid #bbf7d0; background:#f0fdf4; border-radius:6px; padding:10px 14px; font-size:12px; color:#166534;\">");
-                    sb.AppendLine($"      🛡️ <strong>移动存储合规审计正常</strong>：近 {usbRisk.RecentDays} 天内未检测到非受信私人 U 盘接入痕迹。");
+                    sb.AppendLine($"      [合规通过] <strong>移动存储合规审计正常</strong>：近 {usbRisk.RecentDays} 天内未检测到非受信私人 U 盘接入痕迹。");
                     sb.AppendLine("    </div>");
                 }
             }

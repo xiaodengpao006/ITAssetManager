@@ -1,11 +1,11 @@
+using System;
 using System.Windows;
 using ITAssetManager;
 
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 维修工单登记（迁移自 FormWorkOrder）。
-    /// 录入报修信息后调用 WorkOrderRepository 落库，并联动资产变更履历。
+    /// 维修工单登记对话框：支持粘性页眉/页脚、权限校验、字段长度防截断与资产状态机联动。
     /// </summary>
     public partial class WorkOrderWindow : Window
     {
@@ -16,7 +16,7 @@ namespace ITAssetManager.Wpf
         public WorkOrderWindow(string swNo = "")
         {
             InitializeComponent();
-            _defaultSwNo = swNo;
+            _defaultSwNo = swNo ?? string.Empty;
 
             cmbCategory.ItemsSource = new[]
             {
@@ -28,15 +28,28 @@ namespace ITAssetManager.Wpf
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            if (!string.IsNullOrEmpty(_defaultSwNo))
+            if (!string.IsNullOrWhiteSpace(_defaultSwNo))
             {
-                txtSWNo.Text = _defaultSwNo;
+                txtSWNo.Text = _defaultSwNo.Trim();
                 txtSWNo.IsReadOnly = true;
+                txtSWNo.Opacity = 0.82;
+                txtRequester.Focus();
+            }
+            else
+            {
+                txtSWNo.Focus();
             }
         }
 
         private async void BtnSave_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("登记维修工单需要资产编辑权限，当前账号无权操作。", "权限不足",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             string requester = txtRequester.Text.Trim();
             string symptom = txtSymptom.Text.Trim();
 
@@ -52,28 +65,44 @@ namespace ITAssetManager.Wpf
 
             try
             {
+                bool isResolved = chkIsResolved.IsChecked == true;
+                string handler = !string.IsNullOrWhiteSpace(CurrentUser.RealName)
+                    ? CurrentUser.RealName
+                    : (!string.IsNullOrWhiteSpace(CurrentUser.Username) ? CurrentUser.Username : "IT运维");
+
                 bool success = await _workOrderRepository.AddWorkOrderAsync(
                     swNo: txtSWNo.Text.Trim(),
                     requester: requester,
                     category: cmbCategory.Text,
                     symptom: symptom,
-                    isResolved: chkIsResolved.IsChecked == true,
+                    isResolved: isResolved,
                     solution: txtSolution.Text.Trim(),
                     keywords: txtKeywords.Text.Trim(),
-                    handler: CurrentUser.RealName ?? "IT运维"
+                    handler: handler
                 );
 
                 if (success)
                 {
-                    MessageBox.Show("维修工单录入成功！知识库已更新。", "成功",
-                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    string msg = isResolved
+                        ? "维修工单已登记并直接闭环归档！"
+                        : "维修工单已登记提交，相关在役资产已联动更新为「维修中」。";
+                    MessageBox.Show(msg, "提交成功", MessageBoxButton.OK, MessageBoxImage.Information);
                     DialogResult = true;
                     Close();
                 }
+                else
+                {
+                    MessageBox.Show("工单保存失败，请检查数据库连接或字段内容后重试。", "保存失败",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MessageBox.Show(ex.Message, "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("工单保存失败：" + ex.Message, "错误",
+                MessageBox.Show("工单保存失败：" + ex.Message, "系统错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

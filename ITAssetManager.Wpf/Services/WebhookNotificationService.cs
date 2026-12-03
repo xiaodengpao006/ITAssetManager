@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,14 +12,40 @@ namespace ITAssetManager.Wpf.Services
 {
     /// <summary>
     /// 企业级即时协同告警通道服务（支持 企业微信 / 飞书 / 钉钉 Webhook 告警推送）
-    /// 已加固：SSRF/Scheme 校验、禁止自动重定向、SocketsHttpHandler 连接池轮换、DPAPI 保护 Webhook Token、落盘至 %LocalAppData%
+    /// 已加固：严格域名边界与 ConnectCallback DNS 重绑定 SSRF 防御、禁止自动重定向、连接池轮换、线程安全配置缓存、DPAPI 保护 Webhook Token
     /// </summary>
     public sealed class WebhookNotificationService
     {
         private static readonly HttpClient HttpClient = new(new SocketsHttpHandler
         {
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            AllowAutoRedirect = false
+            AllowAutoRedirect = false,
+            ConnectCallback = async (ctx, ct) =>
+            {
+                IPAddress[] addrs = await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct).ConfigureAwait(false);
+                if (addrs == null || addrs.Length == 0)
+                    throw new HttpRequestException($"无法解析 Webhook 主机：{ctx.DnsEndPoint.Host}");
+
+                foreach (var addr in addrs)
+                {
+                    if (IsBlockedIpAddress(addr))
+                    {
+                        throw new HttpRequestException($"SSRF 拦截：禁止向私网/环回/云元数据地址 ({addr}) 发送 Webhook。");
+                    }
+                }
+
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(addrs, ctx.DnsEndPoint.Port, ct).ConfigureAwait(false);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            }
         })
         {
             Timeout = TimeSpan.FromSeconds(5)
@@ -31,6 +58,7 @@ namespace ITAssetManager.Wpf.Services
         private static readonly string LegacyConfigPath = Path.Combine(AppContext.BaseDirectory, "webhook_settings.json");
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ITAssetManager_Webhook_Entropy_2026");
 
+        private static readonly object s_configLock = new();
         private static WebhookConfig? s_cachedConfig;
 
         public sealed class WebhookConfig
@@ -41,6 +69,54 @@ namespace ITAssetManager.Wpf.Services
             public bool NotifyOnShadowIt { get; set; } = true;
             public bool NotifyOnHardwareDrift { get; set; } = true;
             public bool NotifyOnDuplicateConflict { get; set; } = true;
+
+            public WebhookConfig Clone() => new()
+            {
+                IsEnabled = IsEnabled,
+                ChannelType = ChannelType,
+                WebhookUrl = WebhookUrl,
+                NotifyOnShadowIt = NotifyOnShadowIt,
+                NotifyOnHardwareDrift = NotifyOnHardwareDrift,
+                NotifyOnDuplicateConflict = NotifyOnDuplicateConflict
+            };
+        }
+
+        public static bool IsBlockedIpAddress(IPAddress ip)
+        {
+            if (ip.IsIPv4MappedToIPv6)
+            {
+                ip = ip.MapToIPv4();
+            }
+
+            if (IPAddress.IsLoopback(ip) || IPAddress.Any.Equals(ip) || IPAddress.IPv6Any.Equals(ip))
+                return true;
+
+            if (ip.AddressFamily == AddressFamily.InterNetwork)
+            {
+                byte[] b = ip.GetAddressBytes();
+                if (b[0] == 0) return true;                                  // 0.0.0.0/8 未指定
+                if (b[0] == 10) return true;                                 // 10.0.0.0/8 RFC1918
+                if (b[0] == 127) return true;                                // 127.0.0.0/8 环回
+                if (b[0] == 169 && b[1] == 254) return true;                 // 169.254.0.0/16 链路本地/云元数据
+                if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;    // 172.16.0.0/12 RFC1918
+                if (b[0] == 192 && b[1] == 168) return true;                 // 192.168.0.0/16 RFC1918
+                if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return true;   // 100.64.0.0/10 CGNAT / 阿里云元数据
+                if (b[0] >= 224) return true;                                // 组播/保留
+                return false;
+            }
+
+            if (ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast || ip.IsIPv6Teredo)
+                return true;
+
+            byte[] v6 = ip.GetAddressBytes();
+            if (v6.Length == 16 && (v6[0] & 0xFE) == 0xFC) return true;      // fc00::/7 ULA 私网
+            return false;
+        }
+
+        private static bool IsHostMatch(string host, string allowedDomain)
+        {
+            return string.Equals(host, allowedDomain, StringComparison.OrdinalIgnoreCase) ||
+                   host.EndsWith("." + allowedDomain, StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsSafeWebhookUrl(string? url, string? channelType = null)
@@ -48,26 +124,26 @@ namespace ITAssetManager.Wpf.Services
             if (string.IsNullOrWhiteSpace(url)) return false;
             if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return false;
             if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!string.IsNullOrEmpty(uri.UserInfo)) return false;
 
-            string host = uri.DnsSafeHost;
+            string host = uri.DnsSafeHost.TrimEnd('.');
             if (string.IsNullOrWhiteSpace(host)) return false;
-            if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)) return false;
-
-            if (IPAddress.TryParse(host, out var ip))
+            if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) ||
+                host.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
             {
-                if (IPAddress.IsLoopback(ip) || ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal) return false;
-                byte[] b = ip.GetAddressBytes();
-                if (b.Length == 4)
-                {
-                    // 阻断云元数据/环回/未指定地址 (169.254.0.0/16, 127.0.0.0/8, 0.0.0.0/8)
-                    if (b[0] == 127 || b[0] == 0 || (b[0] == 169 && b[1] == 254)) return false;
-                }
+                return false;
+            }
+
+            if (IPAddress.TryParse(host, out var ip) && IsBlockedIpAddress(ip))
+            {
+                return false;
             }
 
             string channel = channelType?.Trim().ToLowerInvariant() ?? string.Empty;
-            if (channel == "wecom") return host.EndsWith("weixin.qq.com", StringComparison.OrdinalIgnoreCase);
-            if (channel == "feishu") return host.EndsWith("feishu.cn", StringComparison.OrdinalIgnoreCase) || host.EndsWith("larksuite.com", StringComparison.OrdinalIgnoreCase);
-            if (channel == "dingtalk") return host.EndsWith("dingtalk.com", StringComparison.OrdinalIgnoreCase);
+            if (channel == "wecom") return IsHostMatch(host, "qyapi.weixin.qq.com");
+            if (channel == "feishu") return IsHostMatch(host, "feishu.cn") || IsHostMatch(host, "larksuite.com");
+            if (channel == "dingtalk") return IsHostMatch(host, "oapi.dingtalk.com") || IsHostMatch(host, "dingtalk.com");
 
             return true;
         }
@@ -96,7 +172,11 @@ namespace ITAssetManager.Wpf.Services
 
         public static WebhookConfig LoadConfig()
         {
-            if (s_cachedConfig != null) return s_cachedConfig;
+            lock (s_configLock)
+            {
+                if (s_cachedConfig != null) return s_cachedConfig.Clone();
+            }
+
             try
             {
                 string? sourcePath = File.Exists(ConfigPath) ? ConfigPath : (File.Exists(LegacyConfigPath) ? LegacyConfigPath : null);
@@ -105,39 +185,84 @@ namespace ITAssetManager.Wpf.Services
                     string json = File.ReadAllText(sourcePath, Encoding.UTF8);
                     var cfg = JsonSerializer.Deserialize<WebhookConfig>(json) ?? new WebhookConfig();
                     cfg.WebhookUrl = UnprotectUrl(cfg.WebhookUrl);
-                    s_cachedConfig = cfg;
-                    return cfg;
+                    lock (s_configLock)
+                    {
+                        s_cachedConfig = cfg;
+                        return cfg.Clone();
+                    }
+                }
+                var defaults = new WebhookConfig();
+                lock (s_configLock)
+                {
+                    s_cachedConfig = defaults;
+                    return defaults.Clone();
                 }
             }
             catch (Exception ex)
             {
+                // 瞬时 IO 故障绝不缓存空白配置（防毒化缓存）
                 AppLogger.Warn("WebhookNotificationService.LoadConfig 失败", ex);
+                return new WebhookConfig();
             }
-            return s_cachedConfig = new WebhookConfig();
         }
 
         public static void SaveConfig(WebhookConfig config)
         {
+            CurrentUser.EnsureAdmin("修改 Webhook 告警配置");
+            if (config == null) throw new ArgumentNullException(nameof(config));
+            if (config.IsEnabled && !IsSafeWebhookUrl(config.WebhookUrl, config.ChannelType))
+            {
+                throw new ArgumentException("Webhook 地址未通过安全校验（仅允许公网 HTTPS 及对应官方渠道域名）。");
+            }
+
+            Directory.CreateDirectory(ConfigDir);
+            var clean = config.Clone();
+            clean.WebhookUrl = clean.WebhookUrl?.Trim() ?? string.Empty;
+
+            var toStore = new WebhookConfig
+            {
+                IsEnabled = clean.IsEnabled,
+                ChannelType = clean.ChannelType,
+                WebhookUrl = string.IsNullOrWhiteSpace(clean.WebhookUrl) ? string.Empty : ProtectUrl(clean.WebhookUrl),
+                NotifyOnShadowIt = clean.NotifyOnShadowIt,
+                NotifyOnHardwareDrift = clean.NotifyOnHardwareDrift,
+                NotifyOnDuplicateConflict = clean.NotifyOnDuplicateConflict
+            };
+            string json = JsonSerializer.Serialize(toStore, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(ConfigPath, json, Encoding.UTF8);
+
+            lock (s_configLock)
+            {
+                s_cachedConfig = clean;
+            }
+        }
+
+        internal static bool IsWebhookApiSuccess(string? responseBody)
+        {
+            if (string.IsNullOrWhiteSpace(responseBody)) return true;
             try
             {
-                Directory.CreateDirectory(ConfigDir);
-                var toStore = new WebhookConfig
+                using var doc = JsonDocument.Parse(responseBody);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) return true;
+                if (root.TryGetProperty("errcode", out var errCode) && errCode.ValueKind == JsonValueKind.Number && errCode.TryGetInt32(out int ec))
                 {
-                    IsEnabled = config.IsEnabled,
-                    ChannelType = config.ChannelType,
-                    WebhookUrl = string.IsNullOrWhiteSpace(config.WebhookUrl) ? string.Empty : ProtectUrl(config.WebhookUrl.Trim()),
-                    NotifyOnShadowIt = config.NotifyOnShadowIt,
-                    NotifyOnHardwareDrift = config.NotifyOnHardwareDrift,
-                    NotifyOnDuplicateConflict = config.NotifyOnDuplicateConflict
-                };
-                string json = JsonSerializer.Serialize(toStore, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(ConfigPath, json, Encoding.UTF8);
-                s_cachedConfig = config;
+                    return ec == 0;
+                }
+                if (root.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.Number && code.TryGetInt32(out int c))
+                {
+                    return c == 0;
+                }
+                if (root.TryGetProperty("StatusCode", out var sc) && sc.ValueKind == JsonValueKind.Number && sc.TryGetInt32(out int s))
+                {
+                    return s == 0;
+                }
             }
-            catch (Exception ex)
+            catch
             {
-                AppLogger.Warn("WebhookNotificationService.SaveConfig 失败", ex);
+                // 非 JSON 响应按 HTTP 状态码为准
             }
+            return true;
         }
 
         /// <summary>
@@ -152,10 +277,10 @@ namespace ITAssetManager.Wpf.Services
             {
                 string emoji = severity switch
                 {
-                    "CRITICAL" => "🚨",
-                    "WARNING" => "⚠️",
-                    "INFO" => "ℹ️",
-                    _ => "🔔"
+                    "CRITICAL" => "[CRITICAL]",
+                    "WARNING" => "[WARNING]",
+                    "INFO" => "[INFO]",
+                    _ => "[ALERT]"
                 };
 
                 object payload;
@@ -211,7 +336,15 @@ namespace ITAssetManager.Wpf.Services
                 string jsonPayload = JsonSerializer.Serialize(payload);
                 using var reqContent = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
                 using var resp = await HttpClient.PostAsync(config.WebhookUrl, reqContent).ConfigureAwait(false);
-                return resp.IsSuccessStatusCode;
+                if (!resp.IsSuccessStatusCode) return false;
+
+                string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                bool apiOk = IsWebhookApiSuccess(body);
+                if (!apiOk)
+                {
+                    AppLogger.Warn($"WebhookNotificationService.SendAlertAsync 服务端返回业务错误: {body}");
+                }
+                return apiOk;
             }
             catch (Exception ex)
             {

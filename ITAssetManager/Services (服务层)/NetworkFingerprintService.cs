@@ -96,7 +96,8 @@ namespace ITAssetManager
             bool enableSnmp = true,
             string snmpCommunityPool = "public",
             ScanSafetyProfile profile = ScanSafetyProfile.Standard,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            bool enableTcpProbe = true)
         {
             var fp = new NetworkDeviceFingerprint
             {
@@ -105,12 +106,12 @@ namespace ITAssetManager
                 DeviceName = !string.IsNullOrWhiteSpace(dnsName) ? dnsName.Trim() : ip
             };
 
-            // 1. 根据安全档位确定探测端口与超时 (工控温和模式只测 80/443/161/9100，坚决规避 135/3389/445 等高危易死端口)
+            // 1. 根据安全档位确定探测端口与超时 (工控温和模式只测 TCP 80/443/9100；SNMP 走 UDP 161，避免误扫 TCP 161 徒增 1.2s 等待)
             int[] probePorts;
             int tcpTimeoutMs;
             if (profile == ScanSafetyProfile.OtSafe)
             {
-                probePorts = new[] { 80, 443, 9100, 161 };
+                probePorts = new[] { 80, 443, 9100 };
                 tcpTimeoutMs = 1200;
                 await Task.Delay(40, ct).ConfigureAwait(false); // 工业温和延迟平滑
             }
@@ -126,15 +127,18 @@ namespace ITAssetManager
             }
 
             var openPorts = new HashSet<int>();
-            await Task.WhenAll(probePorts.Select(async port =>
+            if (enableTcpProbe)
             {
-                if (ct.IsCancellationRequested) return;
-                bool open = await AssetDiscoveryService.ProbeTcpPortAsync(ip, port, tcpTimeoutMs, ct).ConfigureAwait(false);
-                if (open)
+                await Task.WhenAll(probePorts.Select(async port =>
                 {
-                    lock (openPorts) { openPorts.Add(port); }
-                }
-            }));
+                    if (ct.IsCancellationRequested) return;
+                    bool open = await AssetDiscoveryService.ProbeTcpPortAsync(ip, port, tcpTimeoutMs, ct).ConfigureAwait(false);
+                    if (open)
+                    {
+                        lock (openPorts) { openPorts.Add(port); }
+                    }
+                })).ConfigureAwait(false);
+            }
 
             fp.PortsText = string.Join(",", openPorts.OrderBy(p => p));
 
@@ -320,26 +324,26 @@ namespace ITAssetManager
                     fp.DeviceType = "无线控制器(AC)";
                     fp.ExtraDetails = "企业级无线网络核心控制器(AC)，集中负责全网瘦AP漫游调度、射频优化与认证管理。";
                 }
-                // 2) 无线 AP (瘦AP/胖AP)
-                else if (Regex.IsMatch(allText, @"(ap\d+|access point|airengine|wa\d+|wap|无线ap|吸顶ap|fit-ap|fat-ap|unifi|eap)"))
+                // 2) 无线 AP (瘦AP/胖AP — 增加词边界防误将 LDAP01/SNAP01 等服务器识别为 AP)
+                else if (Regex.IsMatch(allText, @"(\bap\d+|\baccess point\b|airengine|\bwa\d+\b|\bwap\b|无线ap|吸顶ap|fit-ap|fat-ap|\bunifi\b|\beap\d*)"))
                 {
                     fp.DeviceType = "无线AP";
                     fp.ExtraDetails = "无线接入点(瘦AP)，通常由AC无线控制器集中调优与配置管理；建议与核心AC关联纳管。";
                 }
-                // 3) 防火墙
-                else if (Regex.IsMatch(allText, @"(firewall|fortigate|usg|af-|sangfor|防火墙|防毒墙)"))
+                // 3) 防火墙（添加词边界防 leaf-01 误匹配 af-）
+                else if (Regex.IsMatch(allText, @"(\bfirewall\b|fortigate|\busg\d*|\baf-\d*|sangfor|防火墙|防毒墙)"))
                 {
                     fp.DeviceType = "防火墙";
                     fp.ExtraDetails = "企业边界网络安全防护与网关设备。";
                 }
-                // 4) 网络存储 NAS
-                else if (Regex.IsMatch(allText, @"(synology|diskstation|qnap|truenas|nas|powervault|me[45]\d{3}|unity|oceanstor|netapp|网络存储|存储阵列)"))
+                // 4) 网络存储 NAS（添加词边界防 panasonic 误匹配 nas）
+                else if (Regex.IsMatch(allText, @"(synology|diskstation|qnap|truenas|\bnas\b|powervault|\bme[45]\d{3}|oceanstor|netapp|网络存储|存储阵列)"))
                 {
                     fp.DeviceType = "网络存储";
                     fp.ExtraDetails = "企业级网络附加存储设备(NAS)。";
                 }
-                // 5) 路由器
-                else if (Regex.IsMatch(allText, @"(router|ar1|ar2|ar3|er\d+|rt-|路由器|网关|gateway)"))
+                // 5) 路由器（添加词边界防 server01 / printer01 误匹配 er\d+，防 port-01 误匹配 rt-）
+                else if (Regex.IsMatch(allText, @"(\brouter\b|\bar[123]\d+|\ber\d+|\brt-|路由器|网关|\bgateway\b)"))
                 {
                     fp.DeviceType = "路由器";
                     fp.ExtraDetails = "企业级网络核心/汇聚路由网关设备。";
@@ -362,7 +366,7 @@ namespace ITAssetManager
 
         private static void ExtractPrinterBrandModel(NetworkDeviceFingerprint fp, string allText, string webTitle, SnmpDiscoveryResult? snmp)
         {
-            if (allText.Contains("hp") || allText.Contains("hewlett-packard") || allText.Contains("laserjet")) fp.Brand = "惠普 (HP)";
+            if (Regex.IsMatch(allText, @"\bhp\b") || allText.Contains("hewlett-packard") || allText.Contains("laserjet")) fp.Brand = "惠普 (HP)";
             else if (allText.Contains("canon") || allText.Contains("imagerunner")) fp.Brand = "佳能 (Canon)";
             else if (allText.Contains("epson") || allText.Contains("ecotank")) fp.Brand = "爱普生 (Epson)";
             else if (allText.Contains("xerox") || allText.Contains("docuprint") || allText.Contains("apeosport")) fp.Brand = "富士施乐 (Fuji Xerox)";
@@ -427,11 +431,47 @@ namespace ITAssetManager
                 using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
                 string server = response.Headers.Server?.ToString() ?? string.Empty;
 
-                // 读前 8KB HTML 解析 Title
+                // 循环读前 8KB HTML 解析 Title（兼容分片 TCP 包与国产设备 GBK/GB2312 编码）
                 using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
                 byte[] buf = new byte[8192];
-                int read = await stream.ReadAsync(buf, 0, buf.Length, cts.Token);
-                string html = Encoding.UTF8.GetString(buf, 0, read);
+                int totalRead = 0;
+                while (totalRead < buf.Length)
+                {
+                    int n = await stream.ReadAsync(buf, totalRead, buf.Length - totalRead, cts.Token).ConfigureAwait(false);
+                    if (n <= 0) break;
+                    totalRead += n;
+                    if (totalRead >= 16 && Encoding.ASCII.GetString(buf, 0, totalRead).Contains("</title>", StringComparison.OrdinalIgnoreCase))
+                    {
+                        break;
+                    }
+                }
+
+                Encoding encoding = Encoding.UTF8;
+                string? charSet = response.Content.Headers.ContentType?.CharSet?.Trim('"', ' ');
+                if (!string.IsNullOrWhiteSpace(charSet))
+                {
+                    try
+                    {
+                        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                        encoding = Encoding.GetEncoding(charSet);
+                    }
+                    catch { encoding = Encoding.UTF8; }
+                }
+                else
+                {
+                    string asciiProbe = Encoding.ASCII.GetString(buf, 0, totalRead);
+                    if (asciiProbe.Contains("charset=gb", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                            encoding = Encoding.GetEncoding("gbk");
+                        }
+                        catch { }
+                    }
+                }
+
+                string html = encoding.GetString(buf, 0, totalRead);
 
                 var m = Regex.Match(html, @"<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
                 string title = m.Success ? WebUtility.HtmlDecode(m.Groups[1].Value).Trim() : string.Empty;

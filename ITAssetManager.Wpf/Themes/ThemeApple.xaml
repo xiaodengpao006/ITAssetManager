@@ -14,25 +14,28 @@
          ============================================================ -->
 
     <!-- ============ 表面层级 Elevation & Surface ============ -->
-    <Color x:Key="ColorWindowBg">#F8FAFC</Color>          <!-- Base Canvas：清爽高对比浅色画布 -->
-    <Color x:Key="ColorSidebarBg">#F1F5F9</Color>         <!-- 侧边栏：结构感浅灰 -->
-    <Color x:Key="ColorSurfaceCard">#FFFFFF</Color>       <!-- 卡片 / 表面：纯白 -->
+    <Color x:Key="ColorWindowBg">#F5F7FB</Color>          <!-- Base Canvas：冷玉极昼画布，与纯白卡片拉开精致层次 -->
+    <Color x:Key="ColorSidebarBg">#EEF2F7</Color>         <!-- 侧边栏：磨砂钛银导航轨 -->
+    <Color x:Key="ColorSurfaceCard">#FFFFFF</Color>       <!-- 卡片 / 表面：纯粹高光白 -->
     <Color x:Key="ColorSurfaceHover">#F1F5F9</Color>      <!-- 悬停浅灰 -->
     <Color x:Key="ColorSurfaceActive">#E2E8F0</Color>     <!-- 按压加强灰 -->
-    <Color x:Key="ColorBorder">#EAEFF5</Color>            <!-- 2026 柔和轻透微边框 (取代死板灰线) -->
+    <Color x:Key="ColorBorder">#E5EBF3</Color>            <!-- 精工 1px 微边框 -->
     <Color x:Key="ColorBorderStrong">#CBD5E1</Color>      <!-- 强调轮廓边框 -->
     <Color x:Key="ColorInputBg">#FFFFFF</Color>           <!-- 输入框底色 -->
-    <Color x:Key="ColorRowAlt">#F8FAFC</Color>            <!-- 表格隔行微底色 -->
-    <Color x:Key="ColorOverlay">#FFFFFF</Color>           <!-- 抽屉底色 -->
+    <Color x:Key="ColorRowAlt">#FAFCFF</Color>            <!-- 表格隔行极微底色 -->
+    <Color x:Key="ColorOverlay">#FFFFFF</Color>           <!-- 抽屉/浮层底色 -->
 
     <!-- ============ 品牌色 Brand / Primary 皇家钴蓝 ============ -->
     <Color x:Key="ColorPrimary">#2563EB</Color>           <!-- 权威科技钴蓝 -->
     <Color x:Key="ColorPrimaryHover">#1D4ED8</Color>
     <Color x:Key="ColorPrimaryActive">#1E40AF</Color>
-    <Color x:Key="ColorPrimaryDim">#EFF6FF</Color>        <!-- 钴蓝淡底 -->
+    <Color x:Key="ColorPrimaryBtn">#2563EB</Color>        <!-- 主按钮实体底色（与白字高对比） -->
+    <Color x:Key="ColorPrimaryBtnHover">#1D4ED8</Color>
+    <Color x:Key="ColorPrimaryBtnActive">#1E40AF</Color>
+    <Color x:Key="ColorPrimaryDim">#EEF4FF</Color>        <!-- 钴蓝柔和浅底 -->
     <Color x:Key="ColorPrimarySurface">#EFF6FF</Color>    <!-- 图标/徽章浅底 -->
     <Color x:Key="ColorAccentDark">#1E40AF</Color>        <!-- 深色强调文字 -->
-    <Color x:Key="ColorSelectionBg">#DBEAFE</Color>       <!-- 选中行淡蓝底 -->
+    <Color x:Key="ColorSelectionBg">#E8F1FF</Color>       <!-- 选中行澄净淡蓝 -->
     <Color x:Key="ColorSelectionFg">#1D4ED8</Color>       <!-- 选中项高亮文字 -->
 
     <!-- ============ 功能语义色 Semantic / Functional ============ -->
@@ -236,6 +239,28 @@
     <SolidColorBrush x:Key="FailureTimeoutFgBrush" Color="{StaticResource ColorFailureTimeoutFg}" po:Freeze="True" />
     <SolidColorBrush x:Key="FailureOtherBgBrush" Color="{StaticResource ColorFailureOtherBg}" po:Freeze="True" />
     <SolidColorBrush x:Key="FailureOtherFgBrush" Color="{StaticResource ColorFailureOtherFg}" po:Freeze="True" />
+    <!-- ============ 2026 旗舰级高阶表面、导航激活态与双主题硬件微标令牌 ============ -->
+    <SolidColorBrush x:Key="BrushPrimaryBtn" Color="{StaticResource ColorPrimaryBtn}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimaryBtnHover" Color="{StaticResource ColorPrimaryBtnHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimaryBtnActive" Color="{StaticResource ColorPrimaryBtnActive}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTableHeaderBg" Color="#F8FAFD" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSegmentTrack" Color="#E9EEF6" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSegmentActiveBg" Color="#FFFFFF" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushNavActiveBg" Color="#E4EEFF" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushNavActiveFg" Color="#1D4ED8" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeCpuBg" Color="#EFF6FF" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeCpuBorder" Color="#BFDBFE" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeCpuFg" Color="#1D4ED8" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeRamBg" Color="#ECFDF5" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeRamBorder" Color="#A7F3D0" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeRamFg" Color="#047857" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeDiskBg" Color="#F1F5F9" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeDiskBorder" Color="#CBD5E1" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeDiskFg" Color="#334155" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeGpuBg" Color="#F5F3FF" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeGpuBorder" Color="#DDD6FE" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeGpuFg" Color="#6D28D9" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushKpiActiveBg" Color="#F3F7FF" po:Freeze="True" />
     <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
 
 </ResourceDictionary>

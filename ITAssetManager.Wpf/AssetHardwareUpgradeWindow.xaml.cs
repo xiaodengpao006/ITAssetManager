@@ -220,6 +220,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnConfirm_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前账号为只读权限，无法执行硬件加装与耗材出库。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var cons = SelectedConsumable;
             if (cons == null)
             {
@@ -252,10 +257,17 @@ namespace ITAssetManager.Wpf
             string op = !string.IsNullOrWhiteSpace(txtOperator.Text) ? txtOperator.Text.Trim() : (CurrentUser.RealName ?? "IT管理员");
             string remark = txtRemark.Text.Trim();
 
+            string oldSpecDisplay = upgradeType switch
+            {
+                "硬盘" => string.IsNullOrWhiteSpace(_asset.HardDisk) ? "-" : _asset.HardDisk,
+                "内存" => string.IsNullOrWhiteSpace(_asset.RAM) ? "-" : _asset.RAM,
+                _ => "-"
+            };
+
             string confirmMsg = $"确认对电脑【{_asset.SwNo}】执行硬件加装吗？\n\n" +
                                $"• 消耗配件：{cons.Name} × {qty} {cons.Unit ?? "件"}\n" +
                                $"• 配件库存：{cons.CurrentStock} → {cons.CurrentStock - qty}\n" +
-                               $"• {upgradeType} 规格：{(_asset.RAM ?? "-")} → {newSpec}\n" +
+                               $"• {upgradeType} 规格：{oldSpecDisplay} → {newSpec}\n" +
                                $"• 经办人员：{op}";
 
             if (MessageBox.Show(confirmMsg, "确认加装与出库", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)

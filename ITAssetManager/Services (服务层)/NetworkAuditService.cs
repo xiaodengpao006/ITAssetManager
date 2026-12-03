@@ -17,12 +17,12 @@ namespace ITAssetManager
         /// 执行全网非电脑设备并发智能体检
         /// </summary>
         public static async Task<NetworkAuditReport> RunAuditAsync(
-            List<NetworkDeviceTarget> devices,
+            List<NetworkDeviceTarget>? devices,
             CancellationToken ct = default)
         {
             var report = new NetworkAuditReport
             {
-                TotalDevices = devices.Count,
+                TotalDevices = devices?.Count ?? 0,
                 AuditTime = DateTime.Now
             };
 
@@ -40,6 +40,14 @@ namespace ITAssetManager
                 await semaphore.WaitAsync(ct);
                 try
                 {
+                    ct.ThrowIfCancellationRequested();
+
+                    // 维护中的设备跳过告警体检，避免维护窗口触发误报
+                    if (string.Equals(item.NetStatus, NetStatus.Maintenance, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+
                     string ip = NetworkDiagnosticsService.FirstIp(item.IpAddress);
                     if (string.IsNullOrEmpty(ip))
                     {
@@ -59,6 +67,9 @@ namespace ITAssetManager
                         }
                         return;
                     }
+
+                    string snmpCommunity = string.IsNullOrWhiteSpace(item.SnmpCommunity) ? "public" : item.SnmpCommunity;
+                    int snmpPort = item.SnmpPort > 0 ? item.SnmpPort : 161;
 
                     // 1. 连通性基础检测（已知离线设备直接记录告警，否则执行实时 Ping 与端口检测）
                     bool isOffline = item.NetStatus == "离线";
@@ -91,7 +102,7 @@ namespace ITAssetManager
                     // 2. 打印机专属 Zabbix 触发器
                     if (item.DeviceType.Contains("打印") || item.AssetName.Contains("打印"))
                     {
-                        var pData = await PrinterSnmpService.QueryPrinterAsync(ip, "public", 161, 2000, ct);
+                        var pData = await PrinterSnmpService.QueryPrinterAsync(ip, snmpCommunity, snmpPort, 2000, ct);
                         if (pData.Success)
                         {
                             // 硬件告警检测 (卡纸/缺纸)
@@ -115,10 +126,10 @@ namespace ITAssetManager
                                 }
                             }
 
-                            // 耗材余量告警
+                            // 耗材余量告警（区分消耗型碳粉与回收型废粉仓，避免空废粉盒误报 0% 耗尽）
                             foreach (var s in pData.Supplies)
                             {
-                                if (s.Percent <= 0 && s.CurrentLevel >= 0)
+                                if (s.IsEmpty)
                                 {
                                     lock (alerts)
                                     {
@@ -131,7 +142,9 @@ namespace ITAssetManager
                                             Location = item.LocationDisplay,
                                             Severity = "高危故障",
                                             Category = "耗材告警",
-                                            Description = $"耗材耗尽：[{s.Name}] 当前余量 0%，请立即更换！",
+                                            Description = s.IsReceptacle
+                                                ? $"废粉仓已满：[{s.Name}] 已达 100%，请立即清理或更换！"
+                                                : $"耗材耗尽：[{s.Name}] 当前余量 0%，请立即更换！",
                                             CanCreateWorkOrder = true
                                         });
                                     }
@@ -149,7 +162,9 @@ namespace ITAssetManager
                                             Location = item.LocationDisplay,
                                             Severity = "中危预警",
                                             Category = "耗材告警",
-                                            Description = $"耗材低余量预警：[{s.Name}] 仅剩 {s.Percent}%，请提前采购备料。",
+                                            Description = s.IsReceptacle
+                                                ? $"废粉仓将满预警：[{s.Name}] 已使用 {s.Percent}%，请提前备料更换。"
+                                                : $"耗材低余量预警：[{s.Name}] 仅剩 {s.Percent}%，请提前采购备料。",
                                             CanCreateWorkOrder = true
                                         });
                                     }
@@ -161,7 +176,7 @@ namespace ITAssetManager
                     // 3. 交换机/路由器专属 Zabbix 触发器
                     if (item.DeviceType.Contains("交换") || item.DeviceType.Contains("路由") || item.AssetName.Contains("交换") || item.AssetName.Contains("路由"))
                     {
-                        var swData = await SwitchSnmpService.QuerySwitchAsync(ip, "public", 161, 2500, ct);
+                        var swData = await SwitchSnmpService.QuerySwitchAsync(ip, snmpCommunity, snmpPort, 2500, ct);
                         if (swData.Success)
                         {
                             // 端口利用率高负载报警 (>85%)
@@ -207,6 +222,10 @@ namespace ITAssetManager
                             }
                         }
                     }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {

@@ -54,6 +54,10 @@ namespace ITAssetManager
                 result.MatchScore = 0;
                 disc.CompareResult = result.StatusDisplay;
                 disc.ReconciliationScore = 0;
+                disc.IsUnauthorizedDowngrade = false;
+                disc.HardwareIntegrityRate = 100;
+                disc.DriftDetails = string.Empty;
+                disc.HardwareChange = string.Empty;
                 return result;
             }
 
@@ -100,6 +104,8 @@ namespace ITAssetManager
                 }
                 else
                 {
+                    disc.DriftDetails = string.Empty;
+                    disc.HardwareChange = string.Empty;
                     bool ipChanged = !string.IsNullOrWhiteSpace(disc.IPAddress) &&
                                      !string.IsNullOrWhiteSpace(bestMatch.IPAddress) &&
                                      !IsIpMatch(disc.IPAddress, bestMatch.IPAddress);
@@ -123,6 +129,10 @@ namespace ITAssetManager
                 result.Status = ReconciliationStatus.ShadowIT;
                 result.StatusDisplay = "影子资产 (未入账)";
                 disc.CompareResult = "影子资产 (未入账)";
+                disc.IsUnauthorizedDowngrade = false;
+                disc.HardwareIntegrityRate = 100;
+                disc.DriftDetails = string.Empty;
+                disc.HardwareChange = string.Empty;
             }
 
             return result;
@@ -150,10 +160,10 @@ namespace ITAssetManager
             bool nameMatched = false;
             bool diskMatched = false;
 
-            // 0. 主板全局唯一 UUID 精准匹配 (100分，硬件终极锚点)
-            if (!string.IsNullOrWhiteSpace(disc.DeviceUuid) &&
+            // 0. 主板全局唯一 UUID 精准匹配 (100分，过滤 OEM 默认占位 UUID 防误并)
+            if (IsValidUuid(disc.DeviceUuid) &&
                 !string.IsNullOrWhiteSpace(asset.Remark) &&
-                asset.Remark.Contains(disc.DeviceUuid, StringComparison.OrdinalIgnoreCase))
+                asset.Remark.Contains(disc.DeviceUuid.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 evidenceParts.Add("主板UUID精准匹配(100分)");
                 return (100, string.Join(" · ", evidenceParts));
@@ -173,16 +183,17 @@ namespace ITAssetManager
                 }
             }
 
-            // 2. MAC 地址比对 (85分，私有随机MAC降级至30分防误撞)
+            // 2. MAC 地址比对 (85分；逐条校验重合 MAC，过滤随机私有 MAC 与虚拟网卡 MAC 降级至 30 分防跨机误撞)
             if (!string.IsNullOrWhiteSpace(disc.MacAddress) && !string.IsNullOrWhiteSpace(asset.MacAddress))
             {
-                if (IsMacOverlap(disc.MacAddress, asset.MacAddress))
+                var overlapMacs = GetOverlappingMacs(disc.MacAddress, asset.MacAddress);
+                if (overlapMacs.Count > 0)
                 {
-                    bool isRand = NetworkVendorFingerprintService.IsRandomizedMac(disc.MacAddress) || disc.IsRandomizedMac;
-                    if (isRand)
+                    bool hasPhysicalMac = overlapMacs.Any(m => !IsVirtualOrRandomizedMac(m));
+                    if (!hasPhysicalMac)
                     {
                         score = Math.Max(score, 30);
-                        evidenceParts.Add("检测到私有随机MAC(置信度降级30分)");
+                        evidenceParts.Add("检测到随机/虚拟MAC(置信度降级30分)");
                     }
                     else
                     {
@@ -348,13 +359,42 @@ namespace ITAssetManager
             return true;
         }
 
-        private static bool IsMacOverlap(string macs1, string macs2)
+        private static bool IsValidUuid(string? uuid)
+        {
+            if (string.IsNullOrWhiteSpace(uuid)) return false;
+            string u = uuid.Trim().ToUpperInvariant();
+            if (u.Length < 16) return false;
+            if (u == "00000000-0000-0000-0000-000000000000" ||
+                u == "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" ||
+                u == "03000200-0400-0500-0006-000700080009")
+            {
+                return false;
+            }
+            return true;
+        }
+
+        private static List<string> GetOverlappingMacs(string macs1, string macs2)
         {
             var set1 = macs1.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
                             .Select(CleanMac).Where(m => m.Length == 12).ToHashSet();
             var set2 = macs2.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
                             .Select(CleanMac).Where(m => m.Length == 12).ToHashSet();
-            return set1.Overlaps(set2);
+            set1.IntersectWith(set2);
+            return set1.ToList();
+        }
+
+        private static bool IsVirtualOrRandomizedMac(string clean12Hex)
+        {
+            if (clean12Hex.Length != 12) return true;
+            if (clean12Hex == "000000000000" || clean12Hex == "FFFFFFFFFFFF") return true;
+            // 本地管理位 (Bit 1 of first octet = 随机/虚拟 MAC，含 Docker 02:42 / Wi-Fi 隐私 MAC)
+            if (byte.TryParse(clean12Hex.Substring(0, 2), System.Globalization.NumberStyles.HexNumber, null, out byte firstByte))
+            {
+                if ((firstByte & 0x02) != 0) return true;
+            }
+            // 常见虚拟机 OUI 前缀（Hyper-V / VMware / VirtualBox / QEMU / Xen / Parallels）
+            string oui = clean12Hex.Substring(0, 6);
+            return oui is "00155D" or "005056" or "000C29" or "000569" or "080027" or "525400" or "00163E" or "001C42";
         }
 
         private static string CleanMac(string mac)
@@ -370,6 +410,10 @@ namespace ITAssetManager
         private static double ParseMemoryGb(string? ramStr)
         {
             if (string.IsNullOrWhiteSpace(ramStr)) return 0;
+            // 优先匹配带明确单位的总容量（如 "16 GB DDR4 (2x8GB)" 或 "8192 MB"），避免误提取槽位数 "2" 导致误报私拆！
+            double? structured = AssetDiscoveryService.ParseRamGb(ramStr);
+            if (structured.HasValue && structured.Value > 0) return structured.Value;
+
             var match = Regex.Match(ramStr, @"(\d+(\.\d+)?)");
             if (match.Success && double.TryParse(match.Groups[1].Value, out double val))
             {
@@ -381,7 +425,10 @@ namespace ITAssetManager
 
         private static string NormalizeCpuName(string cpu)
         {
-            return Regex.Replace(cpu, @"\(R\)|\(TM\)|Core|Processor|CPU|@.+", "", RegexOptions.IgnoreCase).Trim();
+            // 同时剔除 QueryCpu 附加的 "（N核M线程）" 及商标符号，避免相同 CPU 因格式差异误报 CPU 变动
+            string cleaned = Regex.Replace(cpu, @"[（(]\s*\d+\s*核\s*\d+\s*线程\s*[）)]", "", RegexOptions.IgnoreCase);
+            cleaned = Regex.Replace(cleaned, @"\(R\)|\(TM\)|Core|Processor|CPU|@.+", "", RegexOptions.IgnoreCase);
+            return Regex.Replace(cleaned, @"\s+", " ").Trim();
         }
     }
 }

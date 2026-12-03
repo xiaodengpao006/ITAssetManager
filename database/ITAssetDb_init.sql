@@ -225,10 +225,13 @@ IF OBJECT_ID(N'dbo.Inventory_Tasks') IS NULL
 BEGIN
     CREATE TABLE dbo.Inventory_Tasks (
         Task_ID      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Inventory_Tasks PRIMARY KEY,
-        Task_Name    NVARCHAR(100) NOT NULL,   -- 任务名称
-        Created_Date DATETIME      NULL,       -- 创建时间
-        STATUS       NVARCHAR(20)  NULL,       -- 状态（进行中/已完成）
-        Created_By   NVARCHAR(50)  NULL        -- 创建人
+        Task_Name    NVARCHAR(100) NOT NULL,                                               -- 任务名称
+        Created_Date DATETIME2     NOT NULL CONSTRAINT DF_InvTasks_CreatedDate DEFAULT(GETDATE()), -- 创建时间
+        STATUS       NVARCHAR(20)  NOT NULL CONSTRAINT DF_InvTasks_Status DEFAULT(N'进行中'),      -- 状态（进行中/已完成）
+        Created_By   NVARCHAR(50)  NULL,                                                   -- 创建人
+        Site         NVARCHAR(50)  NULL,                                                   -- 所属厂区（空或全部表示全厂区）
+        Finished_At  DATETIME2     NULL,                                                   -- 归档时间
+        Finished_By  NVARCHAR(50)  NULL                                                    -- 归档人
     );
 END
 GO
@@ -237,13 +240,22 @@ GO
 IF OBJECT_ID(N'dbo.Inventory_Details') IS NULL
 BEGIN
     CREATE TABLE dbo.Inventory_Details (
-        Detail_ID   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Inventory_Details PRIMARY KEY,
-        Task_ID     INT NOT NULL,          -- 关联任务
-        SW_No       NVARCHAR(100) NOT NULL,  -- 资产编号
-        Scan_Status NVARCHAR(20)  NULL,    -- 待盘点 / 已盘点 / 疑丢失
-        Scan_Time   DATETIME      NULL,    -- 盘点时间
-        Operator    NVARCHAR(50)  NULL     -- 盘点人
+        Detail_ID           INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Inventory_Details PRIMARY KEY,
+        Task_ID             INT           NOT NULL,                                        -- 关联任务
+        SW_No               NVARCHAR(100) NOT NULL,                                        -- 资产编号
+        Scan_Status         NVARCHAR(20)  NOT NULL CONSTRAINT DF_InvDetails_ScanStatus DEFAULT(N'待盘点'), -- 待盘点 / 已盘点 / 盘盈 / 疑丢失
+        Scan_Time           DATETIME2     NULL,                                            -- 盘点时间
+        Operator            NVARCHAR(50)  NULL,                                            -- 盘点人
+        Snapshot_Owner      NVARCHAR(100) NULL,                                            -- 盘点建账时责任人快照
+        Snapshot_Dept       NVARCHAR(100) NULL,                                            -- 盘点建账时部门快照
+        Snapshot_Site       NVARCHAR(50)  NULL,                                            -- 盘点建账时厂区快照
+        Snapshot_Model      NVARCHAR(150) NULL,                                            -- 盘点建账时型号快照
+        Snapshot_DeviceType NVARCHAR(50)  NULL,                                            -- 盘点建账时设备类型快照
+        Snapshot_SN         NVARCHAR(100) NULL,                                            -- 盘点建账时序列号快照
+        Diff_Remark         NVARCHAR(200) NULL                                             -- 现场差异备注
     );
+    CREATE UNIQUE INDEX UX_InvDetails_Task_SWNo ON dbo.Inventory_Details(Task_ID, SW_No);
+    CREATE INDEX IX_InvDetails_SWNo ON dbo.Inventory_Details(SW_No);
 END
 GO
 

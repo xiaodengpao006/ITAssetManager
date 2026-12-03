@@ -62,6 +62,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnConfirm_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("仅管理员可执行重复资产合并与归档操作。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (MasterAsset == null || DuplicateAsset == null)
             {
                 MessageBox.Show("请先指定主资产与副资产后再执行合并！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);

@@ -87,6 +87,13 @@ namespace ITAssetManager
                     OnPropertyChanged(nameof(NetStatus));
                     OnPropertyChanged(nameof(StatusDisplay));
                     OnPropertyChanged(nameof(StatusColor));
+                    OnPropertyChanged(nameof(LatencyDisplay));
+                    OnPropertyChanged(nameof(LatencyColor));
+                    OnPropertyChanged(nameof(OfflineDurationDisplay));
+                    OnPropertyChanged(nameof(UptimePercent));
+                    OnPropertyChanged(nameof(SlaDisplay));
+                    OnPropertyChanged(nameof(SlaColor));
+                    OnPropertyChanged(nameof(SlaBg));
                 }
             }
         }
@@ -102,6 +109,8 @@ namespace ITAssetManager
                     _pingLatency = value;
                     OnPropertyChanged(nameof(PingLatency));
                     OnPropertyChanged(nameof(StatusDisplay));
+                    OnPropertyChanged(nameof(LatencyDisplay));
+                    OnPropertyChanged(nameof(LatencyColor));
                 }
             }
         }
@@ -116,6 +125,7 @@ namespace ITAssetManager
                 {
                     _lastCheckTime = value;
                     OnPropertyChanged(nameof(LastCheckTime));
+                    OnPropertyChanged(nameof(LastCheckDisplay));
                 }
             }
         }
@@ -197,6 +207,7 @@ namespace ITAssetManager
                     OnPropertyChanged(nameof(UptimePercent));
                     OnPropertyChanged(nameof(SlaDisplay));
                     OnPropertyChanged(nameof(SlaColor));
+                    OnPropertyChanged(nameof(SlaBg));
                 }
             }
         }
@@ -214,6 +225,7 @@ namespace ITAssetManager
                     OnPropertyChanged(nameof(UptimePercent));
                     OnPropertyChanged(nameof(SlaDisplay));
                     OnPropertyChanged(nameof(SlaColor));
+                    OnPropertyChanged(nameof(SlaBg));
                 }
             }
         }
@@ -285,7 +297,8 @@ namespace ITAssetManager
                 {
                     return NetStatus == "离线" ? 0.0 : 100.0;
                 }
-                return Math.Round((double)SuccessChecks / TotalChecks * 100.0, 2);
+                double pct = (double)SuccessChecks / TotalChecks * 100.0;
+                return Math.Round(Math.Clamp(pct, 0.0, 100.0), 2);
             }
         }
 
@@ -294,6 +307,10 @@ namespace ITAssetManager
         public string SlaColor => UptimePercent >= 99.5
             ? "#10B981"
             : (UptimePercent >= 95.0 ? "#F59E0B" : "#EF4444");
+
+        public string SlaBg => UptimePercent >= 99.5
+            ? "#1810B981"
+            : (UptimePercent >= 95.0 ? "#18F59E0B" : "#18EF4444");
 
         public string OfflineStartDisplay => OfflineStartTime?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
 
@@ -310,7 +327,7 @@ namespace ITAssetManager
             }
         }
 
-        public string TotalDowntimeDisplay => FormatDuration(TimeSpan.FromSeconds(TotalDowntimeSeconds));
+        public string TotalDowntimeDisplay => FormatDuration(TimeSpan.FromSeconds(Math.Max(0L, TotalDowntimeSeconds)));
 
         public string LastCheckDisplay => LastCheckTime?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
 
@@ -389,21 +406,29 @@ namespace ITAssetManager
             OnPropertyChanged(nameof(LatencyColor));
         }
 
+        public static bool IsAutoProtocol(string? protocol) =>
+            string.IsNullOrWhiteSpace(protocol) ||
+            string.Equals(protocol.Trim(), "自动", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(protocol.Trim(), "Auto", StringComparison.OrdinalIgnoreCase);
+
         public string MonitorProtocol
         {
             get
             {
-                if (!string.IsNullOrWhiteSpace(ProbeProtocol) && ProbeProtocol != "自动")
+                if (!IsAutoProtocol(ProbeProtocol))
                 {
+                    string p = ProbeProtocol.Trim().ToUpperInvariant();
                     return ProbePort.HasValue && ProbePort.Value > 0
-                        ? $"{ProbeProtocol.ToUpperInvariant()}:{ProbePort.Value}"
-                        : ProbeProtocol.ToUpperInvariant();
+                        ? $"{p}:{ProbePort.Value}"
+                        : p;
                 }
                 var endpoint = ParseTargetEndpoint();
                 if (endpoint.Port.HasValue && endpoint.Port.Value > 0 && endpoint.Port.Value != 80 && endpoint.Port.Value != 443)
                 {
                     return $"TCP:{endpoint.Port.Value}";
                 }
+                if (string.Equals(endpoint.Protocol, "HTTPS", StringComparison.OrdinalIgnoreCase)) return "HTTPS";
+                if (string.Equals(endpoint.Protocol, "HTTP", StringComparison.OrdinalIgnoreCase)) return "HTTP";
                 if (!string.IsNullOrWhiteSpace(IpAddress)) return "PING";
                 return "HTTP";
             }
@@ -411,27 +436,80 @@ namespace ITAssetManager
 
         public (string Host, int? Port, string Protocol) ParseTargetEndpoint()
         {
-            if (ProbePort.HasValue && ProbePort.Value > 0)
-            {
-                string host = !string.IsNullOrWhiteSpace(IpAddress) ? IpAddress.Trim() : (Uri.TryCreate(Url, UriKind.Absolute, out var u) ? u.Host : "");
-                return (host, ProbePort.Value, string.IsNullOrWhiteSpace(ProbeProtocol) || ProbeProtocol == "自动" ? "TCP" : ProbeProtocol);
-            }
+            string trimmedIp = IpAddress?.Trim() ?? string.Empty;
+            string effectiveUrl = EffectiveUrl;
+            bool hasUrl = !string.IsNullOrWhiteSpace(effectiveUrl) && Uri.TryCreate(effectiveUrl, UriKind.Absolute, out var parsedUri);
+            Uri? uri = hasUrl ? new Uri(effectiveUrl) : null;
 
-            if (!string.IsNullOrWhiteSpace(IpAddress) && IpAddress.Contains(':'))
+            // 拆分 IP:Port（兼容 IPv6 [::1]:8080，不破坏裸 IPv6 地址）
+            string ipOnly = trimmedIp;
+            int? ipPort = null;
+            if (!string.IsNullOrEmpty(trimmedIp))
             {
-                var parts = IpAddress.Trim().Split(':');
-                if (parts.Length == 2 && int.TryParse(parts[1], out int p))
+                if (trimmedIp.StartsWith('[') && trimmedIp.Contains("]:"))
                 {
-                    return (parts[0].Trim(), p, "TCP");
+                    int close = trimmedIp.IndexOf("]:", StringComparison.Ordinal);
+                    ipOnly = trimmedIp[1..close];
+                    if (int.TryParse(trimmedIp[(close + 2)..], out int p6) && p6 > 0 && p6 <= 65535) ipPort = p6;
+                }
+                else
+                {
+                    int firstColon = trimmedIp.IndexOf(':');
+                    if (firstColon > 0 && trimmedIp.IndexOf(':', firstColon + 1) < 0)
+                    {
+                        if (int.TryParse(trimmedIp[(firstColon + 1)..], out int p4) && p4 > 0 && p4 <= 65535)
+                        {
+                            ipOnly = trimmedIp[..firstColon].Trim();
+                            ipPort = p4;
+                        }
+                    }
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(Url) && Uri.TryCreate(Url, UriKind.Absolute, out var uri))
+            // 1. 显式指定协议时严格遵从用户配置（修复显式 Ping / Http 被忽略的问题）
+            if (!IsAutoProtocol(ProbeProtocol))
             {
+                string explicitProto = ProbeProtocol.Trim().ToUpperInvariant();
+                if (explicitProto == "PING")
+                {
+                    string pingHost = !string.IsNullOrWhiteSpace(ipOnly) ? ipOnly : (uri?.Host ?? "");
+                    return (pingHost, null, "PING");
+                }
+                if (explicitProto == "HTTP" || explicitProto == "HTTPS")
+                {
+                    int? httpPort = ProbePort ?? (uri != null && !uri.IsDefaultPort ? uri.Port : (int?)null);
+                    string httpHost = uri?.Host ?? ipOnly;
+                    string scheme = uri != null ? uri.Scheme.ToUpperInvariant() : explicitProto;
+                    return (httpHost, httpPort, scheme);
+                }
+                if (explicitProto == "TCP")
+                {
+                    int? tcpPort = ProbePort ?? ipPort ?? (uri?.Port > 0 ? uri.Port : (int?)null);
+                    string tcpHost = !string.IsNullOrWhiteSpace(ipOnly) ? ipOnly : (uri?.Host ?? "");
+                    return (tcpHost, tcpPort, "TCP");
+                }
+            }
+
+            // 2. 自动模式：显式端口或 IP:Port 优先走 TCP 端口探测
+            int? resolvedPort = (ProbePort.HasValue && ProbePort.Value > 0) ? ProbePort : ipPort;
+            if (resolvedPort.HasValue && resolvedPort.Value > 0)
+            {
+                string host = !string.IsNullOrWhiteSpace(ipOnly) ? ipOnly : (uri?.Host ?? "");
+                return (host, resolvedPort.Value, "TCP");
+            }
+
+            // 3. 标准网址走 HTTP/HTTPS 探测（含非标准端口如 :5000 则按 URL 方案/端口正确识别）
+            if (!string.IsNullOrWhiteSpace(Url) && uri != null)
+            {
+                bool isCustomPort = uri.Port > 0 && uri.Port != 80 && uri.Port != 443;
+                if (isCustomPort && !string.IsNullOrWhiteSpace(ipOnly))
+                {
+                    return (uri.Host, uri.Port, "TCP");
+                }
                 return (uri.Host, uri.Port > 0 ? uri.Port : (int?)null, uri.Scheme.ToUpperInvariant());
             }
 
-            return (!string.IsNullOrWhiteSpace(IpAddress) ? IpAddress.Trim() : "", null, "PING");
+            return (ipOnly, null, "PING");
         }
 
         public string LatencyDisplay => PingLatency.HasValue ? $"{PingLatency.Value} ms" : (NetStatus == "离线" ? "超时" : "-");

@@ -22,6 +22,8 @@ namespace ITAssetManager.Wpf
         private readonly AssetRepository _assetRepository = new();
         private readonly WorkOrderRepository _workOrderRepository = new();
         private readonly NetworkDeviceConfigRepository _configRepo = new();
+        private readonly System.Threading.CancellationTokenSource _closeCts = new();
+        private bool _isClosed;
         private List<SwitchPortItem> _switchPorts = new();
 
         public NetworkDeviceDetailWindow() : this("") { }
@@ -32,6 +34,12 @@ namespace ITAssetManager.Wpf
             GridLayoutStore.Register(this);
             _swNo = swNo;
             Title = $"网络设备详情 - [{swNo}]";
+            Closing += (_, _) =>
+            {
+                _isClosed = true;
+                try { _closeCts.Cancel(); } catch { }
+            };
+            Closed += (_, _) => _closeCts.Dispose();
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -140,24 +148,32 @@ namespace ITAssetManager.Wpf
 
         private void BtnEdit_Click(object sender, RoutedEventArgs e)
         {
-            if (!CurrentUser.IsAdmin)
+            if (!CurrentUser.CanEditAssets)
             {
-                MessageBox.Show("编辑资产为管理员功能，当前账号无权操作！", "无权限",
+                MessageBox.Show("当前账号无权编辑网络设备资产！", "无权限",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             AssetEditWindow editWin = new AssetEditWindow(_swNo);
-            editWin.ShowDialogCentered();
-            // 编辑可能改了状态/网络字段，关闭详情页让列表刷新
-            Close();
+            if (editWin.ShowDialogCentered(this) == true)
+            {
+                _ = LoadAsync();
+            }
         }
 
         private async void BtnWorkOrder_Click(object sender, RoutedEventArgs e)
         {
-            WorkOrderWindow workWin = new WorkOrderWindow(_swNo);
-            workWin.ShowDialogCentered();
-            await LoadAsync();
+            try
+            {
+                WorkOrderWindow workWin = new WorkOrderWindow(_swNo);
+                workWin.ShowDialogCentered(this);
+                await LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("NetworkDeviceDetailWindow.BtnWorkOrder_Click", ex);
+            }
         }
 
         /// <summary>立即检测：Ping + DNS + TCP 22/80/443 → 结果面板展示 → 落库回填（历史写 Network_Check_Logs）</summary>
@@ -177,14 +193,21 @@ namespace ITAssetManager.Wpf
 
             try
             {
-                NetworkDiagResult result = await NetworkDiagnosticsService.CheckAsync(ip, NetworkDiagnosticsService.DefaultPorts);
+                NetworkDiagResult result = await NetworkDiagnosticsService.CheckAsync(ip, NetworkDiagnosticsService.DefaultPorts, _closeCts.Token);
+                if (_isClosed) return;
 
-                await _assetRepository.SaveNetworkCheckAsync(
-                    _swNo, result.Status, result.PingMs, result.DnsOk, result.PortsText,
-                    CurrentUser.RealName ?? "Admin");
+                if (CurrentUser.CanEditAssets)
+                {
+                    await _assetRepository.SaveNetworkCheckAsync(
+                        _swNo, result.Status, result.PingMs, result.DnsOk, result.PortsText,
+                        CurrentUser.RealName ?? "Admin");
+                    await LoadAsync();
+                }
 
                 lblDiagResult.Text = result.SummaryText + Environment.NewLine + $"检测结论：{result.Status}";
-                await LoadAsync(); // 刷新网络状态 / 最后检测 / Ping 延迟 / 检测记录
+            }
+            catch (OperationCanceledException)
+            {
             }
             catch (Exception ex)
             {
@@ -193,19 +216,24 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
-                btnCheckNow.IsEnabled = true;
-                btnCheckNow.Content = "立即检测";
+                if (!_isClosed)
+                {
+                    btnCheckNow.IsEnabled = true;
+                    btnCheckNow.Content = "立即检测";
+                }
             }
         }
 
         private async Task LoadPrinterSnmpAsync(string ip)
         {
+            if (_isClosed) return;
             btnRefreshPrinterSnmp.IsEnabled = false;
-            btnRefreshPrinterSnmp.Content = "⏳ 采集 SNMP 中...";
+            btnRefreshPrinterSnmp.Content = "采集中...";
 
             try
             {
-                var snmp = await Task.Run(() => PrinterSnmpService.QueryPrinterAsync(ip, "public", 161, 2500));
+                var snmp = await PrinterSnmpService.QueryPrinterAsync(ip, "public", 161, 2500, _closeCts.Token);
+                if (_isClosed) return;
 
                 if (snmp.Success)
                 {
@@ -214,6 +242,7 @@ namespace ITAssetManager.Wpf
                     {
                         if (new BrushConverter().ConvertFromString(snmp.StatusColor ?? "#10B981") is Brush brush)
                         {
+                            if (brush.CanFreeze) brush.Freeze();
                             dotPrinterStatus.Fill = brush;
                         }
                     }
@@ -265,18 +294,27 @@ namespace ITAssetManager.Wpf
                     dpTraysPanel.Visibility = Visibility.Collapsed;
                 }
             }
+            catch (OperationCanceledException)
+            {
+            }
             catch (Exception ex)
             {
-                lblPrinterStatusText.Text = "采集异常";
-                dotPrinterStatus.Fill = Brushes.Red;
-                lblPrinterScreenText.Text = ex.Message;
-                bdPrinterAlertBanner.Visibility = Visibility.Visible;
-                txtPrinterAlerts.Text = "SNMP 采集异常：" + ex.Message;
+                if (!_isClosed)
+                {
+                    lblPrinterStatusText.Text = "采集异常";
+                    dotPrinterStatus.Fill = Brushes.Red;
+                    lblPrinterScreenText.Text = ex.Message;
+                    bdPrinterAlertBanner.Visibility = Visibility.Visible;
+                    txtPrinterAlerts.Text = "SNMP 采集异常：" + ex.Message;
+                }
             }
             finally
             {
-                btnRefreshPrinterSnmp.IsEnabled = true;
-                btnRefreshPrinterSnmp.Content = "🔄 刷新 SNMP 耗材与印量";
+                if (!_isClosed)
+                {
+                    btnRefreshPrinterSnmp.IsEnabled = true;
+                    btnRefreshPrinterSnmp.Content = "刷新耗材";
+                }
             }
         }
 
@@ -295,12 +333,14 @@ namespace ITAssetManager.Wpf
 
         private async Task LoadSwitchSnmpAsync(string ip)
         {
+            if (_isClosed) return;
             btnRefreshSwitchSnmp.IsEnabled = false;
-            btnRefreshSwitchSnmp.Content = "⏳ 采集端口中...";
+            btnRefreshSwitchSnmp.Content = "采集中...";
 
             try
             {
-                var snmp = await Task.Run(() => SwitchSnmpService.QuerySwitchAsync(ip, "public", 161, 3000));
+                var snmp = await SwitchSnmpService.QuerySwitchAsync(ip, "public", 161, 3000, _closeCts.Token);
+                if (_isClosed) return;
 
                 if (snmp.Success)
                 {
@@ -324,15 +364,24 @@ namespace ITAssetManager.Wpf
                     dgvSwitchPorts.ItemsSource = null;
                 }
             }
+            catch (OperationCanceledException)
+            {
+            }
             catch (Exception ex)
             {
-                lblSwitchPortUtil.Text = "采集异常";
-                lblSwitchUptime.Text = ex.Message;
+                if (!_isClosed)
+                {
+                    lblSwitchPortUtil.Text = "采集异常";
+                    lblSwitchUptime.Text = ex.Message;
+                }
             }
             finally
             {
-                btnRefreshSwitchSnmp.IsEnabled = true;
-                btnRefreshSwitchSnmp.Content = "🔄 刷新 SNMP 端口状态";
+                if (!_isClosed)
+                {
+                    btnRefreshSwitchSnmp.IsEnabled = true;
+                    btnRefreshSwitchSnmp.Content = "刷新端口";
+                }
             }
         }
 
@@ -395,47 +444,63 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            string? label = InputDialog.Show(this, "请输入配置版本标签（例如：v2026.11-vlan调整）：", $"v_{DateTime.Now:yyyyMMdd_HHmm}", "配置版本备份");
-            if (string.IsNullOrWhiteSpace(label)) return;
-
-            string? content = InputDialog.Show(this, "请输入或粘贴设备 running-config 文本（或点击确定后选择 .txt / .cfg 文件）：", "", "配置内容录入", allowEmpty: true);
-            if (string.IsNullOrWhiteSpace(content))
+            try
             {
-                Microsoft.Win32.OpenFileDialog ofd = new()
+                string? label = InputDialog.Show(this, "请输入配置版本标签（例如：v2026.11-vlan调整）：", $"v_{DateTime.Now:yyyyMMdd_HHmm}", "配置版本备份");
+                if (string.IsNullOrWhiteSpace(label)) return;
+
+                string? content = InputDialog.Show(this, "请输入或粘贴设备 running-config 文本（或点击确定后选择 .txt / .cfg 文件）：", "", "配置内容录入", allowEmpty: true);
+                if (string.IsNullOrWhiteSpace(content))
                 {
-                    Filter = "配置文件 (*.cfg;*.txt;*.conf)|*.cfg;*.txt;*.conf|所有文件 (*.*)|*.*",
-                    Title = "选择网络设备配置文件"
+                    Microsoft.Win32.OpenFileDialog ofd = new()
+                    {
+                        Filter = "配置文件 (*.cfg;*.txt;*.conf)|*.cfg;*.txt;*.conf|所有文件 (*.*)|*.*",
+                        Title = "选择网络设备配置文件"
+                    };
+                    if (ofd.ShowDialog() == true)
+                    {
+                        var fi = new System.IO.FileInfo(ofd.FileName);
+                        if (fi.Length > 10 * 1024 * 1024)
+                        {
+                            MessageBox.Show("配置文件超过 10 MB 上限，已拦截加载。", "文件过大", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            return;
+                        }
+                        content = await System.IO.File.ReadAllTextAsync(ofd.FileName, _closeCts.Token);
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(content))
+                {
+                    MessageBox.Show("配置内容为空，已取消备份。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                string remark = InputDialog.Show(this, "请输入变更说明/工单号（可选）：", "常规配置归档", "备份备注", allowEmpty: true) ?? "常规配置归档";
+
+                var cfg = new NetworkDeviceConfig
+                {
+                    SwNo = _swNo,
+                    DeviceIp = lblIp.Text?.Trim() ?? "",
+                    VersionLabel = label.Trim(),
+                    ConfigText = content,
+                    Operator = CurrentUser.RealName ?? "IT管理员",
+                    Remark = remark.Trim()
                 };
-                if (ofd.ShowDialog() == true)
+
+                int id = await _configRepo.SaveConfigAsync(cfg);
+                if (id > 0)
                 {
-                    content = System.IO.File.ReadAllText(ofd.FileName);
+                    MessageBox.Show("配置版本备份成功！指纹 SHA256: " + cfg.ConfigHash, "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    var configs = await _configRepo.GetConfigsAsync(_swNo);
+                    dgvConfigs.ItemsSource = configs;
                 }
             }
-
-            if (string.IsNullOrWhiteSpace(content))
+            catch (OperationCanceledException)
             {
-                MessageBox.Show("配置内容为空，已取消备份。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
             }
-
-            string remark = InputDialog.Show(this, "请输入变更说明/工单号（可选）：", "常规配置归档", "备份备注", allowEmpty: true) ?? "常规配置归档";
-
-            var cfg = new NetworkDeviceConfig
+            catch (Exception ex)
             {
-                SwNo = _swNo,
-                DeviceIp = lblIp.Text?.Trim() ?? "",
-                VersionLabel = label.Trim(),
-                ConfigText = content,
-                Operator = CurrentUser.RealName ?? "IT管理员",
-                Remark = remark.Trim()
-            };
-
-            int id = await _configRepo.SaveConfigAsync(cfg);
-            if (id > 0)
-            {
-                MessageBox.Show("配置版本备份成功！指纹 SHA256: " + cfg.ConfigHash, "成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                var configs = await _configRepo.GetConfigsAsync(_swNo);
-                dgvConfigs.ItemsSource = configs;
+                MessageBox.Show("备份配置失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -449,19 +514,14 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            NetworkDeviceConfig vOld, vNew;
-            if (selected.Count >= 2)
-            {
-                vOld = selected[1];
-                vNew = selected[0];
-            }
-            else
-            {
-                vNew = all![0];
-                vOld = all[1];
-            }
+            // 按 ConfigId 升序排列，确保旧版本在左、新版本在右（不受点击顺序影响）
+            var pair = (selected.Count >= 2 ? selected.Take(2) : all!.Take(2))
+                .OrderBy(c => c.ConfigId)
+                .ToList();
+            NetworkDeviceConfig vOld = pair[0];
+            NetworkDeviceConfig vNew = pair[1];
 
-            lblDiffTitle.Text = $"配置对比: [{vOld.VersionLabel}] -> [{vNew.VersionLabel}]";
+            lblDiffTitle.Text = $"配置对比: [{vOld.VersionLabel}] → [{vNew.VersionLabel}]";
             string diff = GenerateUnifiedDiff(vOld.ConfigText, vNew.ConfigText);
             txtDiffResult.Text = diff;
             bdConfigDiff.Visibility = Visibility.Visible;
@@ -472,47 +532,108 @@ namespace ITAssetManager.Wpf
             bdConfigDiff.Visibility = Visibility.Collapsed;
         }
 
-        private static string GenerateUnifiedDiff(string text1, string text2)
+        public static string GenerateUnifiedDiff(string text1, string text2)
         {
-            var lines1 = (text1 ?? "").Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-            var lines2 = (text2 ?? "").Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+            var a = (text1 ?? "").Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+            var b = (text2 ?? "").Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
 
-            System.Text.StringBuilder sb = new();
+            var sb = new System.Text.StringBuilder();
             sb.AppendLine("--- 旧版本配置");
             sb.AppendLine("+++ 新版本配置");
             sb.AppendLine("=========================================================");
 
-            int max = Math.Max(lines1.Length, lines2.Length);
-            int diffCount = 0;
-            for (int i = 0; i < max; i++)
-            {
-                string l1 = i < lines1.Length ? lines1[i] : null!;
-                string l2 = i < lines2.Length ? lines2[i] : null!;
+            // 去除首尾相同前后缀，缩小 LCS 动态规划矩阵规模
+            int start = 0;
+            while (start < a.Length && start < b.Length && a[start] == b[start]) start++;
+            int endA = a.Length - 1;
+            int endB = b.Length - 1;
+            while (endA >= start && endB >= start && a[endA] == b[endB]) { endA--; endB--; }
 
-                if (l1 == l2)
-                {
-                    if (i < 3 || i >= max - 3)
-                    {
-                        sb.AppendLine($"  {l1}");
-                    }
-                }
-                else
-                {
-                    diffCount++;
-                    if (l1 != null) sb.AppendLine($"- {l1}");
-                    if (l2 != null) sb.AppendLine($"+ {l2}");
-                }
-            }
-
-            if (diffCount == 0)
+            if (start > endA && start > endB)
             {
                 sb.AppendLine(">>> 两个版本配置完全一致，无任何增删变动。");
+                return sb.ToString();
+            }
+
+            var ops = new List<(char Op, string Line)>();
+            int ctxBefore = Math.Max(0, start - 2);
+            for (int k = ctxBefore; k < start; k++) ops.Add((' ', a[k]));
+
+            int m = endA - start + 1;
+            int n = endB - start + 1;
+            int added = 0, removed = 0;
+
+            if ((long)m * n <= 4_000_000L)
+            {
+                // 精确 LCS 差异回溯（插入 1 行不会导致后续全篇误判变更）
+                int[,] dp = new int[m + 1, n + 1];
+                for (int i = m - 1; i >= 0; i--)
+                {
+                    for (int j = n - 1; j >= 0; j--)
+                    {
+                        dp[i, j] = a[start + i] == b[start + j]
+                            ? dp[i + 1, j + 1] + 1
+                            : Math.Max(dp[i + 1, j], dp[i, j + 1]);
+                    }
+                }
+
+                int xi = 0, yj = 0;
+                while (xi < m && yj < n)
+                {
+                    if (a[start + xi] == b[start + yj])
+                    {
+                        ops.Add((' ', a[start + xi]));
+                        xi++; yj++;
+                    }
+                    else if (dp[xi + 1, yj] >= dp[xi, yj + 1])
+                    {
+                        ops.Add(('-', a[start + xi]));
+                        removed++; xi++;
+                    }
+                    else
+                    {
+                        ops.Add(('+', b[start + yj]));
+                        added++; yj++;
+                    }
+                }
+                while (xi < m) { ops.Add(('-', a[start + xi])); removed++; xi++; }
+                while (yj < n) { ops.Add(('+', b[start + yj])); added++; yj++; }
             }
             else
             {
-                sb.AppendLine($"=========================================================\n共发现 {diffCount} 处行级增删差异。");
+                // 超大配置文件线性降级保护
+                for (int i = 0; i < m; i++) { ops.Add(('-', a[start + i])); removed++; }
+                for (int j = 0; j < n; j++) { ops.Add(('+', b[start + j])); added++; }
             }
 
+            int ctxAfter = Math.Min(a.Length, endA + 3);
+            for (int k = endA + 1; k < ctxAfter; k++) ops.Add((' ', a[k]));
+
+            // 仅输出变更行及其 ±2 行上下文
+            bool[] show = new bool[ops.Count];
+            for (int idx = 0; idx < ops.Count; idx++)
+            {
+                if (ops[idx].Op != ' ')
+                {
+                    for (int k = Math.Max(0, idx - 2); k <= Math.Min(ops.Count - 1, idx + 2); k++)
+                        show[k] = true;
+                }
+            }
+
+            bool prevShown = true;
+            for (int idx = 0; idx < ops.Count; idx++)
+            {
+                if (!show[idx])
+                {
+                    if (prevShown) sb.AppendLine("  ...");
+                    prevShown = false;
+                    continue;
+                }
+                prevShown = true;
+                sb.Append(ops[idx].Op).Append(' ').AppendLine(ops[idx].Line);
+            }
+
+            sb.AppendLine($"=========================================================\n共发现 +{added} 行新增 / -{removed} 行删除差异。");
             return sb.ToString();
         }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using ITAssetManager;
@@ -15,6 +15,13 @@ namespace ITAssetManager.Wpf
             InitializeComponent();
             _editingItem = item;
 
+            // 非管理员禁止编辑密码字段（后端亦已保护绝不覆写已存密码）
+            if (!CurrentUser.IsAdmin)
+            {
+                txtPassword.IsEnabled = false;
+                txtPassword.ToolTip = "仅系统管理员可查看与修改设备管理密码";
+            }
+
             if (_editingItem != null)
             {
                 lblHeader.Text = "编辑运维导航项与凭据";
@@ -22,7 +29,7 @@ namespace ITAssetManager.Wpf
                 txtUrl.Text = _editingItem.Url;
                 txtIp.Text = _editingItem.IpAddress;
                 txtUsername.Text = _editingItem.Username;
-                txtPassword.Text = _editingItem.Password;
+                txtPassword.Text = CurrentUser.IsAdmin ? _editingItem.Password : string.Empty;
                 txtDesc.Text = _editingItem.Description;
                 chkPinned.IsChecked = _editingItem.IsPinned;
 
@@ -35,15 +42,13 @@ namespace ITAssetManager.Wpf
                     }
                 }
 
-                if (!string.IsNullOrWhiteSpace(_editingItem.ProbeProtocol))
+                string normProto = OpsNavigationItem.IsAutoProtocol(_editingItem.ProbeProtocol) ? "Auto" : _editingItem.ProbeProtocol.Trim();
+                foreach (ComboBoxItem cbItem in cmbProbeProtocol.Items)
                 {
-                    foreach (ComboBoxItem cbItem in cmbProbeProtocol.Items)
+                    if (string.Equals(cbItem.Tag?.ToString(), normProto, StringComparison.OrdinalIgnoreCase))
                     {
-                        if (string.Equals(cbItem.Tag?.ToString(), _editingItem.ProbeProtocol, StringComparison.OrdinalIgnoreCase))
-                        {
-                            cbItem.IsSelected = true;
-                            break;
-                        }
+                        cbItem.IsSelected = true;
+                        break;
                     }
                 }
 
@@ -60,10 +65,19 @@ namespace ITAssetManager.Wpf
             string url = txtUrl.Text.Trim();
             string ip = txtIp.Text.Trim();
             string category = (cmbCategory.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "网络设备";
-            string probeProto = (cmbProbeProtocol.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Auto";
+            string rawProto = (cmbProbeProtocol.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Auto";
+            string probeProto = OpsNavigationItem.IsAutoProtocol(rawProto) ? "自动" : rawProto;
+
             int? probePort = null;
-            if (int.TryParse(txtProbePort.Text.Trim(), out int portVal) && portVal > 0 && portVal <= 65535)
+            string portRaw = txtProbePort.Text.Trim();
+            if (!string.IsNullOrEmpty(portRaw))
             {
+                if (!int.TryParse(portRaw, out int portVal) || portVal <= 0 || portVal > 65535)
+                {
+                    MessageBox.Show("探测端口号必须为 1 至 65535 之间的有效整数（留空则自动识别）。", "输入校验", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    txtProbePort.Focus();
+                    return;
+                }
                 probePort = portVal;
             }
 
@@ -87,20 +101,38 @@ namespace ITAssetManager.Wpf
             {
                 if (_editingItem != null)
                 {
-                    _editingItem.Title = title;
-                    _editingItem.Category = category;
-                    _editingItem.Url = url;
-                    _editingItem.IpAddress = ip;
-                    _editingItem.ProbeProtocol = probeProto;
-                    _editingItem.ProbePort = probePort;
-                    _editingItem.Username = txtUsername.Text.Trim();
-                    _editingItem.Password = txtPassword.Text.Trim();
-                    _editingItem.Description = txtDesc.Text.Trim();
-                    _editingItem.IsPinned = chkPinned.IsChecked == true;
+                    // 先使用临时 DTO 提交数据库，成功后再回写界面实体，防止失败或取消时污染主列表状态
+                    var draft = new OpsNavigationItem
+                    {
+                        NavId = _editingItem.NavId,
+                        Title = title,
+                        Category = category,
+                        Url = url,
+                        IpAddress = ip,
+                        ProbeProtocol = probeProto,
+                        ProbePort = probePort,
+                        Username = txtUsername.Text.Trim(),
+                        Password = CurrentUser.IsAdmin ? txtPassword.Text.Trim() : _editingItem.Password,
+                        Description = txtDesc.Text.Trim(),
+                        IconType = _editingItem.IconType,
+                        SortOrder = _editingItem.SortOrder,
+                        IsPinned = chkPinned.IsChecked == true
+                    };
 
-                    bool ok = await _repo.UpdateNavItemAsync(_editingItem, CurrentUser.RealName ?? "Admin");
+                    bool ok = await _repo.UpdateNavItemAsync(draft, CurrentUser.RealName ?? "Admin");
                     if (ok)
                     {
+                        _editingItem.Title = draft.Title;
+                        _editingItem.Category = draft.Category;
+                        _editingItem.Url = draft.Url;
+                        _editingItem.IpAddress = draft.IpAddress;
+                        _editingItem.ProbeProtocol = draft.ProbeProtocol;
+                        _editingItem.ProbePort = draft.ProbePort;
+                        _editingItem.Username = draft.Username;
+                        if (CurrentUser.IsAdmin) _editingItem.Password = draft.Password;
+                        _editingItem.Description = draft.Description;
+                        _editingItem.IsPinned = draft.IsPinned;
+
                         DialogResult = true;
                         Close();
                     }
@@ -120,7 +152,7 @@ namespace ITAssetManager.Wpf
                         ProbeProtocol = probeProto,
                         ProbePort = probePort,
                         Username = txtUsername.Text.Trim(),
-                        Password = txtPassword.Text.Trim(),
+                        Password = CurrentUser.IsAdmin ? txtPassword.Text.Trim() : string.Empty,
                         Description = txtDesc.Text.Trim(),
                         IsPinned = chkPinned.IsChecked == true
                     };

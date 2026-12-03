@@ -73,6 +73,7 @@ namespace ITAssetManager
                 };
 
                 IList<Variable>? response = null;
+                VersionCode activeVersion = VersionCode.V2;
                 try
                 {
                     using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -85,8 +86,13 @@ namespace ITAssetManager
                         getOids
                     ).WaitAsync(cts.Token);
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch
                 {
+                    ct.ThrowIfCancellationRequested();
                     // 若 v2c 失败，降级尝试 SNMP v1
                     try
                     {
@@ -98,6 +104,11 @@ namespace ITAssetManager
                             comm,
                             getOids
                         ).WaitAsync(ctsV1.Token);
+                        activeVersion = VersionCode.V1;
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch (Exception ex)
                     {
@@ -114,11 +125,11 @@ namespace ITAssetManager
 
                 data.Success = true;
 
-                // 2) 解析标量字段
+                // 2) 解析标量字段（过滤 NoSuchObject / NoSuchInstance / EndOfMibView / Null）
                 foreach (var v in response)
                 {
                     string oidStr = v.Id.ToString();
-                    if (v.Data == null) continue;
+                    if (!IsValidSnmpValue(v.Data)) continue;
 
                     if (oidStr == OidSysDescr)
                     {
@@ -141,9 +152,9 @@ namespace ITAssetManager
                     }
                     else if (oidStr == OidPrtMarkerLifeCount)
                     {
-                        if (int.TryParse(v.Data.ToString(), out int pages) && pages >= 0)
+                        if (uint.TryParse(v.Data.ToString(), out uint pages))
                         {
-                            data.TotalPages = pages;
+                            data.TotalPages = (int)Math.Min(pages, (uint)int.MaxValue);
                         }
                     }
                     else if (oidStr == OidHrPrinterStatus)
@@ -171,7 +182,7 @@ namespace ITAssetManager
                     }
                 }
 
-                // 3) 遍历耗材表格 (prtMarkerSuppliesTable)
+                // 3) 遍历耗材表格 (prtMarkerSuppliesTable，保持与标量一致的 SNMP 版本)
                 try
                 {
                     var suppliesWalk = new List<Variable>();
@@ -179,7 +190,7 @@ namespace ITAssetManager
                     ctsWalk.CancelAfter(timeoutMs);
 
                     await Messenger.WalkAsync(
-                        VersionCode.V2,
+                        activeVersion,
                         endpoint,
                         comm,
                         new ObjectIdentifier(OidPrtSuppliesRoot),
@@ -188,6 +199,10 @@ namespace ITAssetManager
                     ).WaitAsync(ctsWalk.Token);
 
                     ParseSuppliesTable(suppliesWalk, data);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch
                 {
@@ -202,7 +217,7 @@ namespace ITAssetManager
                     ctsInput.CancelAfter(timeoutMs);
 
                     await Messenger.WalkAsync(
-                        VersionCode.V2,
+                        activeVersion,
                         endpoint,
                         comm,
                         new ObjectIdentifier(OidPrtInputRoot),
@@ -211,6 +226,10 @@ namespace ITAssetManager
                     ).WaitAsync(ctsInput.Token);
 
                     ParseInputTable(inputWalk, data);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch
                 {
@@ -232,56 +251,85 @@ namespace ITAssetManager
             return data;
         }
 
-        private static void ParseErrorStates(ISnmpData data, PrinterSnmpData result)
+        private static bool IsValidSnmpValue(ISnmpData? data) =>
+            data != null &&
+            data.TypeCode != SnmpType.NoSuchObject &&
+            data.TypeCode != SnmpType.NoSuchInstance &&
+            data.TypeCode != SnmpType.EndOfMibView &&
+            data.TypeCode != SnmpType.Null;
+
+        public static void ParseErrorStates(ISnmpData data, PrinterSnmpData result)
         {
             if (data is OctetString octets && octets.GetRaw().Length > 0)
             {
-                byte b = octets.GetRaw()[0];
-                if ((b & 0x80) != 0) result.Alerts.Add("低纸量预警");
-                if ((b & 0x40) != 0) result.Alerts.Add("纸盒缺纸");
-                if ((b & 0x20) != 0) result.Alerts.Add("低碳粉预警");
-                if ((b & 0x10) != 0) result.Alerts.Add("碳粉耗尽");
-                if ((b & 0x08) != 0) result.Alerts.Add("机身盖门打开");
-                if ((b & 0x04) != 0) result.Alerts.Add("机身卡纸 (Paper Jam)");
-                if ((b & 0x02) != 0) result.Alerts.Add("打印机脱机");
-                if ((b & 0x01) != 0) result.Alerts.Add("请求人工维护");
+                byte[] raw = octets.GetRaw();
+                byte b0 = raw[0];
+                if ((b0 & 0x80) != 0) result.Alerts.Add("低纸量预警");
+                if ((b0 & 0x40) != 0) result.Alerts.Add("纸盒缺纸");
+                if ((b0 & 0x20) != 0) result.Alerts.Add("低碳粉预警");
+                if ((b0 & 0x10) != 0) result.Alerts.Add("碳粉耗尽");
+                if ((b0 & 0x08) != 0) result.Alerts.Add("机身盖门打开");
+                if ((b0 & 0x04) != 0) result.Alerts.Add("机身卡纸 (Paper Jam)");
+                if ((b0 & 0x02) != 0) result.Alerts.Add("打印机脱机");
+                if ((b0 & 0x01) != 0) result.Alerts.Add("请求人工维护");
+
+                // RFC 2790 第 2 字节扩展故障位图
+                if (raw.Length > 1)
+                {
+                    byte b1 = raw[1];
+                    if ((b1 & 0x80) != 0) result.Alerts.Add("进纸盘缺失");
+                    if ((b1 & 0x40) != 0) result.Alerts.Add("出纸盘缺失");
+                    if ((b1 & 0x20) != 0) result.Alerts.Add("耗材组件缺失");
+                    if ((b1 & 0x10) != 0) result.Alerts.Add("出纸盘接近已满");
+                    if ((b1 & 0x08) != 0) result.Alerts.Add("出纸盘已满");
+                    if ((b1 & 0x04) != 0) result.Alerts.Add("进纸盘已空");
+                    if ((b1 & 0x02) != 0) result.Alerts.Add("预防性维护已超期");
+                }
             }
         }
 
-        private static void ParseSuppliesTable(List<Variable> vars, PrinterSnmpData data)
+        public static void ParseSuppliesTable(List<Variable> vars, PrinterSnmpData data)
         {
-            // OID 结构：1.3.6.1.2.1.43.11.1.1.<column>.<index>
-            // 5: Type, 6: Description, 8: MaxCapacity, 9: CurrentLevel
-            var descriptions = new Dictionary<int, string>();
-            var maxCapacities = new Dictionary<int, int>();
-            var currentLevels = new Dictionary<int, int>();
-            var types = new Dictionary<int, int>();
+            // RFC 3805 OID 结构：1.3.6.1.2.1.43.11.1.1.<column>.<hrDeviceIndex>.<supplyIndex> (13 arcs)
+            // 4: Class (3=consumed, 4=receptacle), 5: Type, 6: Description, 8: MaxCapacity, 9: CurrentLevel
+            var classes = new Dictionary<(int dev, int idx), int>();
+            var descriptions = new Dictionary<(int dev, int idx), string>();
+            var maxCapacities = new Dictionary<(int dev, int idx), int>();
+            var currentLevels = new Dictionary<(int dev, int idx), int>();
+            var types = new Dictionary<(int dev, int idx), int>();
 
             foreach (var v in vars)
             {
+                if (!IsValidSnmpValue(v.Data)) continue;
                 var parts = v.Id.ToNumerical();
                 if (parts.Length < 12) continue;
                 int col = (int)parts[10];
-                int row = (int)parts[11];
+                var rowKey = parts.Length >= 13
+                    ? ((int)parts[11], (int)parts[12])
+                    : (1, (int)parts[11]);
 
                 string valStr = v.Data.ToString();
-                if (col == 5 && int.TryParse(valStr, out int t)) types[row] = t;
-                else if (col == 6) descriptions[row] = CleanString(valStr);
-                else if (col == 8 && int.TryParse(valStr, out int m)) maxCapacities[row] = m;
-                else if (col == 9 && int.TryParse(valStr, out int l)) currentLevels[row] = l;
+                if (col == 4 && int.TryParse(valStr, out int cls)) classes[rowKey] = cls;
+                else if (col == 5 && int.TryParse(valStr, out int t)) types[rowKey] = t;
+                else if (col == 6) descriptions[rowKey] = CleanString(valStr);
+                else if (col == 8 && int.TryParse(valStr, out int m)) maxCapacities[rowKey] = m;
+                else if (col == 9 && int.TryParse(valStr, out int l)) currentLevels[rowKey] = l;
             }
 
             var allRows = descriptions.Keys
                 .Union(maxCapacities.Keys)
                 .Union(currentLevels.Keys)
-                .OrderBy(x => x);
+                .OrderBy(x => x.dev)
+                .ThenBy(x => x.idx);
 
-            foreach (int r in allRows)
+            foreach (var r in allRows)
             {
-                string desc = descriptions.GetValueOrDefault(r, $"耗材单元 #{r}");
+                string desc = descriptions.GetValueOrDefault(r, $"耗材单元 #{r.idx}");
                 int max = maxCapacities.GetValueOrDefault(r, -2);
                 int cur = currentLevels.GetValueOrDefault(r, -2);
                 int typeCode = types.GetValueOrDefault(r, 3);
+                int supplyClass = classes.GetValueOrDefault(r, 3);
+                bool isReceptacle = supplyClass == 4 || typeCode == 4 || desc.Contains("废粉") || desc.Contains("waste", StringComparison.OrdinalIgnoreCase);
 
                 int percent = -1;
                 if (max > 0 && cur >= 0)
@@ -290,11 +338,11 @@ namespace ITAssetManager
                 }
                 else if (cur == -3)
                 {
-                    percent = 100; // 充足在用
+                    percent = isReceptacle ? 0 : 100; // 废粉盒 -3 表示有空间，耗材 -3 表示充足
                 }
                 else if (cur == 0)
                 {
-                    percent = 0; // 耗尽
+                    percent = 0;
                 }
 
                 string colorCode = ResolveSupplyColor(desc);
@@ -304,7 +352,7 @@ namespace ITAssetManager
                     4 => "废粉盒",
                     15 => "定影组件",
                     21 => "感光鼓/硒鼓",
-                    _ => "耗材"
+                    _ => isReceptacle ? "废粉盒" : "耗材"
                 };
 
                 data.Supplies.Add(new PrinterSupplyItem
@@ -314,36 +362,40 @@ namespace ITAssetManager
                     ColorCode = colorCode,
                     MaxCapacity = max,
                     CurrentLevel = cur,
-                    Percent = percent
+                    Percent = percent,
+                    IsReceptacle = isReceptacle
                 });
             }
         }
 
-        private static void ParseInputTable(List<Variable> vars, PrinterSnmpData data)
+        public static void ParseInputTable(List<Variable> vars, PrinterSnmpData data)
         {
-            // 1.3.6.1.2.1.43.8.2.1.<column>.<index>
+            // RFC 3805 OID 结构：1.3.6.1.2.1.43.8.2.1.<column>.<hrDeviceIndex>.<inputIndex> (13 arcs)
             // 18: Name, 8: MaxCapacity, 9: CurrentLevel
-            var names = new Dictionary<int, string>();
-            var maxCaps = new Dictionary<int, int>();
-            var levels = new Dictionary<int, int>();
+            var names = new Dictionary<(int dev, int idx), string>();
+            var maxCaps = new Dictionary<(int dev, int idx), int>();
+            var levels = new Dictionary<(int dev, int idx), int>();
 
             foreach (var v in vars)
             {
+                if (!IsValidSnmpValue(v.Data)) continue;
                 var parts = v.Id.ToNumerical();
                 if (parts.Length < 12) continue;
                 int col = (int)parts[10];
-                int row = (int)parts[11];
+                var rowKey = parts.Length >= 13
+                    ? ((int)parts[11], (int)parts[12])
+                    : (1, (int)parts[11]);
 
                 string valStr = v.Data.ToString();
-                if (col == 18) names[row] = CleanString(valStr);
-                else if (col == 8 && int.TryParse(valStr, out int m)) maxCaps[row] = m;
-                else if (col == 9 && int.TryParse(valStr, out int l)) levels[row] = l;
+                if (col == 18) names[rowKey] = CleanString(valStr);
+                else if (col == 8 && int.TryParse(valStr, out int m)) maxCaps[rowKey] = m;
+                else if (col == 9 && int.TryParse(valStr, out int l)) levels[rowKey] = l;
             }
 
-            var rows = names.Keys.Union(levels.Keys).OrderBy(x => x);
-            foreach (int r in rows)
+            var rows = names.Keys.Union(levels.Keys).OrderBy(x => x.dev).ThenBy(x => x.idx);
+            foreach (var r in rows)
             {
-                string name = names.GetValueOrDefault(r, $"纸盒 #{r}");
+                string name = names.GetValueOrDefault(r, $"纸盒 #{r.idx}");
                 int cur = levels.GetValueOrDefault(r, -2);
                 string status = cur switch
                 {

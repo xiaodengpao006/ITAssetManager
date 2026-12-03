@@ -12,6 +12,7 @@ namespace ITAssetManager
         public int PortIndex { get; set; }
         public string PortName { get; set; } = string.Empty;
         public string PortType { get; set; } = "以太网";
+        public int IfType { get; set; }
         public bool IsPhysical { get; set; } = true;
         public bool IsUp { get; set; }
         public string AdminStatus { get; set; } = "UP";

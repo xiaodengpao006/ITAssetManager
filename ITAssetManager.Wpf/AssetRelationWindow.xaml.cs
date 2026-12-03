@@ -33,7 +33,17 @@ namespace ITAssetManager.Wpf
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             lblSwNo.Text = _swNo;
-            lblOwner.Text = CurrentUser.RealName ?? "";
+            try
+            {
+                var target = await _assetRepository.GetAssetBySwNoAsync(_swNo);
+                lblOwner.Text = target != null
+                    ? $"{(string.IsNullOrWhiteSpace(target.OwnerName) ? "未分配" : target.OwnerName)} · {target.Department}"
+                    : "未登记";
+            }
+            catch
+            {
+                lblOwner.Text = "未登记";
+            }
             await LoadRelationsAsync();
         }
 
@@ -114,6 +124,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnAdd_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前账号为只读权限，无法新增资产关联。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (string.IsNullOrEmpty(_lookupSwNo))
             {
                 MessageBox.Show("请先查询并确认关联资产。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -121,19 +136,30 @@ namespace ITAssetManager.Wpf
             }
 
             string type = cmbType.SelectedItem?.ToString() ?? "其他";
-            string remark = ""; // 预留备注输入（界面未放，保持简洁）
+            string remark = "";
 
-            string? error = await _assetRepository.AddAssetRelationAsync(_swNo, _lookupSwNo, type, remark, CurrentUser.RealName ?? "Admin");
-            if (error != null)
-            {
-                MessageBox.Show(error, "无法添加关联", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            txtRelatedSwNo.Clear();
-            lblLookup.Text = "";
             btnAdd.IsEnabled = false;
-            await LoadRelationsAsync();
+            try
+            {
+                string? error = await _assetRepository.AddAssetRelationAsync(_swNo, _lookupSwNo, type, remark, CurrentUser.RealName ?? "Admin");
+                if (error != null)
+                {
+                    MessageBox.Show(error, "无法添加关联", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    btnAdd.IsEnabled = true;
+                    return;
+                }
+
+                txtRelatedSwNo.Clear();
+                lblLookup.Text = "";
+                _lookupSwNo = "";
+                await LoadRelationsAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetRelationWindow.BtnAdd_Click", ex);
+                MessageBox.Show("添加关联失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                btnAdd.IsEnabled = !string.IsNullOrEmpty(_lookupSwNo);
+            }
         }
 
         private async void BtnRemove_Click(object sender, RoutedEventArgs e)

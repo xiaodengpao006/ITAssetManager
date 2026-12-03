@@ -126,8 +126,16 @@ namespace ITAssetManager
             int seed = 42;
             foreach (var link in links)
             {
-                // 基于端点哈希生成确定性的仿真流量与健康状态
-                int hash = Math.Abs((link.SourceSwNo + link.TargetSwNo + link.SourcePort).GetHashCode() ^ seed);
+                // 保留已有离线/中断链路状态，绝不把离线设备链路反向染成正常在线
+                if (!link.IsActive)
+                {
+                    link.BandwidthUsagePercent = 0;
+                    link.BandwidthStatus = "中断";
+                    continue;
+                }
+
+                // 基于端点哈希生成确定性的仿真流量与健康状态（& 0x7FFFFFFF 防 int.MinValue 溢出）
+                int hash = ((link.SourceSwNo + link.TargetSwNo + link.SourcePort).GetHashCode() ^ seed) & 0x7FFFFFFF;
                 int rate = (hash % 85) + 10; // 10% ~ 95%
                 link.BandwidthUsagePercent = rate;
 
@@ -135,7 +143,7 @@ namespace ITAssetManager
                 {
                     link.BandwidthStatus = "拥塞";
                 }
-                else if (rate <= 15 && link.TargetPort.Contains("Down"))
+                else if (rate <= 15 && link.TargetPort.Contains("Down", StringComparison.OrdinalIgnoreCase))
                 {
                     link.BandwidthStatus = "中断";
                     link.IsActive = false;
@@ -143,7 +151,6 @@ namespace ITAssetManager
                 else
                 {
                     link.BandwidthStatus = "正常";
-                    link.IsActive = true;
                 }
             }
         }
@@ -169,8 +176,10 @@ namespace ITAssetManager
             string ip = NetworkDiagnosticsService.FirstIp(localNode.IpAddress);
             if (!IPAddress.TryParse(ip, out var targetIp) || targetIp == null) return detected;
 
-            var endpoint = new IPEndPoint(targetIp, 161);
-            var comm = new OctetString("public");
+            int snmpPort = 161;
+            string community = "public";
+            var endpoint = new IPEndPoint(targetIp, snmpPort);
+            var comm = new OctetString(community);
 
             try
             {
@@ -287,29 +296,53 @@ namespace ITAssetManager
                     TargetName = n.Name,
                     TargetPort = "GE0/0/24 (Uplink)",
                     LinkSpeed = "1 Gbps",
-                    IsActive = n.NetStatus == "在线"
+                    IsActive = root.NetStatus != "离线" && n.NetStatus != "离线"
                 });
             }
 
-            // 接入层连接外设 (打印机等)
-            if (l3Nodes.Count > 0 && l4Nodes.Count > 0)
+            // 当汇聚层 (L2) 与接入层 (L3) 同时存在时，串联 L2 -> L3 防止接入层孤岛
+            if (l2Nodes.Count > 0 && l3Nodes.Count > 0)
             {
-                int l3Idx = 0;
+                int l2Idx = 0;
+                foreach (var acc in l3Nodes)
+                {
+                    var agg = l2Nodes[l2Idx % l2Nodes.Count];
+                    links.Add(new TopologyLinkItem
+                    {
+                        SourceSwNo = agg.SwNo,
+                        SourceName = agg.Name,
+                        SourcePort = $"GE0/0/{((l2Idx / l2Nodes.Count) + 1)}",
+                        TargetSwNo = acc.SwNo,
+                        TargetName = acc.Name,
+                        TargetPort = "GE0/0/24 (Uplink)",
+                        LinkSpeed = "1 Gbps",
+                        IsActive = agg.NetStatus != "离线" && acc.NetStatus != "离线"
+                    });
+                    l2Idx++;
+                }
+            }
+
+            // 最低可用交换层连接终端外设层 (L4)，防止仅存在 L1/L2 + L4 时外设孤立
+            var uplinkPool = l3Nodes.Count > 0 ? l3Nodes : (l2Nodes.Count > 0 ? l2Nodes : l1Nodes);
+            if (uplinkPool.Count > 0 && l4Nodes.Count > 0)
+            {
+                int idx = 0;
                 foreach (var ep in l4Nodes)
                 {
-                    var sw = l3Nodes[l3Idx % l3Nodes.Count];
+                    var sw = uplinkPool[idx % uplinkPool.Count];
+                    if (sw.SwNo == ep.SwNo) continue;
                     links.Add(new TopologyLinkItem
                     {
                         SourceSwNo = sw.SwNo,
                         SourceName = sw.Name,
-                        SourcePort = $"Port {((l3Idx + 1) * 2)}",
+                        SourcePort = $"Port {((idx + 1) * 2)}",
                         TargetSwNo = ep.SwNo,
                         TargetName = ep.Name,
                         TargetPort = "Eth0",
                         LinkSpeed = "100 Mbps",
-                        IsActive = ep.NetStatus == "在线"
+                        IsActive = sw.NetStatus != "离线" && ep.NetStatus != "离线"
                     });
-                    l3Idx++;
+                    idx++;
                 }
             }
         }
@@ -323,11 +356,12 @@ namespace ITAssetManager
             var layers = nodes.GroupBy(n => n.Layer).OrderBy(g => g.Key).ToList();
             if (layers.Count == 0) return;
 
-            double cardWidth = 160;
-            double cardHeight = 68;
-            double topPadding = 50;
-            double usableHeight = Math.Max(canvasHeight - topPadding - 80, 300);
-            double layerStepY = usableHeight / Math.Max(layers.Count, 1);
+            double cardWidth = 176;
+            double cardHeight = 76;
+            double topPadding = 48;
+            double usableHeight = Math.Max(canvasHeight - topPadding - 96, 320);
+            double layerStepY = layers.Count > 1 ? usableHeight / (layers.Count - 1) : 0;
+            if (layerStepY < 130 && layers.Count > 1) layerStepY = 130;
 
             int layerIdx = 0;
             foreach (var group in layers)
@@ -337,7 +371,7 @@ namespace ITAssetManager
                 double layerY = topPadding + (layerIdx * layerStepY);
 
                 double totalNodeWidth = count * cardWidth;
-                double spacing = Math.Max((canvasWidth - totalNodeWidth) / (count + 1), 20);
+                double spacing = Math.Max((canvasWidth - totalNodeWidth) / (count + 1), 28);
 
                 for (int i = 0; i < count; i++)
                 {
@@ -348,8 +382,15 @@ namespace ITAssetManager
                 layerIdx++;
             }
 
-            // 同步链接端点坐标
-            var nodeMap = nodes.ToDictionary(n => n.SwNo, n => n);
+            // 安全建索引（防止重复或空 SwNo 导致 ToDictionary 异常崩溃）
+            var nodeMap = new Dictionary<string, TopologyNodeItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (var n in nodes)
+            {
+                if (!string.IsNullOrWhiteSpace(n.SwNo))
+                {
+                    nodeMap.TryAdd(n.SwNo, n);
+                }
+            }
             foreach (var l in links)
             {
                 if (nodeMap.TryGetValue(l.SourceSwNo, out var s) && nodeMap.TryGetValue(l.TargetSwNo, out var t))

@@ -1,350 +1,243 @@
 <Window x:Class="ITAssetManager.Wpf.NetworkDeviceDetailWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="网络设备详情" Width="980" Height="820"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="网络设备详情" Width="1020" Height="820"
+        MinWidth="860" MinHeight="620"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}"
         Loaded="Window_Loaded">
-    <Grid Margin="16">
+    <Grid Margin="16,14,16,14">
+        <!-- 修复严重裁切缺陷：ScrollViewer 放入 Height="*" 弹性行，底部关闭栏固定在 Auto 行 -->
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel>
-            <!-- 基本信息 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
-                <StackPanel>
-                    <TextBlock Text="基本信息" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                               FontSize="{StaticResource FontSizeBody}" Margin="0,0,0,10" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="16" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="16" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="设备名称" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="lblName" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="设备类型" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblType" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="品牌" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblBrand" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="型号" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblModel" Text="-" Foreground="{DynamicResource TextBrush}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="序列号" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="lblSn" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="资产编号" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblSwNo" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="厂区" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblSite" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="楼层" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblFloor" Text="-" Foreground="{DynamicResource TextBrush}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="4">
-                            <TextBlock Text="机房/机柜" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="lblCabinet" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="负责人" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblOwner" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="使用部门" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblDept" Text="-" Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Text="资产状态" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                            <TextBlock x:Name="lblAssetStatus" Text="-" Foreground="{DynamicResource TextBrush}" />
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- 网络信息 + 运行状态 -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="10" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+            <StackPanel>
+                <!-- 基本信息 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="网络信息" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                                   FontSize="{StaticResource FontSizeBody}" Margin="0,0,0,10" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12" VerticalAlignment="Center">
+                            <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,8,0">
+                                <Path Data="{StaticResource IconNetwork}" Style="{StaticResource IconPath}" Width="14" Height="14" Stroke="{DynamicResource BrushPrimary}" />
+                            </Border>
+                            <TextBlock Text="设备基本信息" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                       FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
+                        </StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="18" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="18" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="管理 IP" Style="{StaticResource FieldLabel}" />
-                                <TextBlock x:Name="lblIp" Text="-" Foreground="{DynamicResource TextBrush}" />
-                                <TextBlock Text="VLAN" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                                <TextBlock x:Name="lblVlan" Text="-" Foreground="{DynamicResource TextBrush}" />
-                                <TextBlock Text="DNS" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                                <TextBlock x:Name="lblDns" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="设备名称" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="lblName" Text="-" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="设备类型" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblType" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="品牌" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblBrand" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="型号" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblModel" Text="-" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1">
-                                <TextBlock Text="MAC 地址" Style="{StaticResource FieldLabel}" />
-                                <TextBlock x:Name="lblMac" Text="-" Foreground="{DynamicResource TextBrush}" />
-                                <TextBlock Text="网关" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                                <TextBlock x:Name="lblGateway" Text="-" Foreground="{DynamicResource TextBrush}" />
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="序列号" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="lblSn" Text="-" FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="资产编号" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblSwNo" Text="-" FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="厂区" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblSite" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="楼层" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblFloor" Text="-" Foreground="{DynamicResource TextBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="机房 / 机柜" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="lblCabinet" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="负责人" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblOwner" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="使用部门" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblDept" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="资产状态" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                <TextBlock x:Name="lblAssetStatus" Text="-" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
-                    <StackPanel>
-                        <TextBlock Text="运行状态" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                                   FontSize="{StaticResource FontSizeBody}" Margin="0,0,0,10" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                            <TextBlock Text="网络状态" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" />
-                            <Ellipse x:Name="dotNetStatus" Width="9" Height="9" Fill="{DynamicResource BrushSemanticRetired}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                            <TextBlock x:Name="lblNetStatus" Text="-" Foreground="{DynamicResource TextBrush}" Margin="6,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock Text="最后检测时间" Style="{StaticResource FieldLabel}" />
-                        <TextBlock x:Name="lblLastCheck" Text="-" Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock Text="Ping 延迟" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
-                        <TextBlock x:Name="lblPing" Text="-" Foreground="{DynamicResource TextBrush}" />
 
-                        <!-- 操作按钮 -->
-                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                            <Button x:Name="btnCheckNow" Content="立即检测" Padding="12,6" Margin="0,0,10,0"
-                                    Style="{StaticResource PrimaryButton}" Click="BtnCheckNow_Click" />
-                            <Button Content="编辑资产" Padding="12,6" Margin="0,0,10,0"
-                                    Style="{StaticResource SecondaryButton}" Click="BtnEdit_Click" />
-                            <Button Content="登记报修" Padding="12,6"
-                                    Style="{StaticResource SecondaryButton}" Click="BtnWorkOrder_Click" />
-                        </StackPanel>
+                <!-- 网络信息 + 运行状态 -->
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                        <!-- 检测结果 -->
-                        <TextBlock x:Name="lblDiagResult" Text="" Foreground="{DynamicResource MutedTextBrush}"
-                                   FontSize="{StaticResource FontSizeSmall}" Margin="0,10,0,0"
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <!-- 打印机专属 SNMP 智能耗材与印量看板 (RFC 3805) -->
-            <Border x:Name="bdPrinterSnmpCard" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="14" Padding="16,14" Margin="0,0,0,10" Visibility="Collapsed">
-                <StackPanel>
-                    <!-- 标头与刷新按钮 -->
-                    <DockPanel Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <Button x:Name="btnRefreshPrinterSnmp" Content="🔄 刷新 SNMP 耗材与印量" Padding="10,4"
-                                    Style="{StaticResource SecondaryButton}" FontSize="{DynamicResource FontSizeSmall}"
-                                    Click="BtnRefreshPrinterSnmp_Click" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="🖨️" FontSize="{DynamicResource FontSizeSubtitle}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="打印机 SNMP 智能耗材与印量看板" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                                       FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="RFC 3805 Printer-MIB" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
-                            </Border>
-                        </StackPanel>
-                    </DockPanel>
-
-                    <!-- 状态指标看板 (4项统计) -->
-                    <UniformGrid Columns="4" Margin="0,0,0,14">
-                        <!-- 1. 打印机状态 -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="运行状态" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center">
-                                    <Ellipse x:Name="dotPrinterStatus" Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="lblPrinterStatusText" Text="空闲就绪" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
+                    <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                            BorderThickness="1" CornerRadius="12" Padding="16,14">
+                        <StackPanel>
+                            <TextBlock Text="网络参数" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                       FontSize="{DynamicResource FontSizeBody}" Margin="0,0,0,10" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="管理 IP" Style="{StaticResource FieldLabel}" />
+                                    <TextBlock x:Name="lblIp" Text="-" FontFamily="{DynamicResource FontFamilyMonospace}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                    <TextBlock Text="VLAN" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                    <TextBlock x:Name="lblVlan" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="DNS" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                    <TextBlock x:Name="lblDns" Text="-" FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource TextBrush}" />
                                 </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 2. 累计总印量 (自动抄表) -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0"
-                                ToolTip="整机生命周期累计打印张数（RFC 3805 prtMarkerLifeCount，用于月度租金与抄表对账）">
-                            <StackPanel>
-                                <TextBlock Text="累计总印量 (自动抄表)" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblPrinterTotalPages" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeDisplay}" Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 3. 连续开机时间 -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="连续开机时间" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblPrinterUptime" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 4. 液晶屏文本 -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
-                            <StackPanel>
-                                <TextBlock Text="当前液晶屏提示" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblPrinterScreenText" Text="—" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Border>
-                    </UniformGrid>
-
-                    <!-- 硬件告警信息提示栏 (若有卡纸/缺纸等) -->
-                    <Border x:Name="bdPrinterAlertBanner" Background="#15EF4444" BorderBrush="#33EF4444" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,12" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⚠️ 硬件预警：" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" FontSize="{DynamicResource FontSizeSmall}" />
-                            <TextBlock x:Name="txtPrinterAlerts" Text="" Foreground="{DynamicResource BrushSemanticDangerFg}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="MAC 地址" Style="{StaticResource FieldLabel}" />
+                                    <TextBlock x:Name="lblMac" Text="-" FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="默认网关" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
+                                    <TextBlock x:Name="lblGateway" Text="-" FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource TextBrush}" />
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
                     </Border>
 
-                    <!-- 碳粉与墨盒余量柱状图 (CMYK) -->
-                    <TextBlock Text="耗材余量监测 (碳粉 / 硒鼓 / 废粉仓)" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
-                    <ItemsControl x:Name="icPrinterSupplies" Margin="0,0,0,12">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,6">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="220" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="110" />
-                                        </Grid.ColumnDefinitions>
+                    <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                            BorderThickness="1" CornerRadius="12" Padding="16,14">
+                        <StackPanel>
+                            <TextBlock Text="实时运行状态与诊断" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                       FontSize="{DynamicResource FontSizeBody}" Margin="0,0,0,10" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
+                                <TextBlock Text="当前状态" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center" />
+                                <Ellipse x:Name="dotNetStatus" Width="8" Height="8" Fill="{DynamicResource BrushSemanticRetired}" Margin="10,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="lblNetStatus" Text="-" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="最后检测时间" Style="{StaticResource FieldLabel}" />
+                                    <TextBlock x:Name="lblLastCheck" Text="-" Foreground="{DynamicResource TextBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Ping 延迟" Style="{StaticResource FieldLabel}" />
+                                    <TextBlock x:Name="lblPing" Text="-" FontFamily="{DynamicResource FontFamilyMonospace}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                                </StackPanel>
+                            </Grid>
 
-                                        <!-- 耗材名称与类型 -->
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                            <TextBlock Text="{Binding SupplyType}" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                                        </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <Button x:Name="btnCheckNow" Content="立即检测" Height="32" Padding="12,0" Margin="0,0,8,0"
+                                        Style="{StaticResource PrimaryButton}" utils:UiIcon.Data="{StaticResource IconPulse}" Click="BtnCheckNow_Click" />
+                                <Button Content="编辑设备" Height="32" Padding="12,0" Margin="0,0,8,0"
+                                        Style="{StaticResource SecondaryButton}" Click="BtnEdit_Click" />
+                                <Button Content="登记报修" Height="32" Padding="12,0"
+                                        Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconWrench}" Click="BtnWorkOrder_Click" />
+                            </StackPanel>
 
-                                        <!-- 进度条 -->
-                                        <ProgressBar Grid.Column="1" Value="{Binding Percent}" Maximum="100" Height="12" Margin="14,0" VerticalAlignment="Center"
-                                                     Foreground="{Binding ColorCode, Converter={StaticResource HexToBrush}}" Background="#1E000000" />
+                            <TextBlock x:Name="lblDiagResult" Text="" Foreground="{DynamicResource MutedTextBrush}"
+                                       FontSize="{DynamicResource FontSizeSmall}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
-                                        <!-- 余量与预警提示 -->
-                                        <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding LevelDisplay}" FontWeight="Bold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Right" />
-                                            <TextBlock Text="[低余量告警]" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="#EF4444" HorizontalAlignment="Right"
-                                                       Visibility="{Binding IsLow, Converter={StaticResource BoolToVis}}" />
-                                        </StackPanel>
-                                    </Grid>
+                <!-- 打印机专属 SNMP 智能耗材与印量看板 (RFC 3805) -->
+                <Border x:Name="bdPrinterSnmpCard" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button x:Name="btnRefreshPrinterSnmp" DockPanel.Dock="Right" Content="刷新耗材" Height="30" Padding="11,0"
+                                    Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconRefresh}"
+                                    Click="BtnRefreshPrinterSnmp_Click" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,8,0">
+                                    <Path Data="{StaticResource IconPrinter}" Style="{StaticResource IconPath}" Width="14" Height="14" Stroke="{DynamicResource BrushPrimary}" />
                                 </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                <TextBlock Text="打印机 SNMP 智能耗材与印量看板" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                           FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
+                                <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="5" Padding="6,1.5" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="RFC 3805 Printer-MIB" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
 
-                    <!-- 纸盒状态流 -->
-                    <DockPanel x:Name="dpTraysPanel" Margin="0,0,0,4">
-                        <TextBlock Text="进纸盘状态：" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <ItemsControl x:Name="icPrinterTrays">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
+                        <UniformGrid Columns="4" Margin="0,0,0,12">
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="运行状态" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center">
+                                        <Ellipse x:Name="dotPrinterStatus" Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="lblPrinterStatusText" Text="空闲就绪" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0"
+                                    ToolTip="整机生命周期累计打印张数（RFC 3805 prtMarkerLifeCount）">
+                                <StackPanel>
+                                    <TextBlock Text="累计总印量 (自动抄表)" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock x:Name="lblPrinterTotalPages" Text="—" FontWeight="Bold" FontSize="20" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="连续开机时间" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock x:Name="lblPrinterUptime" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                                <StackPanel>
+                                    <TextBlock Text="当前液晶屏提示" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock x:Name="lblPrinterScreenText" Text="—" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border x:Name="bdPrinterAlertBanner" Background="{DynamicResource BrushSemanticDangerDim}" BorderBrush="{DynamicResource BrushSemanticDanger}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,0,0,12" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconAlert}" Style="{StaticResource IconPath}" Width="14" Height="14" Stroke="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="硬件预警：" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDangerFg}" FontSize="{DynamicResource FontSizeSmall}" />
+                                <TextBlock x:Name="txtPrinterAlerts" Text="" Foreground="{DynamicResource BrushSemanticDangerFg}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="耗材余量监测 (碳粉 / 硒鼓 / 废粉仓)" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+                        <ItemsControl x:Name="icPrinterSupplies" Margin="0,0,0,10">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource BrushSidebarHover}" CornerRadius="6" Padding="8,3" Margin="0,0,8,4">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Name}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,4,0" />
-                                            <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                        </StackPanel>
+                                    <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="220" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="120" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                <TextBlock Text="{Binding SupplyType}" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <ProgressBar Grid.Column="1" Value="{Binding Percent}" Maximum="100" Height="10" Margin="14,0" VerticalAlignment="Center"
+                                                         Foreground="{Binding ColorCode, Converter={StaticResource HexToBrush}}" Background="{DynamicResource BrushBorder}" />
+                                            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding LevelDisplay}" FontWeight="Bold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Right" />
+                                                <TextBlock Text="低余量告警" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" HorizontalAlignment="Right"
+                                                           Visibility="{Binding IsLow, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
 
-            <!-- 交换机/路由器专属 SNMP 智能端口矩阵与流量看板 (RFC 2863) -->
-            <Border x:Name="bdSwitchSnmpCard" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="14" Padding="16,14" Margin="0,0,0,10" Visibility="Collapsed">
-                <StackPanel>
-                    <!-- 标头与刷新按钮 -->
-                    <DockPanel Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <Button x:Name="btnRefreshSwitchSnmp" Content="🔄 刷新 SNMP 端口状态" Padding="10,4"
-                                    Style="{StaticResource SecondaryButton}" FontSize="{DynamicResource FontSizeSmall}"
-                                    Click="BtnRefreshSwitchSnmp_Click" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="🔌" FontSize="{DynamicResource FontSizeSubtitle}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="交换机/路由器 SNMP 端口矩阵与流量看板" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                                       FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
-                            <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="RFC 2863 IF-MIB / Bridge-MIB" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
-                            </Border>
-                        </StackPanel>
-                    </DockPanel>
-
-                    <!-- 状态与容量指标看板 (4项统计) -->
-                    <UniformGrid Columns="4" Margin="0,0,0,14">
-                        <!-- 1. 端口容量与利用率 -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="端口利用率" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblSwitchPortUtil" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeDisplay}" Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 2. 在用端口 (Link UP) -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="已连接端口 (Link UP)" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblSwitchUpCount" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeDisplay}" Foreground="#10B981" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 3. 空闲待用 (Link DOWN) -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
-                            <StackPanel>
-                                <TextBlock Text="空闲待用端口 (Link DOWN)" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblSwitchDownCount" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeDisplay}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 4. 连续开机时间 -->
-                        <Border Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
-                            <StackPanel>
-                                <TextBlock Text="连续开机时间" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock x:Name="lblSwitchUptime" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Border>
-                    </UniformGrid>
-
-                    <!-- 拟物化交换机前面板 (Port Faceplate / 端口插口矩阵) -->
-                    <Border Background="#0B1329" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12">
-                        <StackPanel>
-                            <!-- 面板标题与图例 -->
-                            <DockPanel Margin="0,0,0,10">
-                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="千兆 (1G)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Fill="#EAB308" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="百兆 (100M)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Fill="#0EA5E9" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="万兆 (10G)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Fill="#475569" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="空闲 (Down)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#64748B" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="错包/报警" FontSize="{DynamicResource FontSizeTiny}" Foreground="#F87171" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="🎛️ 物理端口插口矩阵 (PORT FACEPLATE)" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="#64748B" />
-                                </StackPanel>
-                            </DockPanel>
-
-                            <!-- 端口插口流 -->
-                            <ItemsControl x:Name="icSwitchPorts">
+                        <DockPanel x:Name="dpTraysPanel" Margin="0,0,0,2">
+                            <TextBlock Text="进纸盘状态：" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ItemsControl x:Name="icPrinterTrays">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <WrapPanel Orientation="Horizontal" />
@@ -352,185 +245,282 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6"
-                                                Width="46" Height="48" Margin="3" ToolTip="{Binding ToolTipText}" Cursor="Hand">
-                                            <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                    <!-- LED 指示灯 -->
-                                                    <Ellipse Width="6" Height="6" Fill="{Binding StatusColor, Converter={StaticResource HexToBrush}}" Margin="0,0,0,3" HorizontalAlignment="Center" />
-                                                    <!-- RJ45 端口微插槽轮廓 -->
-                                                    <Border Width="18" Height="10" Background="#0F172A" BorderBrush="#475569" BorderThickness="1" CornerRadius="2" HorizontalAlignment="Center" />
-                                                    <!-- 端口编号 -->
-                                                    <TextBlock Text="{Binding PortIndex}" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0" />
-                                                </StackPanel>
-                                            </Grid>
+                                        <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,8,4">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,4,0" />
+                                                <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                            </StackPanel>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </StackPanel>
-                    </Border>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
 
-                    <!-- 端口明细清单（支持快速过滤与搜索） -->
-                    <DockPanel Margin="0,0,0,6">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <TextBox x:Name="txtSwitchPortSearch" Width="180" Height="26" FontSize="{DynamicResource FontSizeTiny}"
-                                     Padding="6,2" VerticalContentAlignment="Center"
-                                     BorderBrush="{DynamicResource BrushBorder}" Background="{DynamicResource BrushInputBg}"
-                                     ToolTip="输入端口号、名称、别名或接入 MAC 进行过滤"
+                <!-- 交换机/路由器专属 SNMP 智能端口矩阵与流量看板 (RFC 2863) -->
+                <Border x:Name="bdSwitchSnmpCard" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button x:Name="btnRefreshSwitchSnmp" DockPanel.Dock="Right" Content="刷新端口" Height="30" Padding="11,0"
+                                    Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconRefresh}"
+                                    Click="BtnRefreshSwitchSnmp_Click" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,8,0">
+                                    <Path Data="{StaticResource IconPlug}" Style="{StaticResource IconPath}" Width="14" Height="14" Stroke="{DynamicResource BrushPrimary}" />
+                                </Border>
+                                <TextBlock Text="交换机 / 路由器 SNMP 端口矩阵与流量看板" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                           FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
+                                <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="5" Padding="6,1.5" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="RFC 2863 IF-MIB / Bridge-MIB" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <UniformGrid Columns="4" Margin="0,0,0,12">
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="端口利用率" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock x:Name="lblSwitchPortUtil" Text="—" FontWeight="Bold" FontSize="20" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource BrushPrimary}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="已连接端口 (Link UP)" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock x:Name="lblSwitchUpCount" Text="—" FontWeight="Bold" FontSize="20" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource BrushSemanticSuccess}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="空闲待用端口 (Link DOWN)" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock x:Name="lblSwitchDownCount" Text="—" FontWeight="Bold" FontSize="20" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="10" Padding="12,8">
+                                <StackPanel>
+                                    <TextBlock Text="连续开机时间" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock x:Name="lblSwitchUptime" Text="—" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- 交换机物理前面板矩阵 (深蓝面板) -->
+                        <Border Background="#0B1329" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,12">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,4,0" />
+                                            <TextBlock Text="千兆 (1G)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="#EAB308" Margin="0,0,4,0" />
+                                            <TextBlock Text="百兆 (100M)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="#0EA5E9" Margin="0,0,4,0" />
+                                            <TextBlock Text="万兆 (10G)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#94A3B8" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="#475569" Margin="0,0,4,0" />
+                                            <TextBlock Text="空闲 (Down)" FontSize="{DynamicResource FontSizeTiny}" Foreground="#64748B" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,4,0" />
+                                            <TextBlock Text="错包 / 报警" FontSize="{DynamicResource FontSizeTiny}" Foreground="#F87171" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <TextBlock Text="物理端口插口矩阵 (PORT FACEPLATE)" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="#94A3B8" VerticalAlignment="Center" />
+                                </DockPanel>
+
+                                <ItemsControl x:Name="icSwitchPorts">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="6"
+                                                    Width="46" Height="48" Margin="3" ToolTip="{Binding ToolTipText}" Cursor="Hand">
+                                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Ellipse Width="6" Height="6" Fill="{Binding StatusColor, Converter={StaticResource HexToBrush}}" Margin="0,0,0,3" HorizontalAlignment="Center" />
+                                                    <Border Width="18" Height="10" Background="#0F172A" BorderBrush="#475569" BorderThickness="1" CornerRadius="2" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="{Binding PortIndex}" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBox x:Name="txtSwitchPortSearch" DockPanel.Dock="Right" Width="210" Height="28"
+                                     Style="{StaticResource ModernSearchBox}"
+                                     Tag="过滤端口名 / 别名 / MAC..."
                                      TextChanged="TxtSwitchPortSearch_TextChanged" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="端口状态明细表" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <RadioButton x:Name="rbPortFilterAll" Content="全部" IsChecked="True" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,8,0" Checked="RbPortFilter_Checked" />
-                            <RadioButton x:Name="rbPortFilterUp" Content="仅在用 (UP)" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,8,0" Checked="RbPortFilter_Checked" />
-                            <RadioButton x:Name="rbPortFilterDown" Content="仅空闲 (DOWN)" FontSize="{DynamicResource FontSizeTiny}" Checked="RbPortFilter_Checked" />
-                        </StackPanel>
-                    </DockPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="端口状态明细表" FontWeight="SemiBold" FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="rbPortFilterAll" GroupName="SwPortFilter" Style="{StaticResource ModernSegmentedToggle}" Content="全部" IsChecked="True" Checked="RbPortFilter_Checked" />
+                                        <RadioButton x:Name="rbPortFilterUp" GroupName="SwPortFilter" Style="{StaticResource ModernSegmentedToggle}" Content="仅在用 (UP)" Checked="RbPortFilter_Checked" />
+                                        <RadioButton x:Name="rbPortFilterDown" GroupName="SwPortFilter" Style="{StaticResource ModernSegmentedToggle}" Content="仅空闲 (DOWN)" Checked="RbPortFilter_Checked" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
 
-                    <DataGrid x:Name="dgvSwitchPorts" AutoGenerateColumns="False" IsReadOnly="True" Height="150"
-                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                              BorderThickness="1" BorderBrush="{DynamicResource BrushBorder}"
-                              Background="Transparent" EnableRowVirtualization="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="端口" Binding="{Binding PortIndex}" Width="50" FontWeight="Bold" />
-                            <DataGridTextColumn Header="名称" Binding="{Binding PortName}" Width="100" FontWeight="SemiBold" />
-                            <DataGridTemplateColumn Header="状态" Width="80">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <Border CornerRadius="4" Padding="4,1" HorizontalAlignment="Center"
-                                                Background="{Binding StatusColor, Converter={StaticResource HexToBrush}}">
-                                            <TextBlock Text="{Binding OperStatus}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="White" />
-                                        </Border>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="协商速率" Binding="{Binding SpeedDisplay}" Width="110" />
-                            <DataGridTextColumn Header="端口别名 (Alias)" Binding="{Binding Alias}" Width="120" />
-                            <DataGridTextColumn Header="接入终端 MAC" Binding="{Binding ConnectedMac}" Width="140" FontFamily="{DynamicResource FontFamilyMonospace}" />
-                            <DataGridTextColumn Header="累计流量 (RX / TX)" Binding="{Binding TrafficDisplay}" Width="150" />
-                            <DataGridTextColumn Header="错包 (In / Out)" Binding="{Binding InErrors}" Width="90" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </StackPanel>
-            </Border>
+                        <DataGrid x:Name="dgvSwitchPorts" AutoGenerateColumns="False" IsReadOnly="True" Height="160"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  BorderThickness="1" BorderBrush="{DynamicResource BrushBorder}"
+                                  Background="Transparent" EnableRowVirtualization="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="端口" Binding="{Binding PortIndex}" Width="54" FontWeight="Bold" />
+                                <DataGridTextColumn Header="名称" Binding="{Binding PortName}" Width="110" FontWeight="SemiBold" />
+                                <DataGridTemplateColumn Header="状态" Width="76">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="4" Padding="5,1" HorizontalAlignment="Center"
+                                                    Background="{Binding StatusColor, Converter={StaticResource HexToBrush}}">
+                                                <TextBlock Text="{Binding OperStatus}" FontSize="{DynamicResource FontSizeTiny}" FontWeight="Bold" Foreground="White" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="协商速率" Binding="{Binding SpeedDisplay}" Width="115" />
+                                <DataGridTextColumn Header="端口别名" Binding="{Binding Alias}" Width="120" />
+                                <DataGridTextColumn Header="接入终端 MAC" Binding="{Binding ConnectedMac}" Width="145" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                                <DataGridTextColumn Header="累计流量 (RX / TX)" Binding="{Binding TrafficDisplay}" Width="160" />
+                                <DataGridTextColumn Header="错包" Binding="{Binding InErrors}" Width="70" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
 
-            <!-- 变更履历 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
-                <StackPanel>
-                    <TextBlock Text="变更履历" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                               FontSize="{StaticResource FontSizeBody}" Margin="0,0,0,8" />
-                    <DataGrid x:Name="dgvLogs" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
-                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                              BorderThickness="0" Background="Transparent" EnableRowVirtualization="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="操作时间" Binding="{Binding 操作时间}" Width="150" />
-                            <DataGridTextColumn Header="操作类型" Binding="{Binding 操作类型}" Width="100" />
-                            <DataGridTextColumn Header="操作人" Binding="{Binding 操作人}" Width="80" />
-                            <DataGridTextColumn Header="详细变更内容" Binding="{Binding 详细变更内容}" Width="*" MaxWidth="420" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </StackPanel>
-            </Border>
+                <!-- 变更履历 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="变更履历" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                   FontSize="{DynamicResource FontSizeBody}" Margin="0,0,0,8" />
+                        <DataGrid x:Name="dgvLogs" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  BorderThickness="0" Background="Transparent" EnableRowVirtualization="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="操作时间" Binding="{Binding 操作时间}" Width="150" />
+                                <DataGridTextColumn Header="操作类型" Binding="{Binding 操作类型}" Width="100" />
+                                <DataGridTextColumn Header="操作人" Binding="{Binding 操作人}" Width="84" />
+                                <DataGridTextColumn Header="详细变更内容" Binding="{Binding 详细变更内容}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
 
-            <!-- 维修记录 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
-                <StackPanel>
-                    <TextBlock Text="维修记录" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                               FontSize="{StaticResource FontSizeBody}" Margin="0,0,0,8" />
-                    <DataGrid x:Name="dgvWorkOrders" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
-                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                              BorderThickness="0" Background="Transparent" EnableRowVirtualization="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="报修时间" Binding="{Binding 报修时间}" Width="140" />
-                            <DataGridTextColumn Header="报修人" Binding="{Binding 报修人}" Width="80" />
-                            <DataGridTextColumn Header="问题分类" Binding="{Binding 问题分类}" Width="90" />
-                            <DataGridTextColumn Header="故障现象" Binding="{Binding 故障现象}" Width="*" MaxWidth="420" />
-                            <DataGridTextColumn Header="解决状态" Binding="{Binding 解决状态}" Width="70" />
-                            <DataGridTextColumn Header="处理人" Binding="{Binding 处理人}" Width="80" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </StackPanel>
-            </Border>
+                <!-- 维修记录 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="维修记录" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                   FontSize="{DynamicResource FontSizeBody}" Margin="0,0,0,8" />
+                        <DataGrid x:Name="dgvWorkOrders" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  BorderThickness="0" Background="Transparent" EnableRowVirtualization="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="报修时间" Binding="{Binding 报修时间}" Width="140" />
+                                <DataGridTextColumn Header="报修人" Binding="{Binding 报修人}" Width="80" />
+                                <DataGridTextColumn Header="问题分类" Binding="{Binding 问题分类}" Width="96" />
+                                <DataGridTextColumn Header="故障现象" Binding="{Binding 故障现象}" Width="*" />
+                                <DataGridTextColumn Header="解决状态" Binding="{Binding 解决状态}" Width="76" />
+                                <DataGridTextColumn Header="处理人" Binding="{Binding 处理人}" Width="80" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
 
-            <!-- 检测记录 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
-                <StackPanel>
-                    <TextBlock Text="检测记录" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                               FontSize="{StaticResource FontSizeBody}" Margin="0,0,0,8" />
-                    <DataGrid x:Name="dgvChecks" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
-                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                              BorderThickness="0" Background="Transparent" EnableRowVirtualization="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="检测时间" Binding="{Binding 检测时间}" Width="150" />
-                            <DataGridTextColumn Header="网络状态" Binding="{Binding 网络状态}" Width="80" />
-                            <DataGridTextColumn Header="Ping延迟" Binding="{Binding Ping延迟}" Width="80" />
-                            <DataGridTextColumn Header="DNS" Binding="{Binding DNS}" Width="60" />
-                            <DataGridTextColumn Header="端口" Binding="{Binding 端口}" Width="*" MaxWidth="420" />
-                            <DataGridTextColumn Header="操作人" Binding="{Binding 操作人}" Width="80" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </StackPanel>
-            </Border>
+                <!-- 检测记录 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="检测记录" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                   FontSize="{DynamicResource FontSizeBody}" Margin="0,0,0,8" />
+                        <DataGrid x:Name="dgvChecks" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  BorderThickness="0" Background="Transparent" EnableRowVirtualization="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="检测时间" Binding="{Binding 检测时间}" Width="150" />
+                                <DataGridTextColumn Header="网络状态" Binding="{Binding 网络状态}" Width="84" />
+                                <DataGridTextColumn Header="Ping延迟" Binding="{Binding Ping延迟}" Width="84" />
+                                <DataGridTextColumn Header="DNS" Binding="{Binding DNS}" Width="64" />
+                                <DataGridTextColumn Header="端口" Binding="{Binding 端口}" Width="*" />
+                                <DataGridTextColumn Header="操作人" Binding="{Binding 操作人}" Width="84" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
 
-            <!-- 网络设备配置版本备份与比对 -->
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,10">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                            <Button x:Name="btnBackupConfig" Content="➕ 备份新配置" Padding="10,4" Margin="0,0,8,0"
-                                    Style="{StaticResource PrimaryButton}" Click="BtnBackupConfig_Click" />
-                            <Button x:Name="btnDiffConfigs" Content="🔍 版本比对 (Diff)" Padding="10,4"
-                                    Style="{StaticResource SecondaryButton}" Click="BtnDiffConfigs_Click" />
-                        </StackPanel>
-                        <TextBlock Text="⚙️ 设备配置版本库 (Running-Config)" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
-                                   FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center" />
-                    </DockPanel>
+                <!-- 网络设备配置版本备份与比对 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,8">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <Button x:Name="btnBackupConfig" Content="备份配置" Height="30" Padding="11,0" Margin="0,0,8,0"
+                                        Style="{StaticResource PrimaryButton}" utils:UiIcon.Data="{StaticResource IconPlus}"
+                                        Click="BtnBackupConfig_Click" />
+                                <Button x:Name="btnDiffConfigs" Content="版本比对" Height="30" Padding="11,0"
+                                        Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconSearch}"
+                                        Click="BtnDiffConfigs_Click" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconSettings}" Style="{StaticResource IconPath}" Width="15" Height="15" Stroke="{DynamicResource BrushPrimary}" Margin="0,0,7,0" />
+                                <TextBlock Text="设备配置版本库 (Running-Config)" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                           FontSize="{DynamicResource FontSizeBody}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
 
-                    <DataGrid x:Name="dgvConfigs" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
-                              HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                              HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                              BorderThickness="0" Background="Transparent" EnableRowVirtualization="True"
-                              SelectionMode="Extended">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="版本标签" Binding="{Binding VersionLabel}" Width="140" />
-                            <DataGridTextColumn Header="备份时间" Binding="{Binding BackupTime, StringFormat='yyyy-MM-dd HH:mm:ss'}" Width="150" />
-                            <DataGridTextColumn Header="备份人员" Binding="{Binding Operator}" Width="90" />
-                            <DataGridTextColumn Header="SHA-256 指纹" Binding="{Binding ConfigHash}" Width="180" />
-                            <DataGridTextColumn Header="备注说明" Binding="{Binding Remark}" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                        <DataGrid x:Name="dgvConfigs" AutoGenerateColumns="False" IsReadOnly="True" Height="140"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  BorderThickness="0" Background="Transparent" EnableRowVirtualization="True"
+                                  SelectionMode="Extended">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="版本标签" Binding="{Binding VersionLabel}" Width="150" FontWeight="SemiBold" />
+                                <DataGridTextColumn Header="备份时间" Binding="{Binding BackupTime, StringFormat='yyyy-MM-dd HH:mm:ss'}" Width="155" />
+                                <DataGridTextColumn Header="备份人员" Binding="{Binding Operator}" Width="90" />
+                                <DataGridTextColumn Header="SHA-256 指纹" Binding="{Binding ConfigHash}" Width="190" FontFamily="{DynamicResource FontFamilyMonospace}" />
+                                <DataGridTextColumn Header="备注说明" Binding="{Binding Remark}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
 
-                    <!-- 配置差异对比结果展示区 (默认折叠) -->
-                    <Border x:Name="bdConfigDiff" Background="#0f172a" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0" Visibility="Collapsed">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,6">
-                                <Button Content="✕ 收起比对" Padding="8,2" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" FontSize="11" Click="BtnCloseDiff_Click" />
-                                <TextBlock x:Name="lblDiffTitle" Text="版本比对结果" FontWeight="Bold" Foreground="#38bdf8" FontSize="13" />
-                            </DockPanel>
-                            <TextBox x:Name="txtDiffResult" Height="180" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12"
-                                     Background="#020617" Foreground="#e2e8f0" IsReadOnly="True"
-                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                     TextWrapping="NoWrap" BorderThickness="0" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Border>
-
-            <!-- 底部 -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
-                <Button Content="关闭窗口" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
-                        Click="BtnClose_Click" />
+                        <Border x:Name="bdConfigDiff" Background="#0F172A" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0" Visibility="Collapsed">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <Button Content="收起比对" Height="24" Padding="8,0" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" FontSize="11" Click="BtnCloseDiff_Click" />
+                                    <TextBlock x:Name="lblDiffTitle" Text="版本比对结果" FontWeight="Bold" Foreground="#38BDF8" FontSize="13" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBox x:Name="txtDiffResult" Height="190" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12"
+                                         Background="#020617" Foreground="#E2E8F0" IsReadOnly="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         TextWrapping="NoWrap" BorderThickness="0" Padding="8,6" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </StackPanel>
         </ScrollViewer>
+
+        <!-- 底部固定操作栏 -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="关闭窗口" Width="96" Height="34" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

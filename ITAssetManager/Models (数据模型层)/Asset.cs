@@ -235,17 +235,25 @@ namespace ITAssetManager
         [DisplayName("支持电话/联系人")]
         public string SupportContact { get; set; } = string.Empty;
 
-        /// <summary>当前已计提折旧金额（按直线法/平均年限法月度计提）</summary>
+        /// <summary>当前已计提折旧金额（按直线法/平均年限法月度计提；残值率严格限幅 [0, 100]）</summary>
         [Browsable(false)]
         public decimal AccumulatedDepreciation
         {
             get
             {
                 if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return 0m;
-                if (!DateTime.TryParse(BuyDate, out DateTime buyDt)) return 0m;
+                string normalized = NormalizeDate(BuyDate);
+                if (string.IsNullOrEmpty(normalized) ||
+                    !DateTime.TryParseExact(normalized, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out DateTime buyDt))
+                    return 0m;
+
+                decimal clampedSalvage = Math.Clamp(SalvageRate, 0m, 100m);
                 int totalMonths = Math.Max(DepreciationYears * 12, 1);
-                int passedMonths = Math.Max(0, ((DateTime.Now.Year - buyDt.Year) * 12) + DateTime.Now.Month - buyDt.Month);
-                decimal depreciableAmount = BuyPrice.Value * (1 - (SalvageRate / 100m));
+                int passedMonths = ((DateTime.Today.Year - buyDt.Year) * 12) + DateTime.Today.Month - buyDt.Month;
+                if (DateTime.Today.Day < buyDt.Day) passedMonths--;
+                if (passedMonths < 0) passedMonths = 0;
+
+                decimal depreciableAmount = BuyPrice.Value * (1m - (clampedSalvage / 100m));
                 if (passedMonths >= totalMonths) return Math.Round(depreciableAmount, 2);
                 decimal monthlyDepr = depreciableAmount / totalMonths;
                 return Math.Round(monthlyDepr * passedMonths, 2);
@@ -259,7 +267,8 @@ namespace ITAssetManager
             get
             {
                 if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return 0m;
-                return Math.Max(Math.Round(BuyPrice.Value - AccumulatedDepreciation, 2), Math.Round(BuyPrice.Value * (SalvageRate / 100m), 2));
+                decimal clampedSalvage = Math.Clamp(SalvageRate, 0m, 100m);
+                return Math.Max(Math.Round(BuyPrice.Value - AccumulatedDepreciation, 2), Math.Round(BuyPrice.Value * (clampedSalvage / 100m), 2));
             }
         }
 
@@ -270,7 +279,8 @@ namespace ITAssetManager
             get
             {
                 if (!BuyPrice.HasValue || BuyPrice.Value <= 0) return 0;
-                decimal depreciable = BuyPrice.Value * (1 - (SalvageRate / 100m));
+                decimal clampedSalvage = Math.Clamp(SalvageRate, 0m, 100m);
+                decimal depreciable = BuyPrice.Value * (1m - (clampedSalvage / 100m));
                 if (depreciable <= 0) return 100;
                 return Math.Min(100.0, Math.Round((double)(AccumulatedDepreciation / depreciable) * 100, 1));
             }
@@ -778,13 +788,27 @@ namespace ITAssetManager
         [Browsable(false)]
         public bool IsAirGapped => string.Equals(NetworkMode, "生产网隔离", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>最后通信或核验距今天数</summary>
+        /// <summary>最后真实心跳或核验距今天数（优先采信 Agent/网络扫描心跳，避免手工改字段造成伪活跃）</summary>
         [Browsable(false)]
         public int? DaysSinceLastSeen
         {
             get
             {
-                var dt = UpdatedAt ?? LastAuditDate;
+                DateTime? dt;
+                if (IsAirGapped)
+                {
+                    dt = LastAuditDate ?? UpdatedAt;
+                }
+                else
+                {
+                    dt = (AgentLastSeen, LastNetworkSeen) switch
+                    {
+                        (DateTime a, DateTime n) => a >= n ? a : n,
+                        (DateTime a, null) => a,
+                        (null, DateTime n) => n,
+                        _ => LastAuditDate ?? UpdatedAt
+                    };
+                }
                 if (!dt.HasValue) return null;
                 var days = (int)(DateTime.Today - dt.Value.Date).TotalDays;
                 return days < 0 ? 0 : days;
@@ -817,9 +841,11 @@ namespace ITAssetManager
             }
         }
 
-        /// <summary>虚拟化微标文本</summary>
+        /// <summary>虚拟化微标文本（纯文字零 Emoji）</summary>
         [Browsable(false)]
-        public string VirtualBadge => IsVirtual ? $"☁️ {VirtualPlatform}" : "💻 物理机";
+        public string VirtualBadge => IsVirtual
+            ? (string.IsNullOrWhiteSpace(VirtualPlatform) || VirtualPlatform == "物理机" ? "虚拟机" : VirtualPlatform)
+            : "物理机";
 
         [Browsable(false)]
         public string VirtualBadgeBg => IsVirtual ? "#312E81" : "#1E293B";
@@ -827,7 +853,7 @@ namespace ITAssetManager
         [Browsable(false)]
         public string VirtualBadgeFg => IsVirtual ? "#A5B4FC" : "#94A3B8";
 
-        /// <summary>生命体征微标胶囊（含 Emoji 图标）</summary>
+        /// <summary>生命体征微标胶囊（纯语义短语，零 Emoji）</summary>
         [Browsable(false)]
         public string VitalityBadge
         {
@@ -836,22 +862,22 @@ namespace ITAssetManager
                 if (IsAirGapped)
                 {
                     if (LastAuditDate.HasValue && (DateTime.Today - LastAuditDate.Value.Date).TotalDays > 180)
-                        return "📋 待巡检";
-                    return "🏭 生产隔离";
+                        return "待巡检";
+                    return "生产隔离";
                 }
 
                 if (Status.Contains("在用", StringComparison.OrdinalIgnoreCase) || Status.Contains("In Use", StringComparison.OrdinalIgnoreCase))
                 {
                     var days = DaysSinceLastSeen;
-                    if (!days.HasValue) return "⚪ 待采集";
-                    if (days.Value > 90) return "⚠️ 失联 90天+";
-                    if (days.Value > 30) return "🟡 静默 30天+";
-                    return "🟢 活跃在线";
+                    if (!days.HasValue) return "待采集";
+                    if (days.Value > 90) return "失联 90天+";
+                    if (days.Value > 30) return "静默 30天+";
+                    return "活跃在线";
                 }
 
-                if (Status.Contains("报废", StringComparison.OrdinalIgnoreCase)) return "📦 已报废";
-                if (Status.Contains("借", StringComparison.OrdinalIgnoreCase)) return "🟣 借出在途";
-                return "🔵 " + (string.IsNullOrWhiteSpace(Status) ? "闲置在库" : Status);
+                if (Status.Contains("报废", StringComparison.OrdinalIgnoreCase)) return "已报废";
+                if (Status.Contains("借", StringComparison.OrdinalIgnoreCase)) return "借出在途";
+                return string.IsNullOrWhiteSpace(Status) ? "闲置在库" : Status;
             }
         }
 

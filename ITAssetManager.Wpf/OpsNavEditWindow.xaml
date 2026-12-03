@@ -1,120 +1,134 @@
 <Window x:Class="ITAssetManager.Wpf.OpsNavEditWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="编辑导航" Width="540" Height="630"
+        Title="监控节点配置" Width="560" Height="640"
+        MinWidth="500" MinHeight="560"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}">
-    <Grid Margin="20">
+    <Grid Margin="20,18,20,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 标题 -->
-        <TextBlock Grid.Row="0" x:Name="lblHeader" Text="新增运维系统 / 快速直达项" FontWeight="Bold"
-                   FontSize="{StaticResource FontSizeTitle}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,16" />
-
-        <!-- 表单 -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <TextBlock Text="系统 / 设备名称 *" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
-                <TextBox x:Name="txtTitle" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}"
-                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}"
-                         ToolTip="例如：出口主路由器 (华为)、财务科网络打印机、深信服防火墙" />
-
-                <Grid Margin="0,12,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                        <TextBlock Text="所属分类 *" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
-                        <ComboBox x:Name="cmbCategory" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}">
-                            <ComboBoxItem Content="网络设备" IsSelected="True" />
-                            <ComboBoxItem Content="办公打印机" />
-                            <ComboBoxItem Content="安全防护" />
-                            <ComboBoxItem Content="服务器/NAS" />
-                            <ComboBoxItem Content="业务系统" />
-                            <ComboBoxItem Content="监控安防" />
-                            <ComboBoxItem Content="其他" />
-                        </ComboBox>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                        <TextBlock Text="IP 地址 (用于在线探测)" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
-                        <TextBox x:Name="txtIp" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}"
-                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}"
-                                 ToolTip="例如：192.168.1.1 或 192.168.1.1:3389（支持直接附加端口探测）" />
-                    </StackPanel>
-                </Grid>
-
-                <!-- 探测协议与端口配置 (支持 TCP 端口探测如 3389/1433/3306/22/8080) -->
-                <Grid Margin="0,12,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                        <TextBlock Text="探测协议 (健康巡检)" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
-                        <ComboBox x:Name="cmbProbeProtocol" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}">
-                            <ComboBoxItem Content="自动识别 (自动匹配)" Tag="Auto" IsSelected="True" />
-                            <ComboBoxItem Content="ICMP Ping (系统默认)" Tag="Ping" />
-                            <ComboBoxItem Content="TCP 端口探测 (如3389/8080)" Tag="TCP" />
-                            <ComboBoxItem Content="HTTP 网页检测 (根据网址)" Tag="Http" />
-                        </ComboBox>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                        <TextBlock Text="探测端口 (TCP 端口号)" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,4" />
-                        <TextBox x:Name="txtProbePort" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}"
-                                 Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}"
-                                 ToolTip="例如：3389 (RDP远程桌面)、1433 (SQL Server)、3306 (MySQL)、22 (SSH)、8080 (Web)。留空时将根据网址或IP自动识别" />
-                    </StackPanel>
-                </Grid>
-
-                <TextBlock Text="Web 访问网址 / 管理后台 URL *" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,12,0,4" />
-                <TextBox x:Name="txtUrl" Height="32" Padding="6,4" FontSize="{StaticResource FontSizeBody}"
-                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}"
-                         ToolTip="例如：http://192.168.1.1 或 https://oa.company.com" />
-
-                <!-- 账号密码凭据安全区 -->
-                <Border Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushBorder}"
-                        BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,14,0,0">
-                    <StackPanel>
-                        <TextBlock Text="管理账号与密码凭据" FontWeight="Bold"
-                                   Foreground="{DynamicResource BrushPrimary}" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,8" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                <TextBlock Text="管理账号" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,3" />
-                                <TextBox x:Name="txtUsername" Height="30" Padding="6,3" FontSize="{StaticResource FontSizeBody}"
-                                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                <TextBlock Text="管理密码" Foreground="{DynamicResource TextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,3" />
-                                <TextBox x:Name="txtPassword" Height="30" Padding="6,3" FontSize="{StaticResource FontSizeBody}"
-                                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock Text="用途与功能备注" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,14,0,4" />
-                <TextBox x:Name="txtDesc" Height="65" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                         Padding="6,4" FontSize="{StaticResource FontSizeBody}"
-                         Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushBorder}" Foreground="{DynamicResource TextBrush}" />
-
-                <CheckBox x:Name="chkPinned" Content="设为常用置顶" Margin="0,14,0,0"
-                          FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+        <!-- 顶部标题栏 -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16" VerticalAlignment="Center">
+            <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,10,0">
+                <Path Data="{StaticResource IconPortal}" Style="{StaticResource IconPath}" Width="17" Height="17" Stroke="{DynamicResource BrushPrimary}" />
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="lblHeader" Text="新增运维系统 / 快速直达项" FontWeight="Bold"
+                           FontSize="{DynamicResource FontSizeSubtitle}" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Text="配置目标地址、健康探测协议与可选管理凭据" FontSize="{DynamicResource FontSizeTiny}"
+                           Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
             </StackPanel>
-        </ScrollViewer>
+        </StackPanel>
 
-        <!-- 底部按钮 -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button x:Name="btnSave" Content="保存配置" Style="{StaticResource PrimaryButton}" Padding="18,7" Margin="0,0,10,0" Click="BtnSave_Click" />
-            <Button x:Name="btnCancel" Content="取消操作" Style="{StaticResource SecondaryButton}" Padding="14,7" Click="BtnCancel_Click" />
+        <!-- 表单卡片 -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                BorderThickness="1" CornerRadius="12" Padding="16,14">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="系统 / 设备名称 *" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="txtTitle" Height="34" Padding="8,4" FontSize="{DynamicResource FontSizeBody}"
+                             ToolTip="例如：出口主路由器 (华为)、财务科网络打印机、深信服防火墙" />
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="所属分类 *" Style="{StaticResource FieldLabel}" />
+                            <ComboBox x:Name="cmbCategory" Height="34" FontSize="{DynamicResource FontSizeBody}">
+                                <ComboBoxItem Content="网络设备" IsSelected="True" />
+                                <ComboBoxItem Content="办公打印机" />
+                                <ComboBoxItem Content="安全防护" />
+                                <ComboBoxItem Content="服务器/NAS" />
+                                <ComboBoxItem Content="业务系统" />
+                                <ComboBoxItem Content="监控安防" />
+                                <ComboBoxItem Content="其他" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="IP 地址 (用于在线探测)" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="txtIp" Height="34" Padding="8,4" FontSize="{DynamicResource FontSizeBody}"
+                                     FontFamily="{DynamicResource FontFamilyMonospace}"
+                                     ToolTip="例如：192.168.1.1 或 192.168.1.1:3389" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="探测协议 (健康巡检)" Style="{StaticResource FieldLabel}" />
+                            <ComboBox x:Name="cmbProbeProtocol" Height="34" FontSize="{DynamicResource FontSizeBody}">
+                                <ComboBoxItem Content="自动识别 (自动匹配)" Tag="Auto" IsSelected="True" />
+                                <ComboBoxItem Content="ICMP Ping (系统默认)" Tag="Ping" />
+                                <ComboBoxItem Content="TCP 端口探测 (如 3389/8080)" Tag="TCP" />
+                                <ComboBoxItem Content="HTTP / HTTPS 网页检测" Tag="Http" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="探测端口 (1–65535，可选)" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="txtProbePort" Height="34" Padding="8,4" FontSize="{DynamicResource FontSizeBody}"
+                                     FontFamily="{DynamicResource FontFamilyMonospace}"
+                                     ToolTip="例如：3389、1433、3306、22、8080；留空自动识别" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Web 访问网址 / 管理后台 URL *" Style="{StaticResource FieldLabel}" Margin="0,12,0,4" />
+                    <TextBox x:Name="txtUrl" Height="34" Padding="8,4" FontSize="{DynamicResource FontSizeBody}"
+                             FontFamily="{DynamicResource FontFamilyMonospace}"
+                             ToolTip="例如：http://192.168.1.1 或 https://oa.company.com" />
+
+                    <!-- 账号密码凭据安全区 -->
+                    <Border Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}"
+                            BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,14,0,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconKey}" Style="{StaticResource IconPath}" Width="13" Height="13" Stroke="{DynamicResource BrushPrimary}" Margin="0,0,6,0" />
+                                <TextBlock Text="管理账号与密码凭据（仅管理员可修改口令）" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" FontSize="{DynamicResource FontSizeSmall}" />
+                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="管理账号" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,0,4" />
+                                    <TextBox x:Name="txtUsername" Height="32" Padding="8,4" FontSize="{DynamicResource FontSizeBody}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="管理密码" Foreground="{DynamicResource MutedTextBrush}" FontSize="{DynamicResource FontSizeTiny}" Margin="0,0,0,4" />
+                                    <TextBox x:Name="txtPassword" Height="32" Padding="8,4" FontSize="{DynamicResource FontSizeBody}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="用途与功能备注" Style="{StaticResource FieldLabel}" Margin="0,14,0,4" />
+                    <TextBox x:Name="txtDesc" Height="64" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                             Padding="8,6" FontSize="{DynamicResource FontSizeBody}" />
+
+                    <CheckBox x:Name="chkPinned" Content="设为常用置顶" Margin="0,12,0,0"
+                              FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 底部标准四字按钮 -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button x:Name="btnCancel" Content="取消操作" Style="{StaticResource SecondaryButton}" Height="34" Padding="16,0" Margin="0,0,8,0" Click="BtnCancel_Click" />
+            <Button x:Name="btnSave" Content="保存配置" Style="{StaticResource PrimaryButton}" Height="34" Padding="18,0" Click="BtnSave_Click" />
         </StackPanel>
     </Grid>
 </Window>

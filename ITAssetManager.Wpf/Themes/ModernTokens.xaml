@@ -34,26 +34,28 @@
                       BlurRadius="6" Direction="270" ShadowDepth="1"
                       Opacity="0.03" Color="#0F172A" />
 
-    <!-- ============ 现代分段切换器样式 (Segmented Pill Toggle) ============ -->
+    <!-- ============ 现代分段切换器样式 (Segmented Pill Toggle — 双主题高对比激活态) ============ -->
     <Style x:Key="ModernSegmentedToggle" TargetType="RadioButton">
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="Normal" />
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="Padding" Value="11,4.5" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="bd" Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent" BorderThickness="1"
                             CornerRadius="6" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
-                            <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSegmentActiveBg}" />
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                             <Setter TargetName="bd" Property="Effect" Value="{StaticResource ElevationControl}" />
                         </Trigger>
@@ -62,7 +64,8 @@
                                 <Condition Property="IsMouseOver" Value="True" />
                                 <Condition Property="IsChecked" Value="False" />
                             </MultiTrigger.Conditions>
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceActive}" />
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -87,7 +90,7 @@
                     <Border x:Name="bd" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="999" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            CornerRadius="11" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>

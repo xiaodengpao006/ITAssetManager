@@ -28,7 +28,7 @@ namespace ITAssetManager.Wpf.Services
             string title = "IT管理系统 - 全网软件资产分布台账";
             string subtitle = $"导出时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}  |  软件种类: {data.Count} 款  |  累计安装席位: {data.Sum(x => x.InstallCount)} 台次";
 
-            ApplyHeader(ws, title, subtitle, 5);
+            ApplyHeader(ws, title, subtitle, 6);
 
             string[] headers = { "序号", "软件名称", "发布商 (Publisher)", "安装终端数", "代表版本", "最新采集时间" };
             for (int i = 0; i < headers.Length; i++)
@@ -413,15 +413,15 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = i + 1;
-                ws.Cell(row, 2).Value = item.SwNo;
-                ws.Cell(row, 3).Value = item.HostName;
-                ws.Cell(row, 4).Value = item.Department;
-                ws.Cell(row, 5).Value = item.OwnerName;
-                ws.Cell(row, 6).Value = item.IPAddress;
-                ws.Cell(row, 7).Value = item.AntivirusProduct;
-                ws.Cell(row, 8).Value = item.RealTimeProtectionText;
-                ws.Cell(row, 9).Value = item.DefinitionsText;
-                ws.Cell(row, 10).Value = item.HealthLevel;
+                ws.Cell(row, 2).Value = Sanitize(item.SwNo);
+                ws.Cell(row, 3).Value = Sanitize(item.HostName);
+                ws.Cell(row, 4).Value = Sanitize(item.Department);
+                ws.Cell(row, 5).Value = Sanitize(item.OwnerName);
+                ws.Cell(row, 6).Value = Sanitize(item.IPAddress);
+                ws.Cell(row, 7).Value = Sanitize(item.AntivirusProduct);
+                ws.Cell(row, 8).Value = Sanitize(item.RealTimeProtectionText);
+                ws.Cell(row, 9).Value = Sanitize(item.DefinitionsText);
+                ws.Cell(row, 10).Value = Sanitize(item.HealthLevel);
 
                 StyleDataRow(ws, row, 10, i % 2 == 1);
                 ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -461,10 +461,10 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = item.PolicyId;
-                ws.Cell(row, 2).Value = item.SoftwarePattern;
-                ws.Cell(row, 3).Value = item.PolicyType;
-                ws.Cell(row, 4).Value = item.RiskLevel;
-                ws.Cell(row, 5).Value = item.Remark;
+                ws.Cell(row, 2).Value = Sanitize(item.SoftwarePattern);
+                ws.Cell(row, 3).Value = Sanitize(item.PolicyTypeDisplay);
+                ws.Cell(row, 4).Value = Sanitize(item.RiskLevel);
+                ws.Cell(row, 5).Value = Sanitize(item.Remark);
                 ws.Cell(row, 6).Value = item.UpdatedAt.ToString("yyyy-MM-dd HH:mm");
 
                 StyleDataRow(ws, row, 6, i % 2 == 1);
@@ -505,10 +505,10 @@ namespace ITAssetManager.Wpf.Services
             {
                 var item = data[i];
                 ws.Cell(row, 1).Value = item.RuleId;
-                ws.Cell(row, 2).Value = item.MatchPattern;
-                ws.Cell(row, 3).Value = item.CanonicalName;
-                ws.Cell(row, 4).Value = item.Category;
-                ws.Cell(row, 5).Value = item.DefaultPublisher;
+                ws.Cell(row, 2).Value = Sanitize(item.MatchPattern);
+                ws.Cell(row, 3).Value = Sanitize(item.CanonicalName);
+                ws.Cell(row, 4).Value = Sanitize(item.Category);
+                ws.Cell(row, 5).Value = Sanitize(item.DefaultPublisher);
                 ws.Cell(row, 6).Value = item.IsActive ? "生效中" : "已禁用";
                 ws.Cell(row, 7).Value = item.CreatedAt.ToString("yyyy-MM-dd HH:mm");
 

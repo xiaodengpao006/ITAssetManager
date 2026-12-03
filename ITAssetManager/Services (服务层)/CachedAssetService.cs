@@ -55,7 +55,8 @@ namespace ITAssetManager
         public async Task<Asset?> GetAssetBySwNoCachedAsync(string swNo)
         {
             if (string.IsNullOrWhiteSpace(swNo)) return null;
-            string key = $"asset:{swNo.Trim()}";
+            string scope = string.IsNullOrEmpty(CurrentUser.ScopedSite) ? "ALL" : CurrentUser.ScopedSite!;
+            string key = $"asset:{scope}:{swNo.Trim()}";
 
             if (_cache.TryGetValue(key, out var hit) && !hit.IsExpired)
             {
@@ -71,7 +72,7 @@ namespace ITAssetManager
 
             // Single-flight：同一 key 的并发请求共享一次数据库加载
             var lazy = _inflight.GetOrAdd(key, _ => new Lazy<Task<Asset?>>(
-                () => LoadAssetAsync(swNo),
+                () => LoadAssetAsync(swNo, key),
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
             Asset? asset;
@@ -87,9 +88,8 @@ namespace ITAssetManager
             return asset;
         }
 
-        private async Task<Asset?> LoadAssetAsync(string swNo)
+        private async Task<Asset?> LoadAssetAsync(string swNo, string key)
         {
-            string key = $"asset:{swNo.Trim()}";
             var asset = await _repository.GetAssetBySwNoAsync(swNo).ConfigureAwait(false);
             // 空结果也缓存一个短 TTL，避免反复击穿数据库查询不存在的资产
             _cache[key] = asset != null
@@ -175,15 +175,16 @@ WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
             }
             if (entry != null) _cache.TryRemove(key, out _); // 过期项淘汰
 
+            string aliveCond = "(IsDeleted IS NULL OR IsDeleted = 0)";
             string siteCond = string.IsNullOrEmpty(scopedSite) ? "" : " AND Site = @scopedSite";
             SqlParameter[] prms = string.IsNullOrEmpty(scopedSite) ? Array.Empty<SqlParameter>() : new[] { new SqlParameter("@scopedSite", scopedSite) };
 
             var sites = string.IsNullOrEmpty(scopedSite)
-                ? await SqlHelper.ExecuteReaderAsync("SELECT DISTINCT Site FROM Assets_Master WHERE Site IS NOT NULL AND Site <> '' ORDER BY Site", r => r[0].ToString()!)
+                ? await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Site FROM Assets_Master WHERE {aliveCond} AND Site IS NOT NULL AND Site <> '' ORDER BY Site", r => r[0].ToString()!)
                 : new List<string> { scopedSite };
-            var depts = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Department FROM Assets_Master WHERE Department IS NOT NULL AND Department <> ''{siteCond} ORDER BY Department", r => r[0].ToString()!, prms);
-            var types = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Device_Type FROM Assets_Master WHERE Device_Type IS NOT NULL AND Device_Type <> ''{siteCond} ORDER BY Device_Type", r => r[0].ToString()!, prms);
-            var statuses = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Status FROM Assets_Master WHERE Status IS NOT NULL AND Status <> ''{siteCond} ORDER BY Status", r => r[0].ToString()!, prms);
+            var depts = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Department FROM Assets_Master WHERE {aliveCond} AND Department IS NOT NULL AND Department <> ''{siteCond} ORDER BY Department", r => r[0].ToString()!, prms);
+            var types = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Device_Type FROM Assets_Master WHERE {aliveCond} AND Device_Type IS NOT NULL AND Device_Type <> ''{siteCond} ORDER BY Device_Type", r => r[0].ToString()!, prms);
+            var statuses = await SqlHelper.ExecuteReaderAsync($"SELECT DISTINCT Status FROM Assets_Master WHERE {aliveCond} AND Status IS NOT NULL AND Status <> ''{siteCond} ORDER BY Status", r => r[0].ToString()!, prms);
 
             var result = Tuple.Create(sites ?? new List<string>(), depts ?? new List<string>(), types ?? new List<string>(), statuses ?? new List<string>());
             _cache[key] = new CacheEntry(result, TimeSpan.FromMinutes(10));
@@ -195,21 +196,33 @@ WHERE (IsDeleted IS NULL OR IsDeleted = 0)";
         #region 写模型与缓存失效总线（CQRS Command）
 
         /// <summary>
-        /// 全量清除或精准失效特定缓存（当资产新增、转移、更新或报废时调用）
+        /// 全量清除或精准失效特定缓存（覆盖所有厂区作用域键，彻底根治前缀不匹配导致的脏缓存）
         /// </summary>
         public static void InvalidateCache(string? swNo = null)
         {
-            // 精准清除特定资产
-            if (!string.IsNullOrWhiteSpace(swNo))
+            string? targetSuffix = string.IsNullOrWhiteSpace(swNo) ? null : $":{swNo.Trim()}";
+            foreach (var k in _cache.Keys)
             {
-                string key = $"asset:{swNo.Trim()}";
-                _cache.TryRemove(key, out _);
-                _inflight.TryRemove(key, out _); // 同时撤离单飞项，防止旧加载任务回填脏数据
+                if (k.StartsWith("kpi:summary:", StringComparison.Ordinal) ||
+                    k.StartsWith("meta:filter_options:", StringComparison.Ordinal) ||
+                    (targetSuffix != null && k.StartsWith("asset:", StringComparison.Ordinal) &&
+                     k.EndsWith(targetSuffix, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _cache.TryRemove(k, out _);
+                }
             }
 
-            // KPI 与大盘聚合缓存总是失效
-            _cache.TryRemove("kpi:summary", out _);
-            _cache.TryRemove("meta:filter_options", out _);
+            if (targetSuffix != null)
+            {
+                foreach (var k in _inflight.Keys)
+                {
+                    if (k.StartsWith("asset:", StringComparison.Ordinal) &&
+                        k.EndsWith(targetSuffix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _inflight.TryRemove(k, out _);
+                    }
+                }
+            }
         }
 
         /// <summary>

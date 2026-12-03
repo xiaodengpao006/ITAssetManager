@@ -20,6 +20,17 @@ namespace ITAssetManager.Wpf
                 _closeTimer.Stop();
                 try { Close(); } catch { }
             };
+            SizeChanged += (_, _) => PositionAtBottomRight();
+            Closed += (_, _) => _closeTimer.Stop();
+        }
+
+        private void PositionAtBottomRight()
+        {
+            var wa = SystemParameters.WorkArea;
+            double h = ActualHeight > 0 ? ActualHeight : 112;
+            double w = ActualWidth > 0 ? ActualWidth : 380;
+            Left = Math.Max(wa.Left, wa.Right - w - 14);
+            Top = Math.Max(wa.Top, wa.Bottom - h - 14);
         }
 
         private static OpsAlertToastWindow? _activeToast;
@@ -28,7 +39,7 @@ namespace ITAssetManager.Wpf
         {
             try
             {
-                Application.Current?.Dispatcher.Invoke(() =>
+                Application.Current?.Dispatcher.InvokeAsync(() =>
                 {
                     if (_activeToast != null && _activeToast.IsLoaded)
                     {
@@ -36,17 +47,14 @@ namespace ITAssetManager.Wpf
                         _activeToast.txtMessage.Text = message;
                         _activeToast._closeTimer.Stop();
                         _activeToast._closeTimer.Start();
-                        _activeToast.Activate();
+                        _activeToast.PositionAtBottomRight();
                         return;
                     }
 
                     var toast = new OpsAlertToastWindow();
                     toast.txtTitle.Text = title;
                     toast.txtMessage.Text = message;
-
-                    var wa = SystemParameters.WorkArea;
-                    toast.Left = Math.Max(0, wa.Right - 396);
-                    toast.Top = Math.Max(0, wa.Bottom - 110);
+                    toast.PositionAtBottomRight();
 
                     toast.Closed += (_, _) =>
                     {
@@ -55,12 +63,13 @@ namespace ITAssetManager.Wpf
 
                     _activeToast = toast;
                     toast.Show();
+                    toast.PositionAtBottomRight();
                     toast._closeTimer.Start();
                 });
             }
             catch (Exception ex)
             {
-                Console.WriteLine("ShowAlert error: " + ex.Message);
+                AppLogger.Warn("OpsAlertToastWindow.ShowAlert", ex);
             }
         }
 

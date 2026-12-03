@@ -1,18 +1,43 @@
 <Window x:Class="ITAssetManager.Wpf.WorkOrderWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="登记报修" Width="580" Height="640" MinWidth="520" MinHeight="480"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="登记报修" Width="580" Height="600" MinWidth="500" MinHeight="480"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
-        FocusManager.FocusedElement="{Binding ElementName=txtSWNo}" Loaded="Window_Loaded"
+        Loaded="Window_Loaded"
         Style="{StaticResource ModernDialogStyle}"
         Background="{DynamicResource WindowBgBrush}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24,16,24,16">
-            <TextBlock Text="维修工单登记" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
-                       Foreground="{DynamicResource TextBrush}" Margin="0,0,0,14" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-            <GroupBox Header="工单信息" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}">
-                <StackPanel Margin="10">
+        <!-- 粘性顶部标头 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="18,12">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,12,0">
+                    <Path Data="{StaticResource IconWorkOrder}" Style="{StaticResource IconPath}"
+                          Stroke="{DynamicResource BrushPrimary}" Width="16" Height="16"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="维修工单登记" FontSize="{StaticResource FontSizeSubtitle}" FontWeight="Bold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="未解决工单将自动联动在用/闲置/备用资产流转为「维修中」并记入履历"
+                               FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 中部可滚动表单卡片 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="18,12">
+            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="16,12">
+                <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -21,14 +46,15 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="资产编号" Style="{StaticResource FieldLabel}" />
-                            <TextBox x:Name="txtSWNo" Style="{StaticResource FieldInput}" />
+                            <TextBox x:Name="txtSWNo" MaxLength="50" Height="30" VerticalContentAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="报修人 *" Style="{StaticResource FieldLabel}" />
-                            <TextBox x:Name="txtRequester" Style="{StaticResource FieldInput}" />
+                            <TextBox x:Name="txtRequester" MaxLength="50" Height="30" VerticalContentAlignment="Center" />
                         </StackPanel>
                     </Grid>
-                    <Grid Margin="0,10,0,0">
+
+                    <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="12" />
@@ -36,38 +62,51 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="问题分类" Style="{StaticResource FieldLabel}" />
-                            <ComboBox x:Name="cmbCategory" Style="{StaticResource FieldCombo}" />
+                            <ComboBox x:Name="cmbCategory" Height="30" VerticalContentAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
-                            <CheckBox x:Name="chkIsResolved" Content="是否已解决" FontSize="{StaticResource FontSizeBody}"
-                                      VerticalAlignment="Center" Margin="0,0,0,8" />
+                            <CheckBox x:Name="chkIsResolved" Content="现场已排查解决（直接闭环）" FontSize="{StaticResource FontSizeSmall}"
+                                      Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,0,6" />
                         </StackPanel>
                     </Grid>
-                    <StackPanel Margin="0,10,0,0">
+
+                    <StackPanel Margin="0,8,0,0">
                         <TextBlock Text="故障现象 *" Style="{StaticResource FieldLabel}" />
-                        <TextBox x:Name="txtSymptom" Height="70" AcceptsReturn="True"
+                        <TextBox x:Name="txtSymptom" Height="62" MaxLength="500" AcceptsReturn="True"
                                  TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                                 Style="{StaticResource FieldInput}" />
+                                 VerticalContentAlignment="Top" Padding="8,6" />
                     </StackPanel>
-                    <StackPanel Margin="0,10,0,0">
-                        <TextBlock Text="解决方案" Style="{StaticResource FieldLabel}" />
-                        <TextBox x:Name="txtSolution" Height="70" AcceptsReturn="True"
+
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Text="处置方案 / 排障对策" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="txtSolution" Height="62" AcceptsReturn="True"
                                  TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                                 Style="{StaticResource FieldInput}" />
+                                 VerticalContentAlignment="Top" Padding="8,6" />
                     </StackPanel>
-                    <StackPanel Margin="0,10,0,0">
-                        <TextBlock Text="关键字标签（逗号分隔）" Style="{StaticResource FieldLabel}" />
-                        <TextBox x:Name="txtKeywords" Style="{StaticResource FieldInput}" />
+
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Text="关键字标签（逗号分隔，用于排障知识检索）" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="txtKeywords" MaxLength="200" Height="30" VerticalContentAlignment="Center" />
                     </StackPanel>
                 </StackPanel>
-            </GroupBox>
+            </Border>
+        </ScrollViewer>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <Button x:Name="btnCancel" Content="取消操作" Width="100" Height="36" Margin="0,0,10,0"
-                        Style="{StaticResource SecondaryButton}" IsCancel="True" Click="BtnCancel_Click" />
-                <Button x:Name="btnSave" Content="提交工单" Width="120" Height="36" IsDefault="True"
-                        Style="{StaticResource PrimaryButton}" Click="BtnSave_Click" />
-            </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+        <!-- 粘性底部动作栏（永不裁切） -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Padding="18,10">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Text="标有 * 为必填项" VerticalAlignment="Center"
+                           FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="btnCancel" Content="取消操作" Height="34" Padding="16,0" Margin="0,0,10,0"
+                            Style="{StaticResource SecondaryButton}" IsCancel="True" Click="BtnCancel_Click" />
+                    <Button x:Name="btnSave" Content="提交工单" Height="34" Padding="18,0"
+                            utils:UiIcon.Data="{StaticResource IconCheck}"
+                            Style="{StaticResource PrimaryButton}" Click="BtnSave_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
 </Window>

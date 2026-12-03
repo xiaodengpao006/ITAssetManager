@@ -3,244 +3,272 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctrl="clr-namespace:ITAssetManager.Wpf.Controls"
         xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
-        Title="退库" Width="1140" Height="760" MinWidth="850" MinHeight="540"
+        Title="退库" Width="1160" Height="760" MinWidth="880" MinHeight="540"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}">
     <ctrl:WorkbenchShell>
         <!-- ============ 核心指标摘要栏：4 维一体化工程状态卡 ============ -->
         <ctrl:WorkbenchShell.KpiContent>
-            <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+            <UniformGrid Columns="4">
+                <!-- 卡片 1：交接责任人 -->
+                <Button Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="当前核查离职员工或责任人">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="交接责任人" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                            </StackPanel>
+                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushPrimaryDim}" CornerRadius="4" Padding="5,1">
+                                <TextBlock Text="PERSON" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" />
+                            </Border>
+                        </DockPanel>
+                        <TextBlock x:Name="lblEmployee" Grid.Row="1" Text="-" FontSize="20" FontWeight="Bold"
+                                   FontFamily="{DynamicResource FontFamilyDocumentTitle}" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                        <TextBlock Text="离职员工 · 资产交接主体" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Button>
 
-            <!-- 卡片 1：交接责任人 -->
-            <Button Grid.Column="0" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="当前核查离职员工或责任人">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock Text="交接责任人" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
-                        </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="PERSON" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
-                        </Border>
-                    </DockPanel>
-                    <TextBlock x:Name="lblEmployee" Grid.Row="1" Text="-" FontSize="22" FontWeight="Bold"
-                               FontFamily="{DynamicResource FontFamilyDocumentTitle}"
-                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
-                    <TextBlock Text="离职员工 · 资产交接主体" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-            </Button>
+                <!-- 卡片 2：待退库资产件数 -->
+                <Button Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="该责任人名下待归集退库设备件数">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticIdle}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="待退库资产" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                            </StackPanel>
+                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusIdleBg}" CornerRadius="4" Padding="5,1">
+                                <TextBlock Text="ASSETS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticIdle}" />
+                            </Border>
+                        </DockPanel>
+                        <TextBlock x:Name="lblTotalCount" Grid.Row="1" Text="0 件" FontSize="20" FontWeight="Bold"
+                                   FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                                   Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                        <TextBlock Text="名下在用 · 待清点归还入库" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Button>
 
-            <!-- 卡片 2：待退库资产件数 -->
-            <Button Grid.Column="1" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="该责任人名下待归集退库设备件数">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock Text="待退库资产" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
-                        </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#120284C7" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ASSETS" FontSize="9" FontWeight="Bold" Foreground="#0284C7" />
-                        </Border>
-                    </DockPanel>
-                    <TextBlock x:Name="lblTotalCount" Grid.Row="1" Text="0 件" FontSize="22" FontWeight="Bold"
-                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" Margin="0,1,0,0" />
-                    <TextBlock Text="名下在用 · 待清点归还入库" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-            </Button>
+                <!-- 卡片 3：采购总原值 -->
+                <Button Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="待退库资产历史采购总金额">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="采购总原值" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                            </StackPanel>
+                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticWarningDim}" CornerRadius="4" Padding="5,1">
+                                <TextBlock Text="ORIGINAL" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
+                            </Border>
+                        </DockPanel>
+                        <TextBlock x:Name="lblTotalBuyPrice" Grid.Row="1" Text="¥ 0.00" FontSize="20" FontWeight="Bold"
+                                   FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                                   Foreground="{DynamicResource BrushSemanticWarning}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                        <TextBlock Text="原始投资 · 历史采购总额" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Button>
 
-            <!-- 卡片 3：采购总原值 -->
-            <Button Grid.Column="2" Style="{StaticResource KpiCardCapsule}" Focusable="False" ToolTip="待退库资产历史采购总金额">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock Text="采购总原值" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
-                        </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="ORIGINAL" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
-                        </Border>
-                    </DockPanel>
-                    <TextBlock x:Name="lblTotalBuyPrice" Grid.Row="1" Text="¥ 0.00" FontSize="22" FontWeight="Bold"
-                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
-                    <TextBlock Text="原始投资 · 历史采购总额" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-            </Button>
-
-            <!-- 卡片 4：账面总净值 -->
-            <Button Grid.Column="3" Style="{StaticResource KpiCardCapsule}" Margin="0" Focusable="False" ToolTip="计提折旧后当前净额">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0">
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
-                            <TextBlock Text="账面总净值" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
-                        </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="NET-VALUE" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
-                        </Border>
-                    </DockPanel>
-                    <TextBlock x:Name="lblTotalNetValue" Grid.Row="1" Text="¥ 0.00" FontSize="22" FontWeight="Bold"
-                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
-                    <TextBlock Text="现时净值 · 实际回库固定资产" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-            </Button>
-        </Grid>
+                <!-- 卡片 4：账面总净值 -->
+                <Button Style="{StaticResource KpiCardCapsule}" Margin="0" Focusable="False" ToolTip="计提折旧后当前净额">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticSuccess}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="账面总净值" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                            </StackPanel>
+                            <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushStatusInUseBg}" CornerRadius="4" Padding="5,1">
+                                <TextBlock Text="NET-VALUE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticSuccess}" />
+                            </Border>
+                        </DockPanel>
+                        <TextBlock x:Name="lblTotalNetValue" Grid.Row="1" Text="¥ 0.00" FontSize="20" FontWeight="Bold"
+                                   FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                                   Foreground="{DynamicResource BrushSemanticSuccess}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                        <TextBlock Text="现时净值 · 实际回库固定资产" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Button>
+            </UniformGrid>
         </ctrl:WorkbenchShell.KpiContent>
 
         <ctrl:WorkbenchShell.FilterContent>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="离职员工：" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="4,0,8,0" />
-                <TextBox x:Name="txtKeyword" Width="260" Style="{StaticResource ModernSearchBox}"
-                         Tag="输入员工姓名或域账号..." Margin="0,0,8,0" KeyDown="TxtKeyword_KeyDown" />
+                <TextBlock Text="离职员工：" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="4,0,6,0" />
+                <TextBox x:Name="txtKeyword" Width="228" Style="{StaticResource ModernSearchBox}"
+                         Tag="姓名 / 域账号 / 资产号 / 主机名..." Margin="0,0,8,0" KeyDown="TxtKeyword_KeyDown" />
                 <Button x:Name="btnSearch" Content="检索资产" Height="28" Padding="14,0" Style="{StaticResource PrimaryButton}"
                         utils:UiIcon.Data="{StaticResource IconSearch}" Click="BtnSearch_Click" />
-                <TextBlock x:Name="lblSearchTip" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeTiny}" />
             </StackPanel>
         </ctrl:WorkbenchShell.FilterContent>
 
         <ctrl:WorkbenchShell.ActionContent>
             <!-- 标准 4 字操作动作 -->
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="btnSelectAll" Content="全部勾选" Height="28" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="BtnSelectAll_Click" Margin="0,0,8,0" />
-                <Button x:Name="btnUnselectAll" Content="清空选择" Height="28" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="BtnUnselectAll_Click" Margin="0,0,8,0" />
-                <Button x:Name="btnExport" Content="导出清单" Height="28" Padding="12,0" Style="{StaticResource SecondaryButton}"
-                        utils:UiIcon.Data="{StaticResource IconUpload}" Click="BtnExport_Click" Margin="0,0,8,0" />
-                <Button x:Name="btnPrintHandover" Content="打印单据" Height="28" Padding="14,0" Style="{StaticResource PrimaryButton}"
+                <Button x:Name="btnSelectAll" Content="全部勾选" Height="28" Padding="11,0" Style="{StaticResource SecondaryButton}" Click="BtnSelectAll_Click" Margin="0,0,6,0" />
+                <Button x:Name="btnUnselectAll" Content="清空选择" Height="28" Padding="11,0" Style="{StaticResource SecondaryButton}" Click="BtnUnselectAll_Click" Margin="0,0,6,0" />
+                <Button x:Name="btnExport" Content="导出清单" Height="28" Padding="11,0" Style="{StaticResource SecondaryButton}"
+                        utils:UiIcon.Data="{StaticResource IconDownload}" Click="BtnExport_Click" Margin="0,0,6,0"
+                        ToolTip="导出已勾选待退库资产交接清册 (CSV)" />
+                <Button x:Name="btnPrintHandover" Content="打印单据" Height="28" Padding="13,0" Style="{StaticResource PrimaryButton}"
                         utils:UiIcon.Data="{StaticResource IconWorkOrder}" Click="BtnPrintHandover_Click"
-                        ToolTip="生成符合 A4 标准格式的《资产退库/离职移交确认单》" />
+                        ToolTip="生成符合 A4 标准格式的《资产退库/离职移交确认单》（含加装配件与 USB 泄密审计）" />
             </StackPanel>
         </ctrl:WorkbenchShell.ActionContent>
 
-        <!-- ============ 待退库资产列表 (由 WorkbenchShell 统一承载) ============ -->
+        <!-- ============ 待退库资产列表 + 典雅空状态引导 ============ -->
         <ctrl:WorkbenchShell.MainContent>
-            <DataGrid x:Name="dgvAssets" AutoGenerateColumns="False" CanUserAddRows="False"
-                      HeadersVisibility="Column" SelectionMode="Extended"
-                      Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
-                      RowHeight="44"
-                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                      ScrollViewer.CanContentScroll="True"
-                      VirtualizingPanel.IsVirtualizing="True"
-                      VirtualizingPanel.VirtualizationMode="Recycling"
-                      VirtualizingPanel.ScrollUnit="Pixel"
-                      CanUserSortColumns="True" EnableRowVirtualization="True">
-                <DataGrid.Columns>
-                    <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="50" />
+            <Grid>
+                <DataGrid x:Name="dgvAssets" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                          HeadersVisibility="Column" SelectionMode="Extended"
+                          Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
+                          RowHeight="46"
+                          GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                          ScrollViewer.CanContentScroll="True"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
+                          VirtualizingPanel.ScrollUnit="Pixel"
+                          CanUserSortColumns="True" EnableRowVirtualization="True">
+                    <DataGrid.Columns>
+                        <!-- 单击即切换的勾选列（消除 DataGridCheckBoxColumn 双击与 Items.Refresh 编辑态异常） -->
+                        <DataGridTemplateColumn Header="选择" Width="54" CanUserSort="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Click="ChkRowSelect_Click" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <!-- 1. 资产编号与型号 (双行复合单元格) -->
-                    <DataGridTemplateColumn Header="资产编号 / 设备型号" Width="200" SortMemberPath="SwNo">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel VerticalAlignment="Center" Margin="6,2">
-                                    <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
-                                               FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
-                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
-                                        <TextBlock.Text>
-                                            <MultiBinding StringFormat="{}{0} · {1} {2}">
-                                                <Binding Path="DeviceType" />
-                                                <Binding Path="Brand" />
-                                                <Binding Path="Model" />
-                                            </MultiBinding>
-                                        </TextBlock.Text>
-                                    </TextBlock>
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <!-- 2. 主机序列号 (等宽技术单元格) -->
-                    <DataGridTemplateColumn Header="序列号 (SN)" Width="140" SortMemberPath="HostSN">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding HostSN, FallbackValue='--'}" FontFamily="{DynamicResource FontFamilyMonospace}"
-                                           FontSize="11" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="6,0" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-
-                    <!-- 3. 2026 现代微透胶囊状态列 -->
-                    <DataGridTemplateColumn Header="资产状态" Width="105" IsReadOnly="True" SortMemberPath="Status">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Border CornerRadius="999" Padding="8,2.5" Background="{DynamicResource BrushStatusInUseBg}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource BrushStatusInUseDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                        <TextBlock Text="{Binding Status}" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource BrushStatusInUseFg}" VerticalAlignment="Center" />
+                        <!-- 1. 资产编号与型号 -->
+                        <DataGridTemplateColumn Header="资产编号 / 设备型号" Width="195" MinWidth="165" SortMemberPath="SwNo">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                        <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                                   FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                            <TextBlock.Text>
+                                                <MultiBinding StringFormat="{}{0} · {1} {2}">
+                                                    <Binding Path="DeviceType" />
+                                                    <Binding Path="Brand" />
+                                                    <Binding Path="Model" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
                                     </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <!-- 4. 账面净值与采购原值 (金融等宽双行复合) -->
-                    <DataGridTemplateColumn Header="账面净值 / 采购原值" Width="150" SortMemberPath="NetBookValueDisplay">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel VerticalAlignment="Center" Margin="6,2" HorizontalAlignment="Right">
-                                    <TextBlock Text="{Binding NetBookValueDisplay}" FontWeight="Bold" FontSize="12"
-                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="#10B981" HorizontalAlignment="Right" />
-                                    <TextBlock Text="{Binding BuyPriceDisplay, StringFormat='原值 {0}'}" FontSize="10"
-                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource MutedTextBrush}"
-                                               HorizontalAlignment="Right" Margin="0,1,0,0" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
+                        <!-- 2. 使用人 / 部门（防模糊搜索跨人误退库） -->
+                        <DataGridTemplateColumn Header="使用人 / 部门" Width="145" MinWidth="120" SortMemberPath="OwnerName">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                        <TextBlock Text="{Binding OwnerDisplay}" FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="{DynamicResource BrushTextHigh}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding DepartmentDisplay}" FontSize="11"
+                                                   Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
-                    <!-- 5. 厂区 / 存放位置 -->
-                    <DataGridTemplateColumn Header="厂区 / 存放位置" Width="*" SortMemberPath="Floor">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Border CornerRadius="4" Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
-                                        Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0">
-                                    <TextBlock Text="{Binding Floor, TargetNullValue='未指定位置'}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Floor}" />
-                                </Border>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
+                        <!-- 3. 主机序列号 -->
+                        <DataGridTemplateColumn Header="序列号 (SN)" Width="130" MinWidth="105" SortMemberPath="HostSN">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding HostSnDisplay}" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                               FontSize="11" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" Margin="6,0" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 4. 语义状态胶囊（复用全站 StatusBadgeTemplate） -->
+                        <DataGridTemplateColumn Header="资产状态" Width="100" MinWidth="90" SortMemberPath="Status"
+                                                CellTemplate="{StaticResource StatusBadgeTemplate}" />
+
+                        <!-- 5. 账面净值与采购原值 -->
+                        <DataGridTemplateColumn Header="账面净值 / 采购原值" Width="145" MinWidth="125" SortMemberPath="NetBookValueDisplay">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center" Margin="6,2" HorizontalAlignment="Right">
+                                        <TextBlock Text="{Binding NetBookValueDisplay}" FontWeight="Bold" FontSize="12"
+                                                   FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushSemanticSuccess}" HorizontalAlignment="Right" />
+                                        <TextBlock Text="{Binding BuyPriceDisplay, StringFormat='原值 {0}'}" FontSize="10"
+                                                   FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource MutedTextBrush}"
+                                                   HorizontalAlignment="Right" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 6. 厂区 / 存放位置 -->
+                        <DataGridTemplateColumn Header="厂区 / 存放位置" Width="*" MinWidth="120" SortMemberPath="Floor">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="4" Background="{DynamicResource BrushSurfaceMuted}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                                            Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0">
+                                        <TextBlock Text="{Binding FloorDisplay}" FontSize="11" Foreground="{DynamicResource BrushTextMedium}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding FloorDisplay}" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <!-- 典雅空状态引导层 -->
+                <StackPanel x:Name="pnlEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,16">
+                    <Border Width="54" Height="54" CornerRadius="14" Background="{DynamicResource BrushPrimaryDim}"
+                            HorizontalAlignment="Center" Margin="0,0,0,12">
+                        <Path Data="{StaticResource IconUsers}" Style="{StaticResource IconPath}"
+                              Stroke="{DynamicResource BrushPrimary}" Width="24" Height="24"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock x:Name="lblEmptyTitle" Text="请输入离职员工姓名、域账号或资产编号开始核查"
+                               FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextHigh}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="lblEmptySubtitle" Text="支持按中文名、英文名、14天主使用人域账号、资产编号与主机名多维检索，并自动关联加装配件与近 30 天 USB 审计"
+                               FontSize="12" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                </StackPanel>
+            </Grid>
         </ctrl:WorkbenchShell.MainContent>
 
-        <!-- ============ 底部操作栏 ============ -->
+        <!-- ============ 底部状态与动作栏 ============ -->
         <ctrl:WorkbenchShell.FooterContent>
             <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushPrimary}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="lblSearchTip" Text="等待检索离职员工名下资产..." FontSize="12"
+                               Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="btnHarvestParts" Content="配件拆解" Height="28" Padding="14,0" Style="{StaticResource SecondaryButton}"
                             utils:UiIcon.Data="{StaticResource IconBox}" Click="BtnHarvestParts_Click" Margin="0,0,8,0"
-                            ToolTip="核验所选主机是否包含历史加装配件，一键逆向拆卸回收至耗材库" />
-                    <Button x:Name="btnReturn" Content="批量退库" Height="28" Padding="14,0" Style="{StaticResource SecondaryButton}"
-                            Foreground="#DC2626" utils:UiIcon.Data="{StaticResource IconTransfer}" Click="BtnReturn_Click" Margin="0,0,8,0"
-                            ToolTip="对选中的资产执行退库操作并转为闲置状态" />
-                    <Button Content="关闭窗口" Height="28" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
+                            ToolTip="核验所选主机是否存在尚未回收的历史加装配件，单事务逆向拆卸入库（自动防重复）" />
+                    <Button x:Name="btnReturn" Content="批量退库" Height="28" Padding="14,0" Style="{StaticResource ContextBarDangerButton}"
+                            utils:UiIcon.Data="{StaticResource IconTransfer}" Click="BtnReturn_Click" Margin="0,0,8,0"
+                            ToolTip="对已勾选资产执行原子退库（置为闲置、清空使用人与部门、触发软件席位级联回收）" />
+                    <Button x:Name="btnClose" Content="关闭窗口" Height="28" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
                 </StackPanel>
             </DockPanel>
         </ctrl:WorkbenchShell.FooterContent>

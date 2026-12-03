@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Windows;
@@ -19,17 +19,19 @@ namespace ITAssetManager.Wpf.ViewModels
         private readonly AssetRepository _assetRepository = new();
 
         private readonly string? _editSwNo;
+        private Asset? _originalAsset;
 
         /// <summary>请求窗口关闭（参数 true = 保存成功需刷新台账，false = 取消无需重载）</summary>
         public event Action<bool>? RequestClose;
 
-        public AssetEditViewModel(string? editSwNo = null)
+        public AssetEditViewModel(string? editSwNo = null, bool forceCreateMode = false)
         {
-            _editSwNo = editSwNo;
-            SwNo = editSwNo ?? "";
-            ModeTitle = editSwNo == null ? "添加设备" : $"编辑设备 - [{editSwNo}]";
-            SaveButtonText = editSwNo == null ? "确认保存" : "确认修改";
-            IsReadOnly = editSwNo != null;
+            bool isEdit = !forceCreateMode && !string.IsNullOrWhiteSpace(editSwNo);
+            _editSwNo = isEdit ? editSwNo!.Trim() : null;
+            SwNo = editSwNo?.Trim() ?? "";
+            ModeTitle = isEdit ? $"编辑设备 - [{_editSwNo}]" : (string.IsNullOrEmpty(SwNo) ? "添加设备" : $"盘盈建卡 - [{SwNo}]");
+            SaveButtonText = isEdit ? "确认修改" : "确认保存";
+            IsReadOnly = isEdit;
         }
 
         // ==================== 表单字段（双向绑定） ====================
@@ -163,7 +165,7 @@ namespace ITAssetManager.Wpf.ViewModels
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(AccumulatedDepreciationDisplay))]
         [NotifyPropertyChangedFor(nameof(NetBookValueDisplay))]
-        private decimal salvageRate = 0.05m;
+        private decimal salvageRate = 5.0m;
 
         [ObservableProperty]
         private string warrantyLevel = "";
@@ -275,17 +277,18 @@ namespace ITAssetManager.Wpf.ViewModels
                 var tSite = LoadDistinctOptionsAsync("Site", new[] { "BGX", "TRP", "BPS" });
                 var tDept = LoadDistinctOptionsAsync("Department");
                 var tBrand = LoadDistinctOptionsAsync("Brand");
+                var tAv = LoadDistinctOptionsAsync("Antivirus", new[] { "ESET", "CheckPoint", "Windows Defender" });
                 var tMemType = LoadDistinctOptionsAsync("Memory_Type", new[] { "", "DDR3", "DDR4", "DDR5", "LPDDR4", "LPDDR5", "其他" });
                 var tDiskType = LoadDistinctOptionsAsync("Disk_Type", new[] { "", "NVMe SSD", "SATA SSD", "SATA HDD", "NVMe SSD + SATA HDD", "其他" });
 
-                await Task.WhenAll(tDeviceType, tStatus, tSite, tDept, tBrand, tMemType, tDiskType);
+                await Task.WhenAll(tDeviceType, tStatus, tSite, tDept, tBrand, tAv, tMemType, tDiskType);
 
                 DeviceTypeOptions = ToCollection(tDeviceType.Result);
                 StatusOptions = ToCollection(tStatus.Result);
                 SiteOptions = ToCollection(tSite.Result);
                 DepartmentOptions = ToCollection(tDept.Result);
                 BrandOptions = ToCollection(tBrand.Result);
-                AntivirusOptions = ToCollection(new[] { "ESET", "CheckPoint" });
+                AntivirusOptions = ToCollection(tAv.Result);
                 MemoryTypeOptions = ToCollection(tMemType.Result);
                 DiskTypeOptions = ToCollection(tDiskType.Result);
             }
@@ -297,8 +300,11 @@ namespace ITAssetManager.Wpf.ViewModels
 
         private async Task LoadAssetAsync(string swNo)
         {
-            Asset? asset = await _assetRepository.GetAssetBySwNoAsync(swNo);
-            if (asset == null) return;
+            try
+            {
+                Asset? asset = await _assetRepository.GetAssetBySwNoAsync(swNo);
+                if (asset == null) return;
+                _originalAsset = asset;
 
             SwNo = asset.SwNo ?? "";
             Site = asset.Site ?? "";
@@ -335,14 +341,21 @@ namespace ITAssetManager.Wpf.ViewModels
             PoNumber = asset.PoNumber ?? "";
             InvoiceNo = asset.InvoiceNo ?? "";
             Vendor = asset.Vendor ?? "";
-            DepreciationYears = asset.DepreciationYears > 0 ? asset.DepreciationYears : 3;
-            SalvageRate = asset.SalvageRate >= 0 ? asset.SalvageRate : 0.05m;
-            WarrantyLevel = asset.WarrantyLevel ?? "";
-            SupportContact = asset.SupportContact ?? "";
-            Warranty = asset.Warranty ?? "";
+                DepreciationYears = asset.DepreciationYears > 0 ? asset.DepreciationYears : 3;
+                SalvageRate = asset.SalvageRate >= 0 && asset.SalvageRate <= 100 ? asset.SalvageRate : 5.0m;
+                WarrantyLevel = asset.WarrantyLevel ?? "";
+                SupportContact = asset.SupportContact ?? "";
+                Warranty = asset.Warranty ?? "";
 
-            // 台账购买日期为空时保持 null（绝不能回退到初始的“今天”，否则编辑一次就把空日期写成今天）
-            BuyDate = DateTime.TryParse(asset.BuyDate, out DateTime buy) ? buy : (DateTime?)null;
+                // 台账购买日期为空时保持 null（绝不能回退到初始的“今天”，否则编辑一次就把空日期写成今天）
+                string normalizedBuy = Asset.NormalizeDate(asset.BuyDate);
+                BuyDate = DateTime.TryParse(normalizedBuy, out DateTime buy) ? buy : (DateTime?)null;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetEditViewModel.LoadAssetAsync", ex);
+                MessageBox.Show("加载资产详情失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private static ObservableCollection<string> ToCollection(IEnumerable<string> items)
@@ -407,12 +420,22 @@ namespace ITAssetManager.Wpf.ViewModels
                 return;
             }
 
-            // 状态机约束：报废为终态，禁止从报废改回其他状态（仅查询一次并复用给后续 diff）
-            Asset? existingAssetForEdit = null;
+            // 状态机约束：报废为终态，禁止从报废改回其他状态（优先使用打开窗口时的快照 _originalAsset 保证乐观并发锁不被绕过）
+            Asset? existingAssetForEdit = _originalAsset;
             if (_editSwNo != null)
             {
-                existingAssetForEdit = await _assetRepository.GetAssetBySwNoAsync(_editSwNo);
-                if (existingAssetForEdit != null && existingAssetForEdit.Status == AssetStatus.Retired && Status != AssetStatus.Retired)
+                if (existingAssetForEdit == null)
+                {
+                    try { existingAssetForEdit = await _assetRepository.GetAssetBySwNoAsync(_editSwNo); }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("读取设备原记录失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                        return;
+                    }
+                }
+                if (existingAssetForEdit != null &&
+                    (existingAssetForEdit.Status == AssetStatus.Retired || string.Equals(existingAssetForEdit.Status, "Retired", StringComparison.OrdinalIgnoreCase)) &&
+                    Status != AssetStatus.Retired && !string.Equals(Status, "Retired", StringComparison.OrdinalIgnoreCase))
                 {
                     MessageBox.Show("该设备已【报废】，不能改为其他状态。", "状态机限制",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -551,8 +574,10 @@ namespace ITAssetManager.Wpf.ViewModels
                     AddChange(changeList, "发票号", oldAsset.InvoiceNo, newAsset.InvoiceNo);
                     AddChange(changeList, "供应商", oldAsset.Vendor, newAsset.Vendor);
                     AddChange(changeList, "折旧年限", oldAsset.DepreciationYears.ToString(), newAsset.DepreciationYears.ToString());
-                    AddChange(changeList, "残值率", oldAsset.SalvageRate.ToString("P1"), newAsset.SalvageRate.ToString("P1"));
+                    AddChange(changeList, "残值率", $"{oldAsset.SalvageRate:F2}%", $"{newAsset.SalvageRate:F2}%");
                     AddChange(changeList, "维保服务级别", oldAsset.WarrantyLevel, newAsset.WarrantyLevel);
+                    AddChange(changeList, "保修期", oldAsset.Warranty, newAsset.Warranty);
+                    AddChange(changeList, "支持联系人", oldAsset.SupportContact, newAsset.SupportContact);
 
                     bool hasFinancialChange = oldAsset.BuyPrice != newAsset.BuyPrice ||
                                               oldAsset.DepreciationYears != newAsset.DepreciationYears ||

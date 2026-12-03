@@ -105,21 +105,21 @@ namespace ITAssetManager
                 using ManagementClass reg = new ManagementClass(scope, new ManagementPath("StdRegProv"), null);
 
                 // EnumKey on SYSTEM\CurrentControlSet\Enum\USBSTOR
-                ManagementBaseObject inParams = reg.GetMethodParameters("EnumKey");
+                using ManagementBaseObject inParams = reg.GetMethodParameters("EnumKey");
                 inParams["hDefKey"] = HKEY_LOCAL_MACHINE;
                 inParams["sSubKeyName"] = @"SYSTEM\CurrentControlSet\Enum\USBSTOR";
 
-                ManagementBaseObject outParams = reg.InvokeMethod("EnumKey", inParams, null);
+                using ManagementBaseObject? outParams = reg.InvokeMethod("EnumKey", inParams, null);
                 if (outParams != null && outParams["sNames"] is string[] devKeys)
                 {
                     foreach (string devKey in devKeys)
                     {
                         // Enum subkeys for each device (the serial numbers)
-                        ManagementBaseObject inSub = reg.GetMethodParameters("EnumKey");
+                        using ManagementBaseObject inSub = reg.GetMethodParameters("EnumKey");
                         inSub["hDefKey"] = HKEY_LOCAL_MACHINE;
                         inSub["sSubKeyName"] = $@"SYSTEM\CurrentControlSet\Enum\USBSTOR\{devKey}";
 
-                        ManagementBaseObject outSub = reg.InvokeMethod("EnumKey", inSub, null);
+                        using ManagementBaseObject? outSub = reg.InvokeMethod("EnumKey", inSub, null);
                         if (outSub != null && outSub["sNames"] is string[] serialKeys)
                         {
                             foreach (string serial in serialKeys)
@@ -131,11 +131,11 @@ namespace ITAssetManager
                                 string friendly = "";
                                 try
                                 {
-                                    ManagementBaseObject inVal = reg.GetMethodParameters("GetStringValue");
+                                    using ManagementBaseObject inVal = reg.GetMethodParameters("GetStringValue");
                                     inVal["hDefKey"] = HKEY_LOCAL_MACHINE;
                                     inVal["sSubKeyName"] = $@"SYSTEM\CurrentControlSet\Enum\USBSTOR\{devKey}\{serial}";
                                     inVal["sValueName"] = "FriendlyName";
-                                    ManagementBaseObject outVal = reg.InvokeMethod("GetStringValue", inVal, null);
+                                    using ManagementBaseObject? outVal = reg.InvokeMethod("GetStringValue", inVal, null);
                                     friendly = outVal?["sValue"]?.ToString() ?? "";
                                 }
                                 catch { }

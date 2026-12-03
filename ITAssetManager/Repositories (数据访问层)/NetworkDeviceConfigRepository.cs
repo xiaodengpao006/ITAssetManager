@@ -85,8 +85,15 @@ END;";
 
         public async Task<int> SaveConfigBackupAsync(string swNo, string ip, string configType, string versionTag, string configText, string operatorName, string remark)
         {
-            await EnsureSchemaAsync();
+            CurrentUser.EnsureCanEdit("备份网络设备配置");
+            if (!await EnsureSchemaAsync())
+            {
+                throw new InvalidOperationException("初始化网络设备配置表结构失败。");
+            }
             string hash = ComputeSha256(configText ?? "");
+            string safeOperator = string.IsNullOrWhiteSpace(operatorName)
+                ? (string.IsNullOrWhiteSpace(CurrentUser.RealName) ? "IT运维" : CurrentUser.RealName)
+                : operatorName.Trim();
 
             string sql = @"
 INSERT INTO Network_Device_Configs (SW_No, IP_Address, Config_Type, Version_Tag, Config_Text, File_Hash, Backup_Time, Operator, Remark)
@@ -96,11 +103,11 @@ SELECT SCOPE_IDENTITY();";
             object? res = await SqlHelper.ExecuteScalarAsync(sql,
                 new SqlParameter("@SW_No", swNo ?? ""),
                 new SqlParameter("@IP", ip ?? ""),
-                new SqlParameter("@Type", configType ?? "running-config"),
+                new SqlParameter("@Type", string.IsNullOrWhiteSpace(configType) ? "running-config" : configType.Trim()),
                 new SqlParameter("@Version", versionTag ?? ""),
                 new SqlParameter("@Text", configText ?? ""),
                 new SqlParameter("@Hash", hash),
-                new SqlParameter("@Op", operatorName ?? CurrentUser.RealName ?? "IT运维"),
+                new SqlParameter("@Op", safeOperator),
                 new SqlParameter("@Remark", remark ?? ""));
 
             return res != null && res != DBNull.Value ? Convert.ToInt32(res) : 0;
@@ -114,7 +121,7 @@ SELECT SCOPE_IDENTITY();";
             {
                 cfg.FileHash = ComputeSha256(cfg.ConfigText ?? "");
             }
-            return await SaveConfigBackupAsync(
+            int id = await SaveConfigBackupAsync(
                 cfg.SwNo ?? string.Empty,
                 cfg.IPAddress ?? string.Empty,
                 cfg.ConfigType ?? "running-config",
@@ -122,11 +129,14 @@ SELECT SCOPE_IDENTITY();";
                 cfg.ConfigText ?? string.Empty,
                 cfg.Operator ?? string.Empty,
                 cfg.Remark ?? string.Empty);
+            cfg.ConfigId = id;
+            return id;
         }
 
         public async Task<List<NetworkDeviceConfig>> GetConfigsBySwNoAsync(string swNo)
         {
-            await EnsureSchemaAsync();
+            if (string.IsNullOrWhiteSpace(swNo)) return new List<NetworkDeviceConfig>();
+            if (!await EnsureSchemaAsync()) return new List<NetworkDeviceConfig>();
             string sql = "SELECT * FROM Network_Device_Configs WHERE SW_No = @SW_No ORDER BY Config_ID DESC";
             return await SqlHelper.ExecuteReaderAsync(sql, reader => new NetworkDeviceConfig
             {
@@ -135,17 +145,18 @@ SELECT SCOPE_IDENTITY();";
                 IPAddress = reader["IP_Address"]?.ToString() ?? string.Empty,
                 ConfigType = reader["Config_Type"]?.ToString() ?? string.Empty,
                 VersionTag = reader["Version_Tag"]?.ToString() ?? string.Empty,
-                ConfigText = reader["Config_Text"]?.ToString() ?? string.Empty,
+                ConfigText = CurrentUser.CanEditAssets ? (reader["Config_Text"]?.ToString() ?? string.Empty) : "[无权查看配置明文]",
                 FileHash = reader["File_Hash"]?.ToString() ?? string.Empty,
                 BackupTime = Convert.ToDateTime(reader["Backup_Time"]),
                 Operator = reader["Operator"]?.ToString() ?? string.Empty,
                 Remark = reader["Remark"]?.ToString() ?? string.Empty
-            }, new SqlParameter("@SW_No", swNo));
+            }, new SqlParameter("@SW_No", swNo.Trim()));
         }
 
         public async Task<NetworkDeviceConfig?> GetLatestConfigAsync(string swNo)
         {
-            await EnsureSchemaAsync();
+            if (string.IsNullOrWhiteSpace(swNo)) return null;
+            if (!await EnsureSchemaAsync()) return null;
             string sql = "SELECT TOP 1 * FROM Network_Device_Configs WHERE SW_No = @SW_No ORDER BY Config_ID DESC";
             var list = await SqlHelper.ExecuteReaderAsync(sql, reader => new NetworkDeviceConfig
             {
@@ -154,12 +165,12 @@ SELECT SCOPE_IDENTITY();";
                 IPAddress = reader["IP_Address"]?.ToString() ?? string.Empty,
                 ConfigType = reader["Config_Type"]?.ToString() ?? string.Empty,
                 VersionTag = reader["Version_Tag"]?.ToString() ?? string.Empty,
-                ConfigText = reader["Config_Text"]?.ToString() ?? string.Empty,
+                ConfigText = CurrentUser.CanEditAssets ? (reader["Config_Text"]?.ToString() ?? string.Empty) : "[无权查看配置明文]",
                 FileHash = reader["File_Hash"]?.ToString() ?? string.Empty,
                 BackupTime = Convert.ToDateTime(reader["Backup_Time"]),
                 Operator = reader["Operator"]?.ToString() ?? string.Empty,
                 Remark = reader["Remark"]?.ToString() ?? string.Empty
-            }, new SqlParameter("@SW_No", swNo));
+            }, new SqlParameter("@SW_No", swNo.Trim()));
 
             return list.Count > 0 ? list[0] : null;
         }
@@ -167,6 +178,7 @@ SELECT SCOPE_IDENTITY();";
         public async Task<bool> DeleteConfigAsync(int configId)
         {
             CurrentUser.EnsureAdmin("删除网络设备配置备份");
+            if (!await EnsureSchemaAsync()) return false;
             string sql = "DELETE FROM Network_Device_Configs WHERE Config_ID = @Id";
             int affected = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@Id", configId));
             return affected > 0;

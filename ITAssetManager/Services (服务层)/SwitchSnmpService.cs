@@ -73,6 +73,7 @@ namespace ITAssetManager
                 };
 
                 IList<Variable>? response = null;
+                VersionCode activeVersion = VersionCode.V2;
                 try
                 {
                     using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -85,8 +86,13 @@ namespace ITAssetManager
                         getOids
                     ).WaitAsync(cts.Token);
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch
                 {
+                    ct.ThrowIfCancellationRequested();
                     // 降级尝试 SNMP v1
                     try
                     {
@@ -99,6 +105,11 @@ namespace ITAssetManager
                             comm,
                             getOids
                         ).WaitAsync(ctsV1.Token);
+                        activeVersion = VersionCode.V1;
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch (Exception ex)
                     {
@@ -115,11 +126,11 @@ namespace ITAssetManager
 
                 data.Success = true;
 
-                // 解析系统标量
+                // 解析系统标量（跳过 NoSuchObject / NoSuchInstance / EndOfMibView / Null）
                 foreach (var v in response)
                 {
                     string oidStr = v.Id.ToString();
-                    if (v.Data == null) continue;
+                    if (!IsValidSnmpValue(v.Data)) continue;
 
                     if (oidStr == OidSysDescr)
                     {
@@ -150,7 +161,7 @@ namespace ITAssetManager
                     }
                 }
 
-                // 2) 遍历 ifTable (RFC 2863) 端口基础表格
+                // 2) 遍历 ifTable (RFC 2863) 端口基础表格（使用实际协商成功的 SNMP 版本）
                 var portMap = new Dictionary<int, SwitchPortItem>();
                 try
                 {
@@ -159,7 +170,7 @@ namespace ITAssetManager
                     ctsIf.CancelAfter(timeoutMs);
 
                     await Messenger.WalkAsync(
-                        VersionCode.V2,
+                        activeVersion,
                         endpoint,
                         comm,
                         new ObjectIdentifier(OidIfTableRoot),
@@ -169,12 +180,16 @@ namespace ITAssetManager
 
                     ParseIfTable(ifWalk, portMap);
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch
                 {
                     // ifTable 遍历降级
                 }
 
-                // 3) 遍历 ifXTable (RFC 2863 扩展表，提取 ifName, ifHighSpeed, ifAlias)
+                // 3) 遍历 ifXTable (RFC 2863 扩展表，提取 ifName, 64-bit 流量, ifHighSpeed, ifAlias)
                 try
                 {
                     var ifXWalk = new List<Variable>();
@@ -182,7 +197,7 @@ namespace ITAssetManager
                     ctsIfX.CancelAfter(timeoutMs);
 
                     await Messenger.WalkAsync(
-                        VersionCode.V2,
+                        activeVersion,
                         endpoint,
                         comm,
                         new ObjectIdentifier(OidIfXTableRoot),
@@ -191,6 +206,10 @@ namespace ITAssetManager
                     ).WaitAsync(ctsIfX.Token);
 
                     ParseIfXTable(ifXWalk, portMap);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch
                 {
@@ -208,7 +227,7 @@ namespace ITAssetManager
                     // 获取 bridge port 到 ifIndex 的映射
                     var basePortWalk = new List<Variable>();
                     await Messenger.WalkAsync(
-                        VersionCode.V2,
+                        activeVersion,
                         endpoint,
                         comm,
                         new ObjectIdentifier(OidDot1dBasePortRoot),
@@ -218,6 +237,7 @@ namespace ITAssetManager
 
                     foreach (var v in basePortWalk)
                     {
+                        if (!IsValidSnmpValue(v.Data)) continue;
                         uint[] ids = v.Id.ToNumerical();
                         if (ids.Length > 0 && int.TryParse(v.Data.ToString(), out int ifIdx))
                         {
@@ -228,7 +248,7 @@ namespace ITAssetManager
 
                     // 获取 MAC 地址对应 bridge port
                     await Messenger.WalkAsync(
-                        VersionCode.V2,
+                        activeVersion,
                         endpoint,
                         comm,
                         new ObjectIdentifier(OidDot1dTpFdbTableRoot),
@@ -237,6 +257,10 @@ namespace ITAssetManager
                     ).WaitAsync(ctsFdb.Token);
 
                     ParseBridgeFdbTable(fdbWalk, bridgePortToIfIndex, portMap);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch
                 {
@@ -271,16 +295,24 @@ namespace ITAssetManager
             return data;
         }
 
-        private static void ParseIfTable(List<Variable> vars, Dictionary<int, SwitchPortItem> portMap)
+        private static bool IsValidSnmpValue(ISnmpData? data) =>
+            data != null &&
+            data.TypeCode != SnmpType.NoSuchObject &&
+            data.TypeCode != SnmpType.NoSuchInstance &&
+            data.TypeCode != SnmpType.EndOfMibView &&
+            data.TypeCode != SnmpType.Null;
+
+        public static void ParseIfTable(List<Variable> vars, Dictionary<int, SwitchPortItem> portMap)
         {
-            // ifTable: 1.3.6.1.2.1.2.2.1.{field}.{ifIndex}
+            // ifTable: 1.3.6.1.2.1.2.2.1.{field}.{ifIndex} -> 11 arcs: ids[9] = field, ids[10] = ifIndex
             foreach (var v in vars)
             {
+                if (!IsValidSnmpValue(v.Data)) continue;
                 uint[] ids = v.Id.ToNumerical();
                 if (ids.Length < 11) continue;
 
-                int field = (int)ids[10];
-                int ifIndex = (int)ids[^1];
+                int field = (int)ids[9];
+                int ifIndex = (int)ids[10];
 
                 if (!portMap.TryGetValue(ifIndex, out var port))
                 {
@@ -304,8 +336,9 @@ namespace ITAssetManager
                     case 3: // ifType
                         if (int.TryParse(valStr, out int ifType))
                         {
+                            port.IfType = ifType;
                             port.PortType = ResolveIfType(ifType);
-                            if (ifType == 24 || ifType == 131) // softwareLoopback, tunnel
+                            if (IsNonPhysicalIfType(ifType))
                             {
                                 port.IsPhysical = false;
                             }
@@ -345,16 +378,16 @@ namespace ITAssetManager
                         }
                         break;
 
-                    case 10: // ifInOctets
-                        if (long.TryParse(valStr, out long inBytes)) port.InBytes = inBytes;
+                    case 10: // ifInOctets (32-bit fallback)
+                        if (port.InBytes == 0 && long.TryParse(valStr, out long inBytes)) port.InBytes = inBytes;
                         break;
 
                     case 14: // ifInErrors
                         if (long.TryParse(valStr, out long inErr)) port.InErrors = inErr;
                         break;
 
-                    case 16: // ifOutOctets
-                        if (long.TryParse(valStr, out long outBytes)) port.OutBytes = outBytes;
+                    case 16: // ifOutOctets (32-bit fallback)
+                        if (port.OutBytes == 0 && long.TryParse(valStr, out long outBytes)) port.OutBytes = outBytes;
                         break;
 
                     case 20: // ifOutErrors
@@ -364,16 +397,17 @@ namespace ITAssetManager
             }
         }
 
-        private static void ParseIfXTable(List<Variable> vars, Dictionary<int, SwitchPortItem> portMap)
+        public static void ParseIfXTable(List<Variable> vars, Dictionary<int, SwitchPortItem> portMap)
         {
-            // ifXTable: 1.3.6.1.2.1.31.1.1.1.{field}.{ifIndex}
+            // ifXTable: 1.3.6.1.2.1.31.1.1.1.{field}.{ifIndex} -> 12 arcs: ids[10] = field, ids[11] = ifIndex
             foreach (var v in vars)
             {
+                if (!IsValidSnmpValue(v.Data)) continue;
                 uint[] ids = v.Id.ToNumerical();
                 if (ids.Length < 12) continue;
 
-                int field = (int)ids[11];
-                int ifIndex = (int)ids[^1];
+                int field = (int)ids[10];
+                int ifIndex = (int)ids[11];
 
                 if (!portMap.TryGetValue(ifIndex, out var port)) continue;
 
@@ -387,6 +421,20 @@ namespace ITAssetManager
                         {
                             port.PortName = name;
                             CheckPortPhysical(port);
+                        }
+                        break;
+
+                    case 6: // ifHCInOctets (64-bit 高精度入流量，防千兆 34 秒回绕)
+                        if (ulong.TryParse(valStr, out ulong hcIn))
+                        {
+                            port.InBytes = (long)Math.Min(hcIn, (ulong)long.MaxValue);
+                        }
+                        break;
+
+                    case 10: // ifHCOutOctets (64-bit 高精度出流量)
+                        if (ulong.TryParse(valStr, out ulong hcOut))
+                        {
+                            port.OutBytes = (long)Math.Min(hcOut, (ulong)long.MaxValue);
                         }
                         break;
 
@@ -405,19 +453,19 @@ namespace ITAssetManager
             }
         }
 
-        private static void ParseBridgeFdbTable(List<Variable> vars, Dictionary<int, int> bridgePortToIfIndex, Dictionary<int, SwitchPortItem> portMap)
+        public static void ParseBridgeFdbTable(List<Variable> vars, Dictionary<int, int> bridgePortToIfIndex, Dictionary<int, SwitchPortItem> portMap)
         {
-            // dot1dTpFdbPort: 1.3.6.1.2.1.17.4.3.1.2.{m1}.{m2}.{m3}.{m4}.{m5}.{m6}
+            // dot1dTpFdbPort: 1.3.6.1.2.1.17.4.3.1.2.{m1}.{m2}.{m3}.{m4}.{m5}.{m6} -> 17 arcs: ids[10]==2, MAC in ids[11..16]
             foreach (var v in vars)
             {
+                if (!IsValidSnmpValue(v.Data)) continue;
                 uint[] ids = v.Id.ToNumerical();
-                if (ids.Length >= 18 && ids[11] == 2)
+                if (ids.Length >= 17 && ids[10] == 2)
                 {
-                    // 提取 MAC
                     byte[] macBytes = new byte[6];
                     for (int i = 0; i < 6; i++)
                     {
-                        macBytes[i] = (byte)ids[12 + i];
+                        macBytes[i] = (byte)ids[11 + i];
                     }
                     string mac = FormatMac(macBytes);
 
@@ -430,7 +478,7 @@ namespace ITAssetManager
                             {
                                 port.ConnectedMac = mac;
                             }
-                            else if (!port.ConnectedMac.Contains(mac))
+                            else if (!port.ConnectedMac.Contains(mac, StringComparison.OrdinalIgnoreCase))
                             {
                                 port.ConnectedMac += $", {mac}";
                             }
@@ -440,8 +488,16 @@ namespace ITAssetManager
             }
         }
 
+        private static bool IsNonPhysicalIfType(int ifType) =>
+            ifType is 1 or 24 or 53 or 131 or 135 or 136 or 161; // other, loopback, propVirtual, tunnel, l2vlan, l3ipvlan, ieee8023adLag
+
         private static void CheckPortPhysical(SwitchPortItem port)
         {
+            if (port.IfType != 0 && IsNonPhysicalIfType(port.IfType))
+            {
+                port.IsPhysical = false;
+                return;
+            }
             string name = port.PortName.ToLowerInvariant();
             if (name.Contains("loopback") || name.Contains("null") || name.Contains("vlan") ||
                 name.Contains("tunnel") || name.Contains("mgmt") || name.Contains("stack"))

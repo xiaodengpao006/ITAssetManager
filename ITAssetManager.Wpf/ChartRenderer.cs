@@ -25,6 +25,7 @@ namespace ITAssetManager.Wpf
             {
                 plot.Axes.Frameless();
                 plot.HideGrid();
+                ChartTheme.ShowEmptyTitle(plot, "暂无有效统计数据");
                 return;
             }
 
@@ -38,23 +39,33 @@ namespace ITAssetManager.Wpf
                 {
                     Value = values[i],
                     Label = labels[i] + " " + pct + "%",
-                    LegendText = $"{labels[i]} ({values[i]})",
+                    LegendText = $"{labels[i]} ({values[i]:0})",
                     FillColor = Palette(i),
                     // 饼图标签持有独立字体对象，不继承 plot.Font，必须显式指定中文字体，否则中文显示为方框
                     LabelFontName = ChartTheme.ChineseFontName,
                     LabelFontColor = ChartTheme.ValueLabelColor
                 });
             }
-            if (slices.Count == 0) return;
+            if (slices.Count == 0)
+            {
+                plot.Axes.Frameless();
+                plot.HideGrid();
+                ChartTheme.ShowEmptyTitle(plot, "暂无有效统计数据");
+                return;
+            }
 
             var pie = plot.Add.Pie(slices);
             // ScottPlot 5.1.59 的 Add.Pie 未给 plottable 分配轴，RegenerateTicks 遇 null 轴会崩溃
             pie.Axes.XAxis = plot.Axes.Bottom;
             pie.Axes.YAxis = plot.Axes.Left;
+            pie.LineWidth = 1.5f;
+            pie.LineColor = ChartTheme.DataBackground;
+            pie.DonutFraction = 0.42;
             // 放大饼图：外缘留白 0.2 → 0.05，并去掉默认轴边距（默认 0.1/边，合计吃掉约 20% 面积）
             pie.Padding = 0.05;
-            pie.SliceLabelDistance = 1.05; // 标签贴近饼身，右上角让位给图例
+            pie.SliceLabelDistance = 1.08; // 标签贴近饼身，右上角让位给图例
             plot.Axes.Margins(0, 0, 0, 0);
+            plot.Axes.AutoScale();
             // 等比缩放由 Pie 的 SquareZoomOut 轴规则保证：饼图保持正圆并填满数据区短边，
             // 窗口拉伸时随最小维度等比放大；图例固定右上角，宽版卡片下位于饼图右侧空档，互不遮挡
             plot.ShowLegend(Alignment.UpperRight);
@@ -67,7 +78,7 @@ namespace ITAssetManager.Wpf
         {
             if (labels == null || values == null || labels.Count == 0) return;
 
-            // 1. 显式创建每个柱体 Bar 对象（位置严格对应 0..n-1，杜绝坐标错位或聚集）
+            // 1. 显式创建现代无黑边柱体 Bar 对象（Stripe / Apple Charts 风格）
             List<Bar> bars = new();
             double maxValue = 0;
             for (int i = 0; i < values.Count; i++)
@@ -78,7 +89,9 @@ namespace ITAssetManager.Wpf
                 {
                     Position = i,
                     Value = val,
+                    Size = 0.52,
                     FillColor = Palette(i),
+                    LineWidth = 0,
                     Label = val > 0 ? val.ToString("0") : ""
                 });
             }
@@ -101,8 +114,8 @@ namespace ITAssetManager.Wpf
             }
             plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericManual(ticks.ToArray());
             plot.Axes.Bottom.TickLabelStyle.FontName = ChartTheme.ChineseFontName;
-            plot.Axes.Bottom.TickLabelStyle.ForeColor = ChartTheme.TextColor;
-            plot.Axes.Bottom.TickLabelStyle.FontSize = 11;
+            plot.Axes.Bottom.TickLabelStyle.ForeColor = ChartTheme.ValueLabelColor;
+            plot.Axes.Bottom.TickLabelStyle.FontSize = 11.5f;
             plot.Axes.Bottom.MajorTickStyle.Length = 0;
             plot.Axes.Bottom.MinorTickStyle.Length = 0;
 
@@ -118,10 +131,11 @@ namespace ITAssetManager.Wpf
                 plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
             }
 
-            // 3. 显式锁定可视边界：X 轴从 -0.6 到 labels.Count - 0.4，Y 轴从 0 到 maxValue * 1.20
-            plot.Axes.SetLimitsX(-0.6, labels.Count - 0.4);
-            plot.Axes.SetLimitsY(0, maxValue > 0 ? maxValue * 1.20 : 10);
-            plot.HideGrid();
+            // 3. 显式锁定可视边界并保留优雅的水平虚线网格（无顶/右黑框）
+            plot.Axes.SetLimitsX(-0.55, labels.Count - 0.45);
+            plot.Axes.SetLimitsY(0, maxValue > 0 ? maxValue * 1.18 : 10);
+            plot.Grid.XAxisStyle.IsVisible = false;
+            plot.Grid.YAxisStyle.IsVisible = true;
         }
 
         /// <summary>图表配色（统一走 ChartTheme.Palette：语义色联动主题令牌）</summary>

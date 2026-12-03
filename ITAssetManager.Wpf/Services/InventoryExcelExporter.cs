@@ -74,17 +74,16 @@ namespace ITAssetManager.Wpf.Services
 
         /// <summary>
         /// 多级定位模板文件：
-        /// 1. 主目录原件：D:\Antigravity\ITAssetManager\ComputerList_202607-更新.xlsx
-        /// 2. 程序运行目录 Templates/
-        /// 3. 程序基目录与工作目录
+        /// 1. 程序运行目录 Templates/
+        /// 2. 程序基目录与当前工作目录
         /// </summary>
         public static string? ResolveTemplatePath()
         {
             string[] candidates = new[]
             {
-                @"D:\Antigravity\ITAssetManager\ComputerList_202607-更新.xlsx",
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates", "ComputerList_202607-更新.xlsx"),
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ComputerList_202607-更新.xlsx"),
+                Path.Combine(Environment.CurrentDirectory, "Templates", "ComputerList_202607-更新.xlsx"),
                 Path.Combine(Environment.CurrentDirectory, "ComputerList_202607-更新.xlsx")
             };
 
@@ -487,5 +486,187 @@ namespace ITAssetManager.Wpf.Services
             File.WriteAllText(filePath, sb.ToString(), CsvUtils.Utf8Bom);
             progress?.Report((100, "导出完成！"));
         }
+
+        /// <summary>
+        /// 导出企业级多工作表盘点报告（.xlsx：盘点总览 KPI + 部门统计 + 盘点明细表；或 .csv）
+        /// </summary>
+        public static void ExportInventoryReport(
+            string taskName,
+            int taskId,
+            string taskStatus,
+            IReadOnlyList<InventoryReportRow> rows,
+            string filePath)
+        {
+            if (filePath.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine("资产编号,责任人,使用部门,厂区,位置,设备类型,规格型号,序列号,盘点状态,盘点时间,盘点人,差异备注");
+                foreach (var r in rows)
+                {
+                    sb.AppendLine(string.Join(",",
+                        CsvUtils.Escape(r.SwNo), CsvUtils.Escape(r.OwnerName), CsvUtils.Escape(r.Department),
+                        CsvUtils.Escape(r.Site), CsvUtils.Escape(r.Location), CsvUtils.Escape(r.DeviceType),
+                        CsvUtils.Escape(r.Model), CsvUtils.Escape(r.HostSn), CsvUtils.Escape(r.ScanStatus),
+                        CsvUtils.Escape(r.ScanTime), CsvUtils.Escape(r.Operator), CsvUtils.Escape(r.DiffRemark)));
+                }
+                File.WriteAllText(filePath, sb.ToString(), CsvUtils.Utf8Bom);
+                return;
+            }
+
+            var kpi = InventoryScanParser.ComputeKpi(rows.Select(x => x.ScanStatus));
+
+            using var wb = new XLWorkbook();
+
+            // Sheet 1: 盘点总览
+            var wsSum = wb.Worksheets.Add("盘点总览");
+            wsSum.Cell(1, 1).Value = SanitizeFormula($"IT 资产盘点统计报告 — {taskName}");
+            wsSum.Range(1, 1, 1, 6).Merge();
+            wsSum.Cell(1, 1).Style.Font.Bold = true;
+            wsSum.Cell(1, 1).Style.Font.FontSize = 15;
+            wsSum.Cell(1, 1).Style.Font.FontColor = XLColor.FromHtml("#0F172A");
+            wsSum.Row(1).Height = 28;
+
+            wsSum.Cell(2, 1).Value = $"批次编号：#{taskId}   |   任务状态：{taskStatus}   |   导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}";
+            wsSum.Range(2, 1, 2, 6).Merge();
+            wsSum.Cell(2, 1).Style.Font.FontColor = XLColor.FromHtml("#64748B");
+            wsSum.Cell(2, 1).Style.Font.FontSize = 10;
+
+            string[] kpiLabels = { "计划应盘", "已盘核验", "盘盈登记", "待盘剩余", "盘亏异常", "计划完成率" };
+            string[] kpiValues = { kpi.PlannedTotal.ToString(), kpi.Inventoried.ToString(), kpi.Surplus.ToString(), kpi.Pending.ToString(), kpi.Missing.ToString(), $"{kpi.CompletionPercent}%" };
+            for (int i = 0; i < kpiLabels.Length; i++)
+            {
+                var lbl = wsSum.Cell(4, i + 1);
+                lbl.Value = kpiLabels[i];
+                lbl.Style.Font.Bold = true;
+                lbl.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
+                lbl.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                lbl.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                lbl.Style.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
+
+                var val = wsSum.Cell(5, i + 1);
+                val.Value = kpiValues[i];
+                val.Style.Font.Bold = true;
+                val.Style.Font.FontSize = 13;
+                val.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                val.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                val.Style.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
+            }
+            wsSum.Row(4).Height = 22;
+            wsSum.Row(5).Height = 28;
+
+            // 部门维度汇总表
+            wsSum.Cell(7, 1).Value = "按部门盘点进度汇总";
+            wsSum.Cell(7, 1).Style.Font.Bold = true;
+            wsSum.Cell(7, 1).Style.Font.FontSize = 11.5;
+
+            string[] deptHeaders = { "使用部门", "计划应盘", "已盘核验", "盘盈登记", "待盘剩余", "盘亏异常" };
+            for (int i = 0; i < deptHeaders.Length; i++)
+            {
+                var h = wsSum.Cell(8, i + 1);
+                h.Value = deptHeaders[i];
+                h.Style.Font.Bold = true;
+                h.Style.Fill.BackgroundColor = XLColor.FromHtml("#E2E8F0");
+                h.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                h.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            }
+
+            int dRow = 9;
+            foreach (var grp in rows.GroupBy(r => string.IsNullOrWhiteSpace(r.Department) ? "未知部门" : r.Department).OrderByDescending(g => g.Count()))
+            {
+                var dk = InventoryScanParser.ComputeKpi(grp.Select(x => x.ScanStatus));
+                wsSum.Cell(dRow, 1).Value = SanitizeFormula(grp.Key);
+                wsSum.Cell(dRow, 2).Value = dk.PlannedTotal;
+                wsSum.Cell(dRow, 3).Value = dk.Inventoried;
+                wsSum.Cell(dRow, 4).Value = dk.Surplus;
+                wsSum.Cell(dRow, 5).Value = dk.Pending;
+                wsSum.Cell(dRow, 6).Value = dk.Missing;
+                for (int c = 1; c <= 6; c++)
+                {
+                    ApplyDataStyle(wsSum.Cell(dRow, c), c == 1 ? XLAlignmentHorizontalValues.Left : XLAlignmentHorizontalValues.Center);
+                }
+                dRow++;
+            }
+            wsSum.Columns().AdjustToContents();
+
+            // Sheet 2: 盘点明细清单
+            var wsDet = wb.Worksheets.Add("盘点明细");
+            string[] detHeaders = { "资产编号", "责任人", "使用部门", "厂区", "位置", "设备类型", "规格型号", "序列号", "盘点状态", "盘点时间", "盘点人", "差异备注" };
+            wsDet.Row(1).Height = 24;
+            for (int c = 0; c < detHeaders.Length; c++)
+            {
+                var cell = wsDet.Cell(1, c + 1);
+                cell.Value = detHeaders[c];
+                cell.Style.Font.Bold = true;
+                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
+                cell.Style.Font.FontColor = XLColor.White;
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+
+            int rIdx = 2;
+            foreach (var r in rows)
+            {
+                wsDet.Row(rIdx).Height = 20;
+                SetCell(wsDet, rIdx, 1, r.SwNo, XLAlignmentHorizontalValues.Center);
+                SetCell(wsDet, rIdx, 2, r.OwnerName);
+                SetCell(wsDet, rIdx, 3, r.Department);
+                SetCell(wsDet, rIdx, 4, r.Site, XLAlignmentHorizontalValues.Center);
+                SetCell(wsDet, rIdx, 5, r.Location);
+                SetCell(wsDet, rIdx, 6, r.DeviceType, XLAlignmentHorizontalValues.Center);
+                SetCell(wsDet, rIdx, 7, r.Model);
+                SetCell(wsDet, rIdx, 8, r.HostSn);
+                SetCell(wsDet, rIdx, 9, r.ScanStatus, XLAlignmentHorizontalValues.Center);
+                SetCell(wsDet, rIdx, 10, r.ScanTime, XLAlignmentHorizontalValues.Center);
+                SetCell(wsDet, rIdx, 11, r.Operator, XLAlignmentHorizontalValues.Center);
+                SetCell(wsDet, rIdx, 12, r.DiffRemark);
+
+                var statusCell = wsDet.Cell(rIdx, 9);
+                statusCell.Style.Font.Bold = true;
+                if (r.ScanStatus == "已盘点")
+                {
+                    statusCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#DCFCE7");
+                    statusCell.Style.Font.FontColor = XLColor.FromHtml("#15803D");
+                }
+                else if (r.ScanStatus == "盘盈")
+                {
+                    statusCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#EDE9FE");
+                    statusCell.Style.Font.FontColor = XLColor.FromHtml("#6D28D9");
+                }
+                else if (InventoryScanParser.IsMissingStatus(r.ScanStatus))
+                {
+                    statusCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#FEE2E2");
+                    statusCell.Style.Font.FontColor = XLColor.FromHtml("#B91C1C");
+                }
+                else
+                {
+                    statusCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#FEF3C7");
+                    statusCell.Style.Font.FontColor = XLColor.FromHtml("#B45309");
+                }
+                rIdx++;
+            }
+
+            if (rows.Count > 0)
+            {
+                wsDet.Range(1, 1, rIdx - 1, detHeaders.Length).SetAutoFilter();
+            }
+            wsDet.SheetView.FreezeRows(1);
+            wsDet.Columns().AdjustToContents();
+
+            wb.SaveAs(filePath);
+        }
     }
+
+    public sealed record InventoryReportRow(
+        string SwNo,
+        string OwnerName,
+        string Department,
+        string Site,
+        string Location,
+        string DeviceType,
+        string Model,
+        string HostSn,
+        string ScanStatus,
+        string ScanTime,
+        string Operator,
+        string DiffRemark);
 }

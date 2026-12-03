@@ -42,16 +42,16 @@
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- ============ 表头：38px / 现代无竖向分割线 / Hover 渐变 / 排序箭头 ============ -->
+    <!-- ============ 表头：38px / 浅色冷灰底拉开表头层级 / 无竖线 / Hover 高亮 ============ -->
     <Style TargetType="DataGridColumnHeader">
         <Setter Property="Height" Value="38" />
-        <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="Background" Value="{DynamicResource BrushTableHeaderBg}" />
         <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
-        <Setter Property="Padding" Value="8,0,6,0" />
+        <Setter Property="Padding" Value="10,0,8,0" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -263,10 +263,10 @@
         <Setter Property="ElementStyle" Value="{StaticResource CellText}" />
     </Style>
 
-    <!-- ============ 状态胶囊模板（淡底深字 + 状态圆点 + 999px 极致胶囊） ============ -->
+    <!-- ============ 状态胶囊模板（淡底深字 + 状态圆点 + 10px 精准药丸胶囊） ============ -->
     <DataTemplate x:Key="StatusBadgeTemplate">
         <Border x:Name="Badge"
-                CornerRadius="999"
+                CornerRadius="10"
                 Padding="9,3.5"
                 Background="{DynamicResource BrushStatusDefaultBg}"
                 VerticalAlignment="Center" HorizontalAlignment="Left"
@@ -490,10 +490,10 @@
         </Setter>
     </Style>
 
-    <!-- ============ 设备役龄胶囊模板（依服役年限分级：绿<3年 / 黄3-5年 / 红>=5年，999px 药丸胶囊） ============ -->
+    <!-- ============ 设备役龄胶囊模板（依服役年限分级：绿<3年 / 黄3-5年 / 红>=5年，10px 精准药丸胶囊） ============ -->
     <DataTemplate x:Key="AgeBadgeTemplate">
         <Border x:Name="Badge"
-                CornerRadius="999"
+                CornerRadius="10"
                 Padding="9,3.5"
                 Background="{DynamicResource BrushStatusDefaultBg}"
                 VerticalAlignment="Center" HorizontalAlignment="Left"

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,18 +13,20 @@ using ITAssetManager.Wpf.Utils;
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 全网资产查重与冲突治理窗口：支持按 综合/设备名/序列号/MAC 多维查重，
-    /// 排查并治理同一设备被录入不同资产编号导致的【一机双账】问题，支持一键主副合并与注销归档。
+    /// 全网资产查重与冲突治理窗口：支持并发版本守卫、管理员合并权限控制与编辑后自动刷新。
     /// </summary>
     public partial class DuplicateSerialsWindow : Window
     {
         private readonly AssetRepository _assetRepository = new();
-        private bool _isInitialized = false;
+        private bool _isInitialized;
+        private int _loadVersion;
+        public bool HasMergedOrEdited { get; private set; }
 
         public DuplicateSerialsWindow()
         {
             InitializeComponent();
             GridLayoutStore.Register(this);
+            btnMerge.Visibility = CurrentUser.IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -43,12 +46,15 @@ namespace ITAssetManager.Wpf
             await LoadDataAsync();
         }
 
-        /// <summary>查看详情：打开当前选中行的台账编辑窗口</summary>
-        private void BtnDetails_Click(object sender, RoutedEventArgs e)
+        private async void BtnDetails_Click(object sender, RoutedEventArgs e)
         {
             if (dgv.SelectedItem is DuplicateSerialItem item && !string.IsNullOrEmpty(item.SwNo))
             {
-                new AssetEditWindow(item.SwNo).ShowDialogCentered();
+                if (new AssetEditWindow(item.SwNo).ShowDialogCentered(this) == true)
+                {
+                    HasMergedOrEdited = true;
+                    await LoadDataAsync();
+                }
             }
             else
             {
@@ -56,21 +62,28 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        /// <summary>双击行 = 打开该资产的台账详情/编辑窗口；双击列头 = 自适应列宽</summary>
-        private void Dgv_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        private async void Dgv_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            UiHelper.HandleDataGridDoubleClick<DuplicateSerialItem>(dgv, e, row =>
+            DuplicateSerialItem? target = null;
+            UiHelper.HandleDataGridDoubleClick<DuplicateSerialItem>(dgv, e, row => target = row);
+            if (target == null || string.IsNullOrEmpty(target.SwNo)) return;
+
+            if (new AssetEditWindow(target.SwNo).ShowDialogCentered(this) == true)
             {
-                if (string.IsNullOrEmpty(row.SwNo)) return;
-                new AssetEditWindow(row.SwNo).ShowDialogCentered();
-            });
+                HasMergedOrEdited = true;
+                await LoadDataAsync();
+            }
         }
 
-        /// <summary>合并资产：将选中的重复设备进行主副比对与合并归档</summary>
         private async void BtnMerge_Click(object sender, RoutedEventArgs e)
         {
-            var selectedList = dgv.SelectedItems.OfType<DuplicateSerialItem>().ToList();
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("仅管理员可执行重复资产主副合并操作。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
+            var selectedList = dgv.SelectedItems.OfType<DuplicateSerialItem>().ToList();
             DuplicateSerialItem? itemA = null;
             DuplicateSerialItem? itemB = null;
 
@@ -82,30 +95,24 @@ namespace ITAssetManager.Wpf
             else if (selectedList.Count == 1)
             {
                 itemA = selectedList[0];
-                // 在全列表中寻找相同冲突标识或相同设备名/序列号的配对记录
                 if (dgv.ItemsSource is IEnumerable<DuplicateSerialItem> allItems)
                 {
-                    var partner = allItems.FirstOrDefault(x =>
+                    itemB = allItems.FirstOrDefault(x =>
                         x.SwNo != itemA.SwNo &&
                         (!string.IsNullOrEmpty(itemA.ConflictKey) && x.ConflictKey == itemA.ConflictKey ||
                          !string.IsNullOrEmpty(itemA.DeviceName) && x.DeviceName == itemA.DeviceName));
-
-                    if (partner != null)
-                    {
-                        itemB = partner;
-                    }
                 }
 
                 if (itemB == null)
                 {
-                    MessageBox.Show("未能在当前列表中自动匹配到冲突配对设备。\n请按住 Ctrl 键同时选中需要合并的两台设备（主台账与待注销副台账）。",
+                    MessageBox.Show("未能在当前列表中自动匹配到冲突配对设备。\n请按住 Ctrl 键同时选中需要合并的两台设备。",
                         "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
             }
             else
             {
-                MessageBox.Show("请在列表中选中需要合并的重复设备行（可单选一台自动配对，或按住 Ctrl 键多选两台）。",
+                MessageBox.Show("请在列表中选中需要合并的重复设备行（单选自动配对，或 Ctrl 多选两台）。",
                     "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -121,11 +128,6 @@ namespace ITAssetManager.Wpf
                     return;
                 }
 
-                // 启发式推荐：谁更有资格作为主台账 (Master)
-                // 1) 拥有有效 IP 地址优先
-                // 2) 状态为“在用”优先
-                // 3) 内存/硬件规格更高优先 (8G > 4G)
-                // 4) 非静默模式优先
                 Asset master = assetA;
                 Asset duplicate = assetB;
 
@@ -137,31 +139,30 @@ namespace ITAssetManager.Wpf
                     master = assetB;
                     duplicate = assetA;
                 }
-                else if (aHasIp == bHasIp)
+                else if (aHasIp == bHasIp && assetA.Status != AssetStatus.InUse && assetB.Status == AssetStatus.InUse)
                 {
-                    bool aInUse = assetA.Status == AssetStatus.InUse;
-                    bool bInUse = assetB.Status == AssetStatus.InUse;
-                    if (!aInUse && bInUse)
-                    {
-                        master = assetB;
-                        duplicate = assetA;
-                    }
+                    master = assetB;
+                    duplicate = assetA;
                 }
 
                 var mergeDialog = new AssetMergeDialog(master, duplicate);
-                if (mergeDialog.ShowDialogCentered() == true)
+                if (mergeDialog.ShowDialogCentered(this) == true)
                 {
+                    HasMergedOrEdited = true;
                     await LoadDataAsync();
                 }
             }
             catch (Exception ex)
             {
+                AppLogger.Error("DuplicateSerialsWindow.BtnMerge_Click", ex);
                 MessageBox.Show("准备合并数据失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private async Task LoadDataAsync()
         {
+            int version = Interlocked.Increment(ref _loadVersion);
+            btnRefresh.IsEnabled = false;
             try
             {
                 string dimension = "All";
@@ -177,6 +178,8 @@ namespace ITAssetManager.Wpf
                 }
 
                 DataTable dt = await _assetRepository.GetDuplicateAssetsAsync(dimension);
+                if (version != _loadVersion) return;
+
                 List<DuplicateSerialItem> rows = new();
                 if (dt != null)
                 {
@@ -204,15 +207,21 @@ namespace ITAssetManager.Wpf
 
                 int groupCount = rows.Select(r => r.ConflictKey).Distinct().Count();
                 lblSummary.Text = rows.Count > 0
-                    ? $"共检出 {groupCount} 组、{rows.Count} 条重复冲突资产（支持选中冲突行后点击【合并资产】进行主副注销归档）"
-                    : "未发现重复冲突资产";
+                    ? $"共检出 {groupCount} 组、{rows.Count} 条重复冲突资产（选中冲突行后点击「合并资产」主副归档）"
+                    : "已扫描完毕 · 当前维度无重复冲突资产";
             }
             catch (Exception ex)
             {
-                MessageBox.Show("检索重复资产失败：" + ex.Message, "系统错误",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("DuplicateSerialsWindow.LoadDataAsync", ex);
+                MessageBox.Show("检索重复资产失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (version == _loadVersion) btnRefresh.IsEnabled = true;
             }
         }
+
+        private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
 
         public class DuplicateSerialItem
         {

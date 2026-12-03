@@ -25,7 +25,9 @@ namespace ITAssetManager
         public decimal TotalBuyPrice { get; set; }
         public decimal TotalNetBookValue { get; set; }
         public decimal IdleCapitalTrap { get; set; }
-        public double DepreciationProgress => TotalBuyPrice > 0 ? Math.Round((double)((TotalBuyPrice - TotalNetBookValue) / TotalBuyPrice * 100m), 1) : 0;
+        public double DepreciationProgress => TotalBuyPrice > 0
+            ? Math.Clamp(Math.Round((double)((TotalBuyPrice - TotalNetBookValue) / TotalBuyPrice * 100m), 1), 0.0, 100.0)
+            : 0.0;
 
         public string TotalBuyPriceDisplay => $"¥{TotalBuyPrice:N0}";
         public string TotalNetBookValueDisplay => $"¥{TotalNetBookValue:N0}";
@@ -53,7 +55,7 @@ namespace ITAssetManager
 
         // ------------------ 顶层：AI 运营健康度与综述 ------------------
         public int HealthScore { get; set; } = 100;
-        public string HealthRating { get; set; } = "🟢 卓越健康 (EXCELLENT)";
+        public string HealthRating { get; set; } = "卓越健康 (EXCELLENT)";
         public string HealthColor { get; set; } = "#10B981";
         public string AiSummary { get; set; } = string.Empty;
         public List<string> TacticalRecommendations { get; set; } = new();

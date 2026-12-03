@@ -1,4 +1,4 @@
-﻿using ScottPlot;
+using ScottPlot;
 
 namespace ITAssetManager.Wpf
 {
@@ -14,12 +14,16 @@ namespace ITAssetManager.Wpf
         public static string ChineseFontName => CjkFontResolver.ChartFontName;
 
         public static ScottPlot.Color FigureBackground => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
-            ? ScottPlot.Color.FromHex("#090D14")
+            ? ScottPlot.Color.FromHex("#111827")
             : ScottPlot.Color.FromHex("#FFFFFF");
 
         public static ScottPlot.Color DataBackground => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
-            ? ScottPlot.Color.FromHex("#111724")
+            ? ScottPlot.Color.FromHex("#111827")
             : ScottPlot.Color.FromHex("#FFFFFF");
+
+        public static ScottPlot.Color GridLineColor => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
+            ? ScottPlot.Color.FromHex("#1E2B42")
+            : ScottPlot.Color.FromHex("#EEF2F7");
 
         public static ScottPlot.Color AxisColor => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
             ? ScottPlot.Color.FromHex("#64748B")
@@ -30,25 +34,58 @@ namespace ITAssetManager.Wpf
             : ScottPlot.Color.FromHex("#0F172A");
 
         public static ScottPlot.Color ValueLabelColor => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
-            ? ScottPlot.Color.FromHex("#94A3B8")
-            : ScottPlot.Color.FromHex("#475569");
+            ? ScottPlot.Color.FromHex("#CBD5E1")
+            : ScottPlot.Color.FromHex("#334155");
 
         public static ScottPlot.Color LegendBackground => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
-            ? ScottPlot.Color.FromHex("#111724")
+            ? ScottPlot.Color.FromHex("#151E30")
             : ScottPlot.Color.FromHex("#FFFFFF");
 
         public static ScottPlot.Color LegendBorder => Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark
-            ? ScottPlot.Color.FromHex("#1F2C44")
-            : ScottPlot.Color.FromHex("#E2E8F0");
+            ? ScottPlot.Color.FromHex("#24324D")
+            : ScottPlot.Color.FromHex("#E5EBF3");
 
-        /// <summary>把主题应用到 Plot 的基础元素（背景/坐标轴/刻度文字），并设置中文字体</summary>
+        /// <summary>把主题应用到 Plot 的基础元素（并彻底重置饼图/柱图切换残留的坐标轴、网格、图例、标题与缩放规则）</summary>
         public static void Apply(Plot plot)
         {
             if (plot == null) return;
             plot.FigureBackground.Color = FigureBackground;
             plot.DataBackground.Color = DataBackground;
-            plot.Axes.Color(AxisColor); // 坐标轴框线/刻度/刻度文字一并上色
-            plot.Font.Set(ChineseFontName); // 中文字体，避免图表文字显示为方框
+
+            // 彻底重置饼图 RenderPie 可能残留的无框/隐藏网格/图例/等比规则/空标题状态
+            plot.Title("");
+            plot.HideLegend();
+            plot.Axes.Rules.Clear();
+            plot.Axes.Left.IsVisible = true;
+            plot.Axes.Bottom.IsVisible = true;
+            plot.Axes.Top.IsVisible = false;
+            plot.Axes.Right.IsVisible = false;
+            plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
+            plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
+            plot.Axes.Margins(0.05, 0.05, 0.05, 0.15);
+
+            plot.Axes.Color(AxisColor);
+            plot.Axes.Left.FrameLineStyle.IsVisible = false;
+            plot.Axes.Left.MinorTickStyle.Length = 0;
+            plot.Axes.Left.MajorTickStyle.Length = 0;
+            plot.Axes.Left.TickLabelStyle.FontName = ChineseFontName;
+            plot.Axes.Left.TickLabelStyle.ForeColor = ValueLabelColor;
+            plot.Axes.Left.TickLabelStyle.FontSize = 11f;
+
+            plot.Axes.Bottom.MinorTickStyle.Length = 0;
+            plot.Axes.Bottom.MajorTickStyle.Length = 0;
+            plot.Axes.Bottom.FrameLineStyle.IsVisible = true;
+            plot.Axes.Bottom.FrameLineStyle.Color = GridLineColor;
+            plot.Axes.Bottom.FrameLineStyle.Width = 1;
+
+            plot.ShowGrid();
+            plot.Grid.XAxisStyle.IsVisible = false;
+            plot.Grid.YAxisStyle.IsVisible = true;
+            plot.Grid.YAxisStyle.MajorLineStyle.Color = GridLineColor;
+            plot.Grid.YAxisStyle.MajorLineStyle.Width = 1;
+            plot.Grid.YAxisStyle.MajorLineStyle.Pattern = LinePattern.Dashed;
+            plot.Grid.YAxisStyle.MinorLineStyle.IsVisible = false;
+            plot.Font.Set(ChineseFontName);
         }
 
         /// <summary>空数据提示标题（自适应主题文字色）</summary>

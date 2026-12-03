@@ -42,9 +42,11 @@ namespace ITAssetManager
             if (taskWmi.Result) return ProtocolEndpoint.WindowsWmi;
             if (taskSsh.Result) return ProtocolEndpoint.LinuxOrMacSsh;
 
-            // 再次快速探测 9100 / 80 判断是否为打印机/网络设备
-            if (await ProbePortAsync(host, 9100, 500, ct).ConfigureAwait(false) ||
-                await ProbePortAsync(host, 80, 500, ct).ConfigureAwait(false))
+            // 并行快速探测 9100 / 80 判断是否为打印机/网络设备
+            Task<bool> taskPrint = ProbePortAsync(host, 9100, 500, ct);
+            Task<bool> taskHttp = ProbePortAsync(host, 80, 500, ct);
+            await Task.WhenAll(taskPrint, taskHttp).ConfigureAwait(false);
+            if (taskPrint.Result || taskHttp.Result)
             {
                 return ProtocolEndpoint.NetworkDevice;
             }
@@ -141,7 +143,8 @@ namespace ITAssetManager
             {
                 Host = host,
                 Protocol = "SSH",
-                DeviceType = "电脑终端"
+                DeviceType = "电脑终端",
+                IPAddress = System.Net.IPAddress.TryParse(host, out _) ? host : string.Empty
             };
 
             // 1. 如果没有提供明确账号或密码，尝试读取 SSH Banner 做轻量级无凭据指纹识别
@@ -151,6 +154,8 @@ namespace ITAssetManager
                 if (!string.IsNullOrEmpty(banner))
                 {
                     result.Success = true;
+                    result.HostName = host;
+                    result.SwNo = host;
                     if (banner.Contains("Darwin", StringComparison.OrdinalIgnoreCase) ||
                         banner.Contains("Apple", StringComparison.OrdinalIgnoreCase))
                     {
@@ -176,6 +181,10 @@ namespace ITAssetManager
                     result.ErrorMessage = string.Empty;
                     return result;
                 }
+
+                result.Success = false;
+                result.ErrorMessage = "SSH 未提供有效账号密码，且无法获取 22 端口服务 Banner";
+                return result;
             }
 
             // 2. 有账号密码，执行安全 SSH 登录采集详细硬件
@@ -183,6 +192,7 @@ namespace ITAssetManager
             {
                 try
                 {
+                    ct.ThrowIfCancellationRequested();
                     var connInfo = new ConnectionInfo(host, 22, credentials.Username,
                         new PasswordAuthenticationMethod(credentials.Username, credentials.Password))
                     {
@@ -190,6 +200,7 @@ namespace ITAssetManager
                     };
 
                     using var client = new SshClient(connInfo);
+                    using var cancelReg = ct.Register(() => { try { client.Dispose(); } catch { } });
                     AttachTofuHostKeyVerification(client, host);
                     client.Connect();
 
@@ -200,6 +211,7 @@ namespace ITAssetManager
                         return result;
                     }
 
+                    ct.ThrowIfCancellationRequested();
                     // 判断是 macOS 还是 Linux
                     string uname = RunCmd(client, "uname -s").Trim();
                     if (uname.Equals("Darwin", StringComparison.OrdinalIgnoreCase))
@@ -214,6 +226,7 @@ namespace ITAssetManager
                         string osBuild = RunCmd(client, "sw_vers -buildVersion").Trim();
                         result.OS = $"macOS {osVer} ({osBuild})";
 
+                        ct.ThrowIfCancellationRequested();
                         // 硬件型号与序列号
                         string hwModel = RunCmd(client, "sysctl -n hw.model").Trim();
                         result.Model = hwModel;
@@ -230,32 +243,48 @@ namespace ITAssetManager
                         string sn = RunCmd(client, "system_profiler SPHardwareDataType | awk '/Serial/ {print $4}'").Trim();
                         result.HostSN = sn;
 
+                        string mac = RunCmd(client, "ifconfig en0 2>/dev/null | awk '/ether/ {print $2}'").Trim();
+                        if (!string.IsNullOrWhiteSpace(mac)) result.MacAddress = mac.ToUpperInvariant();
+
+                        string disk = RunCmd(client, "df -Hg / 2>/dev/null | awk 'NR==2 {print $2\"GB (可用 \"$4\"GB)\"}'").Trim();
+                        if (!string.IsNullOrWhiteSpace(disk)) result.HardDisk = disk;
+
                         result.OwnerName = RunCmd(client, "whoami").Trim();
+                        result.SwNo = !string.IsNullOrWhiteSpace(result.HostName) ? result.HostName : host;
                         result.Success = true;
                     }
                     else
                     {
-                        // ===== Linux 资产采集 =====
+                        // ===== Linux 资产采集（强制 LC_ALL=C 规避非英文系统输出格式差异） =====
                         result.DeviceType = "Linux 服务器";
                         result.HostName = RunCmd(client, "hostname").Trim();
                         result.OwnerName = RunCmd(client, "whoami").Trim();
 
-                        // OS 版本
-                        string osRelease = RunCmd(client, "cat /etc/os-release");
-                        var matchName = Regex.Match(osRelease, "PRETTY_NAME=\"?([^\"]+)\"?");
-                        result.OS = matchName.Success ? matchName.Groups[1].Value : $"Linux {uname}";
+                        ct.ThrowIfCancellationRequested();
+                        // OS 版本（排除换行防跨行污染）
+                        string osRelease = RunCmd(client, "cat /etc/os-release 2>/dev/null");
+                        var matchName = Regex.Match(osRelease, "PRETTY_NAME=\"?([^\"\\r\\n]+)\"?");
+                        result.OS = matchName.Success ? matchName.Groups[1].Value.Trim() : $"Linux {uname}";
 
                         // CPU
-                        string cpuInfo = RunCmd(client, "lscpu 2>/dev/null || cat /proc/cpuinfo");
-                        var matchCpu = Regex.Match(cpuInfo, @"Model name:\s*(.+)", RegexOptions.IgnoreCase);
+                        string cpuInfo = RunCmd(client, "LC_ALL=C lscpu 2>/dev/null || cat /proc/cpuinfo 2>/dev/null");
+                        var matchCpu = Regex.Match(cpuInfo, @"Model name:\s*([^\r\n]+)", RegexOptions.IgnoreCase);
                         result.Processor = matchCpu.Success ? matchCpu.Groups[1].Value.Trim() : "x86_64 CPU";
 
                         // RAM
-                        string memInfo = RunCmd(client, "free -m | awk '/Mem:/ {print $2}'").Trim();
+                        string memInfo = RunCmd(client, "LC_ALL=C free -m 2>/dev/null | awk '/Mem:/ {print $2}'").Trim();
                         if (int.TryParse(memInfo, out int mb))
                         {
                             result.RAM = $"{Math.Round(mb / 1024.0, 1)} GB";
                         }
+
+                        ct.ThrowIfCancellationRequested();
+                        // 磁盘与物理 MAC
+                        string disk = RunCmd(client, "LC_ALL=C df -BG --total 2>/dev/null | awk '/^total/ {print $2\" (可用 \"$4\")\"}'").Trim();
+                        if (!string.IsNullOrWhiteSpace(disk)) result.HardDisk = disk;
+
+                        string mac = RunCmd(client, "LC_ALL=C ip -o link show 2>/dev/null | awk '/link\\/ether/ && !/lo:/ {print $17; exit}'").Trim();
+                        if (!string.IsNullOrWhiteSpace(mac)) result.MacAddress = mac.ToUpperInvariant();
 
                         // 主机 SN
                         string sn = RunCmd(client, "cat /sys/class/dmi/id/product_serial 2>/dev/null").Trim();
@@ -267,10 +296,18 @@ namespace ITAssetManager
                         string model = RunCmd(client, "cat /sys/class/dmi/id/product_name 2>/dev/null").Trim();
                         result.Model = !string.IsNullOrEmpty(model) ? model : "Generic Linux Host";
 
+                        if (string.IsNullOrWhiteSpace(result.HostName)) result.HostName = host;
+                        result.SwNo = result.HostName;
                         result.Success = true;
                     }
 
                     client.Disconnect();
+                    return result;
+                }
+                catch (OperationCanceledException)
+                {
+                    result.Success = false;
+                    result.ErrorMessage = "已取消";
                     return result;
                 }
                 catch (Exception ex)

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="系统登录 · AssetOS"
         Icon="app.ico"
-        Width="410" Height="480"
+        Width="780" Height="492"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -11,10 +11,9 @@
         ResizeMode="NoResize"
         Loaded="Window_Loaded">
     <Window.Resources>
-        <!-- 窗口顶栏微控制按钮 -->
         <Style x:Key="WindowControlButton" TargetType="Button">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="26" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="28" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
@@ -22,13 +21,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="7">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushPrimarySurface}" />
-                                <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -40,292 +39,429 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="7">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#EF4444" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- 登录表单聚焦边框壳 -->
+        <Style x:Key="LoginInputShell" TargetType="Border">
+            <Setter Property="Height" Value="42" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource BrushInputBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderStrong}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                    <Setter Property="BorderThickness" Value="1.5" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
-    <!-- 顶层外壳与柔和阴影 -->
-    <Grid Margin="16">
-        <Border CornerRadius="14" Background="{DynamicResource WindowBgBrush}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+    <!-- 顶层悬浮阴影容器 -->
+    <Grid Margin="18">
+        <Border CornerRadius="16" Background="{DynamicResource BrushSurfaceCard}"
+                BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1"
+                ClipToBounds="True" SnapsToDevicePixels="True">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="24" Color="#0F172A" Opacity="0.12" ShadowDepth="4" Direction="270" />
+                <DropShadowEffect BlurRadius="28" Color="#0B1220" Opacity="0.18" ShadowDepth="8" Direction="270" />
             </Border.Effect>
 
             <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />  <!-- 顶部窗体控制栏与可拖拽区 -->
-                    <RowDefinition Height="*" />     <!-- 主体内容区：登录表单 / 数据库配置原地切换 -->
-                    <RowDefinition Height="Auto" />  <!-- 底部数据库健康度指示与网络配置入口 -->
-                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="304" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                <!-- 顶部拖拽区与窗口控制按钮 -->
-                <Grid Grid.Row="0" Margin="18,14,14,0" Background="Transparent" MouseLeftButtonDown="DragWindow_MouseLeftButtonDown">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <!-- ============================================================
+                     左侧品牌沉浸式英雄展板（深海黑曜钴蓝建筑光影）
+                     ============================================================ -->
+                <Border Grid.Column="0" CornerRadius="15,0,0,15" ClipToBounds="True"
+                        MouseLeftButtonDown="DragWindow_MouseLeftButtonDown">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#0B1224" Offset="0" />
+                            <GradientStop Color="#14244B" Offset="0.52" />
+                            <GradientStop Color="#1D3A8A" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="20" Height="20" CornerRadius="5" Background="{DynamicResource BrushPrimarySurface}"
-                                BorderBrush="{DynamicResource BrushPrimaryDim}" BorderThickness="1" Margin="0,0,8,0">
-                            <Path Data="{StaticResource IconBrand}" Width="11" Height="11" Stretch="Uniform"
-                                  Stroke="{DynamicResource BrushPrimary}" StrokeThickness="1.8"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <TextBlock Text="IT 资产管理系统" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <Grid>
+                        <!-- 柔和大气光晕几何装饰（纯矢量零外部依赖） -->
+                        <Canvas IsHitTestVisible="False">
+                            <Ellipse Width="260" Height="260" Canvas.Left="-80" Canvas.Top="-90">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#453B82F6" Offset="0" />
+                                        <GradientStop Color="#003B82F6" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Ellipse Width="240" Height="240" Canvas.Left="120" Canvas.Top="240">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#3838BDF8" Offset="0" />
+                                        <GradientStop Color="#0038BDF8" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <!-- 精细网格装饰线 -->
+                            <Path Data="M0,110 L304,110 M0,220 L304,220 M0,330 L304,330 M96,0 L96,456 M208,0 L208,456"
+                                  Stroke="#12FFFFFF" StrokeThickness="1" />
+                        </Canvas>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource WindowControlButton}" ToolTip="最小化" Click="BtnMinimize_Click">
-                            <TextBlock Text="—" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Button>
-                        <Button Style="{StaticResource WindowCloseButton}" ToolTip="关闭" Click="BtnClose_Click">
-                            <TextBlock Text="✕" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Button>
-                    </StackPanel>
-                </Grid>
+                        <DockPanel Margin="28,28,28,24">
+                            <!-- 顶部品牌徽章 -->
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="34" Height="34" CornerRadius="9" BorderBrush="#40FFFFFF" BorderThickness="1">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#3B82F6" Offset="0" />
+                                            <GradientStop Color="#2563EB" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Path Data="{StaticResource IconBrand}" Width="18" Height="18" Stretch="Uniform"
+                                          Stroke="#FFFFFF" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="AssetOS" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" />
+                                        <Border Background="#2560A5FA" BorderBrush="#4593C5FD" BorderThickness="1"
+                                                CornerRadius="4" Padding="5,1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="v3.2" FontSize="9.5" FontWeight="SemiBold" Foreground="#BFDBFE" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="Enterprise CMDB Platform" FontSize="10.5" Foreground="#94A3B8" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </StackPanel>
 
-                <!-- ============ 视图 A：系统登录表单 ============ -->
-                <Grid x:Name="viewLogin" Grid.Row="1" Margin="32,8,32,16" Visibility="Visible">
+                            <!-- 底部版权与安全基线标签 -->
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <Border Height="1" Background="#1CFFFFFF" Margin="0,0,0,12" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconShieldCheck}" Width="13" Height="13" Stretch="Uniform"
+                                          Stroke="#34D399" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="PBKDF2 600K · DPAPI · 零信任加固" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- 中央核心价值主张 -->
+                            <StackPanel VerticalAlignment="Center" Margin="0,10,0,12">
+                                <TextBlock Text="全生命周期" FontSize="22" FontWeight="Bold" Foreground="#FFFFFF" />
+                                <TextBlock Text="IT 资产治理中枢" FontSize="22" FontWeight="Bold" Foreground="#93C5FD" Margin="0,2,0,10" />
+                                <TextBlock Text="统一纳管计算终端、网络设施、软件授权与安全取证，让每一台设备状态清晰可见。"
+                                           FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,20" />
+
+                                <!-- 三大能力微胶囊 -->
+                                <StackPanel>
+                                    <Border Background="#16FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                            CornerRadius="9" Padding="11,8" Margin="0,0,0,8">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconScan}" Width="14" Height="14" Stretch="Uniform"
+                                                  Stroke="#60A5FA" StrokeThickness="1.8" Margin="0,0,9,0" />
+                                            <TextBlock Text="无代理 WMI / SSH / SNMP 自动发现" FontSize="11.5" Foreground="#E2E8F0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="#16FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                            CornerRadius="9" Padding="11,8" Margin="0,0,0,8">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconShieldCheck}" Width="14" Height="14" Stretch="Uniform"
+                                                  Stroke="#34D399" StrokeThickness="1.8" Margin="0,0,9,0" />
+                                            <TextBlock Text="移动存储取证与硬件漂移实时预警" FontSize="11.5" Foreground="#E2E8F0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="#16FFFFFF" BorderBrush="#24FFFFFF" BorderThickness="1"
+                                            CornerRadius="9" Padding="11,8">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconChart}" Width="14" Height="14" Stretch="Uniform"
+                                                  Stroke="#A78BFA" StrokeThickness="1.8" Margin="0,0,9,0" />
+                                            <TextBlock Text="资本折旧核算与工单知识闭环" FontSize="11.5" Foreground="#E2E8F0" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ============================================================
+                     右侧纯粹登录交互工作面
+                     ============================================================ -->
+                <Grid Grid.Column="1" Background="{DynamicResource BrushSurfaceCard}">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />  <!-- 标题与副标题 -->
-                        <RowDefinition Height="Auto" />  <!-- 平滑错误提示条 -->
-                        <RowDefinition Height="*" />     <!-- 表单输入与操作 -->
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- 极简标题区（克制、清晰、纯粹） -->
-                    <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,8,0,18">
-                        <TextBlock Text="欢迎登录" FontSize="20" FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
-                        <TextBlock Text="请输入管理员账号与密码" FontSize="12"
-                                   HorizontalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" Margin="0,5,0,0" />
-                    </StackPanel>
+                    <!-- 顶部窗口控制与拖拽区 -->
+                    <Grid Grid.Row="0" Height="44" Margin="24,8,14,0" Background="Transparent"
+                          MouseLeftButtonDown="DragWindow_MouseLeftButtonDown">
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource WindowControlButton}" ToolTip="最小化" Click="BtnMinimize_Click">
+                                <Path Data="{StaticResource IconWinMin}" Width="10" Height="10" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Button>
+                            <Button Style="{StaticResource WindowCloseButton}" Margin="2,0,0,0" ToolTip="关闭" Click="BtnClose_Click">
+                                <Path Data="{StaticResource IconWinClose}" Width="10" Height="10" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
 
-                    <!-- 行内平滑错误提示条 -->
-                    <Border x:Name="pnlErrorBanner" Grid.Row="1" Background="#FEF2F2"
-                            BorderBrush="#FCA5A5" BorderThickness="1"
-                            CornerRadius="8" Padding="12,8" Margin="0,0,0,12" Visibility="Collapsed">
-                        <DockPanel>
-                            <Path Data="{StaticResource IconAlert}" Width="14" Height="14" Stretch="Uniform"
-                                  Stroke="#DC2626" StrokeThickness="1.8" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <Button Content="✕" DockPanel.Dock="Right" Style="{StaticResource WindowControlButton}"
-                                    Width="20" Height="20" FontSize="10" Padding="0" Click="BtnDismissError_Click" />
-                            <TextBlock x:Name="lblErrorMessage" Text="账号或密码错误，请重新核对！"
-                                       Foreground="#B91C1C" FontSize="{StaticResource FontSizeSmall}" FontWeight="Medium"
-                                       VerticalAlignment="Center" TextWrapping="Wrap" />
-                        </DockPanel>
-                    </Border>
+                    <!-- ============ 视图 A：系统登录表单 ============ -->
+                    <Grid x:Name="viewLogin" Grid.Row="1" Margin="40,4,40,16" Visibility="Visible">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                    <!-- 表单字段区 -->
-                    <StackPanel Grid.Row="2">
-                        <!-- 账号 -->
-                        <TextBlock Text="账号" FontSize="12" FontWeight="Medium"
-                                   Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
-                        <Border Margin="0,0,0,14" CornerRadius="8" Background="{DynamicResource BrushInputBg}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Height="38">
-                            <Grid>
-                                <TextBox x:Name="txtUsername" Height="36" Padding="12,0"
-                                         Background="Transparent" BorderThickness="0"
-                                         VerticalContentAlignment="Center" FontSize="13"
-                                         Foreground="{DynamicResource TextBrush}"
-                                         TextChanged="Input_TextChanged" />
-                                <TextBlock Text="请输入账号" IsHitTestVisible="False" VerticalAlignment="Center"
-                                           HorizontalAlignment="Left" Margin="14,0,0,0" Foreground="{DynamicResource MutedTextBrush}"
-                                           FontSize="12"
-                                           Visibility="{Binding Text, ElementName=txtUsername, Converter={StaticResource StringEmptyToVis}}" />
-                            </Grid>
+                        <!-- 标题区 -->
+                        <StackPanel Grid.Row="0" Margin="0,4,0,22">
+                            <TextBlock Text="欢迎回来" FontSize="22" FontWeight="Bold"
+                                       Foreground="{DynamicResource BrushTextHigh}" />
+                            <TextBlock Text="请验证身份以进入企业 IT 资产运维工作台" FontSize="12.5"
+                                       Foreground="{DynamicResource BrushTextMedium}" Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <!-- 行内平滑错误提示条 -->
+                        <Border x:Name="pnlErrorBanner" Grid.Row="1" Background="{DynamicResource BrushSemanticDangerDim}"
+                                BorderBrush="{DynamicResource BrushSemanticDanger}" BorderThickness="1"
+                                CornerRadius="8" Padding="12,8" Margin="0,0,0,14" Visibility="Collapsed">
+                            <DockPanel>
+                                <Path Data="{StaticResource IconAlert}" Width="14" Height="14" Stretch="Uniform"
+                                      Stroke="{DynamicResource BrushSemanticDanger}" StrokeThickness="1.8" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource WindowControlButton}"
+                                        Width="20" Height="20" Padding="0" Click="BtnDismissError_Click">
+                                    <Path Data="{StaticResource IconWinClose}" Width="9" Height="9" Stretch="Uniform"
+                                          Stroke="{DynamicResource BrushSemanticDanger}" StrokeThickness="1.8" />
+                                </Button>
+                                <TextBlock x:Name="lblErrorMessage" Text="账号或密码错误，请重新核对！"
+                                           Foreground="{DynamicResource BrushSemanticDanger}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Medium"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
                         </Border>
 
-                        <!-- 密码 -->
-                        <DockPanel Margin="0,0,0,6">
-                            <TextBlock Text="密码" FontSize="12" FontWeight="Medium"
-                                       Foreground="{DynamicResource TextBrush}" />
-                            <Border x:Name="lblCapsLockWarning" DockPanel.Dock="Right" Background="#FEF3C7" BorderBrush="#FCD34D" BorderThickness="1"
-                                    CornerRadius="4" Padding="6,2" Visibility="Collapsed" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{StaticResource IconAlert}" Width="10" Height="10" Stretch="Uniform"
-                                          Stroke="#D97706" StrokeThickness="1.6" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="大写锁定已开启" Foreground="#B45309" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Border>
-                        </DockPanel>
-                        <Border Margin="0,0,0,16" CornerRadius="8" Background="{DynamicResource BrushInputBg}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Height="38">
-                            <Grid>
-                                <PasswordBox x:Name="txtPassword" Height="36" Padding="12,0,36,0"
+                        <!-- 表单输入区 -->
+                        <StackPanel Grid.Row="2">
+                            <!-- 账号 -->
+                            <TextBlock Text="运维账号" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushTextHigh}" Margin="0,0,0,7" />
+                            <Border Style="{StaticResource LoginInputShell}" Margin="0,0,0,16">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="38" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Path Grid.Column="0" Data="{StaticResource IconUser}" Width="15" Height="15" Stretch="Uniform"
+                                          Stroke="{DynamicResource BrushTextLow}" StrokeThickness="1.7"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" x:Name="txtUsername" Height="38" Padding="0,0,12,0"
                                              Background="Transparent" BorderThickness="0"
-                                             VerticalContentAlignment="Center" FontSize="13"
-                                             Foreground="{DynamicResource TextBrush}"
-                                             KeyDown="TxtPassword_KeyDown" PasswordChanged="TxtPassword_PasswordChanged"
+                                             VerticalContentAlignment="Center" FontSize="13.5"
+                                             Foreground="{DynamicResource BrushTextHigh}"
+                                             TextChanged="Input_TextChanged" />
+                                    <TextBlock Grid.Column="1" Text="请输入账号名" IsHitTestVisible="False" VerticalAlignment="Center"
+                                               HorizontalAlignment="Left" Margin="2,0,0,0" Foreground="{DynamicResource BrushTextLow}"
+                                               FontSize="12.5"
+                                               Visibility="{Binding Text, ElementName=txtUsername, Converter={StaticResource StringEmptyToVis}}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 密码 -->
+                            <DockPanel Margin="0,0,0,7">
+                                <TextBlock Text="登录密码" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource BrushTextHigh}" />
+                                <Border x:Name="lblCapsLockWarning" DockPanel.Dock="Right" Background="{DynamicResource BrushSemanticWarningDim}"
+                                        BorderBrush="{DynamicResource BrushSemanticWarning}" BorderThickness="1"
+                                        CornerRadius="4" Padding="6,2" Visibility="Collapsed" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconAlert}" Width="10" Height="10" Stretch="Uniform"
+                                              Stroke="{DynamicResource BrushSemanticWarning}" StrokeThickness="1.6" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="大写锁定已开启" Foreground="{DynamicResource BrushSemanticWarning}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </DockPanel>
+                            <Border Style="{StaticResource LoginInputShell}" Margin="0,0,0,16">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="38" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="38" />
+                                    </Grid.ColumnDefinitions>
+                                    <Path Grid.Column="0" Data="{StaticResource IconLock}" Width="15" Height="15" Stretch="Uniform"
+                                          Stroke="{DynamicResource BrushTextLow}" StrokeThickness="1.7"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <PasswordBox Grid.Column="1" x:Name="txtPassword" Height="38" Padding="0"
+                                                 Background="Transparent" BorderThickness="0"
+                                                 VerticalContentAlignment="Center" FontSize="13.5"
+                                                 Foreground="{DynamicResource BrushTextHigh}"
+                                                 KeyDown="TxtPassword_KeyDown" PasswordChanged="TxtPassword_PasswordChanged"
+                                                 GotKeyboardFocus="Password_GotFocus" LostKeyboardFocus="Password_LostFocus"
+                                                 PreviewKeyDown="Password_PreviewKeyDown" PreviewKeyUp="Password_PreviewKeyUp" />
+                                    <TextBox Grid.Column="1" x:Name="txtPasswordVisible" Height="38" Padding="0"
+                                             Background="Transparent" BorderThickness="0"
+                                             VerticalContentAlignment="Center" FontSize="13.5"
+                                             Foreground="{DynamicResource BrushTextHigh}"
+                                             Visibility="Collapsed" KeyDown="TxtPassword_KeyDown"
+                                             TextChanged="TxtPasswordVisible_TextChanged"
                                              GotKeyboardFocus="Password_GotFocus" LostKeyboardFocus="Password_LostFocus"
                                              PreviewKeyDown="Password_PreviewKeyDown" PreviewKeyUp="Password_PreviewKeyUp" />
-                                <TextBox x:Name="txtPasswordVisible" Height="36" Padding="12,0,36,0"
-                                         Background="Transparent" BorderThickness="0"
-                                         VerticalContentAlignment="Center" FontSize="13"
-                                         Foreground="{DynamicResource TextBrush}"
-                                         Visibility="Collapsed" KeyDown="TxtPassword_KeyDown"
-                                         TextChanged="TxtPasswordVisible_TextChanged"
-                                         GotKeyboardFocus="Password_GotFocus" LostKeyboardFocus="Password_LostFocus"
-                                         PreviewKeyDown="Password_PreviewKeyDown" PreviewKeyUp="Password_PreviewKeyUp" />
-                                <Button x:Name="btnTogglePassword" Width="28" Height="28"
-                                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"
-                                        Style="{StaticResource WindowControlButton}" Padding="0"
-                                        Click="BtnTogglePassword_Click" ToolTip="切换密码显示">
-                                    <Path x:Name="pathPasswordEye" Data="{StaticResource IconEye}" Width="14" Height="14" Stretch="Uniform"
-                                          Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.6"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Button>
-                            </Grid>
-                        </Border>
-
-                        <!-- 记住凭据 -->
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-                            <CheckBox x:Name="chkRememberUser" Content="记住账号"
-                                      FontSize="12" Foreground="{DynamicResource TextBrush}"
-                                      VerticalAlignment="Center" Margin="0,0,24,0" />
-                            <CheckBox x:Name="chkRememberPass" Content="记住密码"
-                                      FontSize="12" Foreground="{DynamicResource TextBrush}"
-                                      VerticalAlignment="Center" Checked="ChkRememberPass_Checked" />
-                        </StackPanel>
-
-                        <!-- 登录操作按钮 (纯正简约企业蓝) -->
-                        <Button x:Name="btnLogin" Height="38" Cursor="Hand"
-                                Click="BtnLogin_Click" IsDefault="True">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Border x:Name="btnBorder" CornerRadius="8" Background="{DynamicResource BrushPrimary}">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="btnBorder" Property="Background" Value="{DynamicResource BrushPrimaryHover}" />
-                                        </Trigger>
-                                        <Trigger Property="IsPressed" Value="True">
-                                            <Setter TargetName="btnBorder" Property="Background" Value="{DynamicResource BrushPrimaryActive}" />
-                                        </Trigger>
-                                        <Trigger Property="IsEnabled" Value="False">
-                                            <Setter TargetName="btnBorder" Property="Background" Value="{DynamicResource BrushBorder}" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Button.Template>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <ProgressBar x:Name="pbLoginProgress" IsIndeterminate="True" Width="16" Height="16"
-                                             Margin="0,0,8,0" Visibility="Collapsed" />
-                                <TextBlock x:Name="txtLoginLabel" Text="登  录" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-
-                <!-- ============ 视图 B：服务器与数据库连接配置 ============ -->
-                <Grid x:Name="viewDbConfig" Grid.Row="1" Margin="32,8,32,14" Visibility="Collapsed">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />  <!-- 返回栏 -->
-                        <RowDefinition Height="*" />     <!-- 配置表单 -->
-                        <RowDefinition Height="Auto" />  <!-- 操作栏 -->
-                    </Grid.RowDefinitions>
-
-                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                        <Button Content="← 返回登录" Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0"
-                                FontSize="{StaticResource FontSizeSmall}" Click="BtnBackToLogin_Click" />
-                        <TextBlock Text="服务器与数据库配置" FontSize="13" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
-                    </DockPanel>
-
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="0,0,4,0">
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="75" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                    <TextBlock Text="服务器地址" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,3" />
-                                    <TextBox x:Name="txtDbServer" Height="32" Padding="8,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="端口" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,3" />
-                                    <TextBox x:Name="txtDbPort" Text="1433" Height="32" Padding="8,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                </StackPanel>
-                            </Grid>
-
-                            <TextBlock Text="数据库名称" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,3" />
-                            <TextBox x:Name="txtDbName" Height="32" Padding="8,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,8" />
-
-                            <TextBlock Text="身份验证" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,3" />
-                            <ComboBox x:Name="cmbDbAuth" Height="32" Margin="0,0,0,8" SelectionChanged="CmbDbAuth_SelectionChanged">
-                                <ComboBoxItem Content="SQL Server 身份验证" IsSelected="True" />
-                                <ComboBoxItem Content="Windows 集成身份验证" />
-                            </ComboBox>
-
-                            <Grid x:Name="pnlSqlAuthFields" Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                    <TextBlock Text="账号" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,3" />
-                                    <TextBox x:Name="txtDbUser" Height="32" Padding="8,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="密码" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,0,3" />
-                                    <PasswordBox x:Name="txtDbPass" Height="32" Padding="8,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
-                                </StackPanel>
-                            </Grid>
-
-                            <!-- 测试结果提示 -->
-                            <TextBlock x:Name="lblDbTestResult" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,4" Visibility="Collapsed" />
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- 配置操作栏 -->
-                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
-                        <Button x:Name="btnTestDb" Content="测试连接" Style="{StaticResource SecondaryButton}"
-                                Height="32" Padding="14,0" FontSize="{StaticResource FontSizeSmall}" Click="BtnTestDb_Click" />
-                        <Button x:Name="btnSaveDb" Content="保存配置" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
-                                Height="32" Padding="16,0" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
-                                HorizontalAlignment="Right" Click="BtnSaveDb_Click" />
-                    </DockPanel>
-                </Grid>
-
-                <!-- ============ 底部：数据库连接状态与配置入口 ============ -->
-                <Border Grid.Row="2" Background="{DynamicResource BrushCardBackground}"
-                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-                        CornerRadius="0,0,14,14" Padding="20,10">
-                    <DockPanel LastChildFill="False">
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="16" Height="16" CornerRadius="8" Background="#D1FAE5" Margin="0,0,8,0" VerticalAlignment="Center">
-                                <Ellipse x:Name="dotDbStatus" Width="7" Height="7" Fill="#10B981" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" x:Name="btnTogglePassword" Width="28" Height="28"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Style="{StaticResource WindowControlButton}" Padding="0"
+                                            Click="BtnTogglePassword_Click" ToolTip="切换密码显示">
+                                        <Path x:Name="pathPasswordEye" Data="{StaticResource IconEye}" Width="14" Height="14" Stretch="Uniform"
+                                              Stroke="{DynamicResource BrushTextMedium}" StrokeThickness="1.6"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Button>
+                                </Grid>
                             </Border>
-                            <TextBlock x:Name="lblDbStatus" Text="SQL Server 已连接" FontSize="11"
-                                       Foreground="{DynamicResource MutedTextBrush}" FontWeight="Normal" VerticalAlignment="Center" />
-                        </StackPanel>
 
-                        <Button x:Name="btnDbConfigToggle" DockPanel.Dock="Right" Style="{StaticResource WindowControlButton}"
-                                Height="26" Width="Auto" Padding="8,0" Click="BtnDbConfigToggle_Click"
-                                ToolTip="配置网络与数据库连接">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Path Data="{StaticResource IconSettings}" Width="12" Height="12" Stretch="Uniform"
-                                      Stroke="{DynamicResource BrushPrimary}" StrokeThickness="1.5" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock Text="网络配置" FontSize="11" Foreground="{DynamicResource BrushPrimary}" FontWeight="Medium" VerticalAlignment="Center" />
+                            <!-- 记住凭据 -->
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,22">
+                                <CheckBox x:Name="chkRememberUser" Content="记住账号"
+                                          FontSize="12.5" Foreground="{DynamicResource BrushTextMedium}"
+                                          VerticalAlignment="Center" Margin="0,0,26,0" />
+                                <CheckBox x:Name="chkRememberPass" Content="记住密码"
+                                          FontSize="12.5" Foreground="{DynamicResource BrushTextMedium}"
+                                          VerticalAlignment="Center" Checked="ChkRememberPass_Checked" />
                             </StackPanel>
-                        </Button>
-                    </DockPanel>
-                </Border>
+
+                            <!-- 主登录按钮 -->
+                            <Button x:Name="btnLogin" Height="42" Style="{StaticResource PrimaryButton}"
+                                    Click="BtnLogin_Click" IsDefault="True" Padding="0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <ProgressBar x:Name="pbLoginProgress" IsIndeterminate="True" Width="16" Height="16"
+                                                 Margin="0,0,8,0" Visibility="Collapsed" />
+                                    <TextBlock x:Name="txtLoginLabel" Text="登录工作台" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                    <Path Data="{StaticResource IconArrowRight}" Width="14" Height="14" Stretch="Uniform"
+                                          Stroke="#FFFFFF" StrokeThickness="2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- ============ 视图 B：服务器与数据库连接配置 ============ -->
+                    <Grid x:Name="viewDbConfig" Grid.Row="1" Margin="36,4,36,14" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                            <Button Style="{StaticResource SecondaryButton}" Height="28" Padding="10,0"
+                                    FontSize="{StaticResource FontSizeSmall}" Click="BtnBackToLogin_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconArrowLeft}" Width="12" Height="12" Stretch="Uniform"
+                                          Stroke="{DynamicResource BrushTextHigh}" StrokeThickness="1.8" Margin="0,0,5,0" />
+                                    <TextBlock Text="返回登录" FontSize="{StaticResource FontSizeSmall}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="服务器与数据库连接配置" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        </DockPanel>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,0,4,0">
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="82" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                        <TextBlock Text="服务器地址" FontSize="11.5" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,0,4" />
+                                        <TextBox x:Name="txtDbServer" Height="34" Padding="10,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="端口" FontSize="11.5" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,0,4" />
+                                        <TextBox x:Name="txtDbPort" Text="1433" Height="34" Padding="10,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="数据库名称" FontSize="11.5" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,0,4" />
+                                <TextBox x:Name="txtDbName" Height="34" Padding="10,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" Margin="0,0,0,10" />
+
+                                <TextBlock Text="身份验证" FontSize="11.5" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,0,4" />
+                                <ComboBox x:Name="cmbDbAuth" Height="34" Margin="0,0,0,10" SelectionChanged="CmbDbAuth_SelectionChanged">
+                                    <ComboBoxItem Content="SQL Server 身份验证" IsSelected="True" />
+                                    <ComboBoxItem Content="Windows 集成身份验证" />
+                                </ComboBox>
+
+                                <Grid x:Name="pnlSqlAuthFields" Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                        <TextBlock Text="账号" FontSize="11.5" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,0,4" />
+                                        <TextBox x:Name="txtDbUser" Height="34" Padding="10,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="密码" FontSize="11.5" Foreground="{DynamicResource BrushTextMedium}" Margin="0,0,0,4" />
+                                        <PasswordBox x:Name="txtDbPass" Height="34" Padding="10,0" VerticalContentAlignment="Center" FontSize="{StaticResource FontSizeSmall}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock x:Name="lblDbTestResult" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,4" Visibility="Collapsed" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                            <Button x:Name="btnTestDb" Content="测试连接" Style="{StaticResource SecondaryButton}"
+                                    Height="34" Padding="14,0" FontSize="{StaticResource FontSizeSmall}" Click="BtnTestDb_Click" />
+                            <Button x:Name="btnSaveDb" Content="保存配置" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
+                                    Height="34" Padding="18,0" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                                    HorizontalAlignment="Right" Click="BtnSaveDb_Click" />
+                        </DockPanel>
+                    </Grid>
+
+                    <!-- ============ 底部状态与网络配置栏 ============ -->
+                    <Border Grid.Row="2" Background="{DynamicResource BrushTableHeaderBg}"
+                            BorderBrush="{DynamicResource BrushBorder}" BorderThickness="0,1,0,0"
+                            CornerRadius="0,0,15,0" Padding="24,11">
+                        <DockPanel LastChildFill="False">
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="16" Height="16" CornerRadius="8" Background="#1E10B981" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <Ellipse x:Name="dotDbStatus" Width="7" Height="7" Fill="#10B981" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock x:Name="lblDbStatus" Text="SQL Server 已连接" FontSize="11.5"
+                                           Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <Button x:Name="btnDbConfigToggle" DockPanel.Dock="Right" Style="{StaticResource ContextBarButton}"
+                                    Height="26" Padding="8,0" Click="BtnDbConfigToggle_Click"
+                                    ToolTip="配置网络与数据库连接">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconSettings}" Width="12.5" Height="12.5" Stretch="Uniform"
+                                          Stroke="{DynamicResource BrushPrimary}" StrokeThickness="1.6" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="网络配置" FontSize="11.5" Foreground="{DynamicResource BrushPrimary}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </DockPanel>
+                    </Border>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

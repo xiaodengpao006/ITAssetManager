@@ -708,6 +708,26 @@ namespace ITAssetManager
         public static void InvalidateRulesCache()
         {
             _cachedRules = null;
+            s_ruleRegexCache.Clear();
+        }
+
+        private static string EscapeLike(string value)
+            => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
+
+        private static string ResolveSiteFilter(string? site)
+        {
+            string? scoped = CurrentUser.ScopedSite;
+            if (!string.IsNullOrWhiteSpace(scoped)) return scoped;
+            string s = (site ?? string.Empty).Trim();
+            return (s == "全部" || s == "全部厂区") ? string.Empty : s;
+        }
+
+        private static string ResolveOperator(string? op)
+        {
+            if (!string.IsNullOrWhiteSpace(op) && !string.Equals(op, "Admin", StringComparison.OrdinalIgnoreCase)) return op.Trim();
+            if (!string.IsNullOrWhiteSpace(CurrentUser.RealName)) return CurrentUser.RealName.Trim();
+            if (!string.IsNullOrWhiteSpace(CurrentUser.Username)) return CurrentUser.Username.Trim();
+            return "IT管理员";
         }
 
         private static async Task RecordSoftwareChangeAsync(string swNo, string name, string version, string actionType, string publisher)
@@ -874,11 +894,9 @@ namespace ITAssetManager
         {
             await EnsureSoftwarePolicyTableAsync();
 
-            string kw = (keyword ?? string.Empty).Trim();
-            string sSite = (site ?? string.Empty).Trim();
+            string kw = EscapeLike((keyword ?? string.Empty).Trim());
+            string sSite = ResolveSiteFilter(site);
             string sDept = (dept ?? string.Empty).Trim();
-
-            if (sSite == "全部" || sSite == "全部厂区") sSite = string.Empty;
             if (sDept == "全部" || sDept == "全部部门") sDept = string.Empty;
 
             string sql = @"
@@ -892,7 +910,7 @@ namespace ITAssetManager
                     MAX(ISNULL(s.Category, '未分类')) AS Category
                 FROM Assets_Software s
                 INNER JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
-                WHERE (@keyword = '' OR s.Display_Name LIKE '%' + @keyword + '%' OR s.Publisher LIKE '%' + @keyword + '%' OR s.Canonical_Name LIKE '%' + @keyword + '%' OR s.Category LIKE '%' + @keyword + '%')
+                WHERE (@keyword = '' OR s.Display_Name LIKE '%' + @keyword + '%' ESCAPE '\' OR s.Publisher LIKE '%' + @keyword + '%' ESCAPE '\' OR s.Canonical_Name LIKE '%' + @keyword + '%' ESCAPE '\' OR s.Category LIKE '%' + @keyword + '%' ESCAPE '\')
                   AND (@site = '' OR m.Site = @site)
                   AND (@dept = '' OR m.Department = @dept)
                 GROUP BY s.Display_Name
@@ -922,6 +940,26 @@ namespace ITAssetManager
             return list;
         }
 
+        /// <summary>轻量级统计指定厂区/部门已覆盖采集软件的终端台数（替代全表拉取）</summary>
+        public async Task<int> GetCoveredMachinesCountAsync(string? site = null, string? dept = null)
+        {
+            await EnsureSoftwarePolicyTableAsync();
+            string sSite = ResolveSiteFilter(site);
+            string sDept = (dept ?? string.Empty).Trim();
+            if (sDept == "全部" || sDept == "全部部门") sDept = string.Empty;
+
+            const string sql = @"
+                SELECT COUNT(DISTINCT s.SW_No)
+                FROM dbo.Assets_Software s
+                INNER JOIN dbo.Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
+                WHERE (@site = '' OR m.Site = @site)
+                  AND (@dept = '' OR m.Department = @dept)";
+            object? obj = await SqlHelper.ExecuteScalarAsync(sql,
+                new SqlParameter("@site", sSite),
+                new SqlParameter("@dept", sDept));
+            return obj != null && obj != DBNull.Value ? Convert.ToInt32(obj) : 0;
+        }
+
         public Task<List<GlobalSoftwareSummary>> GetGlobalSoftwareSummaryAsync(string? keyword = null)
             => GetGlobalSoftwareSummaryFilteredAsync(keyword, null, null);
 
@@ -934,9 +972,8 @@ namespace ITAssetManager
             if (string.IsNullOrWhiteSpace(softwareName)) return new List<SoftwareInstalledAsset>();
             await EnsureSoftwarePolicyTableAsync();
 
-            string sSite = (site ?? string.Empty).Trim();
+            string sSite = ResolveSiteFilter(site);
             string sDept = (dept ?? string.Empty).Trim();
-            if (sSite == "全部" || sSite == "全部厂区") sSite = string.Empty;
             if (sDept == "全部" || sDept == "全部部门") sDept = string.Empty;
 
             string sql = @"
@@ -1007,9 +1044,8 @@ namespace ITAssetManager
             if (string.IsNullOrWhiteSpace(softwareName)) return new List<SoftwareVersionDistribution>();
             await EnsureSoftwarePolicyTableAsync();
 
-            string sSite = (site ?? string.Empty).Trim();
+            string sSite = ResolveSiteFilter(site);
             string sDept = (dept ?? string.Empty).Trim();
-            if (sSite == "全部" || sSite == "全部厂区") sSite = string.Empty;
             if (sDept == "全部" || sDept == "全部部门") sDept = string.Empty;
 
             string sql = @"
@@ -1055,8 +1091,14 @@ namespace ITAssetManager
         public async Task<Dictionary<string, List<string>>> GetAllSoftwareGroupedBySwNoAsync()
         {
             var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            string sSite = ResolveSiteFilter(null);
             DataTable dt = await SqlHelper.ExecuteTableAsync(
-                @"SELECT SW_No, Display_Name FROM Assets_Software WHERE SW_No IS NOT NULL AND Display_Name IS NOT NULL");
+                @"SELECT s.SW_No, s.Display_Name
+                  FROM dbo.Assets_Software s
+                  INNER JOIN dbo.Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
+                  WHERE s.SW_No IS NOT NULL AND s.Display_Name IS NOT NULL
+                    AND (@site = '' OR m.Site = @site)",
+                new SqlParameter("@site", sSite));
 
             if (dt == null) return map;
 
@@ -1083,7 +1125,7 @@ namespace ITAssetManager
         public async Task<List<SoftwareLicense>> GetLicensesAsync(string? keyword = null)
         {
             await EnsureSoftwarePolicyTableAsync();
-            string kw = (keyword ?? string.Empty).Trim();
+            string kw = EscapeLike((keyword ?? string.Empty).Trim());
 
             string sql = @"
                 SELECT 
@@ -1093,7 +1135,11 @@ namespace ITAssetManager
                     l.Supplier, l.Contract_No, l.License_Key, l.Remark, l.Created_At
                 FROM Software_Licenses l
                 LEFT JOIN Software_License_Seats s ON l.License_Id = s.License_Id
-                WHERE (@keyword = '' OR l.Software_Name LIKE '%' + @keyword + '%' OR l.Publisher LIKE '%' + @keyword + '%' OR l.Contract_No LIKE '%' + @keyword + '%')
+                WHERE (@keyword = ''
+                       OR l.Software_Name LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR l.Publisher LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR l.Contract_No LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR l.Supplier LIKE N'%' + @keyword + N'%' ESCAPE '\')
                 GROUP BY l.License_Id, l.Software_Name, l.Publisher, l.License_Type, l.Total_Seats,
                          l.Purchase_Cost, l.Purchase_Date, l.Expire_Date, l.Supplier, l.Contract_No, l.License_Key, l.Remark, l.Created_At
                 ORDER BY l.License_Id DESC";
@@ -1127,6 +1173,11 @@ namespace ITAssetManager
 
         public async Task<bool> AddLicenseAsync(SoftwareLicense license)
         {
+            CurrentUser.EnsureAdmin("新增商业软件许可证");
+            if (license == null) throw new ArgumentNullException(nameof(license));
+            if (string.IsNullOrWhiteSpace(license.SoftwareName))
+                throw new ArgumentException("商业软件名称不能为空。", nameof(license));
+
             await EnsureSoftwarePolicyTableAsync();
             string sql = @"
                 INSERT INTO Software_Licenses 
@@ -1135,21 +1186,26 @@ namespace ITAssetManager
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
                 new SqlParameter("@name", license.SoftwareName.Trim()),
-                new SqlParameter("@pub", license.Publisher ?? string.Empty),
-                new SqlParameter("@type", license.LicenseType ?? LicenseTypes.PerDevice),
-                new SqlParameter("@seats", license.TotalSeats),
-                new SqlParameter("@cost", license.PurchaseCost),
+                new SqlParameter("@pub", (license.Publisher ?? string.Empty).Trim()),
+                new SqlParameter("@type", string.IsNullOrWhiteSpace(license.LicenseType) ? LicenseTypes.PerDevice : license.LicenseType.Trim()),
+                new SqlParameter("@seats", Math.Max(0, license.TotalSeats)),
+                new SqlParameter("@cost", Math.Max(0m, license.PurchaseCost)),
                 new SqlParameter("@pDate", (object?)license.PurchaseDate ?? DBNull.Value),
                 new SqlParameter("@eDate", (object?)license.ExpireDate ?? DBNull.Value),
-                new SqlParameter("@sup", license.Supplier ?? string.Empty),
-                new SqlParameter("@cNo", license.ContractNo ?? string.Empty),
-                new SqlParameter("@key", license.LicenseKey ?? string.Empty),
-                new SqlParameter("@remark", license.Remark ?? string.Empty));
+                new SqlParameter("@sup", (license.Supplier ?? string.Empty).Trim()),
+                new SqlParameter("@cNo", (license.ContractNo ?? string.Empty).Trim()),
+                new SqlParameter("@key", (license.LicenseKey ?? string.Empty).Trim()),
+                new SqlParameter("@remark", (license.Remark ?? string.Empty).Trim()));
             return rows > 0;
         }
 
         public async Task<bool> UpdateLicenseAsync(SoftwareLicense license)
         {
+            CurrentUser.EnsureAdmin("修改商业软件许可证");
+            if (license == null) throw new ArgumentNullException(nameof(license));
+            if (string.IsNullOrWhiteSpace(license.SoftwareName))
+                throw new ArgumentException("商业软件名称不能为空。", nameof(license));
+
             await EnsureSoftwarePolicyTableAsync();
             string sql = @"
                 UPDATE Software_Licenses
@@ -1169,16 +1225,16 @@ namespace ITAssetManager
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
                 new SqlParameter("@id", license.LicenseId),
                 new SqlParameter("@name", license.SoftwareName.Trim()),
-                new SqlParameter("@pub", license.Publisher ?? string.Empty),
-                new SqlParameter("@type", license.LicenseType ?? LicenseTypes.PerDevice),
-                new SqlParameter("@seats", license.TotalSeats),
-                new SqlParameter("@cost", license.PurchaseCost),
+                new SqlParameter("@pub", (license.Publisher ?? string.Empty).Trim()),
+                new SqlParameter("@type", string.IsNullOrWhiteSpace(license.LicenseType) ? LicenseTypes.PerDevice : license.LicenseType.Trim()),
+                new SqlParameter("@seats", Math.Max(0, license.TotalSeats)),
+                new SqlParameter("@cost", Math.Max(0m, license.PurchaseCost)),
                 new SqlParameter("@pDate", (object?)license.PurchaseDate ?? DBNull.Value),
                 new SqlParameter("@eDate", (object?)license.ExpireDate ?? DBNull.Value),
-                new SqlParameter("@sup", license.Supplier ?? string.Empty),
-                new SqlParameter("@cNo", license.ContractNo ?? string.Empty),
-                new SqlParameter("@key", license.LicenseKey ?? string.Empty),
-                new SqlParameter("@remark", license.Remark ?? string.Empty));
+                new SqlParameter("@sup", (license.Supplier ?? string.Empty).Trim()),
+                new SqlParameter("@cNo", (license.ContractNo ?? string.Empty).Trim()),
+                new SqlParameter("@key", (license.LicenseKey ?? string.Empty).Trim()),
+                new SqlParameter("@remark", (license.Remark ?? string.Empty).Trim()));
             return rows > 0;
         }
 
@@ -1201,11 +1257,13 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 查询某许可证的所有席位分配列表（关联资产使用人、部门、主机名及实际检测安装状态）
+        /// 查询某许可证的所有席位分配列表（关联资产使用人、部门、主机名及实际检测安装状态；使用 EXISTS 消除笛卡尔积重复行）
         /// </summary>
         public async Task<List<SoftwareLicenseSeat>> GetLicenseSeatsAsync(int licenseId)
         {
             await EnsureSoftwarePolicyTableAsync();
+            string sSite = ResolveSiteFilter(null);
+
             string sql = @"
                 SELECT 
                     s.Seat_Id, s.License_Id, l.Software_Name,
@@ -1214,15 +1272,22 @@ namespace ITAssetManager
                     ISNULL(m.Host_Name, '') AS Host_Name,
                     ISNULL(m.Department, '') AS Department,
                     ISNULL(m.Owner_Chinese_Name, '') AS Owner_Chinese_Name,
-                    CASE WHEN soft.SW_No IS NOT NULL THEN 1 ELSE 0 END AS IsDetectedInstalled
+                    CASE WHEN s.SW_No IS NOT NULL AND LTRIM(RTRIM(s.SW_No)) <> '' AND EXISTS (
+                        SELECT 1 FROM Assets_Software soft
+                        WHERE soft.SW_No = s.SW_No
+                          AND (soft.Display_Name LIKE N'%' + l.Software_Name + N'%'
+                               OR soft.Canonical_Name LIKE N'%' + l.Software_Name + N'%')
+                    ) THEN 1 ELSE 0 END AS IsDetectedInstalled
                 FROM Software_License_Seats s
                 INNER JOIN Software_Licenses l ON s.License_Id = l.License_Id
                 LEFT JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
-                LEFT JOIN Assets_Software soft ON soft.SW_No = s.SW_No AND (soft.Display_Name LIKE '%' + l.Software_Name + '%' OR soft.Canonical_Name LIKE '%' + l.Software_Name + '%')
                 WHERE s.License_Id = @licenseId
+                  AND (@site = '' OR s.SW_No IS NULL OR LTRIM(RTRIM(s.SW_No)) = '' OR m.Site = @site)
                 ORDER BY s.Assigned_At DESC";
 
-            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@licenseId", licenseId));
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql,
+                new SqlParameter("@licenseId", licenseId),
+                new SqlParameter("@site", sSite));
             List<SoftwareLicenseSeat> list = new();
             if (dt == null) return list;
 
@@ -1248,27 +1313,70 @@ namespace ITAssetManager
             return list;
         }
 
-        public async Task<bool> AssignSeatAsync(int licenseId, string? swNo = null, string? userEmpNo = null, string? assignedBy = "Admin", string? notes = "")
+        public async Task<bool> AssignSeatAsync(int licenseId, string? swNo = null, string? userEmpNo = null, string? assignedBy = null, string? notes = "")
         {
+            CurrentUser.EnsureCanEdit("分配商业软件席位");
             await EnsureSoftwarePolicyTableAsync();
+
+            string? cleanSwNo = string.IsNullOrWhiteSpace(swNo) ? null : swNo.Trim();
+            string? cleanEmpNo = string.IsNullOrWhiteSpace(userEmpNo) ? null : userEmpNo.Trim();
+            if (cleanSwNo == null && cleanEmpNo == null)
+                throw new ArgumentException("资产编号与员工工号不能同时为空。");
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            if (cleanSwNo != null && !string.IsNullOrWhiteSpace(scopedSite))
+            {
+                object? assetSiteObj = await SqlHelper.ExecuteScalarAsync(
+                    "SELECT TOP 1 ISNULL(Site, '') FROM Assets_Master WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)",
+                    new SqlParameter("@swNo", cleanSwNo));
+                string assetSite = assetSiteObj?.ToString()?.Trim() ?? string.Empty;
+                if (string.IsNullOrEmpty(assetSite) || !string.Equals(assetSite, scopedSite, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new UnauthorizedAccessException($"越权操作：资产【{cleanSwNo}】不存在或不属于当前授权厂区【{scopedSite}】。");
+                }
+            }
+
+            if (cleanSwNo != null)
+            {
+                object? dupObj = await SqlHelper.ExecuteScalarAsync(
+                    "SELECT COUNT(1) FROM Software_License_Seats WHERE License_Id = @lid AND SW_No = @swno",
+                    new SqlParameter("@lid", licenseId),
+                    new SqlParameter("@swno", cleanSwNo));
+                if (dupObj != null && dupObj != DBNull.Value && Convert.ToInt32(dupObj) > 0)
+                {
+                    throw new InvalidOperationException($"资产【{cleanSwNo}】已分配此许可证席位，无需重复绑定。");
+                }
+            }
+
+            string op = ResolveOperator(assignedBy);
             string sql = @"
                 INSERT INTO Software_License_Seats (License_Id, SW_No, User_Emp_No, Assigned_At, Assigned_By, Notes)
                 VALUES (@lid, @swno, @emp, GETDATE(), @by, @notes)";
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
                 new SqlParameter("@lid", licenseId),
-                new SqlParameter("@swno", (object?)swNo ?? DBNull.Value),
-                new SqlParameter("@emp", (object?)userEmpNo ?? DBNull.Value),
-                new SqlParameter("@by", assignedBy ?? "Admin"),
-                new SqlParameter("@notes", notes ?? string.Empty));
+                new SqlParameter("@swno", (object?)cleanSwNo ?? DBNull.Value),
+                new SqlParameter("@emp", (object?)cleanEmpNo ?? DBNull.Value),
+                new SqlParameter("@by", op),
+                new SqlParameter("@notes", (notes ?? string.Empty).Trim()));
             return rows > 0;
         }
 
         public async Task<bool> RemoveSeatAsync(int seatId)
         {
+            CurrentUser.EnsureCanEdit("收回商业软件席位");
             await EnsureSoftwarePolicyTableAsync();
-            string sql = "DELETE FROM Software_License_Seats WHERE Seat_Id = @id";
-            int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", seatId));
+
+            string sSite = ResolveSiteFilter(null);
+            string sql = @"
+                DELETE s
+                FROM Software_License_Seats s
+                LEFT JOIN Assets_Master m ON s.SW_No = m.SW_No
+                WHERE s.Seat_Id = @id
+                  AND (@site = '' OR s.SW_No IS NULL OR LTRIM(RTRIM(s.SW_No)) = '' OR m.Site = @site)";
+            int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
+                new SqlParameter("@id", seatId),
+                new SqlParameter("@site", sSite));
             return rows > 0;
         }
 
@@ -1276,7 +1384,7 @@ namespace ITAssetManager
 
         /// <summary>
         /// 双向合规审计对比：针对某许可证，查询：
-        /// 1. 违规未授权安装（电脑安装了该软件，但没有被分配 Seat 席位）
+        /// 1. 违规未授权安装（电脑安装了该软件，但没有被分配 Seat 席位，且使用人也未按用户维度授权）
         /// 2. 闲置已分配未装（分配了席位，但电脑上未检测到安装）
         /// </summary>
         public async Task<(List<SoftwareInstalledAsset> UnlicensedInstalled, List<SoftwareLicenseSeat> AssignedNotInstalled)> GetLicenseAuditDiffAsync(int licenseId, string? softwareName = null)
@@ -1292,20 +1400,42 @@ namespace ITAssetManager
                 if (licDt == null || licDt.Rows.Count == 0) return (unlicensedInstalled, assignedNotInstalled);
                 softName = licDt.Rows[0]["Software_Name"]?.ToString() ?? "";
             }
+            if (string.IsNullOrWhiteSpace(softName)) return (unlicensedInstalled, assignedNotInstalled);
 
-            // 1) 违规已装但未分配席位
+            string sSite = ResolveSiteFilter(null);
+            string escapedName = EscapeLike(softName);
+
+            // 1) 违规已装但未分配席位（按 SW_No 去重，且兼容按人头 User_Emp_No 授权）
             string sqlUnlicensed = @"
-                SELECT 
-                    m.SW_No, m.Asset_Name, m.Owner_Chinese_Name, m.Department, m.Site, m.IP_Address, m.Host_Name,
-                    s.Display_Version, s.Install_Date, s.Install_Location, s.Estimated_Size_MB, s.Install_Source, s.Architecture,
-                    CONVERT(VARCHAR(19), s.Collected_At, 120) AS Collected_At
-                FROM Assets_Software s
-                INNER JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
-                WHERE (s.Display_Name LIKE '%' + @name + '%' OR s.Canonical_Name LIKE '%' + @name + '%')
-                  AND s.SW_No NOT IN (SELECT ISNULL(SW_No, '') FROM Software_License_Seats WHERE License_Id = @id AND SW_No IS NOT NULL)";
+                WITH Matched AS (
+                    SELECT 
+                        m.SW_No, m.Asset_Name, m.Owner_Chinese_Name, m.Department, m.Site, m.IP_Address, m.Host_Name,
+                        s.Display_Version, s.Install_Date, s.Install_Location,
+                        ROW_NUMBER() OVER (PARTITION BY m.SW_No ORDER BY s.Collected_At DESC) AS rn
+                    FROM Assets_Software s
+                    INNER JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
+                    WHERE (s.Display_Name LIKE N'%' + @name + N'%' ESCAPE '\'
+                           OR s.Canonical_Name LIKE N'%' + @name + N'%' ESCAPE '\')
+                      AND (@site = '' OR m.Site = @site)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM Software_License_Seats seat
+                          WHERE seat.License_Id = @id
+                            AND (
+                                (seat.SW_No IS NOT NULL AND LTRIM(RTRIM(seat.SW_No)) <> '' AND seat.SW_No = m.SW_No)
+                                OR (seat.User_Emp_No IS NOT NULL AND LTRIM(RTRIM(seat.User_Emp_No)) <> ''
+                                    AND (seat.User_Emp_No = m.Owner_English_Name OR seat.User_Emp_No = m.Owner_Chinese_Name))
+                            )
+                      )
+                )
+                SELECT SW_No, Asset_Name, Owner_Chinese_Name, Department, Site, IP_Address, Host_Name,
+                       Display_Version, Install_Date, Install_Location
+                FROM Matched
+                WHERE rn = 1
+                ORDER BY SW_No ASC";
 
             DataTable dt1 = await SqlHelper.ExecuteTableAsync(sqlUnlicensed,
-                new SqlParameter("@name", softName),
+                new SqlParameter("@name", escapedName),
+                new SqlParameter("@site", sSite),
                 new SqlParameter("@id", licenseId));
 
             if (dt1 != null)
@@ -1348,9 +1478,10 @@ namespace ITAssetManager
         public async Task<List<SoftwareChangeHistory>> GetSoftwareHistoryAsync(string? keyword = null, string? actionType = null, DateTime? fromDate = null)
         {
             await EnsureSoftwarePolicyTableAsync();
-            string kw = (keyword ?? string.Empty).Trim();
+            string kw = EscapeLike((keyword ?? string.Empty).Trim());
             string act = (actionType ?? string.Empty).Trim();
             if (act == "全部" || act == "全部动作") act = string.Empty;
+            string sSite = ResolveSiteFilter(null);
 
             string sql = @"
                 SELECT TOP 1000
@@ -1360,15 +1491,21 @@ namespace ITAssetManager
                     ISNULL(m.Owner_Chinese_Name, '') AS Owner_Chinese_Name
                 FROM Assets_Software_History h
                 LEFT JOIN Assets_Master m ON h.SW_No = m.SW_No
-                WHERE (@keyword = '' OR h.SW_No LIKE '%' + @keyword + '%' OR h.Software_Name LIKE '%' + @keyword + '%' OR m.Host_Name LIKE '%' + @keyword + '%' OR m.Owner_Chinese_Name LIKE '%' + @keyword + '%')
+                WHERE (@keyword = ''
+                       OR h.SW_No LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR h.Software_Name LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR m.Host_Name LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR m.Owner_Chinese_Name LIKE N'%' + @keyword + N'%' ESCAPE '\')
                   AND (@action = '' OR h.Action_Type = @action)
                   AND (@from IS NULL OR h.Detected_At >= @from)
+                  AND (@site = '' OR m.Site = @site)
                 ORDER BY h.Detected_At DESC";
 
             DataTable dt = await SqlHelper.ExecuteTableAsync(sql,
                 new SqlParameter("@keyword", kw),
                 new SqlParameter("@action", act),
-                new SqlParameter("@from", (object?)fromDate ?? DBNull.Value));
+                new SqlParameter("@from", (object?)fromDate ?? DBNull.Value),
+                new SqlParameter("@site", sSite));
 
             List<SoftwareChangeHistory> list = new();
             if (dt == null) return list;
@@ -1399,10 +1536,9 @@ namespace ITAssetManager
         public async Task<List<HotfixAssetItem>> GetHotfixesAsync(string? keyword = null, string? site = null, string? dept = null)
         {
             await EnsureSoftwarePolicyTableAsync();
-            string kw = (keyword ?? string.Empty).Trim();
-            string sSite = (site ?? string.Empty).Trim();
+            string kw = EscapeLike((keyword ?? string.Empty).Trim());
+            string sSite = ResolveSiteFilter(site);
             string sDept = (dept ?? string.Empty).Trim();
-            if (sSite == "全部" || sSite == "全部厂区") sSite = string.Empty;
             if (sDept == "全部" || sDept == "全部部门") sDept = string.Empty;
 
             string sql = @"
@@ -1413,7 +1549,11 @@ namespace ITAssetManager
                     ISNULL(m.Owner_Chinese_Name, '') AS Owner_Chinese_Name
                 FROM Assets_Hotfixes h
                 INNER JOIN Assets_Master m ON h.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
-                WHERE (@keyword = '' OR h.Hotfix_Code LIKE '%' + @keyword + '%' OR h.Description LIKE '%' + @keyword + '%' OR h.SW_No LIKE '%' + @keyword + '%' OR m.Host_Name LIKE '%' + @keyword + '%')
+                WHERE (@keyword = ''
+                       OR h.Hotfix_Code LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR h.Description LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR h.SW_No LIKE N'%' + @keyword + N'%' ESCAPE '\'
+                       OR m.Host_Name LIKE N'%' + @keyword + N'%' ESCAPE '\')
                   AND (@site = '' OR m.Site = @site)
                   AND (@dept = '' OR m.Department = @dept)
                 ORDER BY h.Collected_At DESC";
@@ -1447,9 +1587,8 @@ namespace ITAssetManager
         public async Task<List<SecurityAssetItem>> GetSecurityAssetListAsync(string? site = null, string? dept = null, bool riskOnly = false)
         {
             await EnsureSoftwarePolicyTableAsync();
-            string sSite = (site ?? string.Empty).Trim();
+            string sSite = ResolveSiteFilter(site);
             string sDept = (dept ?? string.Empty).Trim();
-            if (sSite == "全部" || sSite == "全部厂区") sSite = string.Empty;
             if (sDept == "全部" || sDept == "全部部门") sDept = string.Empty;
 
             string sql = @"
@@ -1527,18 +1666,37 @@ namespace ITAssetManager
             return list;
         }
 
+        private static void ValidateRegexPattern(string pattern)
+        {
+            if (string.IsNullOrWhiteSpace(pattern))
+                throw new ArgumentException("匹配正则表达式不能为空。");
+            try
+            {
+                _ = new Regex(pattern, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ArgumentException($"正则表达式语法无效：{ex.Message}", nameof(pattern), ex);
+            }
+        }
+
         public async Task<bool> AddCatalogRuleAsync(SoftwareCatalogRule rule)
         {
+            CurrentUser.EnsureAdmin("新增软件归一化规则");
+            if (rule == null) throw new ArgumentNullException(nameof(rule));
+            string pattern = (rule.MatchPattern ?? string.Empty).Trim();
+            ValidateRegexPattern(pattern);
+
             await EnsureSoftwarePolicyTableAsync();
             string sql = @"
                 INSERT INTO Software_Catalog_Rules (Match_Pattern, Canonical_Name, Category, Default_Publisher, Is_Active)
                 VALUES (@pat, @canon, @cat, @pub, @active)";
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
-                new SqlParameter("@pat", rule.MatchPattern.Trim()),
-                new SqlParameter("@canon", rule.CanonicalName.Trim()),
-                new SqlParameter("@cat", rule.Category.Trim()),
-                new SqlParameter("@pub", rule.DefaultPublisher ?? string.Empty),
+                new SqlParameter("@pat", pattern),
+                new SqlParameter("@canon", (rule.CanonicalName ?? string.Empty).Trim()),
+                new SqlParameter("@cat", (rule.Category ?? string.Empty).Trim()),
+                new SqlParameter("@pub", (rule.DefaultPublisher ?? string.Empty).Trim()),
                 new SqlParameter("@active", rule.IsActive));
             InvalidateRulesCache();
             return rows > 0;
@@ -1546,6 +1704,11 @@ namespace ITAssetManager
 
         public async Task<bool> UpdateCatalogRuleAsync(SoftwareCatalogRule rule)
         {
+            CurrentUser.EnsureAdmin("修改软件归一化规则");
+            if (rule == null) throw new ArgumentNullException(nameof(rule));
+            string pattern = (rule.MatchPattern ?? string.Empty).Trim();
+            ValidateRegexPattern(pattern);
+
             await EnsureSoftwarePolicyTableAsync();
             string sql = @"
                 UPDATE Software_Catalog_Rules
@@ -1558,10 +1721,10 @@ namespace ITAssetManager
 
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
                 new SqlParameter("@id", rule.RuleId),
-                new SqlParameter("@pat", rule.MatchPattern.Trim()),
-                new SqlParameter("@canon", rule.CanonicalName.Trim()),
-                new SqlParameter("@cat", rule.Category.Trim()),
-                new SqlParameter("@pub", rule.DefaultPublisher ?? string.Empty),
+                new SqlParameter("@pat", pattern),
+                new SqlParameter("@canon", (rule.CanonicalName ?? string.Empty).Trim()),
+                new SqlParameter("@cat", (rule.Category ?? string.Empty).Trim()),
+                new SqlParameter("@pub", (rule.DefaultPublisher ?? string.Empty).Trim()),
                 new SqlParameter("@active", rule.IsActive));
             InvalidateRulesCache();
             return rows > 0;
@@ -1569,6 +1732,7 @@ namespace ITAssetManager
 
         public async Task<bool> DeleteCatalogRuleAsync(int ruleId)
         {
+            CurrentUser.EnsureAdmin("删除软件归一化规则");
             await EnsureSoftwarePolicyTableAsync();
             string sql = "DELETE FROM Software_Catalog_Rules WHERE Rule_Id = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", ruleId));
@@ -1578,6 +1742,7 @@ namespace ITAssetManager
 
         public async Task<bool> SaveCatalogRuleAsync(SoftwareCatalogRule rule)
         {
+            CurrentUser.EnsureAdmin("维护软件归一化规则");
             return rule.RuleId > 0 ? await UpdateCatalogRuleAsync(rule) : await AddCatalogRuleAsync(rule);
         }
 
@@ -1619,6 +1784,11 @@ namespace ITAssetManager
 
         public async Task<bool> AddPolicyAsync(SoftwarePolicy policy)
         {
+            CurrentUser.EnsureAdmin("新增软件合规策略");
+            if (policy == null) throw new ArgumentNullException(nameof(policy));
+            if (string.IsNullOrWhiteSpace(policy.SoftwarePattern))
+                throw new ArgumentException("软件匹配特征词不能为空。", nameof(policy));
+
             await EnsureSoftwarePolicyTableAsync();
             string sql = @"
                 INSERT INTO Software_Policies (Software_Pattern, Policy_Type, Max_Seats, Risk_Level, Remark, Created_At, Updated_At)
@@ -1627,14 +1797,19 @@ namespace ITAssetManager
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql,
                 new SqlParameter("@pattern", policy.SoftwarePattern.Trim()),
                 new SqlParameter("@type", policy.PolicyType),
-                new SqlParameter("@seats", policy.MaxSeats),
+                new SqlParameter("@seats", Math.Max(0, policy.MaxSeats)),
                 new SqlParameter("@level", policy.RiskLevel),
-                new SqlParameter("@remark", policy.Remark ?? string.Empty));
+                new SqlParameter("@remark", (policy.Remark ?? string.Empty).Trim()));
             return rows > 0;
         }
 
         public async Task<bool> UpdatePolicyAsync(SoftwarePolicy policy)
         {
+            CurrentUser.EnsureAdmin("修改软件合规策略");
+            if (policy == null) throw new ArgumentNullException(nameof(policy));
+            if (string.IsNullOrWhiteSpace(policy.SoftwarePattern))
+                throw new ArgumentException("软件匹配特征词不能为空。", nameof(policy));
+
             await EnsureSoftwarePolicyTableAsync();
             string sql = @"
                 UPDATE Software_Policies
@@ -1650,14 +1825,15 @@ namespace ITAssetManager
                 new SqlParameter("@id", policy.PolicyId),
                 new SqlParameter("@pattern", policy.SoftwarePattern.Trim()),
                 new SqlParameter("@type", policy.PolicyType),
-                new SqlParameter("@seats", policy.MaxSeats),
+                new SqlParameter("@seats", Math.Max(0, policy.MaxSeats)),
                 new SqlParameter("@level", policy.RiskLevel),
-                new SqlParameter("@remark", policy.Remark ?? string.Empty));
+                new SqlParameter("@remark", (policy.Remark ?? string.Empty).Trim()));
             return rows > 0;
         }
 
         public async Task<bool> DeletePolicyAsync(int policyId)
         {
+            CurrentUser.EnsureAdmin("删除软件合规策略");
             await EnsureSoftwarePolicyTableAsync();
             string sql = "DELETE FROM Software_Policies WHERE Policy_Id = @id";
             int rows = await SqlHelper.ExecuteNonQueryAsync(sql, new SqlParameter("@id", policyId));
@@ -1667,18 +1843,25 @@ namespace ITAssetManager
         public async Task<List<LicenseComplianceItem>> GetLicenseComplianceListAsync()
         {
             await EnsureSoftwarePolicyTableAsync();
+            string sSite = ResolveSiteFilter(null);
             var policies = await GetSoftwarePoliciesAsync(SoftwarePolicyTypes.License);
             var result = new List<LicenseComplianceItem>();
 
             foreach (var p in policies)
             {
+                if (string.IsNullOrWhiteSpace(p.SoftwarePattern)) continue;
+                string escapedPattern = EscapeLike(p.SoftwarePattern.Trim());
                 string sql = @"
                     SELECT COUNT(DISTINCT s.SW_No)
                     FROM Assets_Software s
                     INNER JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
-                    WHERE s.Display_Name LIKE '%' + @pattern + '%' OR s.Canonical_Name LIKE '%' + @pattern + '%'";
+                    WHERE (s.Display_Name LIKE N'%' + @pattern + N'%' ESCAPE '\'
+                           OR s.Canonical_Name LIKE N'%' + @pattern + N'%' ESCAPE '\')
+                      AND (@site = '' OR m.Site = @site)";
 
-                object? countObj = await SqlHelper.ExecuteScalarAsync(sql, new SqlParameter("@pattern", p.SoftwarePattern));
+                object? countObj = await SqlHelper.ExecuteScalarAsync(sql,
+                    new SqlParameter("@pattern", escapedPattern),
+                    new SqlParameter("@site", sSite));
                 int installed = countObj != null && countObj != DBNull.Value ? Convert.ToInt32(countObj) : 0;
 
                 result.Add(new LicenseComplianceItem
@@ -1700,34 +1883,47 @@ namespace ITAssetManager
         {
             await EnsureSoftwarePolicyTableAsync();
 
-            string sSite = (site ?? string.Empty).Trim();
+            string sSite = ResolveSiteFilter(site);
             string sDept = (dept ?? string.Empty).Trim();
-            if (sSite == "全部" || sSite == "全部厂区") sSite = string.Empty;
             if (sDept == "全部" || sDept == "全部部门") sDept = string.Empty;
 
+            // 按 (SW_No, Display_Name) 去重，若命中多条黑名单策略，优先保留最高风险等级
             string sql = @"
-                SELECT 
-                    m.SW_No,
-                    ISNULL(m.Host_Name, '') AS Host_Name,
-                    ISNULL(m.Owner_Chinese_Name, '') AS Owner_Chinese_Name,
-                    ISNULL(m.Department, '') AS Department,
-                    ISNULL(m.Site, '') AS Site,
-                    ISNULL(m.IP_Address, '') AS IP_Address,
-                    s.Display_Name AS Software_Name,
-                    ISNULL(s.Display_Version, '') AS Display_Version,
-                    p.Risk_Level,
-                    ISNULL(p.Remark, '') AS Risk_Reason,
-                    ISNULL(s.Install_Date, '') AS Install_Date,
-                    ISNULL(s.Install_Location, '') AS Install_Location,
-                    ISNULL(CONVERT(VARCHAR(19), s.Collected_At, 120), '') AS Collected_At
-                FROM Assets_Software s
-                INNER JOIN Software_Policies p ON p.Policy_Type = 'Blacklist' AND s.Display_Name LIKE '%' + p.Software_Pattern + '%'
-                INNER JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
-                WHERE (@site = '' OR m.Site = @site)
-                  AND (@dept = '' OR m.Department = @dept)
-                ORDER BY 
-                    CASE p.Risk_Level WHEN '高危' THEN 1 WHEN '中危' THEN 2 ELSE 3 END ASC,
-                    m.SW_No ASC";
+                WITH RankedHits AS (
+                    SELECT 
+                        m.SW_No,
+                        ISNULL(m.Host_Name, '') AS Host_Name,
+                        ISNULL(m.Owner_Chinese_Name, '') AS Owner_Chinese_Name,
+                        ISNULL(m.Department, '') AS Department,
+                        ISNULL(m.Site, '') AS Site,
+                        ISNULL(m.IP_Address, '') AS IP_Address,
+                        s.Display_Name AS Software_Name,
+                        ISNULL(s.Display_Version, '') AS Display_Version,
+                        p.Risk_Level,
+                        ISNULL(p.Remark, '') AS Risk_Reason,
+                        ISNULL(s.Install_Date, '') AS Install_Date,
+                        ISNULL(s.Install_Location, '') AS Install_Location,
+                        ISNULL(CONVERT(VARCHAR(19), s.Collected_At, 120), '') AS Collected_At,
+                        CASE p.Risk_Level WHEN N'高危' THEN 1 WHEN N'中危' THEN 2 ELSE 3 END AS Risk_Order,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY m.SW_No, s.Display_Name
+                            ORDER BY CASE p.Risk_Level WHEN N'高危' THEN 1 WHEN N'中危' THEN 2 ELSE 3 END ASC, p.Policy_Id ASC
+                        ) AS rn
+                    FROM Assets_Software s
+                    INNER JOIN Software_Policies p
+                        ON p.Policy_Type = 'Blacklist'
+                       AND LEN(LTRIM(RTRIM(ISNULL(p.Software_Pattern, '')))) > 0
+                       AND s.Display_Name LIKE N'%' + p.Software_Pattern + N'%'
+                    INNER JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
+                    WHERE (@site = '' OR m.Site = @site)
+                      AND (@dept = '' OR m.Department = @dept)
+                )
+                SELECT SW_No, Host_Name, Owner_Chinese_Name, Department, Site, IP_Address,
+                       Software_Name, Display_Version, Risk_Level, Risk_Reason,
+                       Install_Date, Install_Location, Collected_At
+                FROM RankedHits
+                WHERE rn = 1
+                ORDER BY Risk_Order ASC, SW_No ASC";
 
             DataTable dt = await SqlHelper.ExecuteTableAsync(sql,
                 new SqlParameter("@site", sSite),
@@ -1762,19 +1958,37 @@ namespace ITAssetManager
         {
             if (string.IsNullOrWhiteSpace(swNo)) return new List<RiskSoftwareAssetItem>();
             await EnsureSoftwarePolicyTableAsync();
+            string sSite = ResolveSiteFilter(null);
 
             string sql = @"
-                SELECT 
-                    s.Display_Name AS Software_Name,
-                    ISNULL(s.Display_Version, '') AS Display_Version,
-                    p.Risk_Level,
-                    ISNULL(p.Remark, '') AS Risk_Reason
-                FROM Assets_Software s
-                INNER JOIN Software_Policies p ON p.Policy_Type = 'Blacklist' AND s.Display_Name LIKE '%' + p.Software_Pattern + '%'
-                WHERE s.SW_No = @swNo
-                ORDER BY CASE p.Risk_Level WHEN '高危' THEN 1 WHEN '中危' THEN 2 ELSE 3 END ASC";
+                WITH RankedHits AS (
+                    SELECT 
+                        s.Display_Name AS Software_Name,
+                        ISNULL(s.Display_Version, '') AS Display_Version,
+                        p.Risk_Level,
+                        ISNULL(p.Remark, '') AS Risk_Reason,
+                        CASE p.Risk_Level WHEN N'高危' THEN 1 WHEN N'中危' THEN 2 ELSE 3 END AS Risk_Order,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY s.Display_Name
+                            ORDER BY CASE p.Risk_Level WHEN N'高危' THEN 1 WHEN N'中危' THEN 2 ELSE 3 END ASC, p.Policy_Id ASC
+                        ) AS rn
+                    FROM Assets_Software s
+                    INNER JOIN Assets_Master m ON s.SW_No = m.SW_No AND (m.IsDeleted IS NULL OR m.IsDeleted = 0)
+                    INNER JOIN Software_Policies p
+                        ON p.Policy_Type = 'Blacklist'
+                       AND LEN(LTRIM(RTRIM(ISNULL(p.Software_Pattern, '')))) > 0
+                       AND s.Display_Name LIKE N'%' + p.Software_Pattern + N'%'
+                    WHERE s.SW_No = @swNo
+                      AND (@site = '' OR m.Site = @site)
+                )
+                SELECT Software_Name, Display_Version, Risk_Level, Risk_Reason
+                FROM RankedHits
+                WHERE rn = 1
+                ORDER BY Risk_Order ASC";
 
-            DataTable dt = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@swNo", swNo));
+            DataTable dt = await SqlHelper.ExecuteTableAsync(sql,
+                new SqlParameter("@swNo", swNo),
+                new SqlParameter("@site", sSite));
             List<RiskSoftwareAssetItem> list = new();
             if (dt == null) return list;
 
@@ -1794,10 +2008,15 @@ namespace ITAssetManager
 
         public async Task<bool> SaveSoftwarePolicyAsync(SoftwarePolicy policy)
         {
+            CurrentUser.EnsureAdmin("维护软件合规策略");
             return policy.PolicyId > 0 ? await UpdatePolicyAsync(policy) : await AddPolicyAsync(policy);
         }
 
-        public async Task<bool> DeleteSoftwarePolicyAsync(int policyId) => await DeletePolicyAsync(policyId);
+        public async Task<bool> DeleteSoftwarePolicyAsync(int policyId)
+        {
+            CurrentUser.EnsureAdmin("删除软件合规策略");
+            return await DeletePolicyAsync(policyId);
+        }
 
         public async Task<bool> EnsureSoftwareTablesAsync() => await EnsureSoftwarePolicyTableAsync();
 

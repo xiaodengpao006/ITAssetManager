@@ -163,23 +163,33 @@ namespace ITAssetManager
             return result;
         }
 
+        private static int _requestIdSeed = 1000;
+
+        private static int NextRequestId() => Interlocked.Increment(ref _requestIdSeed) & 0x7FFFFFFF;
+
         private static async Task<string?> GetOidValueAsync(UdpClient client, string community, string oid, int timeoutMs, CancellationToken ct)
         {
             try
             {
-                byte[] request = BuildSnmpGetRequest(community, oid, 1);
-                await client.SendAsync(request, request.Length);
+                int reqId = NextRequestId();
+                byte[] request = BuildSnmpGetRequest(community, oid, reqId);
+                await client.SendAsync(request, request.Length).ConfigureAwait(false);
 
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(timeoutMs);
 
-                Task<UdpReceiveResult> receiveTask = client.ReceiveAsync(cts.Token).AsTask();
-                Task completed = await Task.WhenAny(receiveTask, Task.Delay(timeoutMs, cts.Token)).ConfigureAwait(false);
-
-                if (completed == receiveTask)
+                // 最多读取 3 个包，丢弃过期延迟的旧 RequestID 响应，杜绝跨 OID 串包
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    var res = await receiveTask.ConfigureAwait(false);
-                    return ParseSnmpValue(res.Buffer);
+                    var res = await client.ReceiveAsync(cts.Token).ConfigureAwait(false);
+                    if (TryExtractVarBind(res.Buffer, reqId, out byte valueTag, out int offset, out int length))
+                    {
+                        return DecodeSnmpValue(res.Buffer, valueTag, offset, length);
+                    }
+                    if (!TryParseResponseHeader(res.Buffer, out int respReqId, out _) || respReqId == reqId)
+                    {
+                        return null; // 匹配了本次请求但返回 ErrorStatus / noSuchObject / NULL
+                    }
                 }
             }
             catch
@@ -193,19 +203,26 @@ namespace ITAssetManager
         {
             try
             {
-                byte[] request = BuildSnmpGetRequest(community, oid, 2);
-                await client.SendAsync(request, request.Length);
+                int reqId = NextRequestId();
+                byte[] request = BuildSnmpGetRequest(community, oid, reqId);
+                await client.SendAsync(request, request.Length).ConfigureAwait(false);
 
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(timeoutMs);
 
-                Task<UdpReceiveResult> receiveTask = client.ReceiveAsync(cts.Token).AsTask();
-                Task completed = await Task.WhenAny(receiveTask, Task.Delay(timeoutMs, cts.Token)).ConfigureAwait(false);
-
-                if (completed == receiveTask)
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    var res = await receiveTask.ConfigureAwait(false);
-                    return ExtractRawBytesFromPdu(res.Buffer);
+                    var res = await client.ReceiveAsync(cts.Token).ConfigureAwait(false);
+                    if (TryExtractVarBind(res.Buffer, reqId, out _, out int offset, out int length) && length > 0)
+                    {
+                        byte[] outBytes = new byte[length];
+                        Array.Copy(res.Buffer, offset, outBytes, 0, length);
+                        return outBytes;
+                    }
+                    if (!TryParseResponseHeader(res.Buffer, out int respReqId, out _) || respReqId == reqId)
+                    {
+                        return null;
+                    }
                 }
             }
             catch
@@ -217,55 +234,13 @@ namespace ITAssetManager
         public static byte[]? ExtractRawBytesFromPdu(byte[] buffer)
         {
             if (buffer == null || buffer.Length < 10) return null;
-            try
-            {
-                int pduIndex = -1;
-                for (int i = 0; i < buffer.Length - 1; i++)
-                {
-                    if (buffer[i] == 0xA2) { pduIndex = i; break; }
-                }
-                if (pduIndex < 0) return null;
-
-                int idx = pduIndex + 1;
-                idx = SkipLength(buffer, idx);
-                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
-                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
-                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
-
-                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
-                idx = SkipLength(buffer, idx + 1);
-                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
-                idx = SkipLength(buffer, idx + 1);
-                if (idx >= buffer.Length || buffer[idx] != 0x06) return null;
-                idx = SkipLength(buffer, idx + 1);
-                idx += buffer[idx - 1];
-
-                if (idx >= buffer.Length) return null;
-                byte valueTag = buffer[idx++];
-                int valueLen = 0;
-                if (idx < buffer.Length)
-                {
-                    if ((buffer[idx] & 0x80) == 0) valueLen = buffer[idx++];
-                    else
-                    {
-                        int numOctets = buffer[idx++] & 0x7F;
-                        for (int k = 0; k < numOctets && idx < buffer.Length; k++)
-                        {
-                            valueLen = (valueLen << 8) | buffer[idx++];
-                        }
-                    }
-                }
-                if (idx + valueLen > buffer.Length) valueLen = buffer.Length - idx;
-                if (valueLen <= 0) return null;
-
-                byte[] outBytes = new byte[valueLen];
-                Array.Copy(buffer, idx, outBytes, 0, valueLen);
-                return outBytes;
-            }
-            catch
+            if (!TryExtractVarBind(buffer, expectedReqId: null, out _, out int offset, out int length) || length <= 0)
             {
                 return null;
             }
+            byte[] outBytes = new byte[length];
+            Array.Copy(buffer, offset, outBytes, 0, length);
+            return outBytes;
         }
 
         /// <summary>
@@ -371,97 +346,167 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 从 SNMP Response 报文中提取 VarBind 的值（支持 OCTET STRING、INTEGER、TimeTicks、Counter 等）
+        /// 从 SNMP Response 报文中提取 VarBind 的值（支持 OCTET STRING、INTEGER、TimeTicks、Counter 等）。
+        /// 严格校验 BER 外层结构、ErrorStatus==0 以及 noSuchObject/noSuchInstance/NULL 异常标记。
         /// </summary>
         public static string? ParseSnmpValue(byte[] buffer)
         {
             if (buffer == null || buffer.Length < 10) return null;
-            try
-            {
-                // 查找 VarBind 响应数据区
-                int pduIndex = -1;
-                for (int i = 0; i < buffer.Length - 1; i++)
-                {
-                    if (buffer[i] == 0xA2) // GetResponse PDU tag
-                    {
-                        pduIndex = i;
-                        break;
-                    }
-                }
-                if (pduIndex < 0) return null;
-
-                // 跳过 PDU 头部定位到 VarBindList
-                int idx = pduIndex + 1;
-                idx = SkipLength(buffer, idx);
-                // 跳过 RequestID
-                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
-                // 跳过 ErrorStatus
-                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
-                // 跳过 ErrorIndex
-                if (idx < buffer.Length && buffer[idx] == 0x02) { idx += 2 + buffer[idx + 1]; }
-
-                // VarBindList -> VarBind -> OID -> Value
-                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
-                idx = SkipLength(buffer, idx + 1); // inside VarBindList
-                if (idx >= buffer.Length || buffer[idx] != 0x30) return null;
-                idx = SkipLength(buffer, idx + 1); // inside VarBind
-                if (idx >= buffer.Length || buffer[idx] != 0x06) return null;
-                idx = SkipLength(buffer, idx + 1); // skip OID tag & len
-                idx += buffer[idx - 1]; // skip OID bytes
-
-                if (idx >= buffer.Length) return null;
-
-                byte valueTag = buffer[idx++];
-                int valueLen = 0;
-                if (idx < buffer.Length)
-                {
-                    if ((buffer[idx] & 0x80) == 0)
-                    {
-                        valueLen = buffer[idx++];
-                    }
-                    else
-                    {
-                        int numOctets = buffer[idx++] & 0x7F;
-                        for (int k = 0; k < numOctets && idx < buffer.Length; k++)
-                        {
-                            valueLen = (valueLen << 8) | buffer[idx++];
-                        }
-                    }
-                }
-
-                if (idx + valueLen > buffer.Length) valueLen = buffer.Length - idx;
-                if (valueLen <= 0) return string.Empty;
-
-                // OCTET STRING (0x04)
-                if (valueTag == 0x04)
-                {
-                    return Encoding.UTF8.GetString(buffer, idx, valueLen);
-                }
-                // INTEGER (0x02), Counter32 (0x41), Gauge32 (0x42), TimeTicks (0x43), Counter64 (0x46)
-                if (valueTag == 0x02 || valueTag == 0x41 || valueTag == 0x42 || valueTag == 0x43 || valueTag == 0x46)
-                {
-                    long val = 0;
-                    for (int i = 0; i < valueLen; i++)
-                    {
-                        val = (val << 8) | buffer[idx + i];
-                    }
-                    return val.ToString();
-                }
-
-                return Encoding.ASCII.GetString(buffer, idx, valueLen);
-            }
-            catch
+            if (!TryExtractVarBind(buffer, expectedReqId: null, out byte valueTag, out int offset, out int length))
             {
                 return null;
             }
+            return DecodeSnmpValue(buffer, valueTag, offset, length);
         }
 
-        private static int SkipLength(byte[] buffer, int offset)
+        private static bool TryReadBerLength(byte[] buffer, ref int idx, out int length)
         {
-            if (offset >= buffer.Length) return offset;
-            if ((buffer[offset] & 0x80) == 0) return offset + 1;
-            int num = buffer[offset] & 0x7F;
-            return offset + 1 + num;
+            length = 0;
+            if (idx >= buffer.Length) return false;
+            byte first = buffer[idx++];
+            if ((first & 0x80) == 0)
+            {
+                length = first;
+                return true;
+            }
+            int numOctets = first & 0x7F;
+            if (numOctets == 0 || numOctets > 4 || idx + numOctets > buffer.Length) return false;
+            for (int k = 0; k < numOctets; k++)
+            {
+                length = (length << 8) | buffer[idx++];
+            }
+            return length >= 0;
+        }
+
+        private static bool TryReadBerInt(byte[] buffer, ref int idx, out int value)
+        {
+            value = 0;
+            if (idx >= buffer.Length || buffer[idx] != 0x02) return false;
+            idx++;
+            if (!TryReadBerLength(buffer, ref idx, out int len) || len <= 0 || len > 8 || idx + len > buffer.Length)
+                return false;
+            long acc = (buffer[idx] & 0x80) != 0 ? -1L : 0L;
+            for (int i = 0; i < len; i++)
+            {
+                acc = (acc << 8) | buffer[idx++];
+            }
+            value = unchecked((int)acc);
+            return true;
+        }
+
+        private static bool TryParseResponseHeader(byte[] buffer, out int requestId, out int pduVarBindListOffset)
+        {
+            requestId = 0;
+            pduVarBindListOffset = -1;
+            if (buffer == null || buffer.Length < 10) return false;
+
+            try
+            {
+                int idx = 0;
+                // 1. 外层 SNMP Message SEQUENCE (0x30)
+                if (buffer[idx] != 0x30) return false;
+                idx++;
+                if (!TryReadBerLength(buffer, ref idx, out _)) return false;
+
+                // 2. Version INTEGER (0x02)
+                if (!TryReadBerInt(buffer, ref idx, out _)) return false;
+
+                // 3. Community OCTET STRING (0x04) —— 结构化跳过，杜绝社区名内字节误匹配 0xA2
+                if (idx >= buffer.Length || buffer[idx] != 0x04) return false;
+                idx++;
+                if (!TryReadBerLength(buffer, ref idx, out int commLen) || idx + commLen > buffer.Length) return false;
+                idx += commLen;
+
+                // 4. GetResponse-PDU (0xA2)
+                if (idx >= buffer.Length || buffer[idx] != 0xA2) return false;
+                idx++;
+                if (!TryReadBerLength(buffer, ref idx, out _)) return false;
+
+                // 5. RequestID / ErrorStatus / ErrorIndex
+                if (!TryReadBerInt(buffer, ref idx, out requestId)) return false;
+                if (!TryReadBerInt(buffer, ref idx, out int errorStatus)) return false;
+                if (!TryReadBerInt(buffer, ref idx, out _)) return false;
+
+                if (errorStatus != 0) return false;
+                pduVarBindListOffset = idx;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool TryExtractVarBind(byte[] buffer, int? expectedReqId, out byte valueTag, out int valueOffset, out int valueLen)
+        {
+            valueTag = 0;
+            valueOffset = 0;
+            valueLen = 0;
+
+            if (!TryParseResponseHeader(buffer, out int reqId, out int idx)) return false;
+            if (expectedReqId.HasValue && reqId != expectedReqId.Value) return false;
+
+            try
+            {
+                // VarBindList SEQUENCE (0x30)
+                if (idx >= buffer.Length || buffer[idx] != 0x30) return false;
+                idx++;
+                if (!TryReadBerLength(buffer, ref idx, out _)) return false;
+
+                // VarBind SEQUENCE (0x30)
+                if (idx >= buffer.Length || buffer[idx] != 0x30) return false;
+                idx++;
+                if (!TryReadBerLength(buffer, ref idx, out _)) return false;
+
+                // OID (0x06)
+                if (idx >= buffer.Length || buffer[idx] != 0x06) return false;
+                idx++;
+                if (!TryReadBerLength(buffer, ref idx, out int oidLen) || idx + oidLen > buffer.Length) return false;
+                idx += oidLen;
+
+                if (idx >= buffer.Length) return false;
+                valueTag = buffer[idx++];
+                if (!TryReadBerLength(buffer, ref idx, out valueLen)) return false;
+
+                // 拒绝 SNMP v2c 异常标签 (noSuchObject=0x80, noSuchInstance=0x81, endOfMibView=0x82) 及 NULL (0x05)
+                if (valueTag == 0x05 || valueTag == 0x80 || valueTag == 0x81 || valueTag == 0x82)
+                {
+                    return false;
+                }
+
+                if (idx + valueLen > buffer.Length) valueLen = buffer.Length - idx;
+                if (valueLen < 0) return false;
+
+                valueOffset = idx;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string? DecodeSnmpValue(byte[] buffer, byte valueTag, int idx, int valueLen)
+        {
+            if (valueLen <= 0) return string.Empty;
+
+            // OCTET STRING (0x04)
+            if (valueTag == 0x04)
+            {
+                return Encoding.UTF8.GetString(buffer, idx, valueLen);
+            }
+            // INTEGER (0x02), Counter32 (0x41), Gauge32 (0x42), TimeTicks (0x43), Counter64 (0x46)
+            if (valueTag == 0x02 || valueTag == 0x41 || valueTag == 0x42 || valueTag == 0x43 || valueTag == 0x46)
+            {
+                long val = (valueTag == 0x02 && (buffer[idx] & 0x80) != 0) ? -1L : 0L;
+                for (int i = 0; i < valueLen; i++)
+                {
+                    val = (val << 8) | buffer[idx + i];
+                }
+                return val.ToString();
+            }
+
+            return Encoding.ASCII.GetString(buffer, idx, valueLen);
         }
 
         private static string CleanString(string input)

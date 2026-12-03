@@ -115,15 +115,16 @@ namespace ITAssetManager
             uint ipInt = ToUInt32(ip);
             uint mask = 0xFFFFFFFFu << (32 - prefixLength);
             uint network = ipInt & mask;
-            uint hostCount = (1u << (32 - prefixLength)) - 2;
+            ulong hostCount = (1UL << (32 - prefixLength)) - 2UL;
+            if (maxHosts <= 0 || hostCount == 0) return hosts;
 
-            uint start = network + 1;
-            uint end = network + hostCount;
-            uint last = Math.Min(end, start + (uint)Math.Max(0, maxHosts) - 1);
+            ulong start = (ulong)network + 1UL;
+            ulong end = (ulong)network + hostCount;
+            ulong last = Math.Min(end, start + (ulong)maxHosts - 1UL);
 
-            for (uint a = start; a <= last; a++)
+            for (ulong a = start; a <= last; a++)
             {
-                hosts.Add(FromUInt32(a));
+                hosts.Add(FromUInt32((uint)a));
             }
             return hosts;
         }
@@ -262,24 +263,42 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 解析主机列表的一行：支持 “IP (备注)” / “IP（备注）” 的行尾注释写法，
-        /// 去除注释后返回真正的 WMI 目标（IP 或主机名）。
+        /// 解析主机列表的一行：支持 “IP [厂商] (备注)” / “IP [厂商]” / “IP（备注）” 等行尾注释写法，
+        /// 循环剥离尾部括号与方括号标签，返回真正的目标主机名或 IP。
         /// </summary>
         public static string CleanHostLine(string line)
         {
-            string t = line.Trim();
+            string t = (line ?? string.Empty).Trim();
             if (t.Length == 0) return t;
 
-            // 半角 “ (…” 或全角 “（…” 起始、且以 ) 或 ） 结尾 → 视为行尾注释，整体去掉
-            int idx = -1;
-            int ascii = t.IndexOf(" (", StringComparison.Ordinal);
-            int full = t.IndexOf('（');
-            if (ascii >= 0 && (full < 0 || ascii < full)) idx = ascii;
-            else idx = full;
-
-            if (idx > 0 && (t.EndsWith(")") || t.EndsWith("）")))
+            // 反复剥离末尾的 " (...)" / "（...）" / " [...]" / "【...】"，支持组合如 "10.0.0.5 [Dell] (PC-01)"
+            bool stripped = true;
+            while (stripped && t.Length > 0)
             {
-                return t.Substring(0, idx).Trim();
+                stripped = false;
+                if (t.EndsWith(")") || t.EndsWith("）"))
+                {
+                    int idx = t.LastIndexOf(" (", StringComparison.Ordinal);
+                    int full = t.LastIndexOf('（');
+                    if (full > idx) idx = full;
+                    if (idx > 0)
+                    {
+                        t = t.Substring(0, idx).TrimEnd();
+                        stripped = true;
+                        continue;
+                    }
+                }
+                if (t.EndsWith("]") || t.EndsWith("】"))
+                {
+                    int idx = t.LastIndexOf(" [", StringComparison.Ordinal);
+                    int full = t.LastIndexOf('【');
+                    if (full > idx) idx = full;
+                    if (idx > 0)
+                    {
+                        t = t.Substring(0, idx).TrimEnd();
+                        stripped = true;
+                    }
+                }
             }
             return t;
         }
@@ -377,7 +396,9 @@ namespace ITAssetManager
                 {
                     string t = line.Trim();
                     if (t.Length == 0) continue;
-                    if (seen.Add(t)) result.Add(t);
+                    string key = CleanHostLine(t);
+                    if (key.Length == 0) continue;
+                    if (seen.Add(key)) result.Add(t);
                 }
             }
 
@@ -388,7 +409,9 @@ namespace ITAssetManager
                     foreach (LanScanEntry entry in hosts)
                     {
                         if (!includeArpOnly && entry.IsArpOnly) continue;
-                        if (seen.Add(entry.DisplayLine)) result.Add(entry.DisplayLine);
+                        string key = CleanHostLine(entry.Ip);
+                        if (key.Length == 0) continue;
+                        if (seen.Add(key)) result.Add(entry.DisplayLine);
                     }
                 }
             }
@@ -556,13 +579,15 @@ namespace ITAssetManager
             int arpAdded = 0;
             int arpSkipped = 0;
             HashSet<uint> arpOnly = new HashSet<uint>();
+            List<ArpEntry> arpSnapshot = new List<ArpEntry>();
             try
             {
+                arpSnapshot = GetArpTable();
                 if (!arpOnlineOnly)
                 {
                     onLog?.Invoke("ARP 缓存补充：已关闭缓存残留过滤，将纳入 Stale/Unreachable 等状态条目。");
                 }
-                foreach (ArpEntry arpEntry in GetArpTable())
+                foreach (ArpEntry arpEntry in arpSnapshot)
                 {
                     if (arpOnlineOnly && !IsCandidateOnline(arpEntry.State)) { arpSkipped++; continue; }
                     uint v = ToUInt32(arpEntry.Ip);
@@ -582,16 +607,12 @@ namespace ITAssetManager
             }
             catch { /* ARP 读取失败不影响结果 */ }
 
-            // ARP 表 MAC 索引（一次读取，供 MAC 解析优先命中；失败不影响结果）
+            // 复用单次 ARP 快照构建 MAC 索引（消除冗余 P/Invoke 调用）
             Dictionary<uint, string?> arpMacs = new Dictionary<uint, string?>();
-            try
+            foreach (ArpEntry e in arpSnapshot)
             {
-                foreach (ArpEntry e in GetArpTable())
-                {
-                    arpMacs[ToUInt32(e.Ip)] = e.Mac;
-                }
+                arpMacs[ToUInt32(e.Ip)] = e.Mac;
             }
-            catch { /* ARP 表读取失败不影响结果 */ }
 
             // 反向 DNS + MAC 解析（并行、短超时，失败不影响结果；MAC 优先 ARP 表，未命中再 SendARP）
             List<string> self = GetLocalIPv4Addresses();
@@ -675,16 +696,17 @@ namespace ITAssetManager
         public static List<IPAddress> EnumerateRange(IPAddress start, IPAddress end, int maxHosts = MaxHostsPerSubnet)
         {
             List<IPAddress> hosts = new List<IPAddress>();
+            if (maxHosts <= 0) return hosts;
             if (start.AddressFamily != AddressFamily.InterNetwork || end.AddressFamily != AddressFamily.InterNetwork) return hosts;
 
-            uint s = ToUInt32(start);
-            uint e = ToUInt32(end);
+            ulong s = ToUInt32(start);
+            ulong e = ToUInt32(end);
             if (e < s) return hosts;
 
-            uint last = Math.Min(e, s + (uint)Math.Max(0, maxHosts) - 1);
-            for (uint a = s; a <= last; a++)
+            ulong last = Math.Min(e, s + (ulong)maxHosts - 1UL);
+            for (ulong a = s; a <= last; a++)
             {
-                hosts.Add(FromUInt32(a));
+                hosts.Add(FromUInt32((uint)a));
             }
             return hosts;
         }
@@ -730,6 +752,7 @@ namespace ITAssetManager
         /// </summary>
         public static async Task<(bool Alive, int? RoundTripMs)> PingOnceAsync(IPAddress ip, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             using (Ping ping = new Ping())
             {
                 try
@@ -737,11 +760,15 @@ namespace ITAssetManager
                     using (CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                     {
                         cts.CancelAfter(PingTimeout);
-                        PingReply reply = await ping.SendPingAsync(ip, (int)PingTimeout.TotalMilliseconds).ConfigureAwait(false);
+                        PingReply reply = await ping.SendPingAsync(ip, PingTimeout, cancellationToken: cts.Token).ConfigureAwait(false);
                         return reply.Status == IPStatus.Success
                             ? (true, (int)reply.RoundtripTime)
                             : (false, (int?)null);
                     }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex) when (ex is PingException or OperationCanceledException or SocketException)
                 {
@@ -783,30 +810,20 @@ namespace ITAssetManager
             List<ArpEntry> result = new List<ArpEntry>();
             try
             {
-                if (GetIpNetTable2(AF_INET, out IntPtr table, false) != NoError || table == IntPtr.Zero) return result;
+                if (GetIpNetTable2((ushort)AF_INET, out IntPtr table) != NoError || table == IntPtr.Zero) return result;
                 try
                 {
-                    // MIB_IPNETTABLE2：NumEntries(4) + 对齐填充 + MIB_IPNET_ROW2[]（含 ULONG64 成员，行按 8 字节对齐）
-                    int rowsOffset = IntPtr.Size == 8 ? 8 : 4;
-
-                    // Windows 邻居表的已知问题：部分条目的地址以反转字节序存储（实测同一接口同一类型
-                    // 并存网络序与反转序，GetIpNetTable / GetIpNetTable2 均受影响），无法用字段区分。
-                    // 用「本机 /24 前缀」消歧：ARP 邻居按定义与本机同网段，命中唯一解析的取之；
-                    // 都不命中（如组播 224.x）时退回网络序（组播实测恒为网络序）。
-                    HashSet<string> ownSubnets = GetOwnSubnetPrefixes();
+                    // MIB_IPNET_TABLE2：NumEntries(4) + 4 字节对齐填充（MIB_IPNET_ROW2 含 ULONG64 InterfaceLuid，x86/x64 均按 8 字节对齐）
+                    const int rowsOffset = 8;
                     uint count = (uint)Marshal.ReadInt32(table);
-                    int rowSize = Marshal.SizeOf<MibIpnetRow2>();
+                    int rowSize = Marshal.SizeOf<MibIpnetRow2>(); // 96 字节（含尾部 ReachabilityTime + 对齐填充）
                     for (uint i = 0; i < count; i++)
                     {
                         IntPtr row = table + rowsOffset + (int)i * rowSize;
                         MibIpnetRow2 r = Marshal.PtrToStructure<MibIpnetRow2>(row);
                         if (r.SiFamily != AF_INET) continue;
 
-                        byte[] bytes = ResolveArpAddressBytes(
-                            r.AddressBytes,
-                            new[] { r.AddressBytes[3], r.AddressBytes[2], r.AddressBytes[1], r.AddressBytes[0] },
-                            ownSubnets);
-                        IPAddress ip = new IPAddress(bytes);
+                        IPAddress ip = new IPAddress(r.AddressBytes);
                         if (ip.AddressFamily != AddressFamily.InterNetwork) continue;
 
                         string? mac = r.PhysicalAddressLength >= 6 ? FormatMacAddress(r.PhysicalAddress) : null;
@@ -894,9 +911,9 @@ namespace ITAssetManager
         private const int NoError = 0;            // NO_ERROR
         private const int AF_INET = 2;            // AddressFamily.InterNetwork
 
-        /// <summary>MIB_IPNET_ROW2（GetIpNetTable2 行）。字段偏移实测：Address=0、IN_ADDR=4、Luid=32、Index=40、
-        /// PhysAddr=44、PhysAddrLen=76、State=80、Flags=84，行大小 88（x86/x64 一致，因 Address 含 SOCKADDR_IN6 联合为 32 字节）。</summary>
+        /// <summary>MIB_IPNET_ROW2（GetIpNetTable2 行）：严格对齐 Windows SDK 96 字节布局（含尾部 ReachabilityTime + 4 字节填充）。</summary>
 #pragma warning disable CS0649 // 由本机 iphlpapi.dll Marshal.PtrToStructure 填充字段
+        [StructLayout(LayoutKind.Sequential, Pack = 8)]
         private struct MibIpnetRow2
         {
             public ushort SiFamily;                                                                 // 0
@@ -909,11 +926,13 @@ namespace ITAssetManager
             public uint PhysicalAddressLength;                                                      // 76
             public uint State;                                                                      // 80
             public uint Flags;                                                                      // 84
+            public uint ReachabilityTime;                                                           // 88 (Union LastReachable / LastUnreachable)
+            public uint TailPad;                                                                    // 92 (对齐至 96 字节)
         }
 #pragma warning restore CS0649
 
         [DllImport("iphlpapi.dll")]
-        private static extern uint GetIpNetTable2(int family, out IntPtr table, bool sorted);
+        private static extern uint GetIpNetTable2(ushort family, out IntPtr table);
 
         [DllImport("iphlpapi.dll")]
         private static extern void FreeMibTable(IntPtr table);

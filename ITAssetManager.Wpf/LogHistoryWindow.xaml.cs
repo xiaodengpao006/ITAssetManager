@@ -1,13 +1,18 @@
+using System;
 using System.Data;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using ITAssetManager;
 using ITAssetManager.Wpf.Utils;
+using Microsoft.Win32;
 
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 资产变更履历：按时间倒序显示某设备的所有操作日志，分页加载（每页 50 条 + 加载更多），
-    /// 避免履历较多的设备一次性全量查询。
+    /// 资产变更履历：按时间倒序分页加载（每页 50 条 + 加载更多），支持即时关键字过滤与后台 CSV 导出。
     /// </summary>
     public partial class LogHistoryWindow : Window
     {
@@ -15,8 +20,6 @@ namespace ITAssetManager.Wpf
 
         private readonly AssetRepository _assetRepository = new();
         private readonly string _swNo;
-
-        /// <summary>已加载的履历表（跨页追加行，DataView 自动刷新）</summary>
         private readonly DataTable _table = new();
 
         private int _offset;
@@ -36,15 +39,86 @@ namespace ITAssetManager.Wpf
             await LoadPageAsync(reset: true);
         }
 
+        private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            await LoadPageAsync(reset: true);
+        }
+
         private async void BtnLoadMore_Click(object sender, RoutedEventArgs e)
         {
             await LoadPageAsync(reset: false);
         }
 
-        /// <summary>
-        /// 分页拉取履历：一次取 PageSize + 1 条，多出的 1 条用于判断是否还有下一页。
-        /// 首页绑定 ItemsSource，后续页只追加行（同一 DataTable → DataView 自动更新）。
-        /// </summary>
+        private void TxtSearchLog_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            ApplyRowFilter();
+        }
+
+        private void ApplyRowFilter()
+        {
+            if (!_bound || _table.Columns.Count == 0) return;
+            string kw = (txtSearchLog?.Text ?? string.Empty).Trim().Replace("'", "''");
+            if (string.IsNullOrEmpty(kw))
+            {
+                _table.DefaultView.RowFilter = string.Empty;
+            }
+            else
+            {
+                _table.DefaultView.RowFilter =
+                    $"Convert([操作类型], 'System.String') LIKE '%{kw}%' OR Convert([操作人], 'System.String') LIKE '%{kw}%' OR Convert([详细变更内容], 'System.String') LIKE '%{kw}%'";
+            }
+        }
+
+        private async void BtnExport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_table.Rows.Count == 0)
+            {
+                MessageBox.Show("当前暂无变更履历可供导出。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sfd = new SaveFileDialog
+            {
+                Filter = "CSV 文件 (*.csv)|*.csv",
+                FileName = $"资产履历_{InventoryScanParser.SanitizeFileSegment(_swNo, "Asset")}_{DateTime.Now:yyyyMMdd}.csv"
+            };
+            if (sfd.ShowDialog() != true) return;
+
+            var snapshot = _table.DefaultView.ToTable();
+            string path = sfd.FileName;
+            btnExport.IsEnabled = false;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    var sb = new StringBuilder();
+                    sb.AppendLine("操作时间,操作类型,操作人,详细变更内容");
+                    foreach (DataRow r in snapshot.Rows)
+                    {
+                        string t = r["操作时间"] is DateTime dtv ? dtv.ToString("yyyy-MM-dd HH:mm:ss") : (r["操作时间"]?.ToString() ?? "");
+                        sb.AppendLine(string.Join(",",
+                            CsvUtils.Escape(t),
+                            CsvUtils.Escape(r["操作类型"]?.ToString()),
+                            CsvUtils.Escape(r["操作人"]?.ToString()),
+                            CsvUtils.Escape(r["详细变更内容"]?.ToString())));
+                    }
+                    File.WriteAllText(path, sb.ToString(), CsvUtils.Utf8Bom);
+                });
+                MessageBox.Show($"已成功导出 {snapshot.Rows.Count} 条变更履历。", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("LogHistoryWindow.BtnExport_Click", ex);
+                MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnExport.IsEnabled = true;
+            }
+        }
+
+        private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
+
         private async Task LoadPageAsync(bool reset)
         {
             if (reset)
@@ -53,14 +127,11 @@ namespace ITAssetManager.Wpf
                 _table.Clear();
             }
 
-            // 加载期间禁用按钮，防止重复点击触发并发查询；结束后按是否有下一页重新启用
             btnLoadMore.IsEnabled = false;
             try
             {
-                // 与主界面抽屉履历同口径，SQL 集中在 AssetRepository
                 DataTable dt = await _assetRepository.GetAssetLogsPageAsync(_swNo, _offset, PageSize + 1);
 
-                // 首次加载：克隆列结构作为绑定表，并挂到 DataGrid
                 if (!_bound)
                 {
                     if (_table.Columns.Count == 0 && dt.Columns.Count > 0)
@@ -74,16 +145,17 @@ namespace ITAssetManager.Wpf
                 int added = 0;
                 foreach (DataRow row in dt.Rows)
                 {
-                    if (added == PageSize) break; // 第 51 条只用于探测“还有更多”
+                    if (added == PageSize) break;
                     _table.ImportRow(row);
                     added++;
                 }
 
                 _offset += added;
                 bool hasMore = dt.Rows.Count > PageSize;
-                lblLogCount.Text = $"已加载 {_offset} 条" + (hasMore ? "（点击按钮加载更多）" : "（全部）");
+                lblLogCount.Text = $"已加载 {_offset} 条" + (hasMore ? "（点击加载更多）" : "（全部）");
                 btnLoadMore.Visibility = hasMore ? Visibility.Visible : Visibility.Collapsed;
                 btnLoadMore.IsEnabled = hasMore;
+                ApplyRowFilter();
             }
             catch (Exception ex)
             {

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="clr-namespace:ITAssetManager.Wpf.Converters"
         xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
-        Title="{Binding ModeTitle}" Width="700" Height="760" MinWidth="580" MinHeight="500"
+        Title="{Binding ModeTitle}" Width="860" Height="740" MinWidth="680" MinHeight="520"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
         Style="{StaticResource ModernDialogStyle}"
         Background="{DynamicResource WindowBgBrush}">
@@ -12,406 +12,485 @@
         <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis" />
     </Window.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24,16,24,16">
-            <TextBlock Text="{Binding ModeTitle}" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
-                       Foreground="{DynamicResource TextBrush}" Margin="0,0,0,14" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-            <!-- 基本信息 -->
-            <GroupBox Header="基本信息" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}">
-                <StackPanel Margin="10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="资产编号 *" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding SwNo, UpdateSourceTrigger=PropertyChanged}"
-                                     IsReadOnly="{Binding IsReadOnly}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="厂区" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding SiteOptions}"
-                                      SelectedItem="{Binding Site, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="使用部门" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding DepartmentOptions}"
-                                      SelectedItem="{Binding Department, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="设备类型" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding DeviceTypeOptions}"
-                                      SelectedItem="{Binding DeviceType, UpdateSourceTrigger=PropertyChanged}"
-                                      Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="品牌" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding BrandOptions}"
-                                      SelectedItem="{Binding Brand, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="型号" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="{Binding OwnerFieldLabel}" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding OwnerName, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="状态" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding StatusOptions}"
-                                      SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
-                                      Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="4">
-                            <TextBlock Text="网络维护模式" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding NetworkModeOptions}"
-                                      SelectedItem="{Binding NetworkMode, UpdateSourceTrigger=PropertyChanged}"
-                                      Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="序列号" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding HostSN, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="主机名" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding HostName, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="IP 地址" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding IpAddress, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="部署位置 / 楼层 / 弱电间" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding Floor, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="购买日期" Style="{StaticResource FieldLabel}" />
-                            <DatePicker SelectedDate="{Binding BuyDate}" Height="32" FontSize="{StaticResource FontSizeBody}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Visibility="{Binding IsNetworkDevice, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="网络设备名称/别名" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding AssetName, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </GroupBox>
-
-            <!-- 硬件配置（仅台式电脑/笔记本电脑/一体机/服务器等计算类终端显示） -->
-            <GroupBox Header="硬件与系统配置"
-                      Visibility="{Binding IsComputeDevice, Converter={StaticResource BoolToVis}}"
-                      Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
-                <StackPanel Margin="10">
-                    <TextBlock Text="处理器" Style="{StaticResource FieldLabel}" />
-                    <TextBox Text="{Binding Processor, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource FieldInput}" />
-
-                    <!-- 内存容量与内存类型 -->
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="内存容量/摘要" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding Ram, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="内存类型 (代数)" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding MemoryTypeOptions}"
-                                      SelectedItem="{Binding MemoryType, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- 内存插槽与内存明细 -->
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="内存插槽状态" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding MemorySlots, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="内存条明细" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding MemoryDetail, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- 硬盘容量与硬盘介质类型 -->
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="硬盘容量/摘要" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding HardDisk, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="硬盘介质类型" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding DiskTypeOptions}"
-                                      SelectedItem="{Binding DiskType, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- 硬盘型号明细 -->
-                    <StackPanel Margin="0,10,0,0">
-                        <TextBlock Text="硬盘型号/介质明细" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding DiskModel, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FieldInput}" />
+        <!-- Row 0：固定旗舰级顶部标头 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="22,14">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconMonitor}" Style="{StaticResource IconPath}"
+                              Stroke="{DynamicResource BrushPrimary}" Width="18" Height="18"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ModeTitle}" FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="支持增量脏检查保存与乐观并发防覆盖 · 全部可编辑下拉支持自由录入"
+                                   FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
                     </StackPanel>
-
-                    <!-- 操作系统与防毒软件 -->
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="操作系统" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding Os, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="防毒软件" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding AntivirusOptions}"
-                                      SelectedItem="{Binding Antivirus, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                    </Grid>
                 </StackPanel>
-            </GroupBox>
+                <Border DockPanel.Dock="Right" Background="{DynamicResource BrushSurfaceHover}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="10,4" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Status, TargetNullValue='待定'}" FontSize="{DynamicResource FontSizeTiny}"
+                               FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                </Border>
+            </DockPanel>
+        </Border>
 
-            <!-- 终端管理与 Windows 11 就绪（仅计算类终端显示） -->
-            <GroupBox Header="终端管理与 Windows 11 就绪"
-                      Visibility="{Binding IsComputeDevice, Converter={StaticResource BoolToVis}}"
-                      Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
-                <StackPanel Margin="10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="InTune 管控" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding YesNoOptions}"
-                                      SelectedItem="{Binding InTune, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+        <!-- Row 1：可滚动卡片化表单正文 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="22,16,22,16">
+            <StackPanel>
+                <!-- 1. 基本信息 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,14">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Path Data="{StaticResource IconInfo}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="15" Height="15" Margin="0,0,7,0" />
+                            <TextBlock Text="基本信息与资产归属" FontSize="{DynamicResource FontSizeMedium}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Automox 补丁管控" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding YesNoOptions}"
-                                      SelectedItem="{Binding Automox, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                    </Grid>
-                    <StackPanel Margin="0,10,0,0">
-                        <TextBlock Text="Automox 详情/备注" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding AutomoxRemark, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FieldInput}" />
-                    </StackPanel>
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="2*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="支持升级 Win11" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding Win11Options}"
-                                      SelectedItem="{Binding CanupgradeToWin11, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Win11 评估说明/阻碍归因" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding UpgradeToWin11Remark, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </GroupBox>
 
-            <!-- 财务采购与维保服务 -->
-            <GroupBox Header="财务采购与维保服务" Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}" Margin="0,12,0,0">
-                <StackPanel Margin="10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="采购原值 (支持各币种金额)" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding BuyPrice, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="采购合同 / PO号" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding PoNumber, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="发票号码" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding InvoiceNo, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="供应商 / 采购渠道" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding Vendor, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="折旧年限 (年，默认3年)" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding DepreciationYears, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="预计净残值率 (小数，默认0.05)" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding SalvageRate, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource FieldInput}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- 动态折旧测算看板 -->
-                    <Border Margin="0,10,0,0" Padding="12,8" Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushBorderStrong}" BorderThickness="1" CornerRadius="6">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="当前累计折旧 (自动测算)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock Text="{Binding AccumulatedDepreciationDisplay}" FontSize="15" FontWeight="Bold" Foreground="#f59e0b" Margin="0,2,0,0" />
+                                <TextBlock Text="资产编号 *" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding SwNo, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsReadOnly}"
+                                         Style="{StaticResource FieldInput}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1">
-                                <TextBlock Text="当前账面净值" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
-                                <TextBlock Text="{Binding NetBookValueDisplay}" FontSize="15" FontWeight="Bold" Foreground="#10b981" Margin="0,2,0,0" />
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="厂区" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding SiteOptions}"
+                                          Text="{Binding Site, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
                             </StackPanel>
                         </Grid>
-                    </Border>
 
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="维保服务级别" Style="{StaticResource FieldLabel}" />
-                            <ComboBox ItemsSource="{Binding WarrantyLevelOptions}"
-                                      SelectedItem="{Binding WarrantyLevel, UpdateSourceTrigger=PropertyChanged}"
-                                      IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="使用部门" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding DepartmentOptions}"
+                                          Text="{Binding Department, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="设备类型" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding DeviceTypeOptions}"
+                                          SelectedItem="{Binding DeviceType, UpdateSourceTrigger=PropertyChanged}"
+                                          Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="品牌" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding BrandOptions}"
+                                          Text="{Binding Brand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="型号" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="{Binding OwnerFieldLabel}" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding OwnerName, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="状态" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding StatusOptions}"
+                                          SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}"
+                                          Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="网络维护模式" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding NetworkModeOptions}"
+                                          SelectedItem="{Binding NetworkMode, UpdateSourceTrigger=PropertyChanged}"
+                                          Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="序列号 (SN)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding HostSN, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="主机名" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding HostName, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="IP 地址" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding IpAddress, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="部署位置 / 楼层 / 弱电间" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Floor, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="购买日期" Style="{StaticResource FieldLabel}" />
+                                <DatePicker SelectedDate="{Binding BuyDate}" Height="32" FontSize="{StaticResource FontSizeBody}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Visibility="{Binding IsNetworkDevice, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="网络设备名称 / 别名" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding AssetName, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. 硬件与系统配置 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,14"
+                        Visibility="{Binding IsComputeDevice, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Path Data="{StaticResource IconLayers}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="15" Height="15" Margin="0,0,7,0" />
+                            <TextBlock Text="硬件与系统配置" FontSize="{DynamicResource FontSizeMedium}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="保修期 / 到期日" Style="{StaticResource FieldLabel}" />
-                            <TextBox Text="{Binding Warranty, UpdateSourceTrigger=PropertyChanged}"
+
+                        <TextBlock Text="处理器" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding Processor, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource FieldInput}" />
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="内存容量 / 摘要" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Ram, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="内存类型 (代数)" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding MemoryTypeOptions}"
+                                          Text="{Binding MemoryType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="内存插槽状态" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding MemorySlots, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="内存条明细" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding MemoryDetail, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="硬盘容量 / 摘要" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding HardDisk, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="硬盘介质类型" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding DiskTypeOptions}"
+                                          Text="{Binding DiskType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Margin="0,10,0,0">
+                            <TextBlock Text="硬盘型号 / 介质明细" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding DiskModel, UpdateSourceTrigger=PropertyChanged}"
                                      Style="{StaticResource FieldInput}" />
                         </StackPanel>
-                    </Grid>
 
-                    <StackPanel Margin="0,10,0,0">
-                        <TextBlock Text="厂商服务支持电话 / 报修联系人" Style="{StaticResource FieldLabel}" />
-                        <TextBox Text="{Binding SupportContact, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FieldInput}" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="操作系统" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Os, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="防毒软件" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding AntivirusOptions}"
+                                          Text="{Binding Antivirus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
-                </StackPanel>
-            </GroupBox>
+                </Border>
 
-            <!-- 操作按钮：命令绑定 -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <Button Content="取消操作" Width="100" Height="36" Margin="0,0,10,0"
-                        Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}" />
-                <Button Content="{Binding SaveButtonText}" Width="120" Height="36" IsDefault="True"
-                        Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}"
-                        IsEnabled="{Binding SaveCommand.IsRunning, Converter={StaticResource InverseBool}}" />
+                <!-- 3. 终端管理与 Windows 11 就绪 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,14"
+                        Visibility="{Binding IsComputeDevice, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Path Data="{StaticResource IconShieldCheck}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="15" Height="15" Margin="0,0,7,0" />
+                            <TextBlock Text="终端管理与 Windows 11 就绪" FontSize="{DynamicResource FontSizeMedium}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="InTune 管控" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding YesNoOptions}"
+                                          Text="{Binding InTune, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Automox 补丁管控" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding YesNoOptions}"
+                                          Text="{Binding Automox, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Margin="0,10,0,0">
+                            <TextBlock Text="Automox 详情 / 备注" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding AutomoxRemark, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FieldInput}" />
+                        </StackPanel>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="2*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="支持升级 Win11" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding Win11Options}"
+                                          Text="{Binding CanupgradeToWin11, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Win11 评估说明 / 阻碍归因" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding UpgradeToWin11Remark, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. 财务采购与维保服务 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="18,14">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Path Data="{StaticResource IconWallet}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="15" Height="15" Margin="0,0,7,0" />
+                            <TextBlock Text="财务采购与维保服务" FontSize="{DynamicResource FontSizeMedium}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="采购原值 (金额)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding BuyPrice, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="采购合同 / PO 号" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding PoNumber, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="发票号码" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding InvoiceNo, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="供应商 / 采购渠道" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Vendor, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="折旧年限 (年，默认 3 年)" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding DepreciationYears, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="预计净残值率 (%)，默认 5.0" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding SalvageRate, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 动态折旧测算看板 -->
+                        <Border Margin="0,12,0,0" Padding="14,10" Background="{DynamicResource BrushSurfaceHover}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="当前累计折旧 (直线法自动测算)" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding AccumulatedDepreciationDisplay}" FontSize="16" FontWeight="Bold"
+                                               Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource BrushSemanticWarning}" Margin="0,3,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="当前账面净值" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding NetBookValueDisplay}" FontSize="16" FontWeight="Bold"
+                                               Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource BrushSemanticSuccess}" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="维保服务级别" Style="{StaticResource FieldLabel}" />
+                                <ComboBox ItemsSource="{Binding WarrantyLevelOptions}"
+                                          Text="{Binding WarrantyLevel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEditable="True" utils:ComboBehavior.OpenOnClick="True" Style="{StaticResource FieldCombo}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="保修期 / 到期日" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Warranty, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Margin="0,10,0,0">
+                            <TextBlock Text="厂商服务支持电话 / 报修联系人" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding SupportContact, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FieldInput}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+
+        <!-- Row 2：固定底部动作栏（绝不随滚动消失） -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Padding="22,12">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Text="提示：标有 * 为必填字段，未修改字段不触发写库"
+                           FontSize="{DynamicResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}"
+                           VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="取消操作" Height="34" Padding="16,0" Margin="0,0,10,0"
+                            Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}" />
+                    <Button Content="{Binding SaveButtonText}" Height="34" Padding="20,0" IsDefault="True"
+                            utils:UiIcon.Data="{StaticResource IconCheck}"
+                            Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}"
+                            IsEnabled="{Binding SaveCommand.IsRunning, Converter={StaticResource InverseBool}}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
 </Window>

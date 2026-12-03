@@ -151,20 +151,27 @@ namespace ITAssetManager.Wpf.Converters
             => throw new NotSupportedException();
     }
 
-    /// <summary>软件安全风险等级 → 冻结背景画刷（高危红、中危橙、提示浅蓝，零每次滚动 GC 分配）</summary>
+    /// <summary>软件安全风险与校验等级 → 双主题自适应半透明冻结背景画刷（浅色/深色均清晰可读）</summary>
     public class RiskLevelBackgroundConverter : IValueConverter
     {
-        private static readonly Brush HighBg = ThemeBrush.CreateFrozen(0xFE, 0xE2, 0xE2);
-        private static readonly Brush MedBg = ThemeBrush.CreateFrozen(0xFE, 0xF3, 0xC7);
-        private static readonly Brush InfoBg = ThemeBrush.CreateFrozen(0xE0, 0xF2, 0xFE);
-        private static readonly Brush DefaultBg = ThemeBrush.CreateFrozen(0xF1, 0xF5, 0xF9);
+        private static readonly Brush HighBg = CreateAlphaFrozen(0x22, 0xEF, 0x44, 0x44);
+        private static readonly Brush MedBg = CreateAlphaFrozen(0x22, 0xF5, 0x9E, 0x0B);
+        private static readonly Brush InfoBg = CreateAlphaFrozen(0x22, 0x3B, 0x82, 0xF6);
+        private static readonly Brush DefaultBg = CreateAlphaFrozen(0x1E, 0x64, 0x74, 0x8B);
+
+        private static Brush CreateAlphaFrozen(byte a, byte r, byte g, byte b)
+        {
+            var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            brush.Freeze();
+            return brush;
+        }
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             string level = value?.ToString() ?? "";
-            if (level.Contains("高危")) return HighBg;
-            if (level.Contains("中危")) return MedBg;
-            if (level.Contains("提示")) return InfoBg;
+            if (level.Contains("高危") || level.Contains("阻断") || level.Contains("严重")) return HighBg;
+            if (level.Contains("中危") || level.Contains("警告")) return MedBg;
+            if (level.Contains("提示") || level.Contains("低危")) return InfoBg;
             return DefaultBg;
         }
 
@@ -172,20 +179,20 @@ namespace ITAssetManager.Wpf.Converters
             => throw new NotSupportedException();
     }
 
-    /// <summary>软件安全风险等级 → 冻结文字前景画刷</summary>
+    /// <summary>软件安全风险与校验等级 → 冻结文字前景画刷</summary>
     public class RiskLevelForegroundConverter : IValueConverter
     {
-        private static readonly Brush HighFg = ThemeBrush.CreateFrozen(0xDC, 0x26, 0x26);
+        private static readonly Brush HighFg = ThemeBrush.CreateFrozen(0xEF, 0x44, 0x44);
         private static readonly Brush MedFg = ThemeBrush.CreateFrozen(0xD9, 0x77, 0x06);
         private static readonly Brush InfoFg = ThemeBrush.CreateFrozen(0x02, 0x84, 0xC7);
-        private static readonly Brush DefaultFg = ThemeBrush.CreateFrozen(0x47, 0x55, 0x69);
+        private static readonly Brush DefaultFg = ThemeBrush.CreateFrozen(0x64, 0x74, 0x8B);
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             string level = value?.ToString() ?? "";
-            if (level.Contains("高危")) return HighFg;
-            if (level.Contains("中危")) return MedFg;
-            if (level.Contains("提示")) return InfoFg;
+            if (level.Contains("高危") || level.Contains("阻断") || level.Contains("严重")) return HighFg;
+            if (level.Contains("中危") || level.Contains("警告")) return MedFg;
+            if (level.Contains("提示") || level.Contains("低危")) return InfoFg;
             return DefaultFg;
         }
 

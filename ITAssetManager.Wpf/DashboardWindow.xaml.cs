@@ -19,16 +19,23 @@ namespace ITAssetManager.Wpf
     }
 
     /// <summary>
-    /// 图表分析与运营中枢驾驶舱：深度集成四象限资本与役龄度量、ITSM服务效能、探针合规、多维联动下钻与智能决策建议
+    /// 图表分析与运营中枢驾驶舱：四象限资本与役龄度量、ITSM服务效能、探针合规、多维联动下钻与智能决策建议
     /// </summary>
     public partial class DashboardWindow : Window, IWorkbenchLifecycle
     {
+        private const int MaxChartSlices = 12;
+
         private readonly AssetRepository _assetRepository = new();
 
         private int _chartVersion;
         private bool _isViewLoaded = false;
+        private bool _isDisposed = false;
+        private bool _isLoading = false;
         private bool _isPieChart = false;
+        private DateTime _lastLoadedUtc = DateTime.MinValue;
         private DashboardExecutiveKpi? _latestKpi;
+        private List<string> _lastLabels = new();
+        private List<double> _lastValues = new();
 
         private static readonly string[] Dimensions = { "状态", "役龄", "系统", "部门", "类型", "厂区", "品牌", "保修", "内存", "硬盘", "价值", "纳管" };
 
@@ -36,7 +43,6 @@ namespace ITAssetManager.Wpf
         {
             InitializeComponent();
 
-            // 锁定仪表盘图表交互：高管看板视图，防止鼠标滚轮或拖拽导致柱体压缩形变
             try
             {
                 chartStatus.UserInputProcessor.IsEnabled = false;
@@ -49,24 +55,44 @@ namespace ITAssetManager.Wpf
             }
 
             cmbAnalyze.ItemsSource = Dimensions;
-            cmbAnalyze.SelectionChanged += CmbAnalyze_SelectionChanged;
             cmbAnalyze.SelectedIndex = 0;
+            cmbAnalyze.SelectionChanged += CmbAnalyze_SelectionChanged;
 
             Themes.ThemeManager.ThemeChanged += OnThemeChanged;
-            Closed += (_, _) => DisposeWorkbench();
+            Closed += (_, _) => OnDisposing();
         }
 
         private void OnThemeChanged(Themes.AppTheme theme)
         {
-            if (_isViewLoaded) _ = LoadDashboardAsync();
+            if (_isDisposed || !_isViewLoaded) return;
+            // 主题切换零 SQL 重绘：直接复用已缓存的 KPI 与图表数据刷新画刷与配色
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_isDisposed) return;
+                if (_latestKpi != null) ApplyKpiToUi(_latestKpi);
+                RedrawCachedChart();
+            });
         }
 
-        public void OnActivated() { }
-        public void OnDeactivated() { }
-        public void DisposeWorkbench()
+        public void OnActivated()
         {
+            if (_isDisposed) return;
+            if (_isViewLoaded && !_isLoading && (DateTime.UtcNow - _lastLoadedUtc).TotalSeconds > 30)
+            {
+                _ = LoadDashboardAsync();
+            }
+        }
+
+        public void OnDeactivated() { }
+
+        public void OnDisposing()
+        {
+            if (_isDisposed) return;
+            _isDisposed = true;
             Themes.ThemeManager.ThemeChanged -= OnThemeChanged;
         }
+
+        public void DisposeWorkbench() => OnDisposing();
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
@@ -76,182 +102,223 @@ namespace ITAssetManager.Wpf
 
         private async Task LoadDashboardAsync()
         {
+            if (_isDisposed || _isLoading) return;
+            _isLoading = true;
+            if (btnRefreshDashboard != null) btnRefreshDashboard.IsEnabled = false;
             try
             {
-                // 双轨并行加载：核心度量与图表分析并行下发，首屏装载时间缩短 50%
                 var kpiTask = _assetRepository.GetExecutiveDashboardKpiAsync();
                 var chartTask = RenderChartAsync();
                 await Task.WhenAll(kpiTask, chartTask);
 
+                if (_isDisposed) return;
                 var kpi = await kpiTask;
                 _latestKpi = kpi;
-
-                void ApplyKpi()
-                {
-                    if (kpi == null) return;
-
-                    // AI 健康评分与综述 (2026 柔光半透明晶体胶囊)
-                    txtHealthScoreNum.Text = kpi.HealthScore.ToString();
-                    try
-                    {
-                        var baseColor = (Color)ColorConverter.ConvertFromString(kpi.HealthColor);
-
-                        // 柔光浅底（约 12% 不透明度）与微光边框（约 30% 不透明度）
-                        var bgBrush = new SolidColorBrush(Color.FromArgb(28, baseColor.R, baseColor.G, baseColor.B));
-                        bgBrush.Freeze();
-                        var borderBrush = new SolidColorBrush(Color.FromArgb(75, baseColor.R, baseColor.G, baseColor.B));
-                        borderBrush.Freeze();
-                        var solidBrush = new SolidColorBrush(baseColor);
-                        solidBrush.Freeze();
-
-                        borderHealthScore.Background = bgBrush;
-                        borderHealthScore.BorderBrush = borderBrush;
-                        dotHealthPulse.Background = solidBrush;
-                        txtHealthScoreNum.Foreground = solidBrush;
-                        txtHealthRating.Foreground = solidBrush;
-                    }
-                    catch { }
-                    txtHealthRating.Text = kpi.HealthRating;
-                    txtAiSummary.Text = kpi.AiSummary;
-
-                    // 象限 1：资本与闲置占用
-                    lblNetBookValue.Text = kpi.TotalNetBookValueDisplay;
-                    lblTotalCost.Text = $"(原值 {kpi.TotalBuyPriceDisplay})";
-                    lblIdleCapital.Text = kpi.IdleCapitalTrapDisplay;
-                    lblIdleRate.Text = $" ({kpi.IdleRate:F1}%)";
-
-                    // 象限 2：设备役龄与汰换梯队
-                    lblAvgAge.Text = $"{kpi.AvgFleetAgeYears:F1} 年";
-                    lblWin11Status.Text = $"(Win11就绪 {kpi.Win11ReadyCount} 台)";
-                    lblOverdueCount.Text = $"{kpi.OverdueFleetCount} 台 ({kpi.OverdueFleetRate:F1}%)";
-                    lblWarrantyExpiring.Text = $" | 临期保修 {kpi.WarrantyExpiringCount} 台";
-
-                    // 象限 3：ITSM 服务工单效能
-                    lblTicketRate.Text = $"{kpi.TicketResolutionRate:F1}%";
-                    lblTotalTickets.Text = $"(累计 {kpi.TotalTickets} 单)";
-                    lblPendingTickets.Text = $"{kpi.PendingTickets} 单";
-                    lblInRepairAssets.Text = $" | 维修中 {kpi.InRepairCount} 台";
-
-                    // 象限 4：探针存活与合规态势
-                    lblActiveProbe.Text = $"{kpi.ActiveProbeCount}";
-                    lblTotalAssets.Text = $" / {kpi.TotalCount} 台纳管";
-                    lblDriftCount.Text = $"{kpi.DriftSuspiciousCount} 处";
-                    lblZombieCount.Text = $" | 僵尸机 {kpi.ZombieCount} 台";
-
-                    // 运维调优建议
-                    if (kpi.TacticalRecommendations != null && kpi.TacticalRecommendations.Count >= 3)
-                    {
-                        txtRec1.Text = kpi.TacticalRecommendations[0];
-                        txtRec2.Text = kpi.TacticalRecommendations[1];
-                        txtRec3.Text = kpi.TacticalRecommendations[2];
-                    }
-                }
+                _lastLoadedUtc = DateTime.UtcNow;
 
                 if (!Dispatcher.CheckAccess())
-                    await Dispatcher.InvokeAsync(ApplyKpi);
-                else
-                    ApplyKpi();
+                    await Dispatcher.InvokeAsync(() => { if (!_isDisposed && kpi != null) ApplyKpiToUi(kpi); });
+                else if (kpi != null)
+                    ApplyKpiToUi(kpi);
             }
             catch (Exception ex)
             {
-                if (_isViewLoaded)
+                AppLogger.Warn("DashboardWindow.LoadDashboardAsync", ex);
+                if (_isViewLoaded && !_isDisposed)
                 {
                     try { MessageBox.Show("大盘数据加载失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error); } catch { }
                 }
+            }
+            finally
+            {
+                _isLoading = false;
+                if (!_isDisposed && btnRefreshDashboard != null) btnRefreshDashboard.IsEnabled = true;
+            }
+        }
+
+        private void ApplyKpiToUi(DashboardExecutiveKpi kpi)
+        {
+            txtHealthScoreNum.Text = kpi.HealthScore.ToString();
+            try
+            {
+                var baseColor = (Color)ColorConverter.ConvertFromString(kpi.HealthColor);
+                byte bgAlpha = Themes.ThemeManager.CurrentTheme == Themes.AppTheme.CyberDark ? (byte)38 : (byte)28;
+                var bgBrush = new SolidColorBrush(Color.FromArgb(bgAlpha, baseColor.R, baseColor.G, baseColor.B));
+                bgBrush.Freeze();
+                var borderBrush = new SolidColorBrush(Color.FromArgb(85, baseColor.R, baseColor.G, baseColor.B));
+                borderBrush.Freeze();
+                var solidBrush = new SolidColorBrush(baseColor);
+                solidBrush.Freeze();
+
+                borderHealthScore.Background = bgBrush;
+                borderHealthScore.BorderBrush = borderBrush;
+                dotHealthPulse.Background = solidBrush;
+                txtHealthScoreNum.Foreground = solidBrush;
+                txtHealthRating.Foreground = solidBrush;
+            }
+            catch { }
+
+            string cleanRating = (kpi.HealthRating ?? "")
+                .Replace("🟢", "").Replace("🟡", "").Replace("🔴", "").Replace("⚡", "").Trim();
+            txtHealthRating.Text = string.IsNullOrWhiteSpace(cleanRating) ? "运行平稳" : cleanRating;
+            txtAiSummary.Text = kpi.AiSummary;
+
+            // 象限 1：资本与闲置占用
+            lblNetBookValue.Text = kpi.TotalNetBookValueDisplay;
+            lblTotalCost.Text = $"(原值 {kpi.TotalBuyPriceDisplay})";
+            lblIdleCapital.Text = kpi.IdleCapitalTrapDisplay;
+            lblIdleRate.Text = $" ({kpi.IdleRate:F1}%)";
+
+            // 象限 2：设备役龄与汰换梯队
+            lblAvgAge.Text = $"{kpi.AvgFleetAgeYears:F1} 年";
+            lblWin11Status.Text = $"(Win11就绪 {kpi.Win11ReadyCount} 台)";
+            lblOverdueCount.Text = $"{kpi.OverdueFleetCount} 台 ({kpi.OverdueFleetRate:F1}%)";
+            lblWarrantyExpiring.Text = $" | 临期保修 {kpi.WarrantyExpiringCount} 台";
+
+            // 象限 3：ITSM 服务工单效能
+            lblTicketRate.Text = kpi.TotalTickets > 0 ? $"{kpi.TicketResolutionRate:F1}%" : "--";
+            lblTotalTickets.Text = $"(累计 {kpi.TotalTickets} 单)";
+            lblPendingTickets.Text = $"{kpi.PendingTickets} 单";
+            lblInRepairAssets.Text = $" | 维修中 {kpi.InRepairCount} 台";
+
+            // 象限 4：探针存活与合规态势
+            lblActiveProbe.Text = $"{kpi.ActiveProbeCount}";
+            lblTotalAssets.Text = $" / {kpi.TotalCount} 台纳管";
+            lblDriftCount.Text = $"{kpi.DriftSuspiciousCount} 处";
+            lblZombieCount.Text = $" | 僵尸机 {kpi.ZombieCount} 台";
+
+            // 运维调优建议
+            if (kpi.TacticalRecommendations != null && kpi.TacticalRecommendations.Count >= 3)
+            {
+                static string CleanRec(string? s) => (s ?? "").Replace("💡", "").Replace("⚡", "").Replace("•", "").Trim();
+                txtRec1.Text = CleanRec(kpi.TacticalRecommendations[0]);
+                txtRec2.Text = CleanRec(kpi.TacticalRecommendations[1]);
+                txtRec3.Text = CleanRec(kpi.TacticalRecommendations[2]);
             }
         }
 
         private async Task RenderChartAsync()
         {
+            if (_isDisposed) return;
             int version = ++_chartVersion;
             try
             {
-                string dimension = "状态";
-                if (!Dispatcher.CheckAccess())
-                {
-                    dimension = await Dispatcher.InvokeAsync(() => cmbAnalyze.SelectedItem?.ToString() ?? "状态");
-                }
-                else
-                {
-                    dimension = cmbAnalyze.SelectedItem?.ToString() ?? "状态";
-                }
+                string dimension = !Dispatcher.CheckAccess()
+                    ? await Dispatcher.InvokeAsync(() => cmbAnalyze.SelectedItem?.ToString() ?? "状态")
+                    : (cmbAnalyze.SelectedItem?.ToString() ?? "状态");
 
                 DataTable dt = await _assetRepository.GetDashboardDataAsync(dimension);
+                if (_isDisposed || version != _chartVersion) return;
 
-                if (version != _chartVersion) return;
-
-                void RenderData()
+                void ApplyData()
                 {
-                    if (version != _chartVersion) return;
-                    ScottPlot.Plot plot = chartStatus.Plot;
-                    plot.Clear();
-                    ChartTheme.Apply(plot);
-                    plot.Axes.Bottom.MinimumSize = 50;
+                    if (_isDisposed || version != _chartVersion) return;
+
+                    _lastLabels = new List<string>();
+                    _lastValues = new List<double>();
 
                     if (dt == null || dt.Rows.Count == 0)
                     {
-                        ChartTheme.ShowEmptyTitle(plot, "暂无数据，请先录入资产");
-                        chartStatus.Refresh();
                         dgvBreakdown.ItemsSource = null;
+                        if (pnlEmptyBreakdownHint != null) pnlEmptyBreakdownHint.Visibility = Visibility.Visible;
+                        RedrawCachedChart();
                         return;
                     }
 
-                    List<string> labels = new();
-                    List<double> values = new();
                     double total = 0;
                     foreach (DataRow row in dt.Rows)
                     {
-                        string lbl = row["Label"]?.ToString() ?? "";
+                        string lbl = row["Label"]?.ToString()?.Trim() ?? string.Empty;
                         double cnt = Convert.ToDouble(row["Cnt"]);
-                        labels.Add(lbl);
-                        values.Add(cnt);
+                        _lastLabels.Add(string.IsNullOrEmpty(lbl) ? "未登记/未知" : lbl);
+                        _lastValues.Add(cnt);
                         total += cnt;
                     }
 
-                    // 填充右侧交互式明细列表
-                    var breakdownList = new List<DashboardBreakdownItem>();
-                    for (int i = 0; i < labels.Count; i++)
+                    var breakdownList = new List<DashboardBreakdownItem>(_lastLabels.Count);
+                    for (int i = 0; i < _lastLabels.Count; i++)
                     {
-                        string pct = total > 0 ? $"{(values[i] / total * 100):F1}%" : "0%";
+                        string pct = total > 0 ? $"{(_lastValues[i] / total * 100):F1}%" : "0.0%";
                         breakdownList.Add(new DashboardBreakdownItem
                         {
-                            Label = string.IsNullOrEmpty(labels[i]) ? "未登记/未知" : labels[i],
-                            Count = (int)values[i],
+                            Label = _lastLabels[i],
+                            Count = (int)_lastValues[i],
                             Percentage = pct
                         });
                     }
                     dgvBreakdown.ItemsSource = breakdownList;
+                    if (pnlEmptyBreakdownHint != null)
+                        pnlEmptyBreakdownHint.Visibility = breakdownList.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-                    // 统一渲染图表（支持柱状图 / 饼环图动态切换）
-                    if (_isPieChart)
-                    {
-                        ChartRenderer.RenderPie(plot, labels, values);
-                    }
-                    else
-                    {
-                        ChartRenderer.RenderBar(plot, labels, values);
-                    }
-                    chartStatus.Refresh();
+                    RedrawCachedChart();
                 }
 
                 if (!Dispatcher.CheckAccess())
-                    await Dispatcher.InvokeAsync(RenderData);
+                    await Dispatcher.InvokeAsync(ApplyData);
                 else
-                    RenderData();
+                    ApplyData();
             }
             catch (Exception ex)
             {
-                if (version == _chartVersion && _isViewLoaded)
+                AppLogger.Warn("DashboardWindow.RenderChartAsync", ex);
+                if (version == _chartVersion && _isViewLoaded && !_isDisposed)
                 {
                     try { MessageBox.Show("图表渲染失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error); } catch { }
                 }
             }
         }
 
-        private async void ChartType_Changed(object sender, RoutedEventArgs e)
+        private void RedrawCachedChart()
+        {
+            if (_isDisposed || chartStatus == null) return;
+            ScottPlot.Plot plot = chartStatus.Plot;
+            plot.Clear();
+            ChartTheme.Apply(plot);
+            plot.Axes.Bottom.MinimumSize = 50;
+
+            if (_lastLabels.Count == 0 || _lastValues.Count == 0)
+            {
+                ChartTheme.ShowEmptyTitle(plot, "暂无数据，请先录入资产");
+                chartStatus.Refresh();
+                return;
+            }
+
+            // 超过 12 个分类时自动收敛尾部为「其他 (N项)」，防止图表坐标轴标签或饼环切片重叠（明细表保留全量）
+            List<string> chartLabels;
+            List<double> chartValues;
+            if (_lastLabels.Count > MaxChartSlices)
+            {
+                int keep = MaxChartSlices - 1;
+                chartLabels = _lastLabels.Take(keep).ToList();
+                chartValues = _lastValues.Take(keep).ToList();
+                double otherSum = _lastValues.Skip(keep).Sum();
+                int otherCount = _lastLabels.Count - keep;
+                chartLabels.Add($"其他 ({otherCount}项)");
+                chartValues.Add(otherSum);
+            }
+            else
+            {
+                chartLabels = _lastLabels;
+                chartValues = _lastValues;
+            }
+
+            if (_isPieChart)
+            {
+                ChartRenderer.RenderPie(plot, chartLabels, chartValues);
+            }
+            else
+            {
+                ChartRenderer.RenderBar(plot, chartLabels, chartValues);
+            }
+            chartStatus.Refresh();
+        }
+
+        private void ChartType_Changed(object sender, RoutedEventArgs e)
         {
             _isPieChart = (rbPieChart?.IsChecked == true);
-            await RenderChartAsync();
+            if (!_isViewLoaded || _isDisposed) return;
+            // 柱状图 ↔ 饼环图即时切换，零 SQL 重绘
+            RedrawCachedChart();
         }
 
         private void KpiCard_Click(object sender, MouseButtonEventArgs e)
@@ -309,7 +376,6 @@ namespace ITAssetManager.Wpf
 
             AppNavigation.DrillDown(dimension, value);
 
-            // 若当前是以独立弹窗（ShowDialog）模式打开，下钻时自动关闭自身以切到主界面
             if (WindowStartupLocation == WindowStartupLocation.CenterOwner && Owner != null)
             {
                 Close();
@@ -318,6 +384,7 @@ namespace ITAssetManager.Wpf
 
         private async void CmbAnalyze_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (!_isViewLoaded || _isDisposed) return;
             await RenderChartAsync();
         }
 
@@ -326,23 +393,35 @@ namespace ITAssetManager.Wpf
             await LoadDashboardAsync();
         }
 
+        private bool IsStandaloneModal => WindowStartupLocation == WindowStartupLocation.CenterOwner && Owner != null;
+
         private void BtnOpenAnomalies_Click(object sender, RoutedEventArgs e)
         {
-            new AssetAnomalyReportWindow().ShowDialogCentered(this);
+            if (IsStandaloneModal)
+                new AssetAnomalyReportWindow().ShowDialogCentered(this);
+            else
+                ExecuteDrillDown("workbench", "anomalies");
         }
 
         private void BtnOpenPivot_Click(object sender, RoutedEventArgs e)
         {
-            new AssetPivotReportWindow().ShowDialogCentered(this);
+            if (IsStandaloneModal)
+                new AssetPivotReportWindow().ShowDialogCentered(this);
+            else
+                ExecuteDrillDown("workbench", "pivot");
         }
 
         private void BtnOpenTrend_Click(object sender, RoutedEventArgs e)
         {
-            new AssetTrendAnalysisWindow().ShowDialogCentered(this);
+            if (IsStandaloneModal)
+                new AssetTrendAnalysisWindow().ShowDialogCentered(this);
+            else
+                ExecuteDrillDown("workbench", "trends");
         }
 
         private async void BtnGenerateReport_Click(object sender, RoutedEventArgs e)
         {
+            btnGenerateReport.IsEnabled = false;
             try
             {
                 var list = await _assetRepository.GetAllAssetsForReportAsync();
@@ -361,7 +440,12 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
+                AppLogger.Warn("DashboardWindow.BtnGenerateReport_Click", ex);
                 MessageBox.Show("生成综合月报失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (!_isDisposed && btnGenerateReport != null) btnGenerateReport.IsEnabled = true;
             }
         }
     }

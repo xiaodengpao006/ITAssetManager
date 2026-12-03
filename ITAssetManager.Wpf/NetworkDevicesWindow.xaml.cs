@@ -33,8 +33,11 @@ namespace ITAssetManager.Wpf
         private List<NetworkDeviceItem> _allRows = new();
         private int _tableVersion;
         private CancellationTokenSource? _checkCts;
+        private CancellationTokenSource? _viewCts;
+        private bool _isBusy;
         private const int CheckConcurrency = 16;
         private bool _isFilterReady = false;
+        private bool _suppressFilterReload;
 
         public NetworkDevicesWindow()
         {
@@ -50,8 +53,39 @@ namespace ITAssetManager.Wpf
             _searchTimer.Tick += async (_, _) =>
             {
                 _searchTimer.Stop();
-                await ReloadTableAsync();
+                try
+                {
+                    await ReloadTableAsync();
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Warn("NetworkDevicesWindow._searchTimer.Tick", ex);
+                }
             };
+        }
+
+        private void SetBusyState(bool busy)
+        {
+            _isBusy = busy;
+            var hostedRoot = WorkbenchHost.GetHostedRoot(this);
+            if (hostedRoot != null)
+            {
+                hostedRoot.IsEnabled = !busy;
+            }
+            else
+            {
+                IsEnabled = !busy;
+            }
+            Mouse.OverrideCursor = busy ? Cursors.Wait : null;
+        }
+
+        private CancellationToken ResetViewCts()
+        {
+            var next = new CancellationTokenSource();
+            var prev = Interlocked.Exchange(ref _viewCts, next);
+            try { prev?.Cancel(); } catch { }
+            prev?.Dispose();
+            return next.Token;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -79,6 +113,13 @@ namespace ITAssetManager.Wpf
 
         private async Task LoadFilterOptionsAsync()
         {
+            string? prevSite = cmbSite.SelectedItem as string;
+            string? prevFloor = cmbFloor.SelectedItem as string;
+            string? prevType = cmbDeviceType.SelectedItem as string;
+            string? prevStatus = cmbNetStatus.SelectedItem as string;
+            string? prevBrand = cmbBrand.SelectedItem as string;
+            string? prevOwner = cmbOwner.SelectedItem as string;
+
             var siteTask = LoadDistinctAsync("Site", "全部厂区");
             var floorTask = LoadDistinctAsync("Floor", "全部楼层");
             var brandTask = LoadDistinctAsync("Brand", "全部品牌");
@@ -86,23 +127,51 @@ namespace ITAssetManager.Wpf
 
             await Task.WhenAll(siteTask, floorTask, brandTask, ownerTask);
 
-            cmbSite.ItemsSource = await siteTask;
-            cmbFloor.ItemsSource = await floorTask;
-            cmbBrand.ItemsSource = await brandTask;
-            cmbOwner.ItemsSource = await ownerTask;
+            string[] sites = await siteTask;
+            string[] floors = await floorTask;
+            string[] brands = await brandTask;
+            string[] owners = await ownerTask;
 
             List<string> types = new List<string> { "全部类型" };
             types.AddRange(AssetDeviceTypes.NetworkTypes);
-            cmbDeviceType.ItemsSource = types.ToArray();
+            string[] typeArr = types.ToArray();
+            string[] statusArr = new[] { "全部网络状态" }.Concat(NetStatus.All).ToArray();
 
-            cmbNetStatus.ItemsSource = new[] { "全部网络状态" }.Concat(NetStatus.All).ToArray();
+            _suppressFilterReload = true;
+            try
+            {
+                cmbSite.ItemsSource = sites;
+                cmbFloor.ItemsSource = floors;
+                cmbBrand.ItemsSource = brands;
+                cmbOwner.ItemsSource = owners;
+                cmbDeviceType.ItemsSource = typeArr;
+                cmbNetStatus.ItemsSource = statusArr;
 
-            cmbSite.SelectedIndex = 0;
-            cmbFloor.SelectedIndex = 0;
-            cmbDeviceType.SelectedIndex = 0;
-            cmbNetStatus.SelectedIndex = 0;
-            cmbBrand.SelectedIndex = 0;
-            cmbOwner.SelectedIndex = 0;
+                SelectOrFirst(cmbSite, sites, prevSite);
+                SelectOrFirst(cmbFloor, floors, prevFloor);
+                SelectOrFirst(cmbDeviceType, typeArr, prevType);
+                SelectOrFirst(cmbNetStatus, statusArr, prevStatus);
+                SelectOrFirst(cmbBrand, brands, prevBrand);
+                SelectOrFirst(cmbOwner, owners, prevOwner);
+            }
+            finally
+            {
+                _suppressFilterReload = false;
+            }
+        }
+
+        private static void SelectOrFirst(ComboBox combo, string[] items, string? previous)
+        {
+            if (!string.IsNullOrEmpty(previous))
+            {
+                int idx = Array.IndexOf(items, previous);
+                if (idx >= 0)
+                {
+                    combo.SelectedIndex = idx;
+                    return;
+                }
+            }
+            if (items.Length > 0) combo.SelectedIndex = 0;
         }
 
         private async Task<string[]> LoadDistinctAsync(string column, string allLabel)
@@ -200,13 +269,33 @@ namespace ITAssetManager.Wpf
             return selected;
         }
 
-        private bool _suppressFilterReload;
-
         private void CmbFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_suppressFilterReload) return;
-            if (!_isFilterReady && !IsLoaded && !(sender as FrameworkElement)?.IsLoaded == true) return;
-            _ = ReloadTableAsync();
+            if (!_isFilterReady) return;
+            UpdateKpiActiveHighlight();
+            _ = ReloadTableSafeAsync();
+        }
+
+        private async Task ReloadTableSafeAsync()
+        {
+            try
+            {
+                await ReloadTableAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("NetworkDevicesWindow.ReloadTableSafeAsync", ex);
+            }
+        }
+
+        private void UpdateKpiActiveHighlight()
+        {
+            string selected = FilterValue(cmbNetStatus?.SelectedItem as string);
+            if (FindName("kpiCardTotal") is DependencyObject dAll) UiIcon.SetIsActive(dAll, string.IsNullOrEmpty(selected));
+            if (FindName("kpiCardOnline") is DependencyObject dOn) UiIcon.SetIsActive(dOn, selected == NetStatus.Online);
+            if (FindName("kpiCardOffline") is DependencyObject dOff) UiIcon.SetIsActive(dOff, selected == NetStatus.Offline);
+            if (FindName("kpiCardAbnormal") is DependencyObject dAbn) UiIcon.SetIsActive(dAbn, selected == NetStatus.Abnormal);
         }
 
         private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
@@ -226,7 +315,6 @@ namespace ITAssetManager.Wpf
                 }
                 else
                 {
-                    // 找到对应的状态下拉并选中
                     for (int i = 0; i < cmbNetStatus.Items.Count; i++)
                     {
                         if (cmbNetStatus.Items[i]?.ToString() == tag)
@@ -235,6 +323,7 @@ namespace ITAssetManager.Wpf
                             break;
                         }
                     }
+                    UpdateKpiActiveHighlight();
                 }
             }
         }
@@ -256,7 +345,8 @@ namespace ITAssetManager.Wpf
             {
                 _suppressFilterReload = false;
             }
-            _ = ReloadTableAsync();
+            UpdateKpiActiveHighlight();
+            _ = ReloadTableSafeAsync();
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
@@ -266,19 +356,41 @@ namespace ITAssetManager.Wpf
 
         private void BtnAdd_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色仅支持只读查看，无权新增网络设备！", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             AssetEditWindow win = new();
-            win.ShowDialogCentered();
-            _ = LoadAsync();
+            if (win.ShowDialogCentered(this) == true)
+            {
+                _ = LoadAsync();
+            }
         }
 
         private void BtnOpenDiscovery_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色仅支持只读查看，无权执行网络设备扫描与入库！", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             NetworkScanWindow win = new NetworkScanWindow();
-            win.ShowDialogCentered();
+            win.ShowDialogCentered(this);
             _ = LoadAsync();
         }
 
-        private void BtnExport_Click(object sender, RoutedEventArgs e)
+        private void BtnExportMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.ContextMenu != null)
+            {
+                btn.ContextMenu.PlacementTarget = btn;
+                btn.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                btn.ContextMenu.IsOpen = true;
+            }
+        }
+
+        private async void BtnExport_Click(object sender, RoutedEventArgs e)
         {
             if (_allRows.Count == 0)
             {
@@ -294,73 +406,97 @@ namespace ITAssetManager.Wpf
 
             if (dlg.ShowDialog() != true) return;
 
+            var snapshot = _allRows.ToList();
+            string path = dlg.FileName;
+            SetBusyState(true);
             try
             {
-                if (dlg.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+                await Task.Run(() =>
                 {
-                    StringBuilder sb = new StringBuilder();
-                    sb.AppendLine("网络状态,设备类型,名称,IP地址,MAC地址,品牌,型号,厂区,楼层,负责人,部门,资产编号,最后检测,延迟(ms)");
-                    foreach (var item in _allRows)
+                    if (path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                     {
-                        sb.AppendLine($"\"{item.NetStatus}\",\"{item.DeviceType}\",\"{item.AssetName}\",\"{item.IpAddress}\",\"{item.MacAddress}\",\"{item.Brand}\",\"{item.Model}\",\"{item.Site}\",\"{item.Floor}\",\"{item.OwnerName}\",\"{item.Department}\",\"{item.SwNo}\",\"{item.LastCheckDisplay}\",\"{item.PingLatency}\"");
-                    }
-                    File.WriteAllText(dlg.FileName, sb.ToString(), Encoding.UTF8);
-                }
-                else
-                {
-                    using var wb = new XLWorkbook();
-                    var ws = wb.Worksheets.Add("网络与外设台账");
-
-                    string[] headers = new[]
-                    {
-                        "网络状态", "设备分类", "设备名称", "IP 地址", "响应延迟(ms)", "品牌", "型号",
-                        "MAC 地址", "厂区/楼层", "负责人", "部门", "资产编号", "最后检测时间"
-                    };
-
-                    for (int c = 1; c <= headers.Length; c++)
-                    {
-                        var cell = ws.Cell(1, c);
-                        cell.Value = headers[c - 1];
-                        cell.Style.Font.Bold = true;
-                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
-                        cell.Style.Font.FontColor = XLColor.White;
-                        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                    }
-
-                    int row = 2;
-                    foreach (var item in _allRows)
-                    {
-                        ws.Cell(row, 1).Value = item.NetStatusDisplay;
-                        ws.Cell(row, 2).Value = item.DeviceTypeDisplay;
-                        ws.Cell(row, 3).Value = item.AssetName;
-                        ws.Cell(row, 4).Value = item.IpAddress;
-                        ws.Cell(row, 5).Value = item.PingLatency.HasValue ? item.PingLatency.Value.ToString() : "-";
-                        ws.Cell(row, 6).Value = item.Brand;
-                        ws.Cell(row, 7).Value = item.Model;
-                        ws.Cell(row, 8).Value = item.MacAddress;
-                        ws.Cell(row, 9).Value = item.LocationDisplay;
-                        ws.Cell(row, 10).Value = item.OwnerName;
-                        ws.Cell(row, 11).Value = item.Department;
-                        ws.Cell(row, 12).Value = item.SwNo;
-                        ws.Cell(row, 13).Value = item.LastCheckDisplay;
-
-                        if (item.NetStatus == "离线")
+                        StringBuilder sb = new StringBuilder();
+                        sb.AppendLine("网络状态,设备类型,名称,IP地址,MAC地址,品牌,型号,厂区,楼层,负责人,部门,资产编号,最后检测,延迟(ms)");
+                        foreach (var item in snapshot)
                         {
-                            ws.Cell(row, 1).Style.Font.FontColor = XLColor.Red;
+                            sb.AppendLine(string.Join(",",
+                                CsvUtils.Escape(item.NetStatus),
+                                CsvUtils.Escape(item.DeviceType),
+                                CsvUtils.Escape(item.AssetName),
+                                CsvUtils.Escape(item.IpAddress),
+                                CsvUtils.Escape(item.MacAddress),
+                                CsvUtils.Escape(item.Brand),
+                                CsvUtils.Escape(item.Model),
+                                CsvUtils.Escape(item.Site),
+                                CsvUtils.Escape(item.Floor),
+                                CsvUtils.Escape(item.OwnerName),
+                                CsvUtils.Escape(item.Department),
+                                CsvUtils.Escape(item.SwNo),
+                                CsvUtils.Escape(item.LastCheckDisplay),
+                                CsvUtils.Escape(item.PingLatency?.ToString() ?? "")));
+                        }
+                        File.WriteAllText(path, sb.ToString(), CsvUtils.Utf8Bom);
+                    }
+                    else
+                    {
+                        using var wb = new XLWorkbook();
+                        var ws = wb.Worksheets.Add("网络与外设台账");
+
+                        string[] headers = new[]
+                        {
+                            "网络状态", "设备分类", "设备名称", "IP 地址", "响应延迟(ms)", "品牌", "型号",
+                            "MAC 地址", "厂区/楼层", "负责人", "部门", "资产编号", "最后检测时间"
+                        };
+
+                        for (int c = 1; c <= headers.Length; c++)
+                        {
+                            var cell = ws.Cell(1, c);
+                            cell.Value = headers[c - 1];
+                            cell.Style.Font.Bold = true;
+                            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1E293B");
+                            cell.Style.Font.FontColor = XLColor.White;
+                            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                         }
 
-                        row++;
+                        int row = 2;
+                        foreach (var item in snapshot)
+                        {
+                            ws.Cell(row, 1).Value = item.NetStatusDisplay;
+                            ws.Cell(row, 2).Value = item.DeviceTypeDisplay;
+                            ws.Cell(row, 3).Value = item.AssetName;
+                            ws.Cell(row, 4).Value = item.IpAddress;
+                            ws.Cell(row, 5).Value = item.PingLatency.HasValue ? item.PingLatency.Value.ToString() : "-";
+                            ws.Cell(row, 6).Value = item.Brand;
+                            ws.Cell(row, 7).Value = item.Model;
+                            ws.Cell(row, 8).Value = item.MacAddress;
+                            ws.Cell(row, 9).Value = item.LocationDisplay;
+                            ws.Cell(row, 10).Value = item.OwnerName;
+                            ws.Cell(row, 11).Value = item.Department;
+                            ws.Cell(row, 12).Value = item.SwNo;
+                            ws.Cell(row, 13).Value = item.LastCheckDisplay;
+
+                            if (item.NetStatus == "离线")
+                            {
+                                ws.Cell(row, 1).Style.Font.FontColor = XLColor.Red;
+                            }
+
+                            row++;
+                        }
+
+                        ws.Columns().AdjustToContents(10, 40);
+                        wb.SaveAs(path);
                     }
+                });
 
-                    ws.Columns().AdjustToContents(10, 40);
-                    wb.SaveAs(dlg.FileName);
-                }
-
-                MessageBox.Show($"网络设备台账导出成功！共 {_allRows.Count} 台设备。", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show($"网络设备台账导出成功！共 {snapshot.Count} 台设备。", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("导出失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                SetBusyState(false);
             }
         }
 
@@ -418,9 +554,10 @@ namespace ITAssetManager.Wpf
                 };
 
                 if (dlg.ShowDialog() != true) return;
+                if (_isBusy) return;
 
-                IsEnabled = false;
-                Cursor = Cursors.Wait;
+                SetBusyState(true);
+                CancellationToken viewToken = ResetViewCts();
 
                 // 2. 并发通过 SNMP RFC 3805 采集所有打印机的最新印量与耗材
                 using SemaphoreSlim semaphore = new(8);
@@ -428,18 +565,23 @@ namespace ITAssetManager.Wpf
 
                 var tasks = printers.Select(async p =>
                 {
-                    await semaphore.WaitAsync();
+                    await semaphore.WaitAsync(viewToken);
                     try
                     {
                         string ip = NetworkDiagnosticsService.FirstIp(p.IpAddress);
                         if (!string.IsNullOrEmpty(ip))
                         {
-                            var data = await PrinterSnmpService.QueryPrinterAsync(ip, "public", 161, 2500);
+                            var data = await PrinterSnmpService.QueryPrinterAsync(ip, "public", 161, 2500, viewToken);
+                            string key = string.IsNullOrEmpty(p.SwNo) ? ip : p.SwNo;
                             lock (snmpResults)
                             {
-                                snmpResults[p.SwNo] = data;
+                                snmpResults[key] = data;
                             }
                         }
+                    }
+                    catch (OperationCanceledException) when (viewToken.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch
                     {
@@ -452,8 +594,12 @@ namespace ITAssetManager.Wpf
 
                 await Task.WhenAll(tasks);
 
-                // 3. 构建专业 Excel 报表
-                using (var wb = new XLWorkbook())
+                // 3. 在后台线程构建专业 Excel 报表（杜绝 UI 线程卡顿）
+                string outFile = dlg.FileName;
+                string opName = CurrentUser.RealName ?? "管理员";
+                await Task.Run(() =>
+                {
+                using var wb = new XLWorkbook();
                 {
                     var ws = wb.Worksheets.Add("打印机自动抄表对账单");
                     ws.ShowGridLines = true;
@@ -473,7 +619,7 @@ namespace ITAssetManager.Wpf
                     // 报表副标题与统计元数据
                     ws.Range("A2:M2").Merge();
                     var subCell = ws.Cell("A2");
-                    subCell.Value = $"制表时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    打印机总台数：{printers.Count} 台    采集标准：RFC 3805 Printer-MIB / RFC 2790    制表操作人：{CurrentUser.RealName ?? "管理员"}";
+                    subCell.Value = $"制表时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    打印机总台数：{printers.Count} 台    采集标准：RFC 3805 Printer-MIB / RFC 2790    制表操作人：{opName}";
                     subCell.Style.Font.FontSize = 10;
                     subCell.Style.Font.FontColor = XLColor.FromHtml("#64748B");
                     subCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
@@ -505,7 +651,8 @@ namespace ITAssetManager.Wpf
                     int row = 4;
                     foreach (var item in printers)
                     {
-                        snmpResults.TryGetValue(item.SwNo, out var snmp);
+                        string key = string.IsNullOrEmpty(item.SwNo) ? NetworkDiagnosticsService.FirstIp(item.IpAddress) : item.SwNo;
+                        snmpResults.TryGetValue(key, out var snmp);
 
                         ws.Cell(row, 1).Value = item.SwNo;
                         ws.Cell(row, 2).Value = item.AssetName;
@@ -524,7 +671,6 @@ namespace ITAssetManager.Wpf
                                 ws.Cell(row, 8).Style.Font.Bold = true;
                             }
 
-                            // 核心抄表印张
                             if (snmp.TotalPages.HasValue)
                             {
                                 ws.Cell(row, 9).Value = snmp.TotalPages.Value;
@@ -540,8 +686,7 @@ namespace ITAssetManager.Wpf
                                 ws.Cell(row, 9).Style.Font.FontColor = XLColor.FromHtml("#94A3B8");
                             }
 
-                            // 碳粉分析
-                            var blackSupply = snmp.Supplies.FirstOrDefault(s => s.ColorCode == "#1E293B" || s.Name.Contains("Black") || s.Name.Contains("黑"));
+                            var blackSupply = snmp.Supplies.FirstOrDefault(s => !s.IsReceptacle && (s.ColorCode == "#1E293B" || s.Name.Contains("Black", StringComparison.OrdinalIgnoreCase) || s.Name.Contains("黑")));
                             if (blackSupply != null)
                             {
                                 ws.Cell(row, 10).Value = blackSupply.LevelDisplay;
@@ -560,8 +705,7 @@ namespace ITAssetManager.Wpf
                                 ws.Cell(row, 10).Value = "—";
                             }
 
-                            // 彩色碳粉分析
-                            var colorSupplies = snmp.Supplies.Where(s => s != blackSupply).ToList();
+                            var colorSupplies = snmp.Supplies.Where(s => s != blackSupply && !s.IsReceptacle).ToList();
                             if (colorSupplies.Count > 0)
                             {
                                 ws.Cell(row, 11).Value = string.Join(" | ", colorSupplies.Select(s => $"{s.Name}: {s.LevelDisplay}"));
@@ -572,7 +716,6 @@ namespace ITAssetManager.Wpf
                                 ws.Cell(row, 11).Style.Font.FontColor = XLColor.FromHtml("#94A3B8");
                             }
 
-                            // 告警与液晶屏
                             ws.Cell(row, 12).Value = snmp.Alerts.Count > 0 ? string.Join("； ", snmp.Alerts) : "无硬件告警";
                             if (snmp.Alerts.Count > 0)
                             {
@@ -592,7 +735,6 @@ namespace ITAssetManager.Wpf
                             ws.Cell(row, 13).Value = "—";
                         }
 
-                        // 斑马条纹背景
                         if (row % 2 == 1)
                         {
                             ws.Range(row, 1, row, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
@@ -602,7 +744,6 @@ namespace ITAssetManager.Wpf
                         row++;
                     }
 
-                    // 边框设置
                     var dataRange = ws.Range(3, 1, row - 1, headers.Length);
                     dataRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                     dataRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
@@ -610,17 +751,22 @@ namespace ITAssetManager.Wpf
                     dataRange.Style.Border.InsideBorderColor = XLColor.FromHtml("#E2E8F0");
 
                     ws.Columns().AdjustToContents(10, 48);
-                    wb.SaveAs(dlg.FileName);
+                    wb.SaveAs(outFile);
                 }
+                }, viewToken);
 
                 var mbr = MessageBox.Show(
-                    $"网络打印机抄表与耗材统计报表导出成功！\n共并发抓取 {printers.Count} 台打印机最新实时印量。\n\n保存路径：\n{dlg.FileName}\n\n是否立即打开该 Excel 报表？",
+                    $"网络打印机抄表与耗材统计报表导出成功！\n共并发抓取 {printers.Count} 台打印机最新实时印量。\n\n保存路径：\n{outFile}\n\n是否立即打开该 Excel 报表？",
                     "导出成功", MessageBoxButton.YesNo, MessageBoxImage.Information);
 
                 if (mbr == MessageBoxResult.Yes)
                 {
-                    Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true });
+                    using var _ = Process.Start(new ProcessStartInfo { FileName = outFile, UseShellExecute = true });
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // 页面切离自动取消
             }
             catch (Exception ex)
             {
@@ -629,8 +775,7 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
-                IsEnabled = true;
-                Cursor = Cursors.Arrow;
+                SetBusyState(false);
             }
         }
 
@@ -692,9 +837,10 @@ namespace ITAssetManager.Wpf
                 };
 
                 if (dlg.ShowDialog() != true) return;
+                if (_isBusy) return;
 
-                IsEnabled = false;
-                Cursor = Cursors.Wait;
+                SetBusyState(true);
+                CancellationToken viewToken = ResetViewCts();
 
                 // 2. 并发通过 SNMP RFC 2863 IF-MIB 采集所有交换机端口数据
                 using SemaphoreSlim semaphore = new(8);
@@ -702,18 +848,23 @@ namespace ITAssetManager.Wpf
 
                 var tasks = switches.Select(async s =>
                 {
-                    await semaphore.WaitAsync();
+                    await semaphore.WaitAsync(viewToken);
                     try
                     {
                         string ip = NetworkDiagnosticsService.FirstIp(s.IpAddress);
                         if (!string.IsNullOrEmpty(ip))
                         {
-                            var data = await SwitchSnmpService.QuerySwitchAsync(ip, "public", 161, 3000);
+                            var data = await SwitchSnmpService.QuerySwitchAsync(ip, "public", 161, 3000, viewToken);
+                            string key = string.IsNullOrEmpty(s.SwNo) ? ip : s.SwNo;
                             lock (snmpResults)
                             {
-                                snmpResults[s.SwNo] = data;
+                                snmpResults[key] = data;
                             }
                         }
+                    }
+                    catch (OperationCanceledException) when (viewToken.IsCancellationRequested)
+                    {
+                        throw;
                     }
                     catch
                     {
@@ -726,13 +877,16 @@ namespace ITAssetManager.Wpf
 
                 await Task.WhenAll(tasks);
 
-                // 3. 构建专业 ClosedXML Excel 报表
-                using (var wb = new XLWorkbook())
+                // 3. 在后台线程构建专业 ClosedXML Excel 报表
+                string outFile = dlg.FileName;
+                string opName = CurrentUser.RealName ?? "管理员";
+                await Task.Run(() =>
+                {
+                using var wb = new XLWorkbook();
                 {
                     var ws = wb.Worksheets.Add("交换机端口容量汇总");
                     ws.ShowGridLines = true;
 
-                    // 报表标题
                     ws.Range("A1:M1").Merge();
                     var titleCell = ws.Cell("A1");
                     titleCell.Value = "企业网络交换机与路由器端口容量与利用率规划台账";
@@ -744,10 +898,9 @@ namespace ITAssetManager.Wpf
                     titleCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
                     ws.Row(1).Height = 36;
 
-                    // 副标题
                     ws.Range("A2:M2").Merge();
                     var subCell = ws.Cell("A2");
-                    subCell.Value = $"统计时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    设备总台数：{switches.Count} 台    监控标准：RFC 2863 IF-MIB / Bridge-MIB    制表人：{CurrentUser.RealName ?? "管理员"}";
+                    subCell.Value = $"统计时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}    设备总台数：{switches.Count} 台    监控标准：RFC 2863 IF-MIB / Bridge-MIB    制表人：{opName}";
                     subCell.Style.Font.FontSize = 10;
                     subCell.Style.Font.FontColor = XLColor.FromHtml("#64748B");
                     subCell.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
@@ -755,7 +908,6 @@ namespace ITAssetManager.Wpf
                     subCell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
                     ws.Row(2).Height = 22;
 
-                    // 表头
                     string[] headers = new[]
                     {
                         "资产编号", "设备名称", "分类", "品牌型号", "管理 IP", "机房/楼层", "负责人",
@@ -778,7 +930,8 @@ namespace ITAssetManager.Wpf
                     int row = 4;
                     foreach (var item in switches)
                     {
-                        snmpResults.TryGetValue(item.SwNo, out var snmp);
+                        string key = string.IsNullOrEmpty(item.SwNo) ? NetworkDiagnosticsService.FirstIp(item.IpAddress) : item.SwNo;
+                        snmpResults.TryGetValue(key, out var snmp);
 
                         ws.Cell(row, 1).Value = item.SwNo;
                         ws.Cell(row, 2).Value = item.AssetName;
@@ -843,17 +996,22 @@ namespace ITAssetManager.Wpf
                     dataRange.Style.Border.InsideBorderColor = XLColor.FromHtml("#E2E8F0");
 
                     ws.Columns().AdjustToContents(10, 48);
-                    wb.SaveAs(dlg.FileName);
+                    wb.SaveAs(outFile);
                 }
+                }, viewToken);
 
                 var mbr = MessageBox.Show(
-                    $"网络交换机端口容量与利用率规划表导出成功！\n共并发采集 {switches.Count} 台交换机/路由器的最新端口数据。\n\n保存路径：\n{dlg.FileName}\n\n是否立即打开该 Excel 规划表？",
+                    $"网络交换机端口容量与利用率规划表导出成功！\n共并发采集 {switches.Count} 台交换机/路由器的最新端口数据。\n\n保存路径：\n{outFile}\n\n是否立即打开该 Excel 规划表？",
                     "导出成功", MessageBoxButton.YesNo, MessageBoxImage.Information);
 
                 if (mbr == MessageBoxResult.Yes)
                 {
-                    Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true });
+                    using var _ = Process.Start(new ProcessStartInfo { FileName = outFile, UseShellExecute = true });
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // 页面切离自动取消
             }
             catch (Exception ex)
             {
@@ -862,27 +1020,27 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
-                IsEnabled = true;
-                Cursor = Cursors.Arrow;
+                SetBusyState(false);
             }
         }
 
         private void BtnOpenTopology_Click(object sender, RoutedEventArgs e)
         {
             var topWin = new NetworkTopologyWindow();
-            topWin.ShowDialogCentered();
+            topWin.ShowDialogCentered(this);
         }
 
         private async void BtnRunAudit_Click(object sender, RoutedEventArgs e)
         {
+            if (_isBusy) return;
             if (_allRows == null || _allRows.Count == 0)
             {
                 MessageBox.Show("当前列表中没有可供体检的网络设备！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            IsEnabled = false;
-            Cursor = Cursors.Wait;
+            SetBusyState(true);
+            CancellationToken viewToken = ResetViewCts();
             try
             {
                 var targets = _allRows.Select(x => new NetworkDeviceTarget
@@ -897,11 +1055,12 @@ namespace ITAssetManager.Wpf
                     NetStatus = x.NetStatus
                 }).ToList();
 
-                var report = await NetworkAuditService.RunAuditAsync(targets);
+                var report = await NetworkAuditService.RunAuditAsync(targets, viewToken);
 
                 txtHealthScore.Text = $"健康度: {report.HealthScore} 分 ({report.HealthLevel})";
                 if (new BrushConverter().ConvertFromString(report.HealthColor) is Brush b)
                 {
+                    if (b.CanFreeze) b.Freeze();
                     bdHealthBadge.Background = b;
                 }
                 txtAuditStats.Text = $"设备总数: {report.TotalDevices} 台 · 正常: {report.HealthyDevices} · 预警: {report.WarningDevices} · 故障: {report.CriticalDevices}";
@@ -914,14 +1073,17 @@ namespace ITAssetManager.Wpf
                     MessageBox.Show("全网设备综合体检通过！所有网络设备运行健康，未发现任何故障或风险指标。", "体检良好", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
+            catch (OperationCanceledException)
+            {
+                // 页面切离自动取消
+            }
             catch (Exception ex)
             {
                 MessageBox.Show("体检执行异常：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                IsEnabled = true;
-                Cursor = Cursors.Arrow;
+                SetBusyState(false);
             }
         }
 
@@ -935,33 +1097,39 @@ namespace ITAssetManager.Wpf
             if (sender is Button btn && btn.DataContext is NetworkAuditItem audit)
             {
                 var win = new WorkOrderWindow(audit.SwNo);
-                win.ShowDialogCentered();
+                win.ShowDialogCentered(this);
             }
         }
 
         private async void BtnCheckAll_Click(object sender, RoutedEventArgs e)
         {
-            if (_checkCts != null)
+            var runningCts = _checkCts;
+            if (runningCts != null)
             {
-                _checkCts.Cancel();
+                try { runningCts.Cancel(); } catch (ObjectDisposedException) { }
                 return;
             }
 
-            List<NetworkDeviceItem> targets = _allRows.Where(x => !string.IsNullOrWhiteSpace(x.IpAddress)).ToList();
+            List<NetworkDeviceItem> targets = _allRows
+                .Where(x => !string.IsNullOrEmpty(NetworkDiagnosticsService.FirstIp(x.IpAddress)))
+                .ToList();
             if (targets.Count == 0)
             {
-                MessageBox.Show("当前列表没有包含有效 IP 地址的设备。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("当前列表没有包含有效 IPv4 地址的设备。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            _checkCts = new CancellationTokenSource();
-            txtCheckAll.Text = "取消检测";
+            bool canPersist = CurrentUser.CanEditAssets;
+            var localCts = new CancellationTokenSource();
+            _checkCts = localCts;
+            if (txtCheckAll != null) txtCheckAll.Text = "取消检测";
+            else btnCheckAll.Content = "取消检测";
             btnCheckAll.Background = (Brush)FindResource("BrushSemanticDanger");
 
             try
             {
                 using SemaphoreSlim gate = new SemaphoreSlim(CheckConcurrency);
-                CancellationToken token = _checkCts.Token;
+                CancellationToken token = localCts.Token;
 
                 var tasks = targets.Select(async item =>
                 {
@@ -969,21 +1137,33 @@ namespace ITAssetManager.Wpf
                     await gate.WaitAsync(token);
                     try
                     {
+                        if (token.IsCancellationRequested) return;
                         string firstIp = NetworkDiagnosticsService.FirstIp(item.IpAddress);
                         if (string.IsNullOrEmpty(firstIp)) return;
 
                         NetworkDiagResult res = await NetworkDiagnosticsService.CheckAsync(firstIp, NetworkDiagnosticsService.DefaultPorts, token);
+                        if (token.IsCancellationRequested) return;
 
-                        item.NetStatus = res.Status;
+                        if (!string.Equals(item.NetStatus, NetStatus.Maintenance, StringComparison.OrdinalIgnoreCase))
+                        {
+                            item.NetStatus = res.Status;
+                        }
                         item.PingLatency = res.PingMs;
                         item.LastCheckTime = DateTime.Now;
 
-                        await _assetRepository.SaveNetworkCheckAsync(
-                            item.SwNo, res.Status, res.PingMs, res.DnsOk, res.PortsText,
-                            CurrentUser.RealName ?? "Admin");
+                        if (canPersist)
+                        {
+                            await _assetRepository.SaveNetworkCheckAsync(
+                                item.SwNo, res.Status, res.PingMs, res.DnsOk, res.PortsText,
+                                CurrentUser.RealName ?? "Admin");
+                        }
                     }
-                    catch
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
                     {
+                    }
+                    catch (Exception ex)
+                    {
+                        AppLogger.Warn($"NetworkDevicesWindow.BtnCheckAll_Click [{item.SwNo}]", ex);
                     }
                     finally
                     {
@@ -992,43 +1172,62 @@ namespace ITAssetManager.Wpf
                 });
 
                 await Task.WhenAll(tasks);
-                await LoadKpiAsync();
             }
             catch (OperationCanceledException)
             {
             }
             finally
             {
-                txtCheckAll.Text = "全网连通性检测";
-                btnCheckAll.ClearValue(Button.BackgroundProperty);
-                _checkCts = null;
+                if (ReferenceEquals(Interlocked.CompareExchange(ref _checkCts, null, localCts), localCts))
+                {
+                    if (txtCheckAll != null) txtCheckAll.Text = "全网检测";
+                    else btnCheckAll.Content = "全网检测";
+                    btnCheckAll.ClearValue(Button.BackgroundProperty);
+                }
+                localCts.Dispose();
+                try { await LoadKpiAsync(); } catch { }
             }
         }
 
         private async void BtnPingSingle_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button btn && btn.Tag is NetworkDeviceItem item && !string.IsNullOrWhiteSpace(item.IpAddress))
+            if (sender is Button btn && btn.Tag is NetworkDeviceItem item)
             {
+                string firstIp = NetworkDiagnosticsService.FirstIp(item.IpAddress);
+                if (string.IsNullOrEmpty(firstIp))
+                {
+                    MessageBox.Show("该设备未填写有效的管理 IPv4 地址，无法执行 Ping 检测。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
                 btn.IsEnabled = false;
                 try
                 {
-                    string firstIp = NetworkDiagnosticsService.FirstIp(item.IpAddress);
-                    using CancellationTokenSource cts = new(4000);
+                    using CancellationTokenSource cts = new(4500);
                     NetworkDiagResult res = await NetworkDiagnosticsService.CheckAsync(firstIp, NetworkDiagnosticsService.DefaultPorts, cts.Token);
 
-                    item.NetStatus = res.Status;
+                    if (!string.Equals(item.NetStatus, NetStatus.Maintenance, StringComparison.OrdinalIgnoreCase))
+                    {
+                        item.NetStatus = res.Status;
+                    }
                     item.PingLatency = res.PingMs;
                     item.LastCheckTime = DateTime.Now;
 
-                    await _assetRepository.SaveNetworkCheckAsync(
-                        item.SwNo, res.Status, res.PingMs, res.DnsOk, res.PortsText,
-                        CurrentUser.RealName ?? "Admin");
-
-                    await LoadKpiAsync();
+                    if (CurrentUser.CanEditAssets)
+                    {
+                        await _assetRepository.SaveNetworkCheckAsync(
+                            item.SwNo, res.Status, res.PingMs, res.DnsOk, res.PortsText,
+                            CurrentUser.RealName ?? "Admin");
+                        await LoadKpiAsync();
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    MessageBox.Show("单机检测超时，目标可能离线或被防火墙拦截。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Ping 异常: " + ex.Message);
+                    MessageBox.Show("Ping 异常: " + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
                 finally
                 {
@@ -1081,7 +1280,7 @@ namespace ITAssetManager.Wpf
                 UseShellExecute = false
             };
             foreach (var a in args) psi.ArgumentList.Add(a);
-            Process.Start(psi);
+            using var _ = Process.Start(psi);
         }
 
         private void ContextMenu_Ping_Click(object sender, RoutedEventArgs e)
@@ -1176,10 +1375,15 @@ namespace ITAssetManager.Wpf
 
         private void ContextMenu_Edit_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前角色仅支持只读查看，无权编辑网络设备！", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (dgv.SelectedItem is NetworkDeviceItem item)
             {
                 AssetEditWindow win = new(item.SwNo);
-                if (win.ShowDialogCentered() == true)
+                if (win.ShowDialogCentered(this) == true)
                 {
                     _ = LoadAsync();
                 }
@@ -1197,19 +1401,23 @@ namespace ITAssetManager.Wpf
         private void OpenDetail(string swNo)
         {
             NetworkDeviceDetailWindow win = new(swNo);
-            win.ShowDialogCentered();
+            win.ShowDialogCentered(this);
             _ = LoadAsync();
         }
 
         private static void OpenBrowser(string ipField)
         {
-            string ip = NetworkDiagnosticsService.FirstIp(ipField);
-            if (string.IsNullOrEmpty(ip)) return;
+            if (!TryGetSafeIp(ipField, out string ip))
+            {
+                MessageBox.Show("未解析到有效的管理 IPv4 地址，无法打开设备 Web 后台。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (!Uri.TryCreate($"http://{ip}", UriKind.Absolute, out var uri)) return;
             try
             {
-                Process.Start(new ProcessStartInfo
+                using var _ = Process.Start(new ProcessStartInfo
                 {
-                    FileName = $"http://{ip}",
+                    FileName = uri.AbsoluteUri,
                     UseShellExecute = true
                 });
             }
@@ -1232,6 +1440,11 @@ namespace ITAssetManager.Wpf
             var cts = System.Threading.Interlocked.Exchange(ref _checkCts, null);
             try { cts?.Cancel(); } catch { }
             cts?.Dispose();
+
+            var viewCts = System.Threading.Interlocked.Exchange(ref _viewCts, null);
+            try { viewCts?.Cancel(); } catch { }
+            viewCts?.Dispose();
+            SetBusyState(false);
         }
 
         public void DisposeWorkbench()

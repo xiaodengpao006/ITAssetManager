@@ -156,7 +156,7 @@ END";
         }
 
         /// <summary>
-        /// 员工离职退库场景：近 30/90 天未受控私人 U 盘接入风险排查与评估
+        /// 员工离职退库场景：近 30/90 天未受控私人 U 盘接入风险排查与评估（强厂区隔离 + 键鼠外设噪声过滤）
         /// </summary>
         public async Task<UsbRiskAssessment> CheckOffboardingUsbRiskAsync(string swNo, int days = 30)
         {
@@ -164,19 +164,40 @@ END";
             if (string.IsNullOrWhiteSpace(swNo)) return assessment;
             await EnsureSchemaAsync();
 
-            string sql = @"
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteJoin = string.IsNullOrWhiteSpace(scopedSite)
+                ? string.Empty
+                : " INNER JOIN dbo.Assets_Master M ON L.SW_No = M.SW_No AND (M.IsDeleted IS NULL OR M.IsDeleted = 0) AND M.Site = @ScopedSite";
+
+            string sql = $@"
 SELECT L.*, 0 AS Is_Authorized
 FROM dbo.Asset_Usb_Logs L
-LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) = UPPER(LTRIM(RTRIM(A.Device_Serial)))
-WHERE L.SW_No = @SwNo 
-  AND A.ID IS NULL -- 仅查非受信私人 U 盘
+LEFT JOIN dbo.Authorized_Usb_Devices A ON UPPER(LTRIM(RTRIM(L.Device_Serial))) = UPPER(LTRIM(RTRIM(A.Device_Serial))){siteJoin}
+WHERE L.SW_No = @SwNo
+  AND A.ID IS NULL -- 仅查非受信私人移动存储
   AND (L.Last_Connected >= DATEADD(day, -@days, GETDATE()) OR L.First_Connected >= DATEADD(day, -@days, GETDATE()))
 ORDER BY ISNULL(L.Last_Connected, L.First_Connected) DESC";
 
-            var risky = await SqlHelper.ExecuteReaderAsync(sql, MapUsbRow, 
-                new SqlParameter("@SwNo", swNo.Trim()),
-                new SqlParameter("@days", days));
+            var ps = new List<SqlParameter>
+            {
+                new("@SwNo", swNo.Trim()),
+                new("@days", days)
+            };
+            if (!string.IsNullOrWhiteSpace(scopedSite)) ps.Add(new SqlParameter("@ScopedSite", scopedSite));
 
+            var rawRisky = await SqlHelper.ExecuteReaderAsync(sql, MapUsbRow, ps.ToArray());
+
+            // 剔除键鼠/集线器/音频/蓝牙接收器等非存储类外设噪声，降低离职核查误报
+            static bool IsPeripheralNoise(UsbHistoryRecord r)
+            {
+                string n = (r.DeviceName ?? string.Empty).ToLowerInvariant();
+                return n.Contains("mouse") || n.Contains("keyboard") || n.Contains("hid ") ||
+                       n.Contains("hub") || n.Contains("webcam") || n.Contains("camera") ||
+                       n.Contains("audio") || n.Contains("headset") || n.Contains("bluetooth") ||
+                       n.Contains("receiver") || n.Contains("printer");
+            }
+
+            var risky = rawRisky.Where(r => !IsPeripheralNoise(r)).ToList();
             assessment.RiskyDevices = risky;
             assessment.UncontrolledUsbCount = risky.Count;
             assessment.HasRecentUncontrolledUsb = risky.Count > 0;

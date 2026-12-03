@@ -801,7 +801,7 @@ WHERE Trigger_Type = @rogueTrigger";
 WITH LatestScan AS (
     SELECT SW_No, MAX(Scan_Time) AS Last_Scan_Time
     FROM dbo.Inventory_Details
-    WHERE Scan_Status = N'已盘点'
+    WHERE Scan_Status IN (N'已盘点', N'盘盈')
     GROUP BY SW_No
 ),
 ActiveDevicePerOwner AS (

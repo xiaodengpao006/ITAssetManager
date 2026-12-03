@@ -201,7 +201,9 @@ namespace ITAssetManager.Wpf
             if (firstRow == null || lastRow == null) return new DataTable();
 
             var rawHeaders = new List<string>();
-            int colCount = lastRow.LastCellUsed()?.Address.ColumnNumber ?? 1;
+            int headerCols = firstRow.LastCellUsed()?.Address.ColumnNumber ?? 1;
+            int usedCols = ws.RangeUsed()?.LastColumnUsed()?.ColumnNumber() ?? 1;
+            int colCount = Math.Max(headerCols, usedCols);
 
             for (int col = 1; col <= colCount; col++)
             {
@@ -396,15 +398,19 @@ namespace ITAssetManager.Wpf
 
                 if (dbExisting.Contains(swNo))
                 {
-                    errorCount++;
+                    // 增量补丁 / 跳过已有 / 强制覆盖模式专门用于处理已存在编号，记为一般提示/警告而非阻断错误
+                    string strategyLabel = rbDeltaPatch?.IsChecked == true
+                        ? "增量补丁（将仅更新有变更的非空字段）"
+                        : (rbSkipExisting?.IsChecked == true ? "跳过已有（将保留现有台账记录）" : "强制覆盖（将覆盖现有台账记录）");
+                    warningCount++;
                     _dryRunIssues.Add(new ImportDryRunIssue
                     {
                         RowIndex = lineNo,
                         SwNo = swNo,
-                        Severity = "高危阻断",
-                        IssueItem = "主账已存在冲突",
-                        Reason = $"资产编号【{swNo}】在数据库主台账中已存在",
-                        Suggestion = "如需更新现有资产请在主台账中修改，不可重复新建"
+                        Severity = "一般警告",
+                        IssueItem = "主账已存在记录",
+                        Reason = $"资产编号【{swNo}】在主台账中已存在，导入策略：{strategyLabel}",
+                        Suggestion = "如确认按所选策略执行对账合并，可直接点击开始导入"
                     });
                 }
 
@@ -452,8 +458,8 @@ namespace ITAssetManager.Wpf
                 }
             }
 
-            int validCount = totalRows - errorCount;
-            if (validCount < 0) validCount = 0;
+            int blockedRows = _dryRunIssues.Where(x => x.Severity == "高危阻断").Select(x => x.RowIndex).Distinct().Count();
+            int validCount = Math.Max(0, totalRows - blockedRows);
 
             lblStatTotal.Text = $"总计读取: {totalRows}";
             lblStatValid.Text = $"预检合格: {validCount}";
@@ -477,7 +483,7 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private void BtnExportReport_Click(object sender, RoutedEventArgs e)
+        private async void BtnExportReport_Click(object sender, RoutedEventArgs e)
         {
             if (_dryRunIssues.Count == 0)
             {
@@ -492,20 +498,36 @@ namespace ITAssetManager.Wpf
             };
             if (sfd.ShowDialog() != true) return;
 
+            var snapshot = _dryRunIssues.ToList();
+            string targetFile = sfd.FileName;
+            btnExportReport.IsEnabled = false;
             try
             {
-                var sb = new StringBuilder();
-                sb.AppendLine("行号,资产编号,严重级别,检查项目,详细原因,修复建议");
-                foreach (var issue in _dryRunIssues)
+                await Task.Run(() =>
                 {
-                    sb.AppendLine($"{issue.RowIndex},\"{issue.SwNo}\",\"{issue.Severity}\",\"{issue.IssueItem}\",\"{issue.Reason.Replace("\"", "\"\"")}\",\"{issue.Suggestion.Replace("\"", "\"\"")}\"");
-                }
-                File.WriteAllText(sfd.FileName, sb.ToString(), CsvUtils.Utf8Bom);
-                MessageBox.Show($"预检报告已成功导出！共 {_dryRunIssues.Count} 条问题项。", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    var sb = new StringBuilder();
+                    sb.AppendLine("行号,资产编号,严重级别,检查项目,详细原因,修复建议");
+                    foreach (var issue in snapshot)
+                    {
+                        sb.AppendLine(string.Join(",",
+                            CsvUtils.Escape(issue.RowIndex.ToString()),
+                            CsvUtils.Escape(issue.SwNo),
+                            CsvUtils.Escape(issue.Severity),
+                            CsvUtils.Escape(issue.IssueItem),
+                            CsvUtils.Escape(issue.Reason),
+                            CsvUtils.Escape(issue.Suggestion)));
+                    }
+                    File.WriteAllText(targetFile, sb.ToString(), CsvUtils.Utf8Bom);
+                });
+                MessageBox.Show($"预检报告已成功导出！共 {snapshot.Count} 条问题项。", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("导出失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnExportReport.IsEnabled = _dryRunIssues.Count > 0;
             }
         }
 

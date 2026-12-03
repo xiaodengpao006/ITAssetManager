@@ -415,17 +415,24 @@ WHERE 1=1";
         }
 
         /// <summary>
-        /// 查询指定设备历史加装过的所有高价值配件记录（退库验收时供逆向核收与拆卸警示；支持复用外层事务避免死锁）
+        /// 查询指定设备尚未拆解回收的历史加装高价值配件记录（强厂区隔离 + 扣减已拆解回收数量防重复虚增库存）。
         /// </summary>
         public async Task<List<ConsumableLog>> GetUpgradedPartsForSwNoAsync(string swNo, SqlTransaction? tx = null)
         {
             if (string.IsNullOrWhiteSpace(swNo)) return new List<ConsumableLog>();
             if (tx == null) await EnsureSchemaAsync();
-            string sql = @"
+
+            string? scopedSite = CurrentUser.ScopedSite;
+            string siteJoin = string.IsNullOrWhiteSpace(scopedSite)
+                ? string.Empty
+                : " INNER JOIN dbo.Assets_Master A ON L.Related_SW_No = A.SW_No AND (A.IsDeleted IS NULL OR A.IsDeleted = 0) AND A.Site = @ScopedSite";
+
+            string sql = $@"
 SELECT L.*, C.Name AS Consumable_Name, C.Model AS Consumable_Model
-FROM Consumables_Logs L
-LEFT JOIN Consumables C ON L.Consumable_ID = C.Consumable_ID
-WHERE L.Related_SW_No = @SwNo AND (L.Action_Type LIKE N'%出库%' OR L.Action_Type LIKE N'%加装%')
+FROM dbo.Consumables_Logs L
+LEFT JOIN dbo.Consumables C ON L.Consumable_ID = C.Consumable_ID{siteJoin}
+WHERE L.Related_SW_No = @SwNo
+  AND (L.Action_Type LIKE N'%出库%' OR L.Action_Type LIKE N'%加装%' OR L.Action_Type = N'拆解回收')
 ORDER BY L.Log_ID DESC";
 
             static ConsumableLog MapRow(SqlDataReader reader) => new()
@@ -445,20 +452,144 @@ ORDER BY L.Log_ID DESC";
                 Remark = reader["Remark"]?.ToString() ?? string.Empty
             };
 
+            List<ConsumableLog> rawLogs;
             if (tx != null)
             {
-                var list = new List<ConsumableLog>();
+                rawLogs = new List<ConsumableLog>();
                 using var cmd = new SqlCommand(sql, tx.Connection, tx);
                 cmd.Parameters.AddWithValue("@SwNo", swNo.Trim());
+                if (!string.IsNullOrWhiteSpace(scopedSite)) cmd.Parameters.AddWithValue("@ScopedSite", scopedSite);
                 using var reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
                 while (await reader.ReadAsync().ConfigureAwait(false))
                 {
-                    list.Add(MapRow(reader));
+                    rawLogs.Add(MapRow(reader));
                 }
-                return list;
+            }
+            else
+            {
+                var ps = new List<SqlParameter> { new("@SwNo", swNo.Trim()) };
+                if (!string.IsNullOrWhiteSpace(scopedSite)) ps.Add(new SqlParameter("@ScopedSite", scopedSite));
+                rawLogs = await SqlHelper.ExecuteReaderAsync(sql, MapRow, ps.ToArray()).ConfigureAwait(false);
             }
 
-            return await SqlHelper.ExecuteReaderAsync(sql, MapRow, new SqlParameter("@SwNo", swNo.Trim())).ConfigureAwait(false);
+            // 按 ConsumableId 扣减历史已拆解回收数量，杜绝重复点击造成无限虚增库存
+            var harvestedById = rawLogs
+                .Where(x => string.Equals(x.ActionType, "拆解回收", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(x => x.ConsumableId)
+                .ToDictionary(g => g.Key, g => g.Sum(x => Math.Max(0, x.Quantity)));
+
+            var remaining = new List<ConsumableLog>();
+            foreach (var log in rawLogs.Where(x => !string.Equals(x.ActionType, "拆解回收", StringComparison.OrdinalIgnoreCase)))
+            {
+                int qty = Math.Max(0, log.Quantity);
+                if (qty == 0) continue;
+                if (harvestedById.TryGetValue(log.ConsumableId, out int alreadyHarvested) && alreadyHarvested > 0)
+                {
+                    int deduct = Math.Min(qty, alreadyHarvested);
+                    qty -= deduct;
+                    harvestedById[log.ConsumableId] = alreadyHarvested - deduct;
+                }
+                if (qty > 0)
+                {
+                    log.Quantity = qty;
+                    remaining.Add(log);
+                }
+            }
+            return remaining;
+        }
+
+        /// <summary>
+        /// 离职退库逆向配件拆解回收（单一原子事务 + Fail-Closed RBAC + 多厂区隔离 + 幂等防重复回收 + 写入 Asset_Logs）
+        /// </summary>
+        public async Task<int> HarvestUpgradedPartsAsync(
+            List<(string SwNo, int ConsumableId, int Quantity, string ConsumableName)> items,
+            string operatorName)
+        {
+            CurrentUser.EnsureCanEdit("离职退库配件拆解回收");
+            if (items == null || items.Count == 0) return 0;
+            await EnsureSchemaAsync();
+
+            string cleanOp = !string.IsNullOrWhiteSpace(operatorName)
+                ? operatorName.Trim()
+                : (!string.IsNullOrWhiteSpace(CurrentUser.RealName) ? CurrentUser.RealName : "IT管理员");
+            string? scopedSite = CurrentUser.ScopedSite;
+
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
+            {
+                int harvestedRecords = 0;
+                foreach (var group in items.GroupBy(x => x.SwNo, StringComparer.OrdinalIgnoreCase))
+                {
+                    string swNo = group.Key.Trim();
+                    if (!string.IsNullOrWhiteSpace(scopedSite))
+                    {
+                        const string checkSiteSql = "SELECT TOP 1 Site FROM dbo.Assets_Master WHERE SW_No = @swNo AND (IsDeleted IS NULL OR IsDeleted = 0)";
+                        using var siteCmd = new SqlCommand(checkSiteSql, conn, tx);
+                        siteCmd.Parameters.AddWithValue("@swNo", swNo);
+                        string site = (await siteCmd.ExecuteScalarAsync())?.ToString()?.Trim() ?? string.Empty;
+                        if (!string.Equals(site, scopedSite, StringComparison.OrdinalIgnoreCase))
+                        {
+                            throw new UnauthorizedAccessException($"禁止跨厂区对资产 [{swNo}] 执行配件拆解回收。");
+                        }
+                    }
+
+                    // 事务内重算该主机剩余未回收配件，防止并发双击造成重复入库
+                    var currentRemaining = await GetUpgradedPartsForSwNoAsync(swNo, tx);
+                    var remainingMap = currentRemaining
+                        .GroupBy(x => x.ConsumableId)
+                        .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+
+                    foreach (var item in group)
+                    {
+                        if (!remainingMap.TryGetValue(item.ConsumableId, out int availQty) || availQty <= 0) continue;
+                        int qty = Math.Min(item.Quantity, availQty);
+                        if (qty <= 0) continue;
+                        remainingMap[item.ConsumableId] = availQty - qty;
+
+                        const string updateStockSql = @"
+UPDATE dbo.Consumables
+SET Current_Stock = Current_Stock + @qty, Updated_At = GETDATE()
+OUTPUT INSERTED.Current_Stock
+WHERE Consumable_ID = @id;";
+                        int newBalance;
+                        using (var stockCmd = new SqlCommand(updateStockSql, conn, tx))
+                        {
+                            stockCmd.Parameters.AddWithValue("@qty", qty);
+                            stockCmd.Parameters.AddWithValue("@id", item.ConsumableId);
+                            object? balObj = await stockCmd.ExecuteScalarAsync();
+                            if (balObj == null || balObj == DBNull.Value)
+                            {
+                                throw new InvalidOperationException($"耗材配件 ID={item.ConsumableId}（{item.ConsumableName}）已被删除，拆解回收事务已整体回滚。");
+                            }
+                            newBalance = Convert.ToInt32(balObj);
+                        }
+
+                        const string logSql = @"
+INSERT INTO dbo.Consumables_Logs (Consumable_ID, Action_Type, Quantity, Balance_After, Recipient_Name, Department, Related_SW_No, Operator, Remark)
+VALUES (@id, N'拆解回收', @qty, @bal, N'利旧入库', N'IT库房', @swNo, @op, @remark)";
+                        using (var consLogCmd = new SqlCommand(logSql, conn, tx))
+                        {
+                            consLogCmd.Parameters.AddWithValue("@id", item.ConsumableId);
+                            consLogCmd.Parameters.AddWithValue("@qty", qty);
+                            consLogCmd.Parameters.AddWithValue("@bal", newBalance);
+                            consLogCmd.Parameters.AddWithValue("@swNo", swNo);
+                            consLogCmd.Parameters.AddWithValue("@op", cleanOp);
+                            consLogCmd.Parameters.AddWithValue("@remark", $"员工离职退库逆向拆解回收，原挂靠主机: {swNo}");
+                            await consLogCmd.ExecuteNonQueryAsync();
+                        }
+
+                        var (assetLogSql, assetLogParams) = SqlHelper.BuildLogCommand(
+                            swNo, "配件拆解", $"离职退库逆向拆解回收配件：{item.ConsumableName} x{qty} 已入耗材利旧库", cleanOp);
+                        using (var assetLogCmd = new SqlCommand(assetLogSql, conn, tx))
+                        {
+                            if (assetLogParams is { Length: > 0 }) assetLogCmd.Parameters.AddRange(assetLogParams);
+                            await assetLogCmd.ExecuteNonQueryAsync();
+                        }
+
+                        harvestedRecords++;
+                    }
+                }
+                return harvestedRecords;
+            }, IsolationLevel.ReadCommitted);
         }
 
         public async Task<bool> DeleteConsumableAsync(int id)

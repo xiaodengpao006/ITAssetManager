@@ -142,9 +142,9 @@ namespace ITAssetManager
         public DateTime? LastScanTime { get; set; }
         public DateTime UpdatedAt { get; set; }
 
-        public string RealTimeProtectionText => IsRealTimeProtectionEnabled ? "开启" : "已关闭 ⚠";
-        public string DefinitionsText => IsDefinitionsUpToDate ? "最新" : "过期 ⚠";
-        public string FirewallText => IsFirewallEnabled ? "开启" : "关闭 ⚠";
+        public string RealTimeProtectionText => IsRealTimeProtectionEnabled ? "开启" : "已关闭";
+        public string DefinitionsText => IsDefinitionsUpToDate ? "最新" : "已过期";
+        public string FirewallText => IsFirewallEnabled ? "开启" : "已关闭";
 
         /// <summary>综合健康度等级：健康 / 警报 / 危险</summary>
         public string HealthLevel

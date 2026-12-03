@@ -70,6 +70,15 @@ namespace ITAssetManager
         public static async Task<NetworkDiagResult> CheckAsync(string host, int[]? ports, CancellationToken cancellationToken = default)
         {
             NetworkDiagResult result = new NetworkDiagResult();
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                result.Online = false;
+                result.DnsOk = false;
+                return result;
+            }
+
+            host = host.Trim();
+            cancellationToken.ThrowIfCancellationRequested();
 
             IPAddress? targetIp = null;
             if (IPAddress.TryParse(host, out IPAddress? parsed))
@@ -78,8 +87,6 @@ namespace ITAssetManager
                 {
                     targetIp = parsed;
                 }
-                // [未来升级预留] 支持 IPv6 目标探测
-                // else if (parsed.AddressFamily == AddressFamily.InterNetworkV6) { targetIp = parsed; }
 
                 // IP 场景：DNS 正向/反向解析探测（带超时，不阻塞主结果）
                 result.DnsOk = await ResolveDnsAsync(host, cancellationToken).ConfigureAwait(false);
@@ -96,13 +103,15 @@ namespace ITAssetManager
                     {
                         result.DnsOk = true;
                         targetIp = entry.AddressList.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
-                        // [未来升级预留] 支持 IPv6 探测回退
-                        // targetIp ??= entry.AddressList.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetworkV6);
                     }
                     else
                     {
                         result.DnsOk = false;
                     }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex) when (ex is SocketException or OperationCanceledException or TimeoutException or ArgumentException)
                 {
@@ -123,31 +132,37 @@ namespace ITAssetManager
                 result.PingMs = null;
             }
 
-            // 3) TCP 端口（短超时阻塞探测，逐端口）
-            if (ports != null)
+            // 2) TCP 端口（真正异步并行探测，支持取消；DNS 解析失败时跳过避免无意义阻塞）
+            if (ports != null && ports.Length > 0 && targetIp != null)
             {
-                foreach (int port in ports.Distinct())
+                string probeTarget = targetIp.ToString();
+                int[] distinctPorts = ports.Distinct().ToArray();
+                var probeTasks = distinctPorts.Select(async port => new PortProbeResult
                 {
-                    result.Ports.Add(new PortProbeResult
-                    {
-                        Port = port,
-                        Open = AssetDiscoveryService.ProbeTcpPort(host, port)
-                    });
-                }
+                    Port = port,
+                    Open = await AssetDiscoveryService.ProbeTcpPortAsync(probeTarget, port, 1500, cancellationToken).ConfigureAwait(false)
+                });
+                PortProbeResult[] probed = await Task.WhenAll(probeTasks).ConfigureAwait(false);
+                result.Ports.AddRange(probed);
             }
 
             return result;
         }
 
-        /// <summary>DNS 正向解析（3s 超时；超时/取消/解析失败均视为失败）</summary>
+        /// <summary>DNS 正向解析（3s 超时；外部取消传播，超时/解析失败视为失败）</summary>
         public static async Task<bool> ResolveDnsAsync(string host, CancellationToken cancellationToken = default)
         {
+            if (string.IsNullOrWhiteSpace(host)) return false;
             try
             {
-                IPHostEntry entry = await Dns.GetHostEntryAsync(host)
+                IPHostEntry entry = await Dns.GetHostEntryAsync(host.Trim())
                     .WaitAsync(DnsTimeout, cancellationToken)
                     .ConfigureAwait(false);
                 return entry.AddressList != null && entry.AddressList.Length > 0;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex) when (ex is SocketException or OperationCanceledException or TimeoutException or ArgumentException)
             {
@@ -197,19 +212,25 @@ namespace ITAssetManager
             return string.Join(";", ports.Select(p => $"{p.Port}:{(p.Open ? "开放" : "关闭")}"));
         }
 
-        /// <summary>从可能含分号的 IP 字段中取第一个有效 IPv4 地址（网络设备管理 IP；多 IP 分号拼接时取首个有效 IPv4）</summary>
+        /// <summary>从可能含分号/逗号/空格/CIDR/端口的 IP 字段中取第一个有效 IPv4 地址</summary>
         public static string FirstIp(string? ipField)
         {
             if (string.IsNullOrWhiteSpace(ipField)) return string.Empty;
-            foreach (string part in ipField.Split(';'))
+            foreach (string rawPart in ipField.Split(new[] { ';', ',', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                string ip = part.Trim();
-                if (IPAddress.TryParse(ip, out IPAddress? parsed) && parsed.AddressFamily == AddressFamily.InterNetwork)
+                string candidate = rawPart.Trim();
+                int slashIdx = candidate.IndexOf('/');
+                if (slashIdx > 0) candidate = candidate[..slashIdx];
+                int colonIdx = candidate.IndexOf(':');
+                if (colonIdx > 0 && candidate.IndexOf(':', colonIdx + 1) < 0)
                 {
-                    return ip;
+                    candidate = candidate[..colonIdx];
                 }
-                // [未来升级预留] 支持 IPv6 地址提取
-                // else if (parsed?.AddressFamily == AddressFamily.InterNetworkV6) { ... }
+
+                if (IPAddress.TryParse(candidate, out IPAddress? parsed) && parsed.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    return parsed.ToString();
+                }
             }
             return string.Empty;
         }

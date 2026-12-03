@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Data;
@@ -12,9 +13,6 @@ using ITAssetManager.Wpf.Utils;
 
 namespace ITAssetManager.Wpf
 {
-    /// <summary>
-    /// 回收站数据展示模型
-    /// </summary>
     public class RecycleBinItem : INotifyPropertyChanged
     {
         private bool _isSelected;
@@ -47,44 +45,72 @@ namespace ITAssetManager.Wpf
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propName));
     }
 
-    /// <summary>回收站：查看软删除设备，支持全选、批量恢复与批量彻底删除（含历史日志清理）。</summary>
-    public partial class RecycleBinWindow : Window
+    /// <summary>
+    /// 回收站工作台：实现 SPA 生命周期自动刷新、管理员 RBAC 守卫、即时检索与批量勾选恢复/彻底销毁。
+    /// </summary>
+    public partial class RecycleBinWindow : Window, IWorkbenchLifecycle
     {
         private readonly AssetRepository _assetRepository = new AssetRepository();
-        private readonly ObservableCollection<RecycleBinItem> _items = new ObservableCollection<RecycleBinItem>();
+        private readonly List<RecycleBinItem> _allItems = new();
+        private readonly ObservableCollection<RecycleBinItem> _items = new();
+        private bool _isLoadedOnce;
+        private DateTime _lastActivatedRefreshUtc = DateTime.MinValue;
 
         public RecycleBinWindow()
         {
             InitializeComponent();
             dgvRecycleBin.ItemsSource = _items;
             GridLayoutStore.Register(this);
+            ApplyRbacVisibility();
+        }
+
+        private void ApplyRbacVisibility()
+        {
+            bool isAdmin = CurrentUser.IsAdmin;
+            btnRestore.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+            btnPurge.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isLoadedOnce = true;
             await LoadRecycleBinAsync();
         }
+
+        public void OnActivated()
+        {
+            ApplyRbacVisibility();
+            if (!_isLoadedOnce) return;
+            if ((DateTime.UtcNow - _lastActivatedRefreshUtc).TotalSeconds < 1.5) return;
+            _lastActivatedRefreshUtc = DateTime.UtcNow;
+            _ = SafeReloadAsync();
+        }
+
+        private async Task SafeReloadAsync()
+        {
+            try { await LoadRecycleBinAsync(); }
+            catch (Exception ex) { AppLogger.Error("RecycleBinWindow.OnActivated", ex); }
+        }
+
+        public void OnDeactivated() { }
+        public void DisposeWorkbench() { }
 
         private async Task LoadRecycleBinAsync()
         {
             try
             {
                 DataTable dt = await _assetRepository.GetRecycleBinAssetsAsync();
-                _items.Clear();
+                _allItems.Clear();
 
                 foreach (DataRow row in dt.Rows)
                 {
                     string delTimeStr = "";
                     if (row["删除时间"] != DBNull.Value && row["删除时间"] is DateTime dtVal)
-                    {
                         delTimeStr = dtVal.ToString("yyyy-MM-dd HH:mm");
-                    }
                     else if (row["删除时间"] != DBNull.Value)
-                    {
                         delTimeStr = row["删除时间"]?.ToString() ?? "";
-                    }
 
-                    _items.Add(new RecycleBinItem
+                    _allItems.Add(new RecycleBinItem
                     {
                         SwNo = row["资产编号"]?.ToString() ?? "",
                         OwnerName = row["姓名"]?.ToString() ?? "",
@@ -99,12 +125,34 @@ namespace ITAssetManager.Wpf
                     });
                 }
 
-                UpdateSelectionStats();
+                ApplyFilter();
             }
             catch (Exception ex)
             {
+                AppLogger.Error("RecycleBinWindow.LoadRecycleBinAsync", ex);
                 MessageBox.Show("回收站加载失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
+
+        private void ApplyFilter()
+        {
+            string kw = (txtSearch?.Text ?? string.Empty).Trim();
+            _items.Clear();
+            foreach (var it in _allItems)
+            {
+                if (string.IsNullOrEmpty(kw) ||
+                    it.SwNo.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    it.HostName.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    it.OwnerName.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    it.Department.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    it.Model.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                {
+                    _items.Add(it);
+                }
+            }
+            UpdateSelectionStats();
         }
 
         private void ChkSelectAll_Click(object sender, RoutedEventArgs e)
@@ -112,10 +160,7 @@ namespace ITAssetManager.Wpf
             if (sender is CheckBox chk)
             {
                 bool isChecked = chk.IsChecked == true;
-                foreach (var item in _items)
-                {
-                    item.IsSelected = isChecked;
-                }
+                foreach (var item in _items) item.IsSelected = isChecked;
                 UpdateSelectionStats();
             }
         }
@@ -127,34 +172,34 @@ namespace ITAssetManager.Wpf
 
         private void UpdateSelectionStats()
         {
-            int total = _items.Count;
+            int total = _allItems.Count;
+            int visible = _items.Count;
             int selected = _items.Count(x => x.IsSelected);
 
-            if (lblSummary != null)
+            if (chkSelectAll != null)
             {
-                lblSummary.Text = $"总计 {total} 台已删除设备 · 已勾选 {selected} 台";
+                chkSelectAll.IsChecked = visible > 0 && selected == visible
+                    ? true
+                    : (selected == 0 ? false : (bool?)null);
             }
+
+            if (lblSummary != null)
+                lblSummary.Text = $"总计 {total} 台已删除设备 · 当前显示 {visible} 台 · 已勾选 {selected} 台";
             if (TxtKpiDeletedCount != null) TxtKpiDeletedCount.Text = $"{total} 台";
             if (TxtKpiSelectedCount != null) TxtKpiSelectedCount.Text = $"{selected} 台";
-
-            if (btnRestore != null)
-            {
-                btnRestore.Content = "恢复设备";
-            }
-
-            if (btnPurge != null)
-            {
-                btnPurge.Content = "彻底删除";
-            }
         }
 
         private async void BtnRestore_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("仅管理员可执行回收站恢复操作。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             var targetList = _items.Where(x => x.IsSelected).ToList();
             if (targetList.Count == 0 && dgvRecycleBin.SelectedItem is RecycleBinItem current)
-            {
                 targetList.Add(current);
-            }
 
             if (targetList.Count == 0)
             {
@@ -163,14 +208,14 @@ namespace ITAssetManager.Wpf
             }
 
             string prompt = targetList.Count == 1
-                ? $"确定要恢复设备【{targetList[0].SwNo}】吗？"
-                : $"确定要批量恢复选中的 {targetList.Count} 台设备吗？";
+                ? $"确定要恢复设备【{targetList[0].SwNo}】回正式台账吗？"
+                : $"确定要批量恢复选中的 {targetList.Count} 台设备回正式台账吗？";
 
             if (MessageBox.Show(prompt, "恢复确认", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            {
                 return;
-            }
 
+            btnRestore.IsEnabled = false;
+            btnPurge.IsEnabled = false;
             try
             {
                 int successCount = 0;
@@ -191,17 +236,27 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
+                AppLogger.Error("RecycleBinWindow.BtnRestore_Click", ex);
                 MessageBox.Show("恢复失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnRestore.IsEnabled = true;
+                btnPurge.IsEnabled = true;
             }
         }
 
         private async void BtnPurge_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("仅管理员可执行彻底删除操作。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             var targetList = _items.Where(x => x.IsSelected).ToList();
             if (targetList.Count == 0 && dgvRecycleBin.SelectedItem is RecycleBinItem current)
-            {
                 targetList.Add(current);
-            }
 
             if (targetList.Count == 0)
             {
@@ -209,28 +264,33 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            // 工业级安全气囊：强制手动键入校验词，终结回车误触与弹窗疲劳
             var (confirmed, reason) = DestructiveActionSafetyDialog.ShowGate(
                 this, "彻底物理删除资产", targetList.Count, "彻底删除");
-
             if (!confirmed) return;
 
+            btnRestore.IsEnabled = false;
+            btnPurge.IsEnabled = false;
             try
             {
                 int successCount = 0;
                 string opUser = CurrentUser.RealName ?? "IT管理员";
-                string auditDetail = string.IsNullOrWhiteSpace(reason)
-                    ? "从回收站物理彻底删除设备"
-                    : $"从回收站物理彻底删除设备 (事由/单号: {reason})";
 
                 foreach (var item in targetList)
                 {
                     int rows = await _assetRepository.PurgeAssetAsync(item.SwNo);
                     if (rows > 0)
                     {
-                        await SqlHelper.WriteLogAsync(item.SwNo, "彻底删除", auditDetail, opUser);
                         successCount++;
                     }
+                }
+
+                if (successCount > 0)
+                {
+                    // 仅记入系统级审计摘要（不向已销毁资产写孤儿 SW_No 日志）
+                    string auditDetail = string.IsNullOrWhiteSpace(reason)
+                        ? $"管理员从回收站物理彻底销毁 {successCount} 台资产（首批：{string.Join(",", targetList.Take(5).Select(x => x.SwNo))}）"
+                        : $"管理员从回收站物理彻底销毁 {successCount} 台资产（事由：{reason}）";
+                    await SqlHelper.WriteLogAsync("SYSTEM-PURGE", "彻底删除", auditDetail, opUser);
                 }
 
                 MessageBox.Show($"已彻底删除 {successCount} 台设备！", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -238,13 +298,21 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
+                AppLogger.Error("RecycleBinWindow.BtnPurge_Click", ex);
                 MessageBox.Show("彻底删除失败：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                btnRestore.IsEnabled = true;
+                btnPurge.IsEnabled = true;
             }
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
         {
-            await LoadRecycleBinAsync();
+            btnRefresh.IsEnabled = false;
+            try { await LoadRecycleBinAsync(); }
+            finally { btnRefresh.IsEnabled = true; }
         }
     }
 }

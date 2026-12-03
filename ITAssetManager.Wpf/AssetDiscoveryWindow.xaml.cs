@@ -35,11 +35,13 @@ namespace ITAssetManager.Wpf
         private Dictionary<string, DhcpLeaseItem> _dhcpByIp = new Dictionary<string, DhcpLeaseItem>(StringComparer.OrdinalIgnoreCase);
         private CancellationTokenSource? _cts;
         private CancellationTokenSource? _scanCts; // 局域网扫描取消令牌
+        private CancellationTokenSource? _preCheckCts; // 连通性预检取消令牌
 
         // P2-B2 并发与模式（设置持久化，LoadSettings 时从 UI 同步）
         private int _maxConcurrency = 4;
         private string _collectMode = AssetDiscoveryService.CollectModeStandard;
         private int _consecutiveAccessDenied = 0; // 全球IT经理级密码防锁熔断计数器
+        private int _circuitBreakerTripped = 0;   // 单次扫描仅弹一次熔断告警窗（防并发多弹窗）
 
         // 顶部配置看板折叠状态
         private bool _configExpanded = true;
@@ -113,31 +115,38 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            // 恢复上次保存的结果表格列布局（列宽/列序/冻结列）
-            GridLayoutStore.Apply(GridLayoutStore.DiscoveryResultsGrid, dgvResults);
-
-            DiscoverySettings settings = DiscoverySettingsStore.Load();
-            LoadSettings(settings);
-            // 预填实际使用的网段（本机网卡 CIDR）。仅当未保存过自定义值时填充，
-            // 扫描时本机网段与自定义网段会自动合并去重，因此此值始终与实际扫描范围一致。
-            var localNetworks = LanScanner.GetLocalNetworks();
-            if (string.IsNullOrWhiteSpace(txtExtraSubnets.Text))
+            try
             {
-                var localCidrs = localNetworks
-                    .Select(n => ToCidr(n.Ip, n.Prefix));
-                if (localCidrs.Any())
+                // 恢复上次保存的结果表格列布局（列宽/列序/冻结列）
+                GridLayoutStore.Apply(GridLayoutStore.DiscoveryResultsGrid, dgvResults);
+
+                DiscoverySettings settings = DiscoverySettingsStore.Load();
+                LoadSettings(settings);
+
+                // 后台枚举网卡与本地 DHCP 租约目录，避免阻塞 UI 首屏加载
+                if (string.IsNullOrWhiteSpace(txtExtraSubnets.Text))
                 {
-                    txtExtraSubnets.Text = string.Join(",", localCidrs);
+                    var localNetworks = await Task.Run(LanScanner.GetLocalNetworks);
+                    var localCidrs = localNetworks.Select(n => ToCidr(n.Ip, n.Prefix)).Distinct().ToList();
+                    if (localCidrs.Count > 0 && string.IsNullOrWhiteSpace(txtExtraSubnets.Text))
+                    {
+                        txtExtraSubnets.Text = string.Join(",", localCidrs);
+                    }
+                }
+
+                LoadCredentialTemplates(settings);
+                _ = Task.Run(TryAutoLoadLocalDhcpLeases);
+                UpdateStatBadges();
+                EnsureLocalHostInList();
+                if (!await _assetRepository.EnsureSoftwareTableAsync())
+                {
+                    MessageBox.Show("软件清单表不可用。", "警告", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
-
-            LoadCredentialTemplates(settings);
-            TryAutoLoadLocalDhcpLeases();
-            UpdateStatBadges();
-            EnsureLocalHostInList();
-            if (!await _assetRepository.EnsureSoftwareTableAsync())
+            catch (Exception ex)
             {
-                MessageBox.Show("软件清单表不可用。", "警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppLogger.Error("AssetDiscoveryWindow.Window_Loaded", ex);
+                AppendLog($"[初始化异常] {ex.Message}");
             }
         }
 
@@ -146,12 +155,20 @@ namespace ITAssetManager.Wpf
             CleanupDiscoveryLifecycle();
         }
 
+        private static void CancelAndDisposeCts(ref CancellationTokenSource? slot)
+        {
+            var cts = Interlocked.Exchange(ref slot, null);
+            if (cts == null) return;
+            try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            try { cts.Dispose(); } catch (ObjectDisposedException) { }
+        }
+
         private void CleanupDiscoveryLifecycle()
         {
-            var cts = System.Threading.Interlocked.Exchange(ref _cts, null);
-            var scanCts = System.Threading.Interlocked.Exchange(ref _scanCts, null);
-            try { cts?.Cancel(); } catch (ObjectDisposedException) { }
-            try { scanCts?.Cancel(); } catch (ObjectDisposedException) { }
+            ClosePopups();
+            CancelAndDisposeCts(ref _cts);
+            CancelAndDisposeCts(ref _scanCts);
+            CancelAndDisposeCts(ref _preCheckCts);
             // 保存结果表格列布局（列宽/列序/冻结列）
             GridLayoutStore.Save(GridLayoutStore.DiscoveryResultsGrid, dgvResults);
             SaveSettings();
@@ -161,6 +178,7 @@ namespace ITAssetManager.Wpf
 
         public void OnDeactivated()
         {
+            ClosePopups();
             SaveSettings();
         }
 
@@ -174,7 +192,9 @@ namespace ITAssetManager.Wpf
         /// <summary>构建采集凭据：支持 Windows LAPS 动态免密与 SSH/WinRM/WMI 多协议自适应</summary>
         private DiscoveryCredentials BuildCredentials()
         {
-            (string domain, string username) = AssetDiscoveryService.SplitAccount(txtAccount.Text);
+            bool useCurrent = rbCurrentUser.IsChecked == true;
+            bool useLaps = !useCurrent && chkUseLaps?.IsChecked == true;
+            (string domain, string username) = useCurrent ? (string.Empty, string.Empty) : AssetDiscoveryService.SplitAccount(txtAccount.Text);
             string protocol = "Auto";
             if (cmbProtocol?.SelectedItem is ComboBoxItem cbi && cbi.Content != null)
             {
@@ -187,11 +207,12 @@ namespace ITAssetManager.Wpf
 
             return new DiscoveryCredentials
             {
-                UseCurrentUser = rbCurrentUser.IsChecked == true,
+                UseCurrentUser = useCurrent,
                 Domain = domain,
                 Username = username,
-                Password = txtPassword.Password,
-                UseLaps = chkUseLaps?.IsChecked == true,
+                // 当前用户模式或 LAPS 模式下绝不携带密码框残留文本
+                Password = (useCurrent || useLaps) ? string.Empty : txtPassword.Password,
+                UseLaps = useLaps,
                 LapsAccount = string.IsNullOrWhiteSpace(username) ? "Administrator" : username,
                 ProtocolMode = protocol
             };
@@ -313,7 +334,13 @@ namespace ITAssetManager.Wpf
                                           string.Equals(x.Name, name, StringComparison.Ordinal));
             _credTemplates.Add(t);
             _applyingTemplate = true;
-            try { cmbCredTemplate.SelectedItem = t; }
+            try
+            {
+                cmbCredTemplate.ItemsSource = null;
+                cmbCredTemplate.ItemsSource = _credTemplates;
+                cmbCredTemplate.DisplayMemberPath = "Name";
+                cmbCredTemplate.SelectedItem = t;
+            }
             finally { _applyingTemplate = false; }
             SaveSettings();
             AppendLog($"凭据模板已保存：{name}（下次启动仍可用）");
@@ -357,10 +384,26 @@ namespace ITAssetManager.Wpf
         private void SaveSettings()
         {
             (string savedDomain, string savedUser) = AssetDiscoveryService.SplitAccount(txtAccount.Text);
-            // 窗口大小/位置：最大化时保存还原前的几何，避免下次打开变成最大化尺寸
-            (double winLeft, double winTop, double winWidth, double winHeight) = WindowState == WindowState.Maximized
-                ? (RestoreBounds.Left, RestoreBounds.Top, RestoreBounds.Width, RestoreBounds.Height)
-                : (Left, Top, ActualWidth, ActualHeight);
+            // SPA 嵌入模式下 Window 本身未 Show()，Left/Top 为 double.NaN 会导致 System.Text.Json 序列化抛异常，
+            // 仅当独立窗口真实显示且坐标有限时更新几何信息，否则沿用上次持久化的几何尺寸。
+            DiscoverySettings prev = DiscoverySettingsStore.Load();
+            double? winLeft = prev.WindowLeft;
+            double? winTop = prev.WindowTop;
+            double? winWidth = prev.WindowWidth;
+            double? winHeight = prev.WindowHeight;
+            if (IsVisible)
+            {
+                (double l, double t, double w, double h) = WindowState == WindowState.Maximized
+                    ? (RestoreBounds.Left, RestoreBounds.Top, RestoreBounds.Width, RestoreBounds.Height)
+                    : (Left, Top, ActualWidth, ActualHeight);
+                if (double.IsFinite(l) && double.IsFinite(t) && double.IsFinite(w) && double.IsFinite(h) && w >= 800 && h >= 500)
+                {
+                    winLeft = l;
+                    winTop = t;
+                    winWidth = w;
+                    winHeight = h;
+                }
+            }
             DiscoverySettingsStore.Save(new DiscoverySettings
             {
                 WindowLeft = winLeft,
@@ -678,16 +721,18 @@ namespace ITAssetManager.Wpf
         private void UpdateCredentialState()
         {
             bool specified = rbSpecified.IsChecked == true;
-            bool laps = chkUseLaps?.IsChecked == true;
+            bool laps = specified && chkUseLaps?.IsChecked == true;
             txtAccount.IsEnabled = specified;
             txtPassword.IsEnabled = specified && !laps;
             if (laps)
             {
-                txtPassword.Password = "••••••••(由LAPS动态解析)";
-            }
-            else if (specified && txtPassword.Password.Contains("LAPS"))
-            {
+                // 严禁把提示文案写入 PasswordBox.Password，避免 LAPS 未命中时误把占位符当作真实密码发送
                 txtPassword.Clear();
+                txtPassword.ToolTip = "已启用 Windows LAPS：采集时将从 AD 动态解析每台主机的本地管理员密码";
+            }
+            else
+            {
+                txtPassword.ToolTip = "指定账号的远程登录密码（不落盘明文）";
             }
         }
 
@@ -937,18 +982,19 @@ namespace ITAssetManager.Wpf
 
                 // 合并进主机列表：保留原有行（原顺序），新增行按网段+IP 排序追加，去重；
                 // 带 DNS 名显示为 “IP (名称)” 便于辨认，采集时自动剥离注释。
-                // 默认排除仅 ARP 缓存判定的主机（可能为已关机残留，误采会拖慢采集并污染台账）
+                // 纯被动嗅探模式下全部结果均来自 ARP/核心网关表，必须纳入；主动扫描默认跳过仅 ARP 残留主机。
                 existingCount = Hosts().Count;
                 arpOnlyCount = found.Count(x => x.IsArpOnly);
-                List<string> merged = LanScanner.MergeHostLines(Hosts(), groups, includeArpOnly: false);
+                bool includeArp = profile == ScanProfile.PassiveOnly;
+                List<string> merged = LanScanner.MergeHostLines(Hosts(), groups, includeArpOnly: includeArp);
                 mergedCount = merged.Count;
                 txtHosts.Text = string.Join("\n", merged);
-                if (arpOnlyCount > 0)
+                if (!includeArp && arpOnlyCount > 0)
                 {
                     AppendLog($"已跳过 {arpOnlyCount} 台 ARP 缓存补充主机（未回应 Ping，可能为离线残留，未加入采集队列）。");
                 }
 
-                string arpNote = arpOnlyCount > 0 ? $"（其中 {arpOnlyCount} 台 ARP 缓存补充未加入）" : string.Empty;
+                string arpNote = (!includeArp && arpOnlyCount > 0) ? $"（其中 {arpOnlyCount} 台 ARP 缓存补充未加入）" : string.Empty;
                 lblStatus.Text = $"扫描完成：{groups.Count} 个网段，发现 {found.Count} 台在线主机{arpNote}，主机列表已更新（共 {mergedCount} 行）";
             }
             catch (OperationCanceledException)
@@ -995,23 +1041,23 @@ namespace ITAssetManager.Wpf
                 }
             }
 
-            string? switchIp = InputDialog.Show(this, "请输入核心交换机 / 三层汇聚网关 IP 地址：", "三层路由 ARP 穿透抓取", defaultGw);
+            string? switchIp = InputDialog.Show(this, "请输入核心交换机 / 三层汇聚网关 IP 地址：", defaultValue: defaultGw, title: "三层路由 ARP 穿透抓取");
             if (string.IsNullOrWhiteSpace(switchIp)) return;
 
-            string? community = InputDialog.Show(this, "请输入 SNMP 团体名 (默认 public)：", "SNMP 凭据", "public");
+            string? community = InputDialog.Show(this, "请输入 SNMP 团体名 (默认 public)：", defaultValue: "public", title: "SNMP 凭据");
             if (string.IsNullOrWhiteSpace(community)) community = "public";
 
             if (txtCoreSwitchIp != null) txtCoreSwitchIp.Text = switchIp;
 
             txtLog.Clear();
-            AppendLog($"[三层路由穿透] 开始连接核心网关 {switchIp} (SNMP v2c/v1 团体名: {community}) 抓取跨网段 ARP 映射表…");
+            AppendLog($"[三层路由穿透] 开始连接核心网关 {switchIp} (SNMP v2c/v1 凭据已脱敏) 抓取跨网段 ARP 映射表…");
 
             try
             {
                 var entries = await CoreSwitchArpHarvester.HarvestArpEntriesAsync(switchIp, community, timeoutMs: 4000);
                 if (entries.Count == 0)
                 {
-                    MessageBox.Show($"未从核心网关 {switchIp} 读取到 ARP 记录。请确认：\n1. 目标 IP 正确且开启了 SNMP 服务；\n2. 团体名 '{community}' 具有读权限；\n3. 本机与网关之间 UDP 161 端口畅通。",
+                    MessageBox.Show($"未从核心网关 {switchIp} 读取到 ARP 记录。请确认：\n1. 目标 IP 正确且开启了 SNMP 服务；\n2. 所填写的 SNMP 团体名具有读权限；\n3. 本机与网关之间 UDP 161 端口畅通。",
                         "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
                     AppendLog($"[三层路由穿透] 未获取到有效记录。");
                     return;
@@ -1020,13 +1066,14 @@ namespace ITAssetManager.Wpf
                 AppendLog($"[三层路由穿透] 抓取成功！共获得 {entries.Count} 条跨 VLAN 真实设备 ARP 记录：");
                 int addedToHosts = 0;
                 var currentHosts = new HashSet<string>(Hosts(), StringComparer.OrdinalIgnoreCase);
-                var newHostLines = new List<string>(Hosts());
+                var newHostLines = new List<string>(txtHosts.Text.Split('\n').Select(s => s.Trim()).Where(s => s.Length > 0));
 
                 foreach (var item in entries.OrderBy(x => x.IpAddress))
                 {
                     AppendLog($"  • {item.IpAddress} [{item.Vendor}] -> {item.MacAddress} ({item.DeviceCategory})");
-                    string line = item.IpAddress + (item.Vendor != "未知厂商" ? $" [{item.Vendor}]" : "");
-                    if (currentHosts.Add(line))
+                    string cleanIp = LanScanner.CleanHostLine(item.IpAddress);
+                    string line = cleanIp + (!string.IsNullOrWhiteSpace(item.Vendor) && item.Vendor != "未知厂商" ? $" [{item.Vendor}]" : "");
+                    if (currentHosts.Add(cleanIp))
                     {
                         newHostLines.Add(line);
                         addedToHosts++;
@@ -1144,27 +1191,34 @@ namespace ITAssetManager.Wpf
 
             btnPreCheck.IsEnabled = false;
             btnCollect.IsEnabled = false;
+            btnCancel.IsEnabled = true;
             txtLog.Clear();
+            CancelAndDisposeCts(ref _preCheckCts);
+            _preCheckCts = new CancellationTokenSource();
+            CancellationToken preCheckToken = _preCheckCts.Token;
 
             try
             {
                 // P0 修复：先在 UI 线程快照凭据，严禁在 Task.Run 后台线程访问 WPF 控件
                 DiscoveryCredentials credentials = BuildCredentials();
 
-                // P2-B3 四探针分离预检：Ping / TCP 135 / WMI 连接 / WMI 查询权限 各自独立判定
+                // P2-B3 四探针分离预检：Ping / TCP 135 / WMI 连接 / WMI 查询权限 各自独立判定（完整支持取消）
                 List<HostProbeResult> results = new();
                 using (SemaphoreSlim semaphore = new SemaphoreSlim(_maxConcurrency))
                 {
                     List<Task> tasks = hosts.Select(host => Task.Run(async () =>
                     {
-                        await semaphore.WaitAsync();
+                        bool entered = false;
                         try
                         {
-                            HostProbeResult probe = await AssetDiscoveryService.ProbeHostAsync(host, credentials);
+                            await semaphore.WaitAsync(preCheckToken);
+                            entered = true;
+                            HostProbeResult probe = await AssetDiscoveryService.ProbeHostAsync(host, credentials, preCheckToken);
                             lock (results) results.Add(probe);
                         }
-                        finally { semaphore.Release(); }
-                    })).ToList();
+                        catch (OperationCanceledException) { }
+                        finally { if (entered) semaphore.Release(); }
+                    }, preCheckToken)).ToList();
                     await Task.WhenAll(tasks);
                 }
 
@@ -1173,7 +1227,13 @@ namespace ITAssetManager.Wpf
                     AppendLog(AssetDiscoveryService.BuildProbeLine(p));
                 }
                 int healthy = results.Count(x => x.IsHealthy);
-                lblStatus.Text = $"预检完成：{healthy} 台正常，{results.Count - healthy} 台异常（Ping / TCP 135 / WMI / 权限 四探针）";
+                lblStatus.Text = preCheckToken.IsCancellationRequested
+                    ? $"预检已取消：已检 {results.Count}/{hosts.Count} 台（{healthy} 台正常）"
+                    : $"预检完成：{healthy} 台正常，{results.Count - healthy} 台异常（Ping / TCP 135 / WMI / 权限 四探针）";
+            }
+            catch (OperationCanceledException)
+            {
+                lblStatus.Text = "预检已取消";
             }
             catch (Exception ex)
             {
@@ -1181,8 +1241,10 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
+                CancelAndDisposeCts(ref _preCheckCts);
                 btnPreCheck.IsEnabled = true;
                 btnCollect.IsEnabled = true;
+                btnCancel.IsEnabled = false;
             }
         }
 
@@ -1338,8 +1400,9 @@ namespace ITAssetManager.Wpf
             }));
 
             _consecutiveAccessDenied = 0;
+            _circuitBreakerTripped = 0;
 
-            // 组装多凭据自动轮询池：当前选定凭据作为首选，若勾选了自动轮询池则追加模板库中的预设凭据
+            // 组装多凭据自动轮询池：当前选定凭据作为首选，若勾选了自动轮询池则追加模板库中的预设凭据（同步继承协议模式）
             var credPool = new List<DiscoveryCredentials> { credentials };
             var discoverySettings = DiscoverySettingsStore.Load();
             if (chkEnableCredentialPool?.IsChecked == true && discoverySettings.CredentialTemplates != null)
@@ -1355,7 +1418,8 @@ namespace ITAssetManager.Wpf
                             UseCurrentUser = false,
                             Domain = tmpl.Domain,
                             Username = tmpl.Username,
-                            Password = tmpl.Password
+                            Password = tmpl.Password,
+                            ProtocolMode = credentials.ProtocolMode
                         });
                     }
                 }
@@ -1374,16 +1438,17 @@ namespace ITAssetManager.Wpf
                         MachineDiscoveryResult result = await AssetDiscoveryService.CollectWithCredentialPoolAsync(
                             host, credPool, AppendLog, cancellationToken: token, options: options);
 
-                        // 全球IT经理级密码防锁熔断器：连续 3 台报 0x80070005 访问拒绝自动熔断
-                        if (!result.Success && (result.ErrorMessage.Contains("0x80070005") || result.ErrorMessage.Contains("拒绝访问") || result.ErrorMessage.Contains("Access is denied") || result.ErrorMessage.Contains("登录失败")))
+                        // 全球IT经理级密码防锁熔断器：统一使用 ClassifyFailure 识别认证拒绝（覆盖 FriendlyError 中文文案），
+                        // 连续 3 台认证失败立即单次原子熔断，杜绝域管账号锁定与并发多弹窗
+                        if (!result.Success && AssetDiscoveryService.ClassifyFailure(result.ErrorMessage) == AssetDiscoveryService.FailureAccessDenied)
                         {
                             int denied = Interlocked.Increment(ref _consecutiveAccessDenied);
-                            if (denied >= 3 && !token.IsCancellationRequested)
+                            if (denied >= 3 && !token.IsCancellationRequested && Interlocked.CompareExchange(ref _circuitBreakerTripped, 1, 0) == 0)
                             {
-                                _cts?.Cancel();
+                                try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
                                 AppendLog("--------------------------------------------------------------------------------");
-                                AppendLog("🚨【全球IT经理·安全合规熔断器紧急触发】：");
-                                AppendLog($"   连续检测到 {denied} 台机器报告 0x80070005 (访问被拒绝 / 密码错误)！");
+                                AppendLog("🚨【安全合规熔断器紧急触发】：");
+                                AppendLog($"   连续检测到 {denied} 台机器报告认证/访问被拒绝（{result.ErrorMessage}）！");
                                 AppendLog("   系统已紧急熔断中止本次扫描，强制保护企业域控管理员账号防被锁定 (Account Lockout Policy)！");
                                 AppendLog("   排查建议：请在顶部凭据栏检查当前域账号与密码是否过期或失效。");
                                 AppendLog("--------------------------------------------------------------------------------");
@@ -1391,8 +1456,8 @@ namespace ITAssetManager.Wpf
                                 _ = Dispatcher.BeginInvoke(new Action(() =>
                                 {
                                     MessageBox.Show(
-                                        $"🚨【安全合规熔断器紧急触发】\n\n" +
-                                        $"系统已连续检测到 {denied} 台机器报告【0x80070005 访问被拒绝】！\n" +
+                                        $"【安全合规熔断器紧急触发】\n\n" +
+                                        $"系统已连续检测到 {denied} 台机器报告【认证/访问被拒绝】！\n" +
                                         "为防止企业域控制器（AD DC）触发防爆破策略将管理员账号强制锁定，系统已自动熔断中止本次扫描。\n\n" +
                                         "请检查顶部凭据设置中的域、账号和密码后重试。",
                                         "域控账号防锁熔断警报",
@@ -1604,46 +1669,39 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        /// <summary>结果表格列宽自适应：按当前数据最宽内容自动调整（60~380 限幅），用户仍可拖拽列头手动微调</summary>
+        /// <summary>结果表格列宽自适应（保持虚拟化开启，不冻结 UI 线程；60~360 限幅）</summary>
         private void AutoFitResultColumns()
         {
             try
             {
                 if (GetResultsSnapshot().Count == 0) return;
 
-                // 临时关闭行虚拟化让全部行参与测量，测完恢复
-                bool wasVirtual = dgvResults.EnableRowVirtualization;
-                dgvResults.EnableRowVirtualization = false;
-                try
+                foreach (DataGridColumn col in dgvResults.Columns)
                 {
-                    // 第一步：批量将所有列设为 Auto 准备测量
-                    foreach (DataGridColumn col in dgvResults.Columns)
+                    if (col is DataGridCheckBoxColumn)
                     {
-                        if (col is DataGridCheckBoxColumn)
-                        {
-                            col.Width = new DataGridLength(45);
-                        }
-                        else
-                        {
-                            col.Width = DataGridLength.Auto;
-                        }
+                        col.Width = new DataGridLength(44);
                     }
-
-                    // 第二步：仅执行单次 UpdateLayout 统一计算所有列宽
-                    dgvResults.UpdateLayout();
-
-                    // 第三步：统一读取实际测量宽度，限幅在 60~380 像素，避免单次 UpdateLayout 多达数十次引发假死
-                    foreach (DataGridColumn col in dgvResults.Columns)
+                    else if (col.Width.IsAuto || col.ActualWidth < 60)
                     {
-                        if (col is DataGridCheckBoxColumn) continue;
-                        double desired = Math.Ceiling(col.ActualWidth) + 12;
-                        col.Width = new DataGridLength(Math.Clamp(desired, 60, 380));
+                        col.Width = DataGridLength.Auto;
                     }
                 }
-                finally
+
+                dgvResults.UpdateLayout();
+
+                foreach (DataGridColumn col in dgvResults.Columns)
                 {
-                    dgvResults.EnableRowVirtualization = wasVirtual;
-                    try { dgvResults.Items.Refresh(); } catch { }
+                    if (col is DataGridCheckBoxColumn) continue;
+                    double desired = Math.Ceiling(col.ActualWidth) + 10;
+                    if (desired > 360)
+                    {
+                        col.Width = new DataGridLength(360);
+                    }
+                    else if (desired < 64)
+                    {
+                        col.Width = new DataGridLength(64);
+                    }
                 }
             }
             catch (Exception ex)
@@ -1701,10 +1759,11 @@ namespace ITAssetManager.Wpf
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
-            _cts?.Cancel();
-            _scanCts?.Cancel();
+            try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+            try { _scanCts?.Cancel(); } catch (ObjectDisposedException) { }
+            try { _preCheckCts?.Cancel(); } catch (ObjectDisposedException) { }
             btnCancel.IsEnabled = false;
-            AppendLog("已请求取消采集…");
+            AppendLog("已请求取消当前任务…");
         }
 
         private void SetCollectingState(bool collecting)
@@ -1864,25 +1923,28 @@ namespace ITAssetManager.Wpf
             new HardwareDiffWindow(result).ShowDialogCentered();
         }
 
-        /// <summary>与台账比对：启动 CMDB 权重对账引擎，智能识别归并、硬件漂移与影子资产</summary>
+        /// <summary>与台账比对：后台线程执行 CMDB 权重对账引擎，避免 O(N×M) 阻塞 UI 线程</summary>
         private async Task CompareAllAsync()
         {
             List<MachineDiscoveryResult> targets = GetResultsSnapshot().Where(x => x.Success).ToList();
             if (targets.Count == 0) return;
 
             var allAssets = await _assetRepository.GetAllAssetsForReportAsync();
-            foreach (MachineDiscoveryResult result in targets)
+            await Task.Run(() =>
             {
-                var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
-                result.CompareResult = rec.StatusDisplay;
-                result.DriftDetails = rec.DriftSummary;
-                result.ReconciliationScore = rec.MatchScore;
-                result.MatchEvidence = rec.MatchEvidence;
-                if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
+                foreach (MachineDiscoveryResult result in targets)
                 {
-                    result.SwNo = rec.MatchedAsset.SwNo;
+                    var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
+                    result.CompareResult = rec.StatusDisplay;
+                    result.DriftDetails = rec.DriftSummary;
+                    result.ReconciliationScore = rec.MatchScore;
+                    result.MatchEvidence = rec.MatchEvidence;
+                    if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
+                    {
+                        result.SwNo = rec.MatchedAsset.SwNo;
+                    }
                 }
-            }
+            });
             try { dgvResults.Items.Refresh(); } catch { }
         }
 
@@ -1900,26 +1962,29 @@ namespace ITAssetManager.Wpf
             var allAssets = await _assetRepository.GetAllAssetsForReportAsync();
             int drift = 0, merged = 0, shadow = 0, consistent = 0;
 
-            foreach (var result in targets)
+            await Task.Run(() =>
             {
-                var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
-                result.CompareResult = rec.StatusDisplay;
-                result.DriftDetails = rec.DriftSummary;
-                result.ReconciliationScore = rec.MatchScore;
-                result.MatchEvidence = rec.MatchEvidence;
-                if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
+                foreach (var result in targets)
                 {
-                    result.SwNo = rec.MatchedAsset.SwNo;
-                }
+                    var rec = AssetReconciliationEngine.Reconcile(result, allAssets);
+                    result.CompareResult = rec.StatusDisplay;
+                    result.DriftDetails = rec.DriftSummary;
+                    result.ReconciliationScore = rec.MatchScore;
+                    result.MatchEvidence = rec.MatchEvidence;
+                    if (rec.MatchedAsset != null && !string.IsNullOrEmpty(rec.MatchedAsset.SwNo))
+                    {
+                        result.SwNo = rec.MatchedAsset.SwNo;
+                    }
 
-                switch (rec.Status)
-                {
-                    case AssetReconciliationEngine.ReconciliationStatus.HardwareDrift: drift++; break;
-                    case AssetReconciliationEngine.ReconciliationStatus.MatchAndMerged: merged++; break;
-                    case AssetReconciliationEngine.ReconciliationStatus.ShadowIT: shadow++; break;
-                    case AssetReconciliationEngine.ReconciliationStatus.MatchAndConsistent: consistent++; break;
+                    switch (rec.Status)
+                    {
+                        case AssetReconciliationEngine.ReconciliationStatus.HardwareDrift: drift++; break;
+                        case AssetReconciliationEngine.ReconciliationStatus.MatchAndMerged: merged++; break;
+                        case AssetReconciliationEngine.ReconciliationStatus.ShadowIT: shadow++; break;
+                        case AssetReconciliationEngine.ReconciliationStatus.MatchAndConsistent: consistent++; break;
+                    }
                 }
-            }
+            });
 
             try { dgvResults.Items.Refresh(); } catch { }
 
@@ -2051,6 +2116,11 @@ namespace ITAssetManager.Wpf
         private async void BtnImport_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前角色为只读权限，无法执行资产入库或更新。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             List<MachineDiscoveryResult> selected = GetResultsSnapshot().Where(x => x.IsSelected && x.Success).ToList();
             if (selected.Count == 0)
             {
@@ -2101,9 +2171,9 @@ namespace ITAssetManager.Wpf
                     // 逐台隔离：单台失败（如 IP 超长截断、网络中断）只记日志并继续下一台，不卡死整批
                     try
                     {
-                        // 优先按实际匹配到的台账资产更新
-                        Asset? existing = await _assetRepository.GetAssetByHostKeyAsync(result.HostName, result.HostSN, result.MacAddress)
-                            ?? (await _assetRepository.IsSwNoExistsAsync(result.SwNo) ? await _assetRepository.GetAssetBySwNoAsync(result.SwNo) : null);
+                        // 优先按对账/手工确认的 SwNo 精确匹配，其次回退物理身份键，杜绝错覆
+                        Asset? existing = (!string.IsNullOrWhiteSpace(result.SwNo) ? await _assetRepository.GetAssetBySwNoAsync(result.SwNo) : null)
+                            ?? await _assetRepository.GetAssetByHostKeyAsync(result.HostName, result.HostSN, result.MacAddress);
 
                         if (existing != null)
                         {
@@ -2113,6 +2183,21 @@ namespace ITAssetManager.Wpf
                             // 台账已有同编号或同物理身份资产：用本次采集结果更新（支持勾选只更新硬件，保护使用人/部门不被覆盖）
                             string? changeSummary = await _assetRepository.UpdateAssetFromDiscoveryAsync(
                                 targetSwNo, result, CurrentUser.RealName ?? "Admin", preserveOwnerAndDept: protectOwner);
+
+                            // 同步完整模式采集到的软件清单、补丁与安全健康态（此前更新分支遗漏导致软件清单静默丢失）
+                            if (result.Software.Count > 0)
+                            {
+                                try { await _softwareRepository.SyncSoftwareAsync(targetSwNo, result.Software); } catch { }
+                            }
+                            if (result.Hotfixes.Count > 0)
+                            {
+                                try { await _softwareRepository.SyncHotfixesAsync(targetSwNo, result.Hotfixes); } catch { }
+                            }
+                            if (result.SecurityHealth != null)
+                            {
+                                try { await _softwareRepository.SyncSecurityHealthAsync(targetSwNo, result.SecurityHealth); } catch { }
+                            }
+
                             // 入库成功后，比对状态重置为“与台账一致”（消警闭环）
                             await _assetRepository.ApplyCompareResultAsync(targetSwNo, "与台账一致", CurrentUser.RealName ?? "Admin");
                             result.CompareResult = "与台账一致";
@@ -2123,14 +2208,26 @@ namespace ITAssetManager.Wpf
                             continue;
                         }
 
+                        // 防御空 SwNo 及与回收站软删除记录主键冲突（SQL 2627）
+                        string insertSwNo = string.IsNullOrWhiteSpace(result.SwNo)
+                            ? (!string.IsNullOrWhiteSpace(result.HostName) ? result.HostName.Trim() : result.Host.Trim())
+                            : result.SwNo.Trim();
+                        if (await _assetRepository.IsSwNoExistsAsync(insertSwNo))
+                        {
+                            insertSwNo = $"{insertSwNo}-{DateTime.Now:MMddHHmm}";
+                            AppendLog($"[主键避让] 编号 {result.SwNo} 存在于回收站，已自动分配新编号 {insertSwNo}");
+                        }
+                        result.SwNo = insertSwNo;
+
                         // 资产主表 + 软件清单在同一事务内入库，任一步失败整体回滚
                         bool ok = await _assetRepository.AddAssetWithSoftwareAsync(new Asset
                         {
                             SwNo = result.SwNo,
                             // 入库前可在表格直接微调：用户编辑过的「厂区」单元格优先；
-                            // 其次 AD 反查出的厂区；最后回退到顶部手动厂区输入
+                            // 其次 AD 反查出的厂区；再次当前厂区管辖域；最后回退顶部手动厂区输入
                             Site = !string.IsNullOrEmpty(result.Site) ? result.Site.Trim()
-                                : (!string.IsNullOrEmpty(result.AdSite) ? result.AdSite : txtSite.Text.Trim()),
+                                : (!string.IsNullOrEmpty(result.AdSite) ? result.AdSite
+                                : (!string.IsNullOrEmpty(CurrentUser.ScopedSite) ? CurrentUser.ScopedSite : txtSite.Text.Trim())),
                             Department = result.AdDepartment,
                             DeviceType = result.DeviceType,
                             Brand = result.Brand,
@@ -2160,6 +2257,9 @@ namespace ITAssetManager.Wpf
                             AutomoxRemark = result.AutomoxRemark,
                             CanupgradeToWin11 = result.CanupgradeToWin11,
                             UpgradeToWin11Remark = result.UpgradeToWin11Remark,
+                            SecurityBaseline = result.SecurityBaseline,
+                            HardwareIntegrityRate = result.HardwareIntegrityRate > 0 ? result.HardwareIntegrityRate : 100,
+                            UsbHistories = result.UsbHistories,
                             BuyDate = string.Empty,
                             // 新采集设备默认「闲置」：未分配负责人/部门，规避“在用必填人/部门”不变量；与网络扫描入库默认口径一致
                             Status = AssetStatus.InStock
@@ -2167,8 +2267,16 @@ namespace ITAssetManager.Wpf
 
                         if (!ok) { failed++; continue; }
                         added++;
-                        // 新资产：比对结果为“新资产”，ApplyCompareResultAsync 不会写变更履历（入库日志由 AddAssetWithSoftwareAsync 写）
-                        await _assetRepository.ApplyCompareResultAsync(result.SwNo, result.CompareResult, CurrentUser.RealName ?? "Admin");
+                        if (result.Hotfixes.Count > 0)
+                        {
+                            try { await _softwareRepository.SyncHotfixesAsync(result.SwNo, result.Hotfixes); } catch { }
+                        }
+                        if (result.SecurityHealth != null)
+                        {
+                            try { await _softwareRepository.SyncSecurityHealthAsync(result.SwNo, result.SecurityHealth); } catch { }
+                        }
+                        result.CompareResult = "与台账一致";
+                        await _assetRepository.ApplyCompareResultAsync(result.SwNo, "与台账一致", CurrentUser.RealName ?? "Admin");
                     }
                     catch (Exception ex)
                     {
@@ -2192,6 +2300,11 @@ namespace ITAssetManager.Wpf
         private async void BtnAuthorizedAudit_Click(object sender, RoutedEventArgs e)
         {
             ClosePopups();
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前角色为只读权限，无法执行减配审计复核入库。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             List<MachineDiscoveryResult> selected = GetResultsSnapshot().Where(x => x.IsSelected && x.Success).ToList();
             List<MachineDiscoveryResult> downgrades = selected.Where(x => x.IsUnauthorizedDowngrade).ToList();
 
@@ -2563,18 +2676,18 @@ namespace ITAssetManager.Wpf
             txtLog.ScrollToEnd();
         }
 
-        /// <summary>日志栏抽屉式展开/收起：默认单行（28px），展开 120px。</summary>
+        /// <summary>日志栏抽屉式展开/收起：默认 42px，展开 136px。</summary>
         private void BtnToggleLog_Click(object sender, RoutedEventArgs e)
         {
-            bool expanded = txtLog.Height > 40;
+            bool expanded = txtLog.Height > 56;
             if (expanded)
             {
-                txtLog.Height = 28;
+                txtLog.Height = 42;
                 btnToggleLog.Content = "展开日志 ▲";
             }
             else
             {
-                txtLog.Height = 120;
+                txtLog.Height = 136;
                 btnToggleLog.Content = "收起日志 ▼";
             }
             txtLog.ScrollToEnd();
@@ -2589,7 +2702,7 @@ namespace ITAssetManager.Wpf
         {
             if (dgvResults.SelectedItem is MachineDiscoveryResult r && !string.IsNullOrEmpty(r.IPAddress))
             {
-                Clipboard.SetText(r.IPAddress);
+                try { Clipboard.SetText(r.IPAddress); } catch { }
             }
         }
 
@@ -2597,7 +2710,7 @@ namespace ITAssetManager.Wpf
         {
             if (dgvResults.SelectedItem is MachineDiscoveryResult r && !string.IsNullOrEmpty(r.MacAddress))
             {
-                Clipboard.SetText(r.MacAddress);
+                try { Clipboard.SetText(r.MacAddress); } catch { }
             }
         }
 
@@ -2606,12 +2719,20 @@ namespace ITAssetManager.Wpf
             if (dgvResults.SelectedItem is MachineDiscoveryResult r)
             {
                 string text = !string.IsNullOrEmpty(r.HostSN) ? r.HostSN : r.HostName;
-                if (!string.IsNullOrEmpty(text)) Clipboard.SetText(text);
+                if (!string.IsNullOrEmpty(text))
+                {
+                    try { Clipboard.SetText(text); } catch { }
+                }
             }
         }
 
         private async void MiTransferToNetworkDevice_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前角色为只读权限，无法转入网络设备台账。", "权限限制", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (dgvResults.SelectedItem is not MachineDiscoveryResult r) return;
             string ip = !string.IsNullOrEmpty(r.IPAddress) ? r.IPAddress.Split(';')[0].Trim() : r.Host;
             string name = !string.IsNullOrEmpty(r.HostName) ? r.HostName : "未命名网络设备";

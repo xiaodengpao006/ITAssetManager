@@ -126,21 +126,16 @@ namespace ITAssetManager
                 last = await CollectWithRetryAsync(host, cred, onRetry, maxRetries, cancellationToken, options);
                 if (last.Success || last.ErrorMessage == "已取消")
                 {
-                    if (i > 0 && !string.IsNullOrEmpty(cred.Username))
+                    if (last.Success && i > 0 && !string.IsNullOrEmpty(cred.Username))
                     {
                         last.Notes += $" [通过凭据池切换 {cred.Username} 成功采集]";
                     }
                     return last;
                 }
 
-                // 判断是否为认证/权限类错误，是则继续轮询下一个凭据；如果是网络彻底不可达或离线，直接返回不再徒劳轮询
-                bool isAuthFailure = !last.Success && (
-                    last.ErrorMessage.Contains("0x80070005") ||
-                    last.ErrorMessage.Contains("拒绝访问") ||
-                    last.ErrorMessage.Contains("Access is denied") ||
-                    last.ErrorMessage.Contains("登录失败") ||
-                    last.ErrorMessage.Contains("Authentication failed") ||
-                    last.ErrorMessage.Contains("Permission denied"));
+                // 统一使用 ClassifyFailure 判断认证/权限类错误（兼容 FriendlyError 翻译后的中文错误文案），
+                // 仅认证失败才继续轮询下一个凭据；离线或网络不可达直接返回不再徒劳轮询
+                bool isAuthFailure = !last.Success && ClassifyFailure(last.ErrorMessage) == FailureAccessDenied;
 
                 if (!isAuthFailure)
                 {
@@ -358,33 +353,26 @@ namespace ITAssetManager
                 }
             }
 
-            using (CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
+
+            Task<MachineDiscoveryResult> work = Task.Run(() => TestConnection(host, effectiveCredentials));
+            // 仅在后台阻塞任务彻底完成后再释放 timeoutCts，杜绝超时返回后后台任务触发 ObjectDisposedException
+            _ = work.ContinueWith(_ => timeoutCts.Dispose(), TaskScheduler.Default);
+
+            try
             {
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
-
-                Task<MachineDiscoveryResult> work = Task.Run(() => TestConnection(host, effectiveCredentials));
-
-                try
+                return await work.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return new MachineDiscoveryResult
                 {
-                    Task completed = await Task.WhenAny(work, Task.Delay(Timeout.Infinite, timeoutCts.Token)).ConfigureAwait(false);
-
-                    if (completed != work)
-                    {
-                        return new MachineDiscoveryResult
-                        {
-                            Host = host,
-                            Success = false,
-                            ErrorMessage = cancellationToken.IsCancellationRequested ? "已取消" :
-                                "预检超时（目标机不可达或 WMI 端口未开放）"
-                        };
-                    }
-
-                    return await work.ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    return new MachineDiscoveryResult { Host = host, Success = false, ErrorMessage = "已取消" };
-                }
+                    Host = host,
+                    Success = false,
+                    ErrorMessage = cancellationToken.IsCancellationRequested ? "已取消" :
+                        "预检超时（目标机不可达或 WMI 端口未开放）"
+                };
             }
         }
 
@@ -418,7 +406,7 @@ namespace ITAssetManager
                     }
                     else
                     {
-                        var addresses = await System.Net.Dns.GetHostAddressesAsync(host).ConfigureAwait(false);
+                        var addresses = await System.Net.Dns.GetHostAddressesAsync(host, timeoutCts.Token).ConfigureAwait(false);
                         ip = addresses.FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
                         // [未来升级预留] 支持 IPv6 双栈解析回退
                         // ip ??= addresses.FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6);
@@ -439,28 +427,36 @@ namespace ITAssetManager
                 catch (OperationCanceledException) { issues.Add("预检超时"); }
                 catch { issues.Add("Ping 探测失败"); }
 
-                // 2) TCP 135（WMI 远程端点；同步探测放入线程池）
+                // 2) TCP 135（WMI 远程端点，纯异步非阻塞探测）
                 try
                 {
-                    result.Tcp135Ok = await Task.Run(() => ProbeTcpPort(host, 135), timeoutCts.Token).ConfigureAwait(false);
+                    result.Tcp135Ok = IsLocalHost(host) || await ProbeTcpPortAsync(host, 135, 1500, timeoutCts.Token).ConfigureAwait(false);
                     if (!result.Tcp135Ok) issues.Add("135 端口不通（防火墙拦截或未放行 WMI）");
                 }
                 catch (OperationCanceledException) { issues.Add("预检超时"); }
                 catch { issues.Add("135 端口探测失败"); }
 
-                // 3) WMI 连接（若 135 端口不通且非本机，直接短路跳过，彻底避免阻塞挂死线程池）
+                // 3) WMI 连接（若 135 端口不通且非本机，直接短路跳过；使用 WaitAsync 强制落实 8 秒上限）
                 if (result.Tcp135Ok || IsLocalHost(host))
                 {
-                    MachineDiscoveryResult conn = await Task.Run(() => TestConnection(host, credentials), timeoutCts.Token).ConfigureAwait(false);
-                    result.WmiOk = conn.Success;
-                    if (!result.WmiOk) issues.Add("WMI 连接失败：" + conn.ErrorMessage);
+                    try
+                    {
+                        MachineDiscoveryResult conn = await Task.Run(() => TestConnection(host, credentials)).WaitAsync(timeoutCts.Token).ConfigureAwait(false);
+                        result.WmiOk = conn.Success;
+                        if (!result.WmiOk) issues.Add("WMI 连接失败：" + conn.ErrorMessage);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        result.WmiOk = false;
+                        issues.Add("WMI 连接预检超时");
+                    }
                 }
                 else
                 {
                     result.WmiOk = false;
                 }
 
-                // 4) WMI 查询权限（连接成功但查询被拒 = 权限不足，与 RPC 不可达/离线区分开）
+                // 4) WMI 查询权限（连接成功但查询被拒 = 权限不足，与 RPC 不可达/离线区分开；完整支持 LAPS 动态凭据）
                 if (result.WmiOk && OperatingSystem.IsWindows())
                 {
                     try
@@ -468,12 +464,20 @@ namespace ITAssetManager
                         result.PermissionOk = await Task.Run(() =>
                         {
                             if (!OperatingSystem.IsWindows()) return false;
-                            ConnectionOptions options = BuildConnectionOptions(credentials);
-                            ManagementScope scope = new ManagementScope(BuildScopePath(host), options);
+                            DiscoveryCredentials effectiveCreds = ResolveEffectiveCredentials(host, credentials);
+                            ConnectionOptions options = BuildConnectionOptions(effectiveCreds);
+                            bool isLocal = IsLocalHost(host);
+                            if (isLocal)
+                            {
+                                options.Username = null;
+                                options.Password = null;
+                                options.Authority = null;
+                            }
+                            ManagementScope scope = BuildScope(host, @"root\cimv2", options, isLocal);
                             scope.Connect();
                             _ = QueryScalar(scope, "Win32_BIOS", "SerialNumber");
                             return true;
-                        }, timeoutCts.Token).ConfigureAwait(false);
+                        }).WaitAsync(timeoutCts.Token).ConfigureAwait(false);
                         if (!result.PermissionOk) issues.Add("WMI 可连接但查询被拒（权限不足）");
                     }
                     catch (OperationCanceledException) { issues.Add("预检超时"); }
@@ -555,6 +559,7 @@ namespace ITAssetManager
             DiscoveryCredentials effectiveCredentials = ResolveEffectiveCredentials(host, credentials);
             string mode = credentials.ProtocolMode ?? "Auto";
 
+            PreflightTriageResult triage = PreflightTriageResult.WmiDcom;
             if (!local)
             {
                 if (mode.Equals("SSH", StringComparison.OrdinalIgnoreCase))
@@ -562,28 +567,26 @@ namespace ITAssetManager
                     return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
                 }
 
-                // 全球IT经理级前置探活嗅探分流：150ms 并发探活 5985/135/22/445，离线主机 0 秒极速跳过
-                var triage = PreflightTriageAsync(host, 180, cancellationToken).GetAwaiter().GetResult();
+                // 全球IT经理级前置探活嗅探分流：600ms 并发探活 5985/135/22/445（兼顾跨 VLAN/VPN 延迟），离线主机极速跳过
+                triage = PreflightTriageAsync(host, 600, cancellationToken).GetAwaiter().GetResult();
                 if (triage == PreflightTriageResult.OfflineOrBlocked)
                 {
                     result.Success = false;
-                    result.ErrorMessage = "目标机离线或管理端口（5985/135/22/445）均未开放，前置嗅探 0 秒极速跳过";
+                    result.ErrorMessage = "目标机离线或管理端口（5985/135/22/445）均未开放，前置嗅探极速跳过";
                     return result;
                 }
 
-                if (triage == PreflightTriageResult.LinuxOrMacSsh || mode.Equals("SSH", StringComparison.OrdinalIgnoreCase))
+                // 仅在 Auto 模式下才将纯 SSH 端点自动分流至 SSH；若用户显式指定 WMI/WinRM 则严格尊重协议选择
+                if (mode.Equals("Auto", StringComparison.OrdinalIgnoreCase) && triage == PreflightTriageResult.LinuxOrMacSsh)
                 {
                     return HeterogeneousDiscoveryService.CollectViaSshAsync(host, effectiveCredentials, cancellationToken).GetAwaiter().GetResult();
                 }
 
-                if (triage == PreflightTriageResult.WinRmPreferred)
-                {
-                    result.Protocol = "WinRM/WS-Man";
-                }
-                else
-                {
-                    result.Protocol = "WMI";
-                }
+                result.Protocol = triage == PreflightTriageResult.WinRmPreferred ? "WinRM/WMI" : "WMI";
+            }
+            else
+            {
+                result.Protocol = "本地WMI";
             }
 
             if (!OperatingSystem.IsWindows())
@@ -609,8 +612,6 @@ namespace ITAssetManager
                 ManagementScope scope = BuildScope(host, @"root\cimv2", connOptions, local);
                 scope.Connect();
 
-                result.Protocol = ProbeTcpPort(host, 5985, 300) ? "WinRM/WMI" : "WMI";
-
                 // —— 核心硬件（全部模式必采；单项失败不影响其他项）——
                 result.HostName = QueryScalar(scope, "Win32_ComputerSystem", "Name") ?? host;
                 result.Brand = CleanVendorValue(QueryScalar(scope, "Win32_ComputerSystem", "Manufacturer"));
@@ -619,6 +620,7 @@ namespace ITAssetManager
                 result.RawLogonAccount = rawLogon;
                 result.OwnerName = StripDomain(rawLogon);
                 result.HostSN = CleanVendorValue(QueryScalar(scope, "Win32_BIOS", "SerialNumber"));
+                result.DeviceUuid = CleanDeviceUuid(QueryScalar(scope, "Win32_ComputerSystemProduct", "UUID"));
                 cancellationToken.ThrowIfCancellationRequested();
                 result.Processor = QueryCpu(scope);
                 var memInfo = QueryDetailedMemoryInfo(scope);
@@ -676,9 +678,12 @@ namespace ITAssetManager
                 // 软件清单是最慢的采集项（远程注册表逐项枚举），仅勾选时执行；并同步提取系统已装补丁
                 if (o.Software)
                 {
-                    result.Software = ReadInstalledSoftware(host, connOptions, local);
-                    result.Hotfixes = ReadHotfixes(host, connOptions, local);
+                    result.Software = ReadInstalledSoftware(host, connOptions, local, cancellationToken);
+                    result.Hotfixes = ReadHotfixes(scope);
                 }
+
+                // 资产编号默认取主机名（必须在 USB 取证前赋值，避免取证记录 SwNo 为空）
+                result.SwNo = string.IsNullOrWhiteSpace(result.HostName) ? host : result.HostName;
 
                 // —— 移动存储与 U 盘插拔底层取证 (USBSTOR 痕迹) ——
                 try
@@ -693,9 +698,6 @@ namespace ITAssetManager
                     }
                 }
                 catch { /* 忽略个别机器取证失败，不影响整机资产入库 */ }
-
-                // 资产编号默认取主机名（入库前可在表格中修改）
-                result.SwNo = string.IsNullOrWhiteSpace(result.HostName) ? host : result.HostName;
 
                 // —— Agent 本机实机遥测采集（SSD SMART 寿命 / 近30天蓝屏 / 近14天主使用人）——
                 if (local)
@@ -741,34 +743,26 @@ namespace ITAssetManager
             string host, DiscoveryCredentials credentials, CancellationToken cancellationToken = default,
             CollectOptions? options = null)
         {
-            using (CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(MachineTimeout);
+
+            // 把超时令牌传进阻塞采集：超时后僵尸任务会在下一个查询边界尽早退出，待任务彻底结束后再释放 timeoutCts 防 ObjectDisposedException
+            Task<MachineDiscoveryResult> work = Task.Run(() => Collect(host, credentials, timeoutCts.Token, options));
+            _ = work.ContinueWith(_ => timeoutCts.Dispose(), TaskScheduler.Default);
+
+            try
             {
-                timeoutCts.CancelAfter(MachineTimeout);
-
-                // 把超时令牌传进阻塞采集：超时后僵尸任务会在下一个查询边界尽早退出，减少线程占用
-                Task<MachineDiscoveryResult> work = Task.Run(() => Collect(host, credentials, timeoutCts.Token, options));
-
-                try
+                return await work.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return new MachineDiscoveryResult
                 {
-                    Task completed = await Task.WhenAny(work, Task.Delay(Timeout.Infinite, timeoutCts.Token));
-
-                    if (completed != work)
-                    {
-                        return new MachineDiscoveryResult
-                        {
-                            Host = host,
-                            Success = false,
-                            ErrorMessage = cancellationToken.IsCancellationRequested ? "已取消" :
-                                "采集超时（超过 " + (int)MachineTimeout.TotalSeconds + " 秒）"
-                        };
-                    }
-
-                    return await work;
-                }
-                catch (OperationCanceledException)
-                {
-                    return new MachineDiscoveryResult { Host = host, Success = false, ErrorMessage = "已取消" };
-                }
+                    Host = host,
+                    Success = false,
+                    ErrorMessage = cancellationToken.IsCancellationRequested ? "已取消" :
+                        "采集超时（超过 " + (int)MachineTimeout.TotalSeconds + " 秒）"
+                };
             }
         }
 
@@ -838,9 +832,10 @@ namespace ITAssetManager
 
         public static string BuildWmiEnableScriptForHosts(IEnumerable<string>? targetHosts)
         {
+            // 白名单清洗主机标识，杜绝换行符或批处理元字符注入 .bat 脚本
             List<string> hosts = (targetHosts ?? Enumerable.Empty<string>())
-                .Select(h => h?.Trim() ?? string.Empty)
-                .Where(h => h.Length > 0)
+                .Select(h => LanScanner.CleanHostLine(h ?? string.Empty))
+                .Where(h => h.Length > 0 && h.All(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' or ':'))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(h => h, StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -924,8 +919,12 @@ namespace ITAssetManager
                 return FailureRpc;
             }
             if (m.Contains("0x80070005") || m.IndexOf("Access denied", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                m.IndexOf("Access is denied", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                m.IndexOf("Authentication failed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                m.IndexOf("Permission denied", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 m.Contains("UnauthorizedAccess") || m.Contains("0x8007052E") || m.Contains("0x80041064") ||
-                m.Contains("0x80041003") || m.Contains("用户名或密码错误") ||
+                m.Contains("0x80041003") || m.Contains("用户名或密码错误") || m.Contains("密码错误") ||
+                m.Contains("登录失败") || m.Contains("鉴权失败") ||
                 m.Contains("本地连接无法指定远程凭据") || m.Contains("权限不足") || m.Contains("拒绝访问"))
             {
                 return FailureAccessDenied;
@@ -1211,7 +1210,10 @@ namespace ITAssetManager
         [SupportedOSPlatform("windows")]
         private static string QueryCpu(ManagementScope scope)
         {
-            HashSet<string> unique = new HashSet<string>(QueryStringList(scope, "Win32_Processor", "Name"));
+            HashSet<string> unique = new HashSet<string>(
+                QueryStringList(scope, "Win32_Processor", "Name")
+                    .Select(s => s.Trim())
+                    .Where(s => s.Length > 0));
             string names = string.Join(" / ", unique);
 
             // 核数/线程数（多路 CPU 时累加）
@@ -1676,11 +1678,11 @@ namespace ITAssetManager
                             string? id = obj["DeviceID"]?.ToString();
                             ulong size = ToUInt64(obj["Size"]);
                             ulong free = ToUInt64(obj["FreeSpace"]);
-                            if (!string.IsNullOrWhiteSpace(id) && id.StartsWith("C", StringComparison.OrdinalIgnoreCase) && free > 0)
+                            if (!string.IsNullOrWhiteSpace(id) && id.StartsWith("C", StringComparison.OrdinalIgnoreCase) && size > 0)
                             {
-                                int? percent = size > 0 ? (int)(free * 100.0 / size) : null;
-                                string text = id + " 剩余 " + FormatBytes(free) + (size > 0 ? " / " + FormatBytes(size) : string.Empty) +
-                                    (percent.HasValue ? "（" + percent.Value + "%）" : string.Empty);
+                                int percent = (int)(free * 100.0 / size);
+                                string freeDisplay = free > 0 ? FormatBytes(free) : "0 GB";
+                                string text = id + " 剩余 " + freeDisplay + " / " + FormatBytes(size) + "（" + percent + "%）";
                                 return (text, percent);
                             }
                         }
@@ -2133,17 +2135,7 @@ namespace ITAssetManager
 
         private static double ParseMemoryGb(string ramStr)
         {
-            try
-            {
-                var m = System.Text.RegularExpressions.Regex.Match(ramStr, @"(\d+(\.\d+)?)");
-                if (m.Success && double.TryParse(m.Value, out double val))
-                {
-                    if (ramStr.Contains("MB", StringComparison.OrdinalIgnoreCase)) return val / 1024.0;
-                    return val;
-                }
-            }
-            catch { }
-            return 0;
+            return ParseRamGb(ramStr) ?? 0;
         }
 
         private static double ParseDiskGb(string diskStr)
@@ -2585,7 +2577,7 @@ namespace ITAssetManager
         }
 
         [SupportedOSPlatform("windows")]
-        private static List<SoftwareInfo> ReadInstalledSoftware(string host, ConnectionOptions options, bool local)
+        private static List<SoftwareInfo> ReadInstalledSoftware(string host, ConnectionOptions options, bool local, CancellationToken cancellationToken = default)
         {
             List<SoftwareInfo> list = new List<SoftwareInfo>();
 
@@ -2605,29 +2597,37 @@ namespace ITAssetManager
                 }
                 else
                 {
-                    // 1) 首选尝试远程注册表（若 RemoteRegistry 服务开启）
+                    // 当使用指定远程凭据时，OpenRemoteBaseKey 只能使用本地进程令牌，优先使用认证后的 WMI StdRegProv
+                    bool useSpecifiedCreds = !string.IsNullOrWhiteSpace(options.Username);
                     bool remoteRegSuccess = false;
-                    try
+                    if (!useSpecifiedCreds)
                     {
-                        using (RegistryKey remote = RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine, host))
+                        try
                         {
-                            AddFromUninstallKey(remote, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x64");
-                            AddFromUninstallKey(remote, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x86");
-                            remoteRegSuccess = list.Count > 0;
+                            using (RegistryKey remote = RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine, host))
+                            {
+                                AddFromUninstallKey(remote, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x64");
+                                AddFromUninstallKey(remote, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", list, "HKLM", "x86");
+                                remoteRegSuccess = list.Count > 0;
+                            }
                         }
+                        catch { /* 远程注册表服务默认未开启，回退到 WMI 标准注册表接口 */ }
                     }
-                    catch { /* 远程注册表服务默认未开启，回退到 WMI 标准注册表接口 */ }
 
-                    // 2) 远程注册表不可达时，回退到 WMI 标准注册表提供程序 StdRegProv（Windows 内置，无需开启 RemoteRegistry 服务，复用现有 135/RPC 通道）
+                    // 2) 回退到 WMI 标准注册表提供程序 StdRegProv（Windows 内置，无需开启 RemoteRegistry 服务，复用凭据与 135/RPC 通道）
                     if (!remoteRegSuccess || list.Count == 0)
                     {
-                        List<SoftwareInfo> wmiList = ReadSoftwareViaStdRegProv(host, options, local);
+                        List<SoftwareInfo> wmiList = ReadSoftwareViaStdRegProv(host, options, local, cancellationToken);
                         if (wmiList.Count > 0)
                         {
                             list = wmiList;
                         }
                     }
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch
             {
@@ -2731,7 +2731,7 @@ namespace ITAssetManager
         /// 只要目标机开放 WMI（135 端口），即可直接读取 64 位与 32 位 Uninstall 注册表项。
         /// </summary>
         [SupportedOSPlatform("windows")]
-        private static List<SoftwareInfo> ReadSoftwareViaStdRegProv(string host, ConnectionOptions options, bool local)
+        private static List<SoftwareInfo> ReadSoftwareViaStdRegProv(string host, ConnectionOptions options, bool local, CancellationToken cancellationToken = default)
         {
             List<SoftwareInfo> list = new List<SoftwareInfo>();
             try
@@ -2751,6 +2751,7 @@ namespace ITAssetManager
 
                 foreach (var item in searchPaths)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
                         using ManagementBaseObject inParams = regClass.GetMethodParameters("EnumKey");
@@ -2761,11 +2762,18 @@ namespace ITAssetManager
                         {
                             foreach (string subKey in subKeys)
                             {
+                                cancellationToken.ThrowIfCancellationRequested();
                                 if (string.IsNullOrWhiteSpace(subKey)) continue;
                                 string fullSubKeyPath = item.Path + "\\" + subKey;
 
                                 string displayName = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "DisplayName");
                                 if (string.IsNullOrWhiteSpace(displayName)) continue;
+
+                                // 与本地注册表过滤口径一致：剔除系统组件与附属补丁子项
+                                uint? sysComp = GetRegDwordValue(regClass, HKLM, fullSubKeyPath, "SystemComponent");
+                                if (sysComp.HasValue && sysComp.Value == 1) continue;
+                                string parentKey = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "ParentKeyName");
+                                if (!string.IsNullOrWhiteSpace(parentKey)) continue;
 
                                 string displayVersion = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "DisplayVersion");
                                 string publisher = GetRegStringValue(regClass, HKLM, fullSubKeyPath, "Publisher");
@@ -2793,9 +2801,11 @@ namespace ITAssetManager
                             }
                         }
                     }
+                    catch (OperationCanceledException) { throw; }
                     catch { /* 忽略单个分支读取失败 */ }
                 }
             }
+            catch (OperationCanceledException) { throw; }
             catch { /* StdRegProv 不可用时返回空列表 */ }
             return list;
         }
@@ -2839,15 +2849,14 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 深度提取系统已安装补丁（QFE / Win32_QuickFixEngineering）
+        /// 深度提取系统已安装补丁（QFE / Win32_QuickFixEngineering，直接复用已建连的 root\cimv2 Scope）
         /// </summary>
         [SupportedOSPlatform("windows")]
-        private static List<HotfixInfo> ReadHotfixes(string host, ConnectionOptions options, bool local)
+        private static List<HotfixInfo> ReadHotfixes(ManagementScope scope)
         {
             List<HotfixInfo> hotfixes = new List<HotfixInfo>();
             try
             {
-                ManagementScope scope = BuildScope(host, @"root\cimv2", options, local);
                 if (!scope.IsConnected) scope.Connect();
                 using ManagementObjectSearcher searcher = new ManagementObjectSearcher(
                     scope, new ObjectQuery("SELECT HotFixID, Description, InstalledOn, InstalledBy FROM Win32_QuickFixEngineering"));
@@ -3022,6 +3031,19 @@ namespace ITAssetManager
             if (string.IsNullOrWhiteSpace(user)) return string.Empty;
             int idx = user.IndexOf('\\');
             return idx >= 0 ? user.Substring(idx + 1) : user;
+        }
+
+        private static string CleanDeviceUuid(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            string u = raw.Trim().ToUpperInvariant();
+            if (u == "00000000-0000-0000-0000-000000000000" ||
+                u == "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" ||
+                u == "03000200-0400-0500-0006-000700080009")
+            {
+                return string.Empty;
+            }
+            return u;
         }
 
         private static string CleanVendorValue(string? value)
@@ -3232,8 +3254,9 @@ namespace ITAssetManager
                 var scope = new ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
                 scope.Connect();
                 using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT Wear FROM MSFT_StorageReliabilityCounter"));
+                using ManagementObjectCollection results = searcher.Get();
                 int? minRemaining = null;
-                foreach (ManagementObject obj in searcher.Get())
+                foreach (ManagementObject obj in results)
                 {
                     using (obj)
                     {
@@ -3265,8 +3288,9 @@ namespace ITAssetManager
                 scope.Connect();
                 string query = $"SELECT EventCode, SourceName FROM Win32_NTLogEvent WHERE Logfile='System' AND EventCode=1001 AND TimeGenerated >= '{since}'";
                 using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(query));
+                using ManagementObjectCollection results = searcher.Get();
                 int count = 0;
-                foreach (ManagementObject obj in searcher.Get())
+                foreach (ManagementObject obj in results)
                 {
                     using (obj)
                     {
@@ -3296,9 +3320,10 @@ namespace ITAssetManager
                 scope.Connect();
                 string query = $"SELECT InsertionStrings, TimeGenerated FROM Win32_NTLogEvent WHERE Logfile='Security' AND EventCode=4624 AND TimeGenerated >= '{since}'";
                 using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(query));
+                using ManagementObjectCollection results = searcher.Get();
                 var userCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 int scanned = 0;
-                foreach (ManagementObject obj in searcher.Get())
+                foreach (ManagementObject obj in results)
                 {
                     using (obj)
                     {

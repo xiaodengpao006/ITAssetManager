@@ -57,12 +57,22 @@ namespace ITAssetManager
 
         public string IconSymbol => DeviceType switch
         {
-            var t when t.Contains("打印") => "🖨️",
-            var t when t.Contains("路由") => "🌐",
-            var t when t.Contains("防火墙") => "🛡️",
-            var t when t.Contains("服务器") => "🖥️",
-            var t when t.Contains("存储") || t.Contains("NAS") => "💾",
-            _ => "🔌"
+            var t when t.Contains("打印") => "PRN",
+            var t when t.Contains("路由") => "RTR",
+            var t when t.Contains("防火墙") => "FW",
+            var t when t.Contains("服务器") => "SRV",
+            var t when t.Contains("存储") || t.Contains("NAS") => "NAS",
+            _ => "SW"
+        };
+
+        public string IconKey => DeviceType switch
+        {
+            var t when t.Contains("打印") => "IconPrinter",
+            var t when t.Contains("路由") => "IconNetwork",
+            var t when t.Contains("防火墙") => "IconShieldCheck",
+            var t when t.Contains("服务器") => "IconServer",
+            var t when t.Contains("存储") || t.Contains("NAS") => "IconArchive",
+            _ => "IconPlug"
         };
     }
 
@@ -122,6 +132,9 @@ namespace ITAssetManager
         public string SwitchName { get; set; } = string.Empty;
         public string SwitchIp { get; set; } = string.Empty;
         public string PortName { get; set; } = string.Empty; // 如 GigabitEthernet1/0/23
+        public int? ResolvedIfIndex { get; set; }
+        public bool IsSnmpVerified { get; set; }
+        public string SourceBadge => IsSnmpVerified ? "SNMP 实测" : "网段推算";
         public int VlanId { get; set; } = 1;
         public string PortStatus { get; set; } = "Up (1000M/全双工)";
 

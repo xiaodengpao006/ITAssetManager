@@ -141,21 +141,22 @@ namespace ITAssetManager
                 summary.Items.Add(item);
             }
 
-            summary.TotalReclaimedSeats = summary.Items.Count(x => x.ReclaimStatus == "已自动回收");
+            summary.TotalReclaimedSeats = summary.Items.Count(x => x.ReclaimStatus == "已自动回收" || x.ReclaimStatus == "待释放 (已满14天)");
             summary.TotalGracePeriodSeats = summary.Items.Count(x => x.ReclaimStatus == "冷静期待释放");
             summary.TotalExemptSeats = summary.Items.Count(x => x.IsOnLeaveExempt);
             summary.TotalAnnualSavings = summary.Items
-                .Where(x => x.ReclaimStatus == "已自动回收")
+                .Where(x => x.ReclaimStatus == "已自动回收" || x.ReclaimStatus == "待释放 (已满14天)")
                 .Sum(x => x.AnnualSeatCost);
 
             return summary;
         }
 
         /// <summary>
-        /// 执行单台或批量软件席位回收沙箱动作
+        /// 执行单台或批量软件席位回收动作（强 RBAC + 审计留痕）
         /// </summary>
         public async Task<bool> ExecuteAutoReclaimAsync(string swNo, string licenseType, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("回收商业软件许可证席位");
             if (string.IsNullOrWhiteSpace(swNo)) return false;
 
             try
@@ -163,20 +164,27 @@ namespace ITAssetManager
                 await AssetStatusAutomationEngine.Instance.Repository.RecordStatusAuditLogAsync(
                     swNo, "闲置", "闲置",
                     StatusTransitionTrigger.RecommendationApproved,
-                    $"[软件席位自动回收] 成功调用 API 解绑并回收高价值商业许可证【{licenseType}】，年化节省成本已自动计入 CIO 预算看板",
+                    $"[软件席位自动回收] 成功解绑并回收高价值商业许可证【{licenseType}】，年化节省成本已计入预算看板",
                     100, operatorName, $"License={licenseType}");
                 return true;
             }
-            catch { }
-
-            return false;
+            catch (UnauthorizedAccessException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("SoftwareLicenseAutoReclaimService.ExecuteAutoReclaimAsync", ex);
+                return false;
+            }
         }
 
         /// <summary>
-        /// 一键设置/解除休假豁免保护
+        /// 一键设置/解除休假豁免保护（强 RBAC + 幂等防重复追加）
         /// </summary>
         public async Task<bool> SetLeaveExemptionAsync(string swNo, bool isExempt, string operatorName)
         {
+            CurrentUser.EnsureCanEdit("设置休假许可豁免保护");
             if (string.IsNullOrWhiteSpace(swNo)) return false;
 
             try
@@ -185,13 +193,19 @@ namespace ITAssetManager
                 var asset = await repo.GetAssetBySwNoAsync(swNo);
                 if (asset == null) return false;
 
+                string remark = asset.Remark ?? string.Empty;
                 if (isExempt)
                 {
-                    asset.Remark = (asset.Remark + " [HR休假在册]").Trim();
+                    if (!remark.Contains("[HR休假在册]", StringComparison.OrdinalIgnoreCase))
+                    {
+                        asset.Remark = string.IsNullOrWhiteSpace(remark) ? "[HR休假在册]" : $"{remark.Trim()} [HR休假在册]";
+                    }
                 }
                 else
                 {
-                    asset.Remark = (asset.Remark ?? "").Replace("[HR休假在册]", "").Trim();
+                    asset.Remark = remark
+                        .Replace("[HR休假在册]", string.Empty, StringComparison.OrdinalIgnoreCase)
+                        .Trim();
                 }
                 asset.UpdatedAt = DateTime.Now;
 
@@ -201,24 +215,37 @@ namespace ITAssetManager
                     await AssetStatusAutomationEngine.Instance.Repository.RecordStatusAuditLogAsync(
                         swNo, asset.Status, asset.Status,
                         StatusTransitionTrigger.RecommendationApproved,
-                        isExempt ? "已标记为 HR 休假人员，永久豁免商业软件席位自动回收" : "已解除 HR 休假豁免保护，重新纳入许可治理",
+                        isExempt ? "已标记为 HR 休假人员，豁免商业软件席位自动回收" : "已解除 HR 休假豁免保护，重新纳入许可治理",
                         100, operatorName, $"Exempt={isExempt}");
                     return true;
                 }
             }
-            catch { }
+            catch (UnauthorizedAccessException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("SoftwareLicenseAutoReclaimService.SetLeaveExemptionAsync", ex);
+            }
 
             return false;
         }
 
         /// <summary>
-        /// 导出软件许可回收与成本节约报表
+        /// 导出软件许可回收与成本节约报表（防 CSV 公式注入与千分位逗号错列）
         /// </summary>
         public void ExportReclaimReport(LicenseReclaimSummary summary, string filePath)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("== 状态联动软件许可证自动回收与财务节省审计报告 ==");
-            sb.AppendLine($"生成时间,{DateTime.Now:yyyy-MM-dd HH:mm:ss},闲置设备总计,{summary.TotalIdleDevices} 台,已回收席位,{summary.TotalReclaimedSeats} 个,冷静期席位,{summary.TotalGracePeriodSeats} 个,休假豁免席位,{summary.TotalExemptSeats} 个,年化节省总额,¥{summary.TotalAnnualSavings:N0}");
+            sb.AppendLine(CsvUtils.Escape("状态联动软件许可证自动回收与财务节省审计报告"));
+            sb.AppendLine(string.Join(",",
+                CsvUtils.Escape("生成时间"), CsvUtils.Escape(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")),
+                CsvUtils.Escape("闲置设备总计"), CsvUtils.Escape($"{summary.TotalIdleDevices} 台"),
+                CsvUtils.Escape("可回收/已回收席位"), CsvUtils.Escape($"{summary.TotalReclaimedSeats} 个"),
+                CsvUtils.Escape("冷静期席位"), CsvUtils.Escape($"{summary.TotalGracePeriodSeats} 个"),
+                CsvUtils.Escape("休假豁免席位"), CsvUtils.Escape($"{summary.TotalExemptSeats} 个"),
+                CsvUtils.Escape("年化节省总额"), CsvUtils.Escape($"¥{summary.TotalAnnualSavings:N0}")));
             sb.AppendLine();
             sb.AppendLine("资产编号,设备名称,原领用人,原所属部门,设备状态,软件许可证类型,单席位年化费用,回收状态,冷静期剩余(天),休假豁免,状态机判定与回收依据");
 

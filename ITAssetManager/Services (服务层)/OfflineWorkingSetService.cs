@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Data;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.SqlClient;
 
 namespace ITAssetManager
 {
@@ -20,8 +19,15 @@ namespace ITAssetManager
             "ITAssetManager", "Offline");
 
         private static readonly string PendingSyncFile = Path.Combine(OfflineDir, "pending_sync.json");
+        private static readonly SemaphoreSlim _ioLock = new(1, 1);
+        private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
         static OfflineWorkingSetService()
+        {
+            EnsureOfflineDir();
+        }
+
+        private static void EnsureOfflineDir()
         {
             try
             {
@@ -33,6 +39,23 @@ namespace ITAssetManager
             catch { }
         }
 
+        /// <summary>原子写文件（写临时文件后覆盖移动，避免断电或并发导致 JSON 截断损坏）</summary>
+        private static async Task WriteFileAtomicallyAsync(string targetPath, string content)
+        {
+            EnsureOfflineDir();
+            string tmpPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                await File.WriteAllTextAsync(tmpPath, content);
+                File.Move(tmpPath, targetPath, overwrite: true);
+            }
+            catch
+            {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                throw;
+            }
+        }
+
         /// <summary>
         /// 离线工作集快照打包导出（将选定厂区/部门的资产全属性持久化到本地安全沙箱）
         /// </summary>
@@ -41,8 +64,12 @@ namespace ITAssetManager
             try
             {
                 var repo = new AssetRepository();
+                string effectiveSite = !string.IsNullOrEmpty(CurrentUser.ScopedSite)
+                    ? CurrentUser.ScopedSite!
+                    : (site == "全部" ? "" : site);
+
                 var assets = await repo.GetFilteredAssetListAsync(
-                    site == "全部" ? "" : site,
+                    effectiveSite,
                     string.IsNullOrEmpty(dept) || dept == "全部" ? "" : dept,
                     "", "", true, "", false, 0, 50000, "SW_No", true);
                 if (assets == null || assets.Count == 0)
@@ -50,7 +77,7 @@ namespace ITAssetManager
                     return (false, 0, string.Empty);
                 }
 
-                var list = new List<OfflineAssetItem>();
+                var list = new List<OfflineAssetItem>(assets.Count);
                 foreach (var a in assets)
                 {
                     list.Add(new OfflineAssetItem
@@ -70,12 +97,20 @@ namespace ITAssetManager
                     });
                 }
 
-                string safeSite = string.IsNullOrWhiteSpace(site) ? "ALL" : site.Trim();
+                string safeSite = InventoryScanParser.SanitizeFileSegment(string.IsNullOrWhiteSpace(effectiveSite) ? site : effectiveSite, "ALL");
                 string fileName = $"workingset_{safeSite}_{DateTime.Now:yyyyMMdd_HHmmss}.json";
                 string fullPath = Path.Combine(OfflineDir, fileName);
 
-                string json = JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true });
-                await File.WriteAllTextAsync(fullPath, json);
+                string json = JsonSerializer.Serialize(list, JsonOpts);
+                await _ioLock.WaitAsync();
+                try
+                {
+                    await WriteFileAtomicallyAsync(fullPath, json);
+                }
+                finally
+                {
+                    _ioLock.Release();
+                }
 
                 return (true, list.Count, fullPath);
             }
@@ -112,34 +147,44 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 记录一条离线实物盘点或核验流水
+        /// 记录一条离线实物盘点或核验流水（按 TaskId + SwNo 去重，防止跨任务覆盖，使用文件锁与原子写）
         /// </summary>
         public static async Task<bool> RecordOfflineStocktakeAsync(
             string swNo, string scanStatus, string notes, string operatorName, int? taskId = null)
         {
+            if (string.IsNullOrWhiteSpace(swNo)) return false;
+
+            await _ioLock.WaitAsync();
             try
             {
-                var records = await LoadPendingSyncRecordsAsync();
-                records.RemoveAll(x => string.Equals(x.SwNo, swNo, StringComparison.OrdinalIgnoreCase));
+                var records = await LoadPendingSyncRecordsCoreAsync();
+                string cleanSw = swNo.Trim();
+                records.RemoveAll(x =>
+                    x.TaskId == taskId &&
+                    string.Equals(x.SwNo, cleanSw, StringComparison.OrdinalIgnoreCase));
 
                 records.Add(new OfflineSyncRecord
                 {
-                    SwNo = swNo.Trim(),
-                    ScanStatus = scanStatus,
-                    Notes = notes,
-                    Operator = operatorName,
+                    SwNo = cleanSw,
+                    ScanStatus = InventoryScanParser.NormalizeScanStatus(scanStatus),
+                    Notes = notes ?? string.Empty,
+                    Operator = string.IsNullOrWhiteSpace(operatorName) ? "IT运维" : operatorName.Trim(),
                     TaskId = taskId,
                     Timestamp = DateTime.Now
                 });
 
-                string json = JsonSerializer.Serialize(records, new JsonSerializerOptions { WriteIndented = true });
-                await File.WriteAllTextAsync(PendingSyncFile, json);
+                string json = JsonSerializer.Serialize(records, JsonOpts);
+                await WriteFileAtomicallyAsync(PendingSyncFile, json);
                 return true;
             }
             catch (Exception ex)
             {
                 AppLogger.Error("OfflineWorkingSetService.RecordOfflineStocktakeAsync", ex);
                 return false;
+            }
+            finally
+            {
+                _ioLock.Release();
             }
         }
 
@@ -148,14 +193,28 @@ namespace ITAssetManager
         /// </summary>
         public static async Task<List<OfflineSyncRecord>> LoadPendingSyncRecordsAsync()
         {
+            await _ioLock.WaitAsync();
+            try
+            {
+                return await LoadPendingSyncRecordsCoreAsync();
+            }
+            finally
+            {
+                _ioLock.Release();
+            }
+        }
+
+        private static async Task<List<OfflineSyncRecord>> LoadPendingSyncRecordsCoreAsync()
+        {
             try
             {
                 if (!File.Exists(PendingSyncFile)) return new List<OfflineSyncRecord>();
                 string json = await File.ReadAllTextAsync(PendingSyncFile);
                 return JsonSerializer.Deserialize<List<OfflineSyncRecord>>(json) ?? new List<OfflineSyncRecord>();
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Error("OfflineWorkingSetService.LoadPendingSyncRecordsCoreAsync", ex);
                 return new List<OfflineSyncRecord>();
             }
         }
@@ -170,42 +229,89 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 网络恢复后：一键将离线盘点记录原子回写合并入中心数据库
+        /// 过滤待同步队列并保留失败记录（纯函数辅助，便于单测验证部分失败不丢数据）
+        /// </summary>
+        public static List<OfflineSyncRecord> RetainFailedRecords(
+            IReadOnlyList<OfflineSyncRecord> original,
+            ISet<int> succeededIndices)
+        {
+            var remaining = new List<OfflineSyncRecord>();
+            for (int i = 0; i < original.Count; i++)
+            {
+                if (!succeededIndices.Contains(i))
+                {
+                    remaining.Add(original[i]);
+                }
+            }
+            return remaining;
+        }
+
+        /// <summary>
+        /// 网络恢复后：将离线盘点记录回写中心数据库；失败记录严格保留在待同步队列，绝不丢失！
         /// </summary>
         public static async Task<(bool Success, int SyncedCount, string Message)> SyncPendingRecordsToDatabaseAsync()
         {
-            var pending = await LoadPendingSyncRecordsAsync();
-            if (pending.Count == 0)
-            {
-                return (true, 0, "当前无待同步的离线盘点记录。");
-            }
+            CurrentUser.EnsureCanEdit("离线盘点记录同步");
 
-            int synced = 0;
-            var errors = new List<string>();
-
+            await _ioLock.WaitAsync();
             try
             {
+                var pending = await LoadPendingSyncRecordsCoreAsync();
+                if (pending.Count == 0)
+                {
+                    return (true, 0, "当前无待同步的离线盘点记录。");
+                }
+
+                int synced = 0;
+                var succeededIndices = new HashSet<int>();
+                var errors = new List<string>();
                 var invRepo = new InventoryRepository();
 
-                foreach (var rec in pending)
+                for (int i = 0; i < pending.Count; i++)
                 {
+                    var rec = pending[i];
                     try
                     {
+                        bool dbApplied = true;
+                        string? failureReason = null;
+
                         if (rec.TaskId.HasValue && rec.TaskId.Value > 0)
                         {
-                            if (rec.ScanStatus == "已盘点")
+                            string normalized = InventoryScanParser.NormalizeScanStatus(rec.ScanStatus);
+                            if (normalized == "已盘点" || normalized == "盘盈")
                             {
-                                await invRepo.MarkInventoriedAsync(rec.TaskId.Value, rec.SwNo, rec.Operator);
+                                var scanRes = await invRepo.ScanAssetAsync(
+                                    rec.TaskId.Value,
+                                    rec.SwNo,
+                                    rec.Operator,
+                                    allowAutoProfit: true,
+                                    forceOverwrite: false);
+
+                                if (scanRes.Outcome is InventoryScanOutcome.TaskArchived or InventoryScanOutcome.TaskNotFound or InventoryScanOutcome.OutOfScope)
+                                {
+                                    dbApplied = false;
+                                    failureReason = scanRes.Message ?? scanRes.Outcome.ToString();
+                                }
                             }
-                            else if (rec.ScanStatus.Contains("异常") || rec.ScanStatus.Contains("丢失"))
+                            else if (InventoryScanParser.IsMissingStatus(normalized))
                             {
-                                await invRepo.MarkMissingAsync(rec.TaskId.Value, rec.SwNo, rec.Operator);
+                                dbApplied = await invRepo.MarkMissingAsync(rec.TaskId.Value, rec.SwNo, rec.Operator);
+                                if (!dbApplied)
+                                {
+                                    failureReason = "任务已归档或资产不在清单内";
+                                }
                             }
                         }
 
-                        // 写入资产审计履历
+                        if (!dbApplied)
+                        {
+                            errors.Add($"{rec.SwNo}: {failureReason ?? "回写未生效"}");
+                            continue;
+                        }
+
                         string details = $"[离线模式回写] 现场离线核验完成：标记为【{rec.ScanStatus}】，备注: {rec.Notes}（离线核验时间: {rec.Timestamp:yyyy-MM-dd HH:mm}）";
                         await SqlHelper.WriteLogAsync(rec.SwNo, "离线核验同步", details, rec.Operator);
+                        succeededIndices.Add(i);
                         synced++;
                     }
                     catch (Exception ex)
@@ -214,24 +320,37 @@ namespace ITAssetManager
                     }
                 }
 
-                // 清空已同步的本地队列
-                if (File.Exists(PendingSyncFile))
+                var remaining = RetainFailedRecords(pending, succeededIndices);
+                if (remaining.Count == 0)
                 {
-                    File.Delete(PendingSyncFile);
+                    if (File.Exists(PendingSyncFile))
+                    {
+                        File.Delete(PendingSyncFile);
+                    }
+                }
+                else
+                {
+                    // 仅保留失败记录以便修复后重试，彻底杜绝部分失败清空队列导致的数据丢失
+                    string json = JsonSerializer.Serialize(remaining, JsonOpts);
+                    await WriteFileAtomicallyAsync(PendingSyncFile, json);
                 }
 
-                string msg = $"离线同步完成！共成功回写 {synced} 条现场核验记录。";
+                string msg = $"离线同步完成：成功回写 {synced} 条记录。";
                 if (errors.Count > 0)
                 {
-                    msg += $"（{errors.Count} 条失败: {string.Join("；", errors.Take(3))}）";
+                    msg += $"另有 {errors.Count} 条失败已保留待重试（{string.Join("；", errors.Take(3))}）";
                 }
 
-                return (true, synced, msg);
+                return (errors.Count == 0, synced, msg);
             }
             catch (Exception ex)
             {
                 AppLogger.Error("OfflineWorkingSetService.SyncPendingRecordsToDatabaseAsync", ex);
-                return (false, synced, "离线同步发生异常: " + ex.Message);
+                return (false, 0, "离线同步发生异常: " + ex.Message);
+            }
+            finally
+            {
+                _ioLock.Release();
             }
         }
     }

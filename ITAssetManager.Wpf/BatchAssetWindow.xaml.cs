@@ -67,6 +67,13 @@ namespace ITAssetManager.Wpf
 
         private async void BtnOk_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前账号为只读权限，无法执行批量资产修改。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (sender is Button btn) btn.IsEnabled = false;
             try
             {
                 if (_mode == BatchMode.Status)
@@ -97,8 +104,13 @@ namespace ITAssetManager.Wpf
             }
             catch (Exception ex)
             {
+                AppLogger.Error("BatchAssetWindow.BtnOk_Click", ex);
                 MessageBox.Show("批量操作失败：" + ex.Message, "系统错误",
                     MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (sender is Button b) b.IsEnabled = true;
             }
         }
     }

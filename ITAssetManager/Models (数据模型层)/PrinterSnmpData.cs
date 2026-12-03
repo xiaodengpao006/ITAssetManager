@@ -15,9 +15,16 @@ namespace ITAssetManager
         public int CurrentLevel { get; set; }
         public int MaxCapacity { get; set; }
         public int Percent { get; set; }
+        /// <summary>是否为废粉仓/回收容器 (RFC 3805 prtMarkerSuppliesClass = 4 receptacleThatIsFilled)</summary>
+        public bool IsReceptacle { get; set; }
 
-        public bool IsLow => Percent <= 15 && Percent >= 0;
-        public bool IsEmpty => Percent <= 0;
+        public bool IsLow => IsReceptacle
+            ? (Percent >= 85 && Percent <= 100)
+            : (Percent <= 15 && Percent >= 0);
+
+        public bool IsEmpty => IsReceptacle
+            ? Percent >= 100
+            : (Percent <= 0 && CurrentLevel >= 0);
 
         public string LevelDisplay => MaxCapacity > 0 && CurrentLevel >= 0
             ? $"{Percent}% ({CurrentLevel}/{MaxCapacity})"

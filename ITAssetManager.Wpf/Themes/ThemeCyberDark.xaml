@@ -14,26 +14,29 @@
          ============================================================ -->
 
     <!-- ============ 表面层级 Elevation & Surface ============ -->
-    <Color x:Key="ColorWindowBg">#090D14</Color>          <!-- Base Canvas：纯粹黑曜基底 -->
-    <Color x:Key="ColorSidebarBg">#06090F</Color>         <!-- 侧边导航：至暗深色基准 -->
-    <Color x:Key="ColorSurfaceCard">#111724</Color>       <!-- 卡片 / 表格表面：高阶暗岩蓝 -->
-    <Color x:Key="ColorSurfaceHover">#1A2234</Color>      <!-- 悬停层 -->
-    <Color x:Key="ColorSurfaceActive">#243048</Color>     <!-- 按压 / 激活加强层 -->
-    <Color x:Key="ColorBorder">#1F2C44</Color>            <!-- 1px 细微金属暗线 -->
-    <Color x:Key="ColorBorderStrong">#324568</Color>      <!-- 强调金属边框 -->
-    <Color x:Key="ColorInputBg">#0C101B</Color>           <!-- 输入框底色 -->
-    <Color x:Key="ColorRowAlt">#0D121E</Color>            <!-- 表格微隔行底色 -->
-    <Color x:Key="ColorOverlay">#111724</Color>           <!-- 抽屉/浮层底色 -->
+    <Color x:Key="ColorWindowBg">#0B0F1A</Color>          <!-- Base Canvas：黑曜星辰基底 -->
+    <Color x:Key="ColorSidebarBg">#070A12</Color>         <!-- 侧边导航：至暗沉浸轨 -->
+    <Color x:Key="ColorSurfaceCard">#111827</Color>       <!-- 卡片 / 表格表面：深邃石墨蓝 -->
+    <Color x:Key="ColorSurfaceHover">#192338</Color>      <!-- 悬停提亮层 -->
+    <Color x:Key="ColorSurfaceActive">#23314D</Color>     <!-- 按压 / 激活加强层 -->
+    <Color x:Key="ColorBorder">#1E2B42</Color>            <!-- 1px 金属暗线 -->
+    <Color x:Key="ColorBorderStrong">#314466</Color>      <!-- 强调金属边框 -->
+    <Color x:Key="ColorInputBg">#0D1322</Color>           <!-- 输入框底色 -->
+    <Color x:Key="ColorRowAlt">#0F1523</Color>            <!-- 表格微隔行底色 -->
+    <Color x:Key="ColorOverlay">#131B2E</Color>           <!-- 抽屉/浮层底色 -->
 
-    <!-- ============ 品牌色 Brand / Primary 极光科技青蓝 ============ -->
-    <Color x:Key="ColorPrimary">#38BDF8</Color>           <!-- 极光青蓝高亮 -->
-    <Color x:Key="ColorPrimaryHover">#60A5FA</Color>
-    <Color x:Key="ColorPrimaryActive">#0284C7</Color>
-    <Color x:Key="ColorPrimaryDim">#082F49</Color>        <!-- 青蓝暗底 -->
-    <Color x:Key="ColorPrimarySurface">#082F49</Color>    <!-- 图标/徽章深底 -->
-    <Color x:Key="ColorAccentDark">#38BDF8</Color>        <!-- 强调文字 -->
-    <Color x:Key="ColorSelectionBg">#16325C</Color>       <!-- 表格选中行底色 -->
-    <Color x:Key="ColorSelectionFg">#7DD3FC</Color>       <!-- 表格选中项文字 -->
+    <!-- ============ 品牌色 Brand / Primary 极光科技蓝 ============ -->
+    <Color x:Key="ColorPrimary">#60A5FA</Color>           <!-- 高对比极光蓝文字/图标强调 -->
+    <Color x:Key="ColorPrimaryHover">#93C5FD</Color>
+    <Color x:Key="ColorPrimaryActive">#3B82F6</Color>
+    <Color x:Key="ColorPrimaryBtn">#2563EB</Color>        <!-- 暗黑主按钮实心钴蓝（白字 WCAG AA 4.8:1+） -->
+    <Color x:Key="ColorPrimaryBtnHover">#3B82F6</Color>
+    <Color x:Key="ColorPrimaryBtnActive">#1D4ED8</Color>
+    <Color x:Key="ColorPrimaryDim">#172554</Color>        <!-- 深蓝柔和浅底 -->
+    <Color x:Key="ColorPrimarySurface">#13203E</Color>    <!-- 图标/徽章深底 -->
+    <Color x:Key="ColorAccentDark">#60A5FA</Color>        <!-- 强调文字 -->
+    <Color x:Key="ColorSelectionBg">#172E54</Color>       <!-- 表格选中行底色 -->
+    <Color x:Key="ColorSelectionFg">#93C5FD</Color>       <!-- 表格选中项文字 -->
 
     <!-- ============ 功能语义色 Semantic / Functional ============ -->
     <Color x:Key="ColorSemanticSuccess">#34D399</Color>   <!-- 正常/合规/在用：霓虹翡翠 -->
@@ -236,6 +239,28 @@
     <SolidColorBrush x:Key="FailureTimeoutFgBrush" Color="{StaticResource ColorFailureTimeoutFg}" po:Freeze="True" />
     <SolidColorBrush x:Key="FailureOtherBgBrush" Color="{StaticResource ColorFailureOtherBg}" po:Freeze="True" />
     <SolidColorBrush x:Key="FailureOtherFgBrush" Color="{StaticResource ColorFailureOtherFg}" po:Freeze="True" />
+    <!-- ============ 2026 旗舰级高阶表面、导航激活态与高对比暗黑微标令牌 ============ -->
+    <SolidColorBrush x:Key="BrushPrimaryBtn" Color="{StaticResource ColorPrimaryBtn}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimaryBtnHover" Color="{StaticResource ColorPrimaryBtnHover}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushPrimaryBtnActive" Color="{StaticResource ColorPrimaryBtnActive}" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushTableHeaderBg" Color="#151E30" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSegmentTrack" Color="#0C111E" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushSegmentActiveBg" Color="#1F2D47" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushNavActiveBg" Color="#162849" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushNavActiveFg" Color="#60A5FA" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeCpuBg" Color="#172A4D" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeCpuBorder" Color="#25447A" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeCpuFg" Color="#93C5FD" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeRamBg" Color="#0C3128" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeRamBorder" Color="#155745" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeRamFg" Color="#6EE7B7" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeDiskBg" Color="#1C2538" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeDiskBorder" Color="#334155" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeDiskFg" Color="#CBD5E1" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeGpuBg" Color="#2B1B4E" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeGpuBorder" Color="#4C2E85" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushBadgeGpuFg" Color="#C4B5FD" po:Freeze="True" />
+    <SolidColorBrush x:Key="BrushKpiActiveBg" Color="#15223C" po:Freeze="True" />
     <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="{StaticResource ColorSurfaceCard}" po:Freeze="True" />
 
 </ResourceDictionary>

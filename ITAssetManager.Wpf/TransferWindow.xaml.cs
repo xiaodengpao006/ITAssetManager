@@ -1,12 +1,13 @@
+using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Windows;
 using ITAssetManager;
-using Microsoft.Data.SqlClient;
 
 namespace ITAssetManager.Wpf
 {
     /// <summary>
-    /// 设备转移办理：加载原设备信息，填写接收信息后调用仓储事务完成转移并写日志。
+    /// 设备转移办理：按权限厂区加载原设备信息，填写接收信息后调用仓储事务完成转移并写日志。
     /// </summary>
     public partial class TransferWindow : Window
     {
@@ -19,13 +20,13 @@ namespace ITAssetManager.Wpf
             _swNo = targetSwNo;
             Title = $"设备转移办理 - [{targetSwNo}]";
             lblTitle.Text = $"设备转移办理 - [{targetSwNo}]";
+            btnSubmit.IsEnabled = CurrentUser.CanEditAssets;
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             try
             {
-                // 接收部门下拉：从库中动态扫描已有部门
                 List<string> depts = new List<string>();
                 try
                 {
@@ -39,42 +40,51 @@ namespace ITAssetManager.Wpf
                 catch { }
                 cmbToDept.ItemsSource = depts.ToArray();
 
-                // 默认日期为今天
                 dpFromDate.SelectedDate = DateTime.Today;
                 dpToDate.SelectedDate = DateTime.Today;
 
-                // 加载原设备信息
-                string sql = "SELECT SW_No, Host_Name, Owner_Chinese_Name, Department FROM Assets_Master WHERE SW_No = @swNo";
-                DataTable info = await SqlHelper.ExecuteTableAsync(sql, new SqlParameter("@swNo", _swNo));
-
-                if (info != null && info.Rows.Count > 0)
+                // 统一通过仓储读取原设备（自动应用 ScopedSite 厂区隔离与软删除过滤）
+                Asset? asset = await _assetRepository.GetAssetBySwNoAsync(_swNo);
+                if (asset != null)
                 {
-                    DataRow row = info.Rows[0];
-                    txtSWNo.Text = row["SW_No"]?.ToString() ?? "";
-                    txtHostName.Text = row["Host_Name"]?.ToString() ?? "";
-                    txtFromOwner.Text = row["Owner_Chinese_Name"]?.ToString() ?? "";
-                    txtFromDept.Text = row["Department"]?.ToString() ?? "";
+                    txtSWNo.Text = asset.SwNo ?? "";
+                    txtHostName.Text = asset.HostName ?? "";
+                    txtFromOwner.Text = asset.OwnerName ?? "";
+                    txtFromDept.Text = asset.Department ?? "";
+                    cmbToDept.Text = asset.Department ?? "";
+                }
+                else
+                {
+                    txtSWNo.Text = _swNo;
+                    btnSubmit.IsEnabled = false;
                 }
             }
             catch (Exception ex)
             {
+                AppLogger.Error("TransferWindow.Window_Loaded", ex);
                 MessageBox.Show("加载资产信息失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private async void BtnSubmit_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("当前账号为只读权限，无法办理设备转移。", "权限不足", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             string toOwner = txtToOwner.Text.Trim();
             string toDept = cmbToDept.Text.Trim();
 
             if (string.IsNullOrEmpty(toOwner))
             {
                 MessageBox.Show("请输入接收人姓名！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                txtToOwner.Focus();
                 return;
             }
 
             btnSubmit.IsEnabled = false;
-
             try
             {
                 bool success = await _assetRepository.TransferAssetAsync(
@@ -90,8 +100,7 @@ namespace ITAssetManager.Wpf
                     toDept: toDept,
                     toDate: dpToDate.SelectedDate ?? DateTime.Today,
                     remark: txtRemark.Text.Trim(),
-                    operatorName: CurrentUser.RealName ?? "Admin"
-                );
+                    operatorName: CurrentUser.RealName ?? "Admin");
 
                 if (success)
                 {
@@ -101,17 +110,18 @@ namespace ITAssetManager.Wpf
                 }
                 else
                 {
-                    MessageBox.Show("转移办理失败：资产不存在、已删除或已【报废】，本次转移未生效。", "提示",
+                    MessageBox.Show("转移办理失败：资产不存在、已删除、已【报废】或无权跨厂区操作。", "提示",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             catch (Exception ex)
             {
+                AppLogger.Error("TransferWindow.BtnSubmit_Click", ex);
                 MessageBox.Show("转移办理失败（事务已安全回滚）：" + ex.Message, "系统错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                btnSubmit.IsEnabled = true;
+                btnSubmit.IsEnabled = CurrentUser.CanEditAssets;
             }
         }
 

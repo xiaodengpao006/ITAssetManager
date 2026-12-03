@@ -49,9 +49,18 @@ namespace ITAssetManager
                     return (false, string.Empty, "主机名为空");
                 }
 
-                // 清洗主机名：去除反斜杠与 FQDN 后缀，并严格校验合法主机名防 LDAP 注入
+                // 清洗主机名：若传入的是 IP，则先执行 PTR 反向 DNS 解析为计算机名，再去除 FQDN 后缀，防把 192.168.1.50 截成 "192"
                 string cleanHost = computerName.Trim();
                 if (cleanHost.StartsWith(@"\\")) cleanHost = cleanHost.Substring(2);
+                if (System.Net.IPAddress.TryParse(cleanHost, out System.Net.IPAddress? parsedIp))
+                {
+                    string? ptr = LanScanner.ResolveHostNameAsync(parsedIp, TimeSpan.FromMilliseconds(1500)).GetAwaiter().GetResult();
+                    if (string.IsNullOrWhiteSpace(ptr))
+                    {
+                        return (false, string.Empty, $"目标 {cleanHost} 为 IP 地址且反向 DNS 无主机名记录，无法按计算机名在 AD 中查询 LAPS 密码。");
+                    }
+                    cleanHost = ptr.Trim();
+                }
                 int dotIdx = cleanHost.IndexOf('.');
                 if (dotIdx > 0) cleanHost = cleanHost.Substring(0, dotIdx);
 

@@ -19,5 +19,16 @@ namespace ITAssetManager.Wpf.Utils
 
         public static Geometry? GetData(DependencyObject obj) => (Geometry?)obj.GetValue(DataProperty);
         public static void SetData(DependencyObject obj, Geometry? value) => obj.SetValue(DataProperty, value);
+
+        /// <summary>导航项 / KPI 过滤卡激活态附加属性（驱动高亮胶囊与左侧指示条）</summary>
+        public static readonly DependencyProperty IsActiveProperty =
+            DependencyProperty.RegisterAttached(
+                "IsActive",
+                typeof(bool),
+                typeof(UiIcon),
+                new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        public static bool GetIsActive(DependencyObject obj) => (bool)obj.GetValue(IsActiveProperty);
+        public static void SetIsActive(DependencyObject obj, bool value) => obj.SetValue(IsActiveProperty, value);
     }
 }

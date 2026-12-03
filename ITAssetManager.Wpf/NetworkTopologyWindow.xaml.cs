@@ -21,14 +21,48 @@ namespace ITAssetManager.Wpf
         private readonly AssetRepository _assetRepository = new();
         private static readonly BrushConverter _brushConverter = new();
         private readonly System.Collections.ObjectModel.ObservableCollection<SwitchPortLocationItem> _locateResults = new();
+        private readonly System.Threading.CancellationTokenSource _closeCts = new();
+        private bool _isClosed;
+        private bool _isLoadingTopo;
+        private bool _isLocating;
         private List<NetworkDeviceTarget> _lastDevices = new();
         private NetworkTopologyService.TopologyGraphResult? _lastGraph;
+
+        private static SolidColorBrush FreezeBrush(byte a, byte r, byte g, byte b)
+        {
+            var br = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            br.Freeze();
+            return br;
+        }
+
+        private static readonly SolidColorBrush BrushLinkActive = FreezeBrush(200, 16, 185, 129);
+        private static readonly SolidColorBrush BrushLinkCongested = FreezeBrush(220, 245, 158, 11);
+        private static readonly SolidColorBrush BrushLinkBroken = FreezeBrush(200, 239, 68, 68);
+        private static readonly SolidColorBrush BrushBadgeBg = FreezeBrush(230, 15, 23, 42);
+        private static readonly SolidColorBrush BrushBadgeBorder = FreezeBrush(120, 71, 85, 105);
+        private static readonly SolidColorBrush BrushBadgeText = FreezeBrush(255, 148, 163, 184);
+        private static readonly SolidColorBrush BrushCardBg = FreezeBrush(255, 30, 41, 59);
+        private static readonly SolidColorBrush BrushCardHoverBg = FreezeBrush(255, 51, 65, 85);
+        private static readonly SolidColorBrush BrushLayerBg = FreezeBrush(130, 15, 23, 42);
+        private static readonly SolidColorBrush BrushLayerText = FreezeBrush(255, 148, 163, 184);
+        private static readonly DoubleCollection BrokenDash = new() { 4, 3 };
+
+        static NetworkTopologyWindow()
+        {
+            BrokenDash.Freeze();
+        }
 
         public NetworkTopologyWindow()
         {
             InitializeComponent();
             GridLayoutStore.Register(this);
             dgvLocateResults.ItemsSource = _locateResults;
+            Closing += (_, _) =>
+            {
+                _isClosed = true;
+                try { _closeCts.Cancel(); } catch { }
+            };
+            Closed += (_, _) => _closeCts.Dispose();
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -38,15 +72,17 @@ namespace ITAssetManager.Wpf
 
         private async Task LoadTopologyAsync()
         {
+            if (_isLoadingTopo || _isClosed) return;
+            _isLoadingTopo = true;
             btnRefresh.IsEnabled = false;
-            btnRefresh.Content = "⏳ 正在探测全网链路...";
+            btnRefresh.Content = "扫描中...";
 
             try
             {
-                // 1. 获取网络设备台账列表
                 DataTable dt = await _assetRepository.GetNetworkDevicesAsync("", "", "", "", "", "", "", "");
-                var devices = new List<NetworkDeviceTarget>();
+                if (_isClosed) return;
 
+                var devices = new List<NetworkDeviceTarget>();
                 if (dt != null)
                 {
                     foreach (DataRow row in dt.Rows)
@@ -67,31 +103,40 @@ namespace ITAssetManager.Wpf
 
                 if (devices.Count == 0)
                 {
-                    lblSummary.Text = "当前未检索到网络设备，请先在资产台账中登记设备。";
+                    lblSummary.Text = "当前未检索到网络设备，请先在网络设备台账中登记设备。";
                     cvsTopology.Children.Clear();
+                    if (FindName("bdTopoEmpty") is UIElement empty) empty.Visibility = Visibility.Visible;
                     return;
                 }
 
-                // 2. 拓扑发现与层级坐标计算
-                double w = Math.Max(cvsTopology.ActualWidth, 1160);
-                double h = Math.Max(cvsTopology.ActualHeight, 680);
-                var result = await NetworkTopologyService.BuildTopologyGraphAsync(devices, w, h);
+                if (FindName("bdTopoEmpty") is UIElement emptyEl) emptyEl.Visibility = Visibility.Collapsed;
+
+                double w = Math.Max(cvsTopology.ActualWidth, 1180);
+                double h = Math.Max(cvsTopology.ActualHeight, 660);
+                var result = await NetworkTopologyService.BuildTopologyGraphAsync(devices, w, h, _closeCts.Token);
+                if (_isClosed) return;
 
                 _lastDevices = devices;
                 _lastGraph = result;
                 lblSummary.Text = result.SummaryText;
 
-                // 3. 动态渲染至 Canvas
                 RenderTopology(result);
+            }
+            catch (OperationCanceledException)
+            {
             }
             catch (Exception ex)
             {
-                lblSummary.Text = "加载拓扑异常：" + ex.Message;
+                if (!_isClosed) lblSummary.Text = "加载拓扑异常：" + ex.Message;
             }
             finally
             {
-                btnRefresh.IsEnabled = true;
-                btnRefresh.Content = "🔄 重新扫描链路";
+                _isLoadingTopo = false;
+                if (!_isClosed)
+                {
+                    btnRefresh.IsEnabled = true;
+                    btnRefresh.Content = "重新扫描";
+                }
             }
         }
 
@@ -99,44 +144,53 @@ namespace ITAssetManager.Wpf
         {
             cvsTopology.Children.Clear();
 
-            // 1. 先绘制链路连接线 (确保线在卡片下方)
+            // 动态扩展画布尺寸，防止宽层级节点或深层拓扑被裁切
+            double maxX = graph.Nodes.Count > 0 ? graph.Nodes.Max(n => n.X + 220) : 1180;
+            double maxY = graph.Nodes.Count > 0 ? graph.Nodes.Max(n => n.Y + 130) : 660;
+            cvsTopology.Width = Math.Max(1180, maxX);
+            cvsTopology.Height = Math.Max(660, maxY);
+
+            // 1. 先绘制链路连接线（按真实 DynamicLinkColor 区分畅通/拥塞/中断）
             foreach (var link in graph.Links)
             {
+                Brush strokeBrush = !link.IsActive
+                    ? BrushLinkBroken
+                    : (link.BandwidthStatus == "拥塞" ? BrushLinkCongested : BrushLinkActive);
+
                 var line = new Line
                 {
                     X1 = link.X1,
                     Y1 = link.Y1,
                     X2 = link.X2,
                     Y2 = link.Y2,
-                    StrokeThickness = 2,
-                    Stroke = link.IsActive ? new SolidColorBrush(Color.FromArgb(180, 16, 185, 129)) : new SolidColorBrush(Color.FromArgb(180, 239, 68, 68)),
-                    StrokeDashArray = link.IsActive ? null : new DoubleCollection { 3, 2 }
+                    StrokeThickness = link.BandwidthStatus == "拥塞" ? 2.5 : 2,
+                    Stroke = strokeBrush,
+                    StrokeDashArray = link.IsActive ? null : BrokenDash
                 };
                 cvsTopology.Children.Add(line);
 
-                // 连线中间标注端口文字微胶囊
                 double midX = (link.X1 + link.X2) / 2.0;
                 double midY = (link.Y1 + link.Y2) / 2.0;
 
                 var portBadge = new Border
                 {
-                    Background = new SolidColorBrush(Color.FromArgb(220, 15, 23, 42)),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(100, 71, 85, 105)),
+                    Background = BrushBadgeBg,
+                    BorderBrush = link.BandwidthStatus == "拥塞" ? BrushLinkCongested : BrushBadgeBorder,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(4, 1, 4, 1),
-                    ToolTip = $"{link.SourceName} [{link.SourcePort}] ── {link.TargetName} [{link.TargetPort}]\n链路速率：{link.LinkSpeed}"
+                    Padding = new Thickness(5, 1.5, 5, 1.5),
+                    ToolTip = $"{link.SourceName} [{link.SourcePort}] ── {link.TargetName} [{link.TargetPort}]\n链路速率：{link.LinkSpeed} · 负载：{link.BandwidthUsagePercent}% ({link.BandwidthStatus})"
                 };
 
                 var txtPort = new TextBlock
                 {
                     Text = link.Label,
-                    FontSize = 9,
-                    Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184))
+                    FontSize = 9.5,
+                    Foreground = link.BandwidthStatus == "拥塞" ? BrushLinkCongested : BrushBadgeText
                 };
                 portBadge.Child = txtPort;
 
-                Canvas.SetLeft(portBadge, midX - 40);
+                Canvas.SetLeft(portBadge, midX - 48);
                 Canvas.SetTop(portBadge, midY - 10);
                 cvsTopology.Children.Add(portBadge);
             }
@@ -153,54 +207,61 @@ namespace ITAssetManager.Wpf
 
         private Border CreateNodeCard(TopologyNodeItem node)
         {
+            Brush statusBrush = Brushes.Gray;
+            if (_brushConverter.ConvertFromString(node.StatusColor) is Brush parsedBrush)
+            {
+                if (parsedBrush.CanFreeze) parsedBrush.Freeze();
+                statusBrush = parsedBrush;
+            }
+
             var border = new Border
             {
-                Width = 160,
-                Height = 66,
-                Background = new SolidColorBrush(Color.FromRgb(30, 41, 59)),
-                BorderThickness = new Thickness(2),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(8, 6, 8, 6),
+                Width = 176,
+                Height = 76,
+                Background = BrushCardBg,
+                BorderBrush = statusBrush,
+                BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(10, 7, 10, 7),
                 Cursor = Cursors.Hand,
                 ToolTip = $"【{node.Name}】\n资产编号：{node.SwNo}\n设备类型：{node.DeviceType}\n管理 IP：{node.IpAddress}\n物理位置：{node.Location}\n网络状态：{node.NetStatus}\n拓扑层级：{node.LayerName}\n(双击查看设备详情)"
             };
 
-            // 状态边框色
-            if (_brushConverter.ConvertFromString(node.StatusColor) is Brush b)
-            {
-                border.BorderBrush = b;
-            }
-            else
-            {
-                border.BorderBrush = Brushes.Gray;
-            }
-
-            // 内容网格
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            // 第一行：图标 + 名称
+            // 第一行：Lucide 矢量图标 + 名称
             var row1 = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = new TextBlock
+            if (TryFindResource(node.IconKey) is Geometry iconGeo)
             {
-                Text = node.IconSymbol,
-                FontSize = 12,
-                Margin = new Thickness(0, 0, 4, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
+                var iconPath = new System.Windows.Shapes.Path
+                {
+                    Data = iconGeo,
+                    Width = 13,
+                    Height = 13,
+                    Stretch = Stretch.Uniform,
+                    Stroke = statusBrush,
+                    StrokeThickness = 1.8,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                row1.Children.Add(iconPath);
+            }
             var title = new TextBlock
             {
                 Text = node.Name,
-                FontWeight = FontWeights.Bold,
-                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 11.5,
                 Foreground = Brushes.White,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 120,
+                MaxWidth = 132,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            row1.Children.Add(icon);
             row1.Children.Add(title);
             Grid.SetRow(row1, 0);
             grid.Children.Add(row1);
@@ -208,28 +269,28 @@ namespace ITAssetManager.Wpf
             // 第二行：IP 地址
             var row2 = new TextBlock
             {
-                Text = string.IsNullOrEmpty(node.IpAddress) ? "无管理IP" : node.IpAddress,
-                FontSize = 9.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(148, 163, 184)),
+                Text = string.IsNullOrEmpty(node.IpAddress) ? "无管理 IP" : node.IpAddress,
+                FontSize = 10,
+                Foreground = BrushBadgeText,
                 FontFamily = new FontFamily("Consolas, Courier New"),
-                Margin = new Thickness(0, 2, 0, 0)
+                Margin = new Thickness(0, 3, 0, 0)
             };
             Grid.SetRow(row2, 1);
             grid.Children.Add(row2);
 
             // 第三行：层级小标签 + 状态指示
-            var row3 = new DockPanel { Margin = new Thickness(0, 3, 0, 0) };
+            var row3 = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
             var layerBadge = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(100, 15, 23, 42)),
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(4, 1, 4, 1)
+                Background = BrushLayerBg,
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(5, 1, 5, 1)
             };
             var layerText = new TextBlock
             {
                 Text = node.LayerName,
-                FontSize = 8.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139))
+                FontSize = 9,
+                Foreground = BrushLayerText
             };
             layerBadge.Child = layerText;
             DockPanel.SetDock(layerBadge, Dock.Left);
@@ -245,16 +306,16 @@ namespace ITAssetManager.Wpf
             {
                 Width = 6,
                 Height = 6,
-                Fill = border.BorderBrush,
-                Margin = new Thickness(0, 0, 3, 0),
+                Fill = statusBrush,
+                Margin = new Thickness(0, 0, 4, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
             var statusTxt = new TextBlock
             {
                 Text = node.NetStatus,
-                FontSize = 9,
+                FontSize = 9.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = border.BorderBrush,
+                Foreground = statusBrush,
                 VerticalAlignment = VerticalAlignment.Center
             };
             statusDot.Children.Add(dot);
@@ -266,16 +327,15 @@ namespace ITAssetManager.Wpf
 
             border.Child = grid;
 
-            // 悬停动画与双击事件
-            border.MouseEnter += (_, _) => border.Background = new SolidColorBrush(Color.FromRgb(51, 65, 85));
-            border.MouseLeave += (_, _) => border.Background = new SolidColorBrush(Color.FromRgb(30, 41, 59));
+            border.MouseEnter += (_, _) => border.Background = BrushCardHoverBg;
+            border.MouseLeave += (_, _) => border.Background = BrushCardBg;
 
-            border.MouseLeftButtonDown += (s, e) =>
+            border.MouseLeftButtonDown += (_, e) =>
             {
                 if (e.ClickCount == 2)
                 {
                     var detailWin = new NetworkDeviceDetailWindow(node.SwNo);
-                    detailWin.ShowDialogCentered();
+                    detailWin.ShowDialogCentered(this);
                     _ = LoadTopologyAsync();
                 }
             };
@@ -303,6 +363,7 @@ namespace ITAssetManager.Wpf
 
         private async void BtnExecuteLocate_Click(object sender, RoutedEventArgs e)
         {
+            if (_isLocating || _isClosed) return;
             string kw = txtLocateInput.Text.Trim();
             if (string.IsNullOrWhiteSpace(kw))
             {
@@ -310,27 +371,41 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
+            _isLocating = true;
             btnExecuteLocate.IsEnabled = false;
             try
             {
                 var assets = await _assetRepository.GetFilteredAssetListAsync("", "", "", "在用", false, kw, null, 0, 10);
+                if (_isClosed) return;
                 if (assets.Count == 0)
                 {
+                    bool isValidIp = System.Net.IPAddress.TryParse(kw, out _);
+                    string cleanMac = kw.Replace(":", "").Replace("-", "").Replace(".", "");
+                    bool isValidMac = cleanMac.Length == 12 && cleanMac.All(Uri.IsHexDigit);
+                    if (!isValidIp && !isValidMac)
+                    {
+                        MessageBox.Show($"台账中未找到匹配「{kw}」的在用终端；如需临时探测，请输入合法 IPv4 或 MAC 地址。", "未找到终端", MessageBoxButton.OK, MessageBoxImage.Information);
+                        return;
+                    }
                     assets.Add(new Asset
                     {
                         SwNo = "PROBE-" + DateTime.Now.ToString("HHmmss"),
                         AssetName = "临时定位探针",
-                        IPAddress = kw,
-                        MacAddress = (kw.Contains(":") || kw.Contains("-")) ? kw : ""
+                        IPAddress = isValidIp ? kw : "",
+                        MacAddress = isValidMac ? kw : ""
                     });
                 }
 
                 _locateResults.Clear();
                 foreach (var a in assets)
                 {
-                    var item = await SwitchPortLocatorService.Instance.LocateAssetPortAsync(a, _lastDevices);
+                    if (_isClosed) break;
+                    var item = await SwitchPortLocatorService.Instance.LocateAssetPortAsync(a, _lastDevices, _closeCts.Token);
                     _locateResults.Add(item);
                 }
+            }
+            catch (OperationCanceledException)
+            {
             }
             catch (Exception ex)
             {
@@ -338,7 +413,8 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
-                btnExecuteLocate.IsEnabled = true;
+                _isLocating = false;
+                if (!_isClosed) btnExecuteLocate.IsEnabled = true;
             }
         }
 
@@ -349,17 +425,24 @@ namespace ITAssetManager.Wpf
 
         private async Task BulkLocateInternalAsync()
         {
+            if (_isLocating || _isClosed) return;
+            _isLocating = true;
             btnBulkLocateAll.IsEnabled = false;
-            btnBulkLocateAll.Content = "⏳ 定位中...";
+            btnBulkLocateAll.Content = "定位中...";
             try
             {
                 var assets = await _assetRepository.GetFilteredAssetListAsync("", "", "", "在用", false, "", null, 0, 30);
-                var items = await SwitchPortLocatorService.Instance.BulkLocateAssetsAsync(assets, _lastDevices);
+                if (_isClosed) return;
+                var items = await SwitchPortLocatorService.Instance.BulkLocateAssetsAsync(assets, _lastDevices, null, _closeCts.Token);
+                if (_isClosed) return;
                 _locateResults.Clear();
                 foreach (var item in items)
                 {
                     _locateResults.Add(item);
                 }
+            }
+            catch (OperationCanceledException)
+            {
             }
             catch (Exception ex)
             {
@@ -367,8 +450,12 @@ namespace ITAssetManager.Wpf
             }
             finally
             {
-                btnBulkLocateAll.IsEnabled = true;
-                btnBulkLocateAll.Content = "全员定位";
+                _isLocating = false;
+                if (!_isClosed)
+                {
+                    btnBulkLocateAll.IsEnabled = true;
+                    btnBulkLocateAll.Content = "全员定位";
+                }
             }
         }
 
@@ -376,7 +463,7 @@ namespace ITAssetManager.Wpf
         {
             if (_lastGraph == null || _lastGraph.Links.Count == 0)
             {
-                MessageBox.Show("当前拓扑链路为空，请先点击【重扫链路】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("当前拓扑链路为空，请先点击【重新扫描】！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -388,9 +475,9 @@ namespace ITAssetManager.Wpf
 
                 int congested = _lastGraph.Links.Count(l => l.BandwidthStatus == "拥塞");
                 int broken = _lastGraph.Links.Count(l => !l.IsActive);
-                int normal = _lastGraph.Links.Count(l => l.BandwidthStatus == "正常");
+                int normal = _lastGraph.Links.Count(l => l.BandwidthStatus == "正常" && l.IsActive);
 
-                string msg = $"✅ 全网链路实时诊断完成！\n\n• 正常畅通链路：{normal} 条\n• 高危拥塞链路 (>80%)：{congested} 条 (已在画布上黄色/红色高亮)\n• 离线中断链路：{broken} 条\n\n双击设备卡片可打开对应设备的详情看板。";
+                string msg = $"全网链路实时诊断完成：\n\n• 正常畅通链路：{normal} 条\n• 高危拥塞链路 (>80%)：{congested} 条（画布已琥珀色高亮）\n• 离线中断链路：{broken} 条（画布已红色虚线高亮）\n\n双击设备卡片可打开对应设备的详情看板。";
                 MessageBox.Show(msg, "链路诊断报告", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             finally
@@ -403,11 +490,37 @@ namespace ITAssetManager.Wpf
         {
             if (sender is Button btn && btn.DataContext is SwitchPortLocationItem item)
             {
-                if (MessageBox.Show($"确定要对终端【{item.AssetName} ({item.IpAddress})】所在的交换机【{item.SwitchName}】物理端口【{item.PortName}】执行【应急端口隔离 (Shutdown)】吗？\n\n隔离后该端口将立即切断物理通信！",
+                if (!CurrentUser.IsAdmin)
+                {
+                    MessageBox.Show("交换机端口应急隔离为管理员高危操作，当前账号无权执行！", "权限拦截", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (!item.IsSnmpVerified || !item.ResolvedIfIndex.HasValue || item.ResolvedIfIndex.Value <= 0)
+                {
+                    MessageBox.Show($"该定位结果（{item.PortName}）为网段启发式推算，未经 SNMP FDB/IF-MIB 实测确认真实 ifIndex，已拦截远程断网以防误关核心或管理端口。",
+                        "安全拦截", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (MessageBox.Show($"确定要对终端【{item.AssetName} ({item.IpAddress})】所在的交换机【{item.SwitchName}】物理端口【{item.PortName} (ifIndex={item.ResolvedIfIndex})】执行【应急端口隔离 (Shutdown)】吗？\n\n隔离后该端口将立即切断物理通信！",
                     "高危操作确认", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 {
-                    var res = await SwitchPortLocatorService.Instance.QuarantinePortAsync(item.SwitchIp, item.PortName, item.MacAddress);
-                    MessageBox.Show(res.Message, res.IsSuccess ? "隔离指令下发成功" : "隔离指令下发失败", MessageBoxButton.OK, res.IsSuccess ? MessageBoxImage.Information : MessageBoxImage.Error);
+                    btn.IsEnabled = false;
+                    try
+                    {
+                        var res = await SwitchPortLocatorService.Instance.QuarantinePortAsync(
+                            item.SwitchIp, item.PortName, item.MacAddress,
+                            verifiedIfIndex: item.ResolvedIfIndex,
+                            isSnmpVerified: item.IsSnmpVerified);
+                        MessageBox.Show(res.Message, res.IsSuccess ? "隔离指令下发成功" : "隔离指令下发失败", MessageBoxButton.OK, res.IsSuccess ? MessageBoxImage.Information : MessageBoxImage.Error);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("下发端口隔离异常：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                    finally
+                    {
+                        if (!_isClosed) btn.IsEnabled = true;
+                    }
                 }
             }
         }

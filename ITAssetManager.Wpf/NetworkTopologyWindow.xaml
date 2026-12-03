@@ -1,72 +1,87 @@
 <Window x:Class="ITAssetManager.Wpf.NetworkTopologyWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="网络拓扑" Width="1240" Height="780"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="链路拓扑" Width="1280" Height="780"
+        MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBgBrush}"
         Loaded="Window_Loaded">
-
-    <Grid Margin="16">
+    <Grid Margin="16,14,16,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 顶部操作栏与图例 -->
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,12">
-            <DockPanel>
-                <!-- 右侧操作 -->
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button x:Name="btnToggleLocator" Content="精准定位" Style="{StaticResource PrimaryButton}"
-                            Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnToggleLocator_Click" ToolTip="基于 FDB/CAM 二层转发表定位终端接入交换机端口与弱电工位" />
-                    <Button x:Name="btnDiagnoseLinks" Content="链路诊断" Style="{StaticResource SecondaryButton}"
-                            Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnDiagnoseLinks_Click" ToolTip="全网链路实时流量染色与拥塞/环路风暴诊断" />
-                    <Button x:Name="btnRefresh" Content="重扫链路" Style="{StaticResource SecondaryButton}"
-                            Height="30" Padding="12,0" Margin="0,0,8,0" Click="BtnRefresh_Click" ToolTip="重新扫描并计算全网拓扑链路" />
-                    <Button Content="关闭窗口" Style="{StaticResource SecondaryButton}" Height="30" Padding="12,0" Click="BtnClose_Click" />
+        <!-- Row 0: 顶部标题与图例控制栏（零 Emoji，双主题高对比） -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,12" SnapsToDevicePixels="True">
+            <DockPanel LastChildFill="True">
+                <!-- 右侧动作组（标准四字按钮） -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnToggleLocator" Content="精准定位" Height="32" Padding="12,0" Margin="0,0,8,0"
+                            Style="{StaticResource PrimaryButton}"
+                            utils:UiIcon.Data="{StaticResource IconMapPin}"
+                            ToolTip="基于 Bridge-MIB 定位终端上联交换机端口与弱电工位"
+                            Click="BtnToggleLocator_Click" />
+                    <Button x:Name="btnDiagnoseLinks" Content="链路诊断" Height="32" Padding="11,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}"
+                            utils:UiIcon.Data="{StaticResource IconPulse}"
+                            ToolTip="实时评估全网互联链路负载与拥塞染色"
+                            Click="BtnDiagnoseLinks_Click" />
+                    <Button x:Name="btnRefresh" Content="重新扫描" Height="32" Padding="11,0" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}"
+                            utils:UiIcon.Data="{StaticResource IconRefresh}"
+                            ToolTip="重新拉取 LLDP 邻居表并刷新拓扑布局"
+                            Click="BtnRefresh_Click" />
+                    <Button Content="关闭窗口" Height="32" Padding="11,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
                 </StackPanel>
 
-                <!-- 左侧标头与图例 -->
+                <!-- 左侧标题 + 协议标签 + 层级图例 -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="🌐" FontSize="{DynamicResource FontSizeSubtitle}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                    <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <Path Data="{StaticResource IconShare2}" Style="{StaticResource IconPath}" Width="17" Height="17" Stroke="{DynamicResource BrushPrimary}" />
+                    </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="全网链路拓扑与邻居发现全景图" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" />
-                            <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="6" Padding="6,2" Margin="10,0,0,0">
-                                <TextBlock Text="IEEE 802.1AB LLDP / CDP" FontSize="{DynamicResource FontSizeTiny}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="全网链路拓扑与邻居全景" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}"
+                                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                            <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="5" Padding="6,1.5" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="IEEE 802.1AB LLDP / CDP" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
                             </Border>
                         </StackPanel>
-                        <TextBlock x:Name="lblSummary" Text="正在加载网络设备与互联链路..." FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0" />
+                        <TextBlock x:Name="lblSummary" Text="正在准备全网拓扑数据..." FontSize="{DynamicResource FontSizeTiny}"
+                                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0" />
                     </StackPanel>
 
-                    <!-- 分隔符与层级图例 -->
-                    <Border Width="1" Height="24" Background="{DynamicResource BorderBrush}" Margin="20,0" />
+                    <Border Width="1" Height="22" Background="{DynamicResource BrushBorder}" Margin="16,0" VerticalAlignment="Center" />
 
+                    <!-- 拓扑层级与链路状态图例 -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock Text="核心/出口层" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
+                        <Border Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,5,0" />
+                                <TextBlock Text="核心层" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Fill="#0EA5E9" Margin="0,0,4,0" VerticalAlignment="Center" />
+                        <Border Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="#0EA5E9" Margin="0,0,5,0" />
                                 <TextBlock Text="汇聚层" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,4,0" VerticalAlignment="Center" />
+                        <Border Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,5,0" />
                                 <TextBlock Text="接入层" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
-                        <Border Background="{DynamicResource BrushSurfaceCard}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Fill="#8B5CF6" Margin="0,0,4,0" VerticalAlignment="Center" />
-                                <TextBlock Text="终端/打印机" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
+                        <Border Background="{DynamicResource BrushSurfaceMuted}" CornerRadius="6" Padding="8,3">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="#8B5CF6" Margin="0,0,5,0" />
+                                <TextBlock Text="终端/外设" FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -74,76 +89,114 @@
             </DockPanel>
         </Border>
 
-        <!-- 中部交互式拓扑画布容器 -->
-        <Border Grid.Row="1" Background="#0A0F1D" BorderBrush="{DynamicResource BorderBrush}"
+        <!-- Row 1: 精密工程点阵画布（彻底修复旧版气泡膜巨圆背景） + 双主题端口定位抽屉 -->
+        <Border Grid.Row="1" Background="#0B1120" BorderBrush="{DynamicResource BrushBorder}"
                 BorderThickness="1" CornerRadius="12" ClipToBounds="True">
             <Grid>
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                <Canvas x:Name="cvsTopology" Width="1160" Height="680">
-                    <!-- 背景网格微点阵 -->
-                    <Canvas.Background>
-                        <DrawingBrush TileMode="Tile" Viewport="0,0,30,30" ViewportUnits="Absolute">
-                            <DrawingBrush.Drawing>
-                                <GeometryDrawing Brush="#1E293B">
-                                    <GeometryDrawing.Geometry>
-                                        <EllipseGeometry Center="15,15" RadiusX="1" RadiusY="1" />
-                                    </GeometryDrawing.Geometry>
-                                </GeometryDrawing>
-                            </DrawingBrush.Drawing>
-                        </DrawingBrush>
-                    </Canvas.Background>
-                </Canvas>
+                <ScrollViewer x:Name="svTopology" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <Canvas x:Name="cvsTopology" Width="1180" Height="660" ClipToBounds="False">
+                        <Canvas.Background>
+                            <DrawingBrush TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute"
+                                          Viewbox="0,0,24,24" ViewboxUnits="Absolute">
+                                <DrawingBrush.Drawing>
+                                    <DrawingGroup>
+                                        <GeometryDrawing Brush="#0B1120">
+                                            <GeometryDrawing.Geometry>
+                                                <RectangleGeometry Rect="0,0,24,24" />
+                                            </GeometryDrawing.Geometry>
+                                        </GeometryDrawing>
+                                        <GeometryDrawing Brush="#1E293B">
+                                            <GeometryDrawing.Geometry>
+                                                <EllipseGeometry Center="12,12" RadiusX="1.15" RadiusY="1.15" />
+                                            </GeometryDrawing.Geometry>
+                                        </GeometryDrawing>
+                                    </DrawingGroup>
+                                </DrawingBrush.Drawing>
+                            </DrawingBrush>
+                        </Canvas.Background>
+                    </Canvas>
                 </ScrollViewer>
 
-                <!-- 浮动物理端口精准定位与工位排障抽屉 -->
-                <Border x:Name="pnlPortLocator" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
-                        Background="#F00F172A" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-                        Padding="16,12" MaxHeight="240">
+                <!-- 画布空态提示层（无网络设备时居中呈现） -->
+                <Border x:Name="bdTopoEmpty" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#CC0F172A" BorderBrush="#334155" BorderThickness="1"
+                        CornerRadius="14" Padding="28,22" Visibility="Collapsed">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="52" Height="52" CornerRadius="14" Background="#1E293B" HorizontalAlignment="Center" Margin="0,0,0,12">
+                            <Path Data="{StaticResource IconShare2}" Style="{StaticResource IconPath}" Width="24" Height="24" Stroke="#60A5FA" />
+                        </Border>
+                        <TextBlock Text="暂无可渲染的网络拓扑节点" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold"
+                                   Foreground="#F8FAFC" HorizontalAlignment="Center" />
+                        <TextBlock Text="请先在「网络」台账中登记或扫描入库交换机、路由器与打印机设备"
+                                   FontSize="{DynamicResource FontSizeSmall}" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,6,0,14" />
+                        <Button Content="重新扫描" Height="32" Padding="14,0" HorizontalAlignment="Center"
+                                Style="{StaticResource PrimaryButton}"
+                                utils:UiIcon.Data="{StaticResource IconRefresh}" Click="BtnRefresh_Click" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 右侧：交换机物理端口级定位与工位排障抽屉（全 DynamicResource 双主题适配，彻底修复浅色模式下黑字黑底不可读问题） -->
+                <Border x:Name="pnlPortLocator" HorizontalAlignment="Right" Width="560" Margin="12"
+                        Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="12" Padding="16" Visibility="Collapsed">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                            <Button Content="关闭面板" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
-                                    Height="26" Padding="10,0" Click="BtnCloseLocator_Click" />
+
+                        <!-- 抽屉标题 -->
+                        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Content="关闭面板" Height="26" Padding="8,0" FontSize="{DynamicResource FontSizeTiny}"
+                                    Style="{StaticResource SecondaryButton}" Click="BtnCloseLocator_Click" />
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="🔌 终端物理端口精准定位 (Bridge-MIB FDB/CAM)" FontWeight="Bold" FontSize="{DynamicResource FontSizeBody}" Foreground="{DynamicResource TextBrush}" Margin="0,0,12,0" />
-                                <TextBox x:Name="txtLocateInput" Width="260" Height="28" VerticalContentAlignment="Center" Padding="8,0"
-                                         Text="" Background="#1E293B" Foreground="#F8FAFC" BorderBrush="#475569" BorderThickness="1"
-                                         ToolTip="输入设备 IP、物理 MAC、资产编号或姓名" />
-                                <Button x:Name="btnExecuteLocate" Content="开始定位" Style="{StaticResource PrimaryButton}"
-                                        Height="28" Padding="12,0" Margin="8,0,8,0" Click="BtnExecuteLocate_Click" />
-                                <Button x:Name="btnBulkLocateAll" Content="全员定位" Style="{StaticResource SecondaryButton}"
-                                        Height="28" Padding="12,0" Click="BtnBulkLocateAll_Click" ToolTip="对台账中所有在线资产进行交换机端口与工位批量匹配" />
+                                <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,8,0">
+                                    <Path Data="{StaticResource IconPlug}" Style="{StaticResource IconPath}" Width="14" Height="14" Stroke="{DynamicResource BrushPrimary}" />
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="交换机物理端口级定位与工位排障" FontSize="{DynamicResource FontSizeBody}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="Bridge-MIB FDB 实测核验 · 仅已核验端口允许执行远程隔离" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" Margin="0,1,0,0" />
+                                </StackPanel>
                             </StackPanel>
                         </DockPanel>
 
-                        <!-- 定位结果 DataGrid -->
-                        <DataGrid x:Name="dgvLocateResults" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
-                                  MaxHeight="160" Background="Transparent" BorderThickness="0"
-                                  HeadersVisibility="Column" SelectionMode="Single"
-                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#334155">
+                        <!-- 搜索定位框 -->
+                        <Grid Grid.Row="1" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="txtLocateInput" Grid.Column="0" Height="32"
+                                     Style="{StaticResource ModernSearchBox}"
+                                     Tag="输入终端 IP / MAC / 资产编号或使用人..." />
+                            <Button x:Name="btnExecuteLocate" Grid.Column="1" Content="穿透定位" Height="32" Padding="12,0" Margin="8,0,6,0"
+                                    Style="{StaticResource PrimaryButton}" Click="BtnExecuteLocate_Click" />
+                            <Button x:Name="btnBulkLocateAll" Grid.Column="2" Content="全员定位" Height="32" Padding="11,0"
+                                    Style="{StaticResource SecondaryButton}" Click="BtnBulkLocateAll_Click"
+                                    ToolTip="批量定位在用终端并识别物理工位漫游漂移" />
+                        </Grid>
+
+                        <!-- 定位结果表格 -->
+                        <DataGrid x:Name="dgvLocateResults" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+                                  Background="Transparent" BorderThickness="1" BorderBrush="{DynamicResource BrushBorder}"
+                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  HeadersVisibility="Column" EnableRowVirtualization="True">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="资产编号" Binding="{Binding SwNo}" Width="100" />
-                                <DataGridTextColumn Header="名称/领用人" Binding="{Binding AssetName}" Width="130" />
-                                <DataGridTextColumn Header="物理 MAC" Binding="{Binding MacAddress}" Width="130" />
-                                <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="110" />
-                                <DataGridTextColumn Header="接入交换机" Binding="{Binding SwitchName}" Width="140" />
-                                <DataGridTextColumn Header="物理端口" Binding="{Binding PortName}" Width="130" />
-                                <DataGridTextColumn Header="弱电工位号" Binding="{Binding WallJackId}" Width="120" />
-                                <DataGridTemplateColumn Header="工位漫游/漂移" Width="180">
+                                <DataGridTextColumn Header="终端 / 使用人" Binding="{Binding AssetName}" Width="105" FontWeight="SemiBold" />
+                                <DataGridTextColumn Header="交换机" Binding="{Binding SwitchName}" Width="96" />
+                                <DataGridTextColumn Header="端口" Binding="{Binding PortName}" Width="104" FontFamily="{DynamicResource FontFamilyMonospace}" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                <DataGridTextColumn Header="来源" Binding="{Binding SourceBadge}" Width="68" />
+                                <DataGridTextColumn Header="工位 / 漫游校验" Binding="{Binding DriftDetail}" Width="*" />
+                                <DataGridTemplateColumn Header="应急处置" Width="76">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding DriftDetail}" Foreground="{Binding DriftColor}" FontSize="{DynamicResource FontSizeTiny}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="应急排障" Width="100">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="端口隔离" Style="{StaticResource DangerButton}" Height="22" Padding="6,0"
-                                                    Click="BtnQuarantinePort_Click" ToolTip="通过 SNMP 指令将该交换机端口立即置为 Down 状态" />
+                                            <Button Content="端口隔离" Padding="6,2" Height="22" FontSize="10"
+                                                    Style="{StaticResource DangerButton}"
+                                                    IsEnabled="{Binding IsSnmpVerified}"
+                                                    ToolTip="仅对 SNMP FDB 实测核验的精确 ifIndex 允许执行远程 Shutdown（需管理员权限）"
+                                                    Click="BtnQuarantinePort_Click" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -154,10 +207,14 @@
             </Grid>
         </Border>
 
-        <!-- 底部说明 -->
-        <DockPanel Grid.Row="2" Margin="4,8,4,0">
-            <TextBlock Text="💡 提示：双击设备卡片可直接打开对应设备的详情看板（查看端口矩阵与 SNMP 耗材）；鼠标悬停可查看互联端口与 IP 地址。"
-                       FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+        <!-- Row 2: 底部交互提示条 -->
+        <DockPanel Grid.Row="2" Margin="2,10,2,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{StaticResource IconInfo}" Style="{StaticResource IconPath}" Width="13" Height="13"
+                      Stroke="{DynamicResource MutedTextBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <TextBlock Text="双击拓扑画布中的任意设备卡片可打开详情看板（查看 SNMP 端口矩阵、打印机耗材与配置差异对比）；绿色畅通 / 琥珀拥塞 (>80%) / 红色虚线中断。"
+                           FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+            </StackPanel>
         </DockPanel>
     </Grid>
 </Window>

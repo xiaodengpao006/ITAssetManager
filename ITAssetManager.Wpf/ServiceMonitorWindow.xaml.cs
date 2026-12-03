@@ -23,27 +23,68 @@ namespace ITAssetManager.Wpf
     /// Uptime Kuma 风格核心服务健康监控大厅：
     /// 包含全局健康状态大横幅、连续 30 根心跳药丸状态条 (Heartbeat Bar)、响应延迟测量、SLA 可用率与自动化巡检控制。
     /// </summary>
-    public partial class ServiceMonitorWindow : Window
+    public partial class ServiceMonitorWindow : Window, IWorkbenchLifecycle
     {
         private readonly OpsNavigationRepository _repo = new();
         private readonly ObservableCollection<OpsNavigationItem> _allItems = new();
         private readonly ObservableCollection<OpsNavigationItem> _filteredItems = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte> _probingIds = new();
         private readonly DispatcherTimer _autoPingTimer;
         private readonly DispatcherTimer _secondTicker;
         private readonly DispatcherTimer _searchTimer;
         private CancellationTokenSource? _pingCts;
         private bool _isChecking = false;
+        private bool _isViewVisible = false;
+        private bool _isDisposed = false;
 
         private int _intervalSeconds = 30;
         private int _countdown = 30;
 
-        private static readonly HttpClient _httpClient = new(new HttpClientHandler
+        private static SolidColorBrush FreezeBrush(byte a, byte r, byte g, byte b)
         {
-            ServerCertificateCustomValidationCallback = (_, _, _, _) => true
+            var br = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+            br.Freeze();
+            return br;
+        }
+
+        private static readonly SolidColorBrush BrushDangerBg = FreezeBrush(0x18, 0xEF, 0x44, 0x44);
+        private static readonly SolidColorBrush BrushDangerBorder = FreezeBrush(0x44, 0xEF, 0x44, 0x44);
+        private static readonly SolidColorBrush BrushDangerFg = FreezeBrush(0xFF, 0xEF, 0x44, 0x44);
+        private static readonly SolidColorBrush BrushOkBg = FreezeBrush(0x12, 0x10, 0xB9, 0x81);
+        private static readonly SolidColorBrush BrushOkBorder = FreezeBrush(0x33, 0x10, 0xB9, 0x81);
+        private static readonly SolidColorBrush BrushOkFg = FreezeBrush(0xFF, 0x10, 0xB9, 0x81);
+        private static readonly SolidColorBrush BrushMutedFg = FreezeBrush(0xFF, 0x64, 0x74, 0x8B);
+
+        private static readonly HttpClient _httpClient = new(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            AllowAutoRedirect = false,
+            SslOptions = new System.Net.Security.SslClientAuthenticationOptions
+            {
+                // 仅对内网私网/环回管理口容忍自签名证书，公网目标严格校验证书链
+                RemoteCertificateValidationCallback = (sender, _, _, errors) =>
+                {
+                    if (errors == System.Net.Security.SslPolicyErrors.None) return true;
+                    string? targetHost = (sender as System.Net.Security.SslStream)?.TargetHostName;
+                    return IsPrivateOrLocalHost(targetHost);
+                }
+            }
         })
         {
             Timeout = TimeSpan.FromSeconds(3)
         };
+
+        private static bool IsPrivateOrLocalHost(string? host)
+        {
+            if (string.IsNullOrWhiteSpace(host)) return false;
+            if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)) return true;
+            if (!System.Net.IPAddress.TryParse(host, out var ip)) return false;
+            if (System.Net.IPAddress.IsLoopback(ip)) return true;
+            byte[] b = ip.GetAddressBytes();
+            if (b.Length == 4)
+                return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+            return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal;
+        }
 
         public ServiceMonitorWindow()
         {
@@ -52,7 +93,7 @@ namespace ITAssetManager.Wpf
 
             icMonitors.ItemsSource = _filteredItems;
 
-            _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
             _searchTimer.Tick += (_, _) =>
             {
                 _searchTimer.Stop();
@@ -63,6 +104,7 @@ namespace ITAssetManager.Wpf
             _secondTicker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _secondTicker.Tick += (_, _) =>
             {
+                if (_isDisposed) return;
                 if (_countdown > 0)
                 {
                     _countdown--;
@@ -82,59 +124,93 @@ namespace ITAssetManager.Wpf
             _autoPingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(_intervalSeconds) };
             _autoPingTimer.Tick += async (_, _) =>
             {
+                if (_isDisposed || !_isViewVisible) return;
                 if (chkAutoPing.IsChecked == true && !_isChecking)
                 {
                     _countdown = _intervalSeconds;
-                    await RunHealthCheckBatchAsync();
+                    try { await RunHealthCheckBatchAsync(); }
+                    catch (Exception ex) { AppLogger.Warn("ServiceMonitorWindow._autoPingTimer.Tick", ex); }
                 }
             };
 
-            // SPA 工作台与窗口视图可见性联动：不可见时自动休眠暂停定时器与探活，切回时自动唤醒
             if (Content is FrameworkElement rootElement)
             {
                 rootElement.IsVisibleChanged += RootElement_IsVisibleChanged;
             }
         }
 
+        private void CancelAndDisposePingCts()
+        {
+            var cts = Interlocked.Exchange(ref _pingCts, null);
+            try { cts?.Cancel(); } catch (ObjectDisposedException) { }
+            cts?.Dispose();
+        }
+
         private void RootElement_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
+            if (_isDisposed) return;
             if (e.NewValue is bool isVisible)
             {
+                _isViewVisible = isVisible;
                 if (isVisible)
                 {
-                    _secondTicker.Start();
-                    if (chkAutoPing?.IsChecked == true)
-                    {
-                        _autoPingTimer.Start();
-                    }
+                    OnActivated();
                 }
                 else
                 {
-                    _autoPingTimer.Stop();
-                    _secondTicker.Stop();
-                    _pingCts?.Cancel();
+                    OnDeactivated();
                 }
             }
         }
 
+        public void OnActivated()
+        {
+            if (_isDisposed || App.IsTestMode) return;
+            _isViewVisible = true;
+            _countdown = _intervalSeconds;
+            _secondTicker.Start();
+            if (chkAutoPing?.IsChecked == true)
+            {
+                _autoPingTimer.Start();
+            }
+        }
+
+        public void OnDeactivated()
+        {
+            _isViewVisible = false;
+            _autoPingTimer.Stop();
+            _secondTicker.Stop();
+            _searchTimer.Stop();
+            CancelAndDisposePingCts();
+        }
+
+        public void DisposeWorkbench()
+        {
+            _isDisposed = true;
+            OnDeactivated();
+        }
+
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            _isViewVisible = true;
             await LoadDataAsync();
+            if (_isDisposed || !_isViewVisible || App.IsTestMode) return;
 
             _secondTicker.Start();
             if (chkAutoPing.IsChecked == true)
             {
                 _autoPingTimer.Start();
-                // 打开后 500ms 触发首次全网探活
-                _ = Task.Delay(500).ContinueWith(_ => Dispatcher.InvokeAsync(RunHealthCheckBatchAsync));
+                await Task.Delay(500);
+                if (!_isDisposed && _isViewVisible && chkAutoPing.IsChecked == true && !_isChecking)
+                {
+                    await RunHealthCheckBatchAsync();
+                }
             }
         }
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            _autoPingTimer.Stop();
-            _secondTicker.Stop();
-            _pingCts?.Cancel();
+            DisposeWorkbench();
         }
 
         private async Task LoadDataAsync()
@@ -197,73 +273,80 @@ namespace ITAssetManager.Wpf
             lblOverallSla.Text = $"{avgSla:F2}%";
             lblAvgLatency.Text = $"{avgLatency} ms";
 
-            BrushConverter conv = new();
-
             if (offline > 0)
             {
-                // 异常状态
-                bdGlobalStatus.Background = (Brush)conv.ConvertFrom("#18EF4444")!;
-                bdGlobalStatus.BorderBrush = (Brush)conv.ConvertFrom("#44EF4444")!;
-                ringPulseOuter.Fill = (Brush)conv.ConvertFrom("#EF4444")!;
-                dotPulseCore.Fill = (Brush)conv.ConvertFrom("#EF4444")!;
+                bdGlobalStatus.Background = BrushDangerBg;
+                bdGlobalStatus.BorderBrush = BrushDangerBorder;
+                ringPulseOuter.Fill = BrushDangerFg;
+                dotPulseCore.Fill = BrushDangerFg;
 
                 txtGlobalStatusTitle.Text = $"发现 {offline} 个服务状态异常";
-                txtGlobalStatusTitle.Foreground = (Brush)conv.ConvertFrom("#EF4444")!;
+                txtGlobalStatusTitle.Foreground = BrushDangerFg;
 
                 var offlineNames = _allItems.Where(x => x.NetStatus == "离线").Select(x => x.Title).Take(3);
                 txtGlobalStatusSubtitle.Text = $"异常节点：{string.Join("、", offlineNames)}{(offline > 3 ? " 等" : "")} 响应超时 · 请及时检查";
-                txtGlobalStatusSubtitle.Foreground = (Brush)conv.ConvertFrom("#EF4444")!;
-                lblOverallSla.Foreground = (Brush)conv.ConvertFrom("#EF4444")!;
+                txtGlobalStatusSubtitle.Foreground = BrushDangerFg;
+                lblOverallSla.Foreground = BrushDangerFg;
             }
             else
             {
-                // 正常状态
-                bdGlobalStatus.Background = (Brush)conv.ConvertFrom("#1210B981")!;
-                bdGlobalStatus.BorderBrush = (Brush)conv.ConvertFrom("#3310B981")!;
-                ringPulseOuter.Fill = (Brush)conv.ConvertFrom("#10B981")!;
-                dotPulseCore.Fill = (Brush)conv.ConvertFrom("#10B981")!;
+                bdGlobalStatus.Background = BrushOkBg;
+                bdGlobalStatus.BorderBrush = BrushOkBorder;
+                ringPulseOuter.Fill = BrushOkFg;
+                dotPulseCore.Fill = BrushOkFg;
 
                 txtGlobalStatusTitle.Text = "所有监控服务运行正常";
-                txtGlobalStatusTitle.Foreground = (Brush)conv.ConvertFrom("#10B981")!;
+                txtGlobalStatusTitle.Foreground = BrushOkFg;
                 txtGlobalStatusSubtitle.Text = $"状态检测运行中 · {total} 个监控节点在线 · 运行状态良好";
-                txtGlobalStatusSubtitle.Foreground = (Brush)conv.ConvertFrom("#64748B")!;
-                lblOverallSla.Foreground = (Brush)conv.ConvertFrom("#10B981")!;
+                txtGlobalStatusSubtitle.Foreground = BrushMutedFg;
+                lblOverallSla.Foreground = BrushOkFg;
             }
         }
 
-        #region 巡检引擎与多并发探活 (Ping + HTTP)
+        #region 巡检引擎与多并发探活 (TCP / HTTP / HTTPS / Ping 统一引擎)
 
         private async void BtnCheckAll_Click(object sender, RoutedEventArgs e)
         {
             if (_isChecking)
             {
-                _pingCts?.Cancel();
+                CancelAndDisposePingCts();
                 return;
             }
 
-            await RunHealthCheckBatchAsync();
+            try
+            {
+                await RunHealthCheckBatchAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn("ServiceMonitorWindow.BtnCheckAll_Click", ex);
+            }
         }
 
         private async Task RunHealthCheckBatchAsync()
         {
+            if (_isChecking || _isDisposed) return;
+
             List<OpsNavigationItem> targets = _allItems.Where(x => !string.IsNullOrWhiteSpace(x.IpAddress) || !string.IsNullOrWhiteSpace(x.Url)).ToList();
             if (targets.Count == 0) return;
 
             _isChecking = true;
-            _pingCts = new CancellationTokenSource();
+            CancelAndDisposePingCts();
+            var localCts = new CancellationTokenSource();
+            _pingCts = localCts;
             btnCheckAll.Content = "停止检测";
 
             try
             {
                 using SemaphoreSlim gate = new SemaphoreSlim(12);
-                CancellationToken token = _pingCts.Token;
+                CancellationToken token = localCts.Token;
 
                 var tasks = targets.Select(async item =>
                 {
                     await gate.WaitAsync(token);
                     try
                     {
-                        if (token.IsCancellationRequested) return;
+                        if (token.IsCancellationRequested || _isDisposed) return;
                         await CheckSingleItemAsync(item, token);
                     }
                     finally
@@ -273,97 +356,226 @@ namespace ITAssetManager.Wpf
                 });
 
                 await Task.WhenAll(tasks);
-                UpdateGlobalStatusBanner();
+                if (!token.IsCancellationRequested && !_isDisposed)
+                {
+                    UpdateGlobalStatusBanner();
+                }
             }
             catch (OperationCanceledException)
             {
             }
             catch (Exception ex)
             {
-                Console.WriteLine("巡检任务异常: " + ex.Message);
+                AppLogger.Warn("ServiceMonitorWindow.RunHealthCheckBatchAsync", ex);
             }
             finally
             {
+                if (ReferenceEquals(Interlocked.CompareExchange(ref _pingCts, null, localCts), localCts))
+                {
+                    localCts.Dispose();
+                }
                 _isChecking = false;
-                btnCheckAll.Content = "立即检测";
-                _countdown = _intervalSeconds;
+                if (!_isDisposed)
+                {
+                    btnCheckAll.Content = "立即检测";
+                    _countdown = _intervalSeconds;
+                }
             }
         }
 
         private async Task CheckSingleItemAsync(OpsNavigationItem item, CancellationToken token)
         {
-            bool isSuccess = false;
-            int? latencyMs = null;
-            string? errorReason = null;
-            DateTime now = DateTime.Now;
+            if (token.IsCancellationRequested || _isDisposed) return;
+            if (!_probingIds.TryAdd(item.NavId, 0)) return;
 
-            string targetHost = !string.IsNullOrWhiteSpace(item.IpAddress) ? item.IpAddress.Trim() : "";
-
-            // 1. 优先 ICMP Ping 测活
-            if (!string.IsNullOrWhiteSpace(targetHost))
+            try
             {
-                try
+                bool isSuccess = false;
+                int? latencyMs = null;
+                string? errorReason = null;
+
+                var (host, port, proto) = item.ParseTargetEndpoint();
+
+                if (string.Equals(proto, "TCP", StringComparison.OrdinalIgnoreCase) ||
+                    (port.HasValue && port.Value > 0 &&
+                     !string.Equals(proto, "HTTP", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(proto, "HTTPS", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(proto, "PING", StringComparison.OrdinalIgnoreCase)))
                 {
-                    using Ping pinger = new();
-                    PingReply reply = await pinger.SendPingAsync(targetHost, 2000);
-                    if (reply.Status == IPStatus.Success)
+                    if (!string.IsNullOrWhiteSpace(host) && port.HasValue && port.Value > 0)
                     {
-                        isSuccess = true;
-                        latencyMs = (int)reply.RoundtripTime;
+                        try
+                        {
+                            using var client = new System.Net.Sockets.TcpClient();
+                            var sw = Stopwatch.StartNew();
+                            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                            timeoutCts.CancelAfter(2000);
+                            try
+                            {
+                                await client.ConnectAsync(host, port.Value, timeoutCts.Token);
+                                sw.Stop();
+                                isSuccess = true;
+                                latencyMs = (int)sw.ElapsedMilliseconds;
+                            }
+                            catch (OperationCanceledException) when (token.IsCancellationRequested)
+                            {
+                                throw;
+                            }
+                            catch (OperationCanceledException)
+                            {
+                                errorReason = $"TCP 端口 {port.Value} 连接超时 (2000ms)";
+                            }
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            errorReason = $"TCP 端口 {port.Value} 异常: {ex.Message}";
+                        }
+                    }
+                }
+                else if (string.Equals(proto, "HTTP", StringComparison.OrdinalIgnoreCase) || string.Equals(proto, "HTTPS", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!string.IsNullOrWhiteSpace(item.EffectiveUrl))
+                    {
+                        try
+                        {
+                            var sw = Stopwatch.StartNew();
+                            using var req = new HttpRequestMessage(HttpMethod.Get, item.EffectiveUrl);
+                            using var response = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token);
+                            sw.Stop();
+                            if ((int)response.StatusCode < 500)
+                            {
+                                isSuccess = true;
+                                latencyMs = (int)sw.ElapsedMilliseconds;
+                                errorReason = null;
+                            }
+                            else
+                            {
+                                errorReason = $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}";
+                            }
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            errorReason = "HTTP 探测失败: " + ex.Message;
+                        }
+                    }
+                }
+                else
+                {
+                    string targetHost = !string.IsNullOrWhiteSpace(host) ? host : (!string.IsNullOrWhiteSpace(item.IpAddress) ? item.IpAddress.Trim() : "");
+                    if (!string.IsNullOrWhiteSpace(targetHost))
+                    {
+                        try
+                        {
+                            using Ping pinger = new();
+                            PingReply reply = await pinger.SendPingAsync(targetHost, 2000).WaitAsync(token);
+                            if (reply.Status == IPStatus.Success)
+                            {
+                                isSuccess = true;
+                                latencyMs = (int)reply.RoundtripTime;
+                            }
+                            else
+                            {
+                                errorReason = "Ping " + reply.Status.ToString();
+                            }
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            errorReason = "Ping 异常: " + ex.Message;
+                        }
+                    }
+
+                    if (!isSuccess && OpsNavigationItem.IsAutoProtocol(item.ProbeProtocol) && !string.IsNullOrWhiteSpace(item.EffectiveUrl))
+                    {
+                        try
+                        {
+                            var sw = Stopwatch.StartNew();
+                            using var req = new HttpRequestMessage(HttpMethod.Get, item.EffectiveUrl);
+                            using var response = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token);
+                            sw.Stop();
+                            if ((int)response.StatusCode < 500)
+                            {
+                                isSuccess = true;
+                                latencyMs = (int)sw.ElapsedMilliseconds;
+                                errorReason = null;
+                            }
+                            else
+                            {
+                                errorReason = $"HTTP {(int)response.StatusCode} {response.ReasonPhrase}";
+                            }
+                        }
+                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            if (string.IsNullOrEmpty(errorReason)) errorReason = "HTTP 探测失败: " + ex.Message;
+                        }
+                    }
+                }
+
+                // 取消或关闭时绝不落库虚假故障
+                if (token.IsCancellationRequested || _isDisposed) return;
+
+                DateTime now = DateTime.Now;
+                await _repo.RecordCheckResultAsync(
+                    item.NavId,
+                    item.Title,
+                    !string.IsNullOrWhiteSpace(item.EffectiveUrl) ? item.EffectiveUrl : item.IpAddress,
+                    isSuccess,
+                    latencyMs,
+                    errorReason);
+
+                if (token.IsCancellationRequested || _isDisposed) return;
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (_isDisposed) return;
+                    item.TotalChecks++;
+                    item.LastCheckTime = now;
+                    if (isSuccess)
+                    {
+                        item.SuccessChecks++;
+                        if (item.OfflineStartTime.HasValue)
+                        {
+                            item.TotalDowntimeSeconds += Math.Max(0L, (long)(now - item.OfflineStartTime.Value).TotalSeconds);
+                            item.OfflineStartTime = null;
+                        }
+                        item.NetStatus = "在线";
+                        item.PingLatency = latencyMs;
+                        item.LastErrorReason = string.Empty;
                     }
                     else
                     {
-                        errorReason = "Ping " + reply.Status.ToString();
+                        if (!item.OfflineStartTime.HasValue)
+                        {
+                            item.OfflineStartTime = now;
+                            item.OutageCount++;
+                        }
+                        item.NetStatus = "离线";
+                        item.PingLatency = null;
+                        item.LastErrorReason = errorReason ?? "探测失败";
                     }
-                }
-                catch (Exception ex)
-                {
-                    errorReason = "Ping 异常: " + ex.Message;
-                }
+                    item.RecordHeartbeat(isSuccess, latencyMs ?? 0, now, errorReason);
+                    item.RefreshDuration();
+                });
             }
-
-            // 2. HTTP 探测备选
-            if (!isSuccess && !string.IsNullOrWhiteSpace(item.EffectiveUrl))
+            finally
             {
-                try
-                {
-                    var sw = Stopwatch.StartNew();
-                    using var response = await _httpClient.GetAsync(item.EffectiveUrl, HttpCompletionOption.ResponseHeadersRead, token);
-                    sw.Stop();
-                    if ((int)response.StatusCode >= 200 && (int)response.StatusCode < 400)
-                    {
-                        isSuccess = true;
-                        latencyMs = (int)sw.ElapsedMilliseconds;
-                        errorReason = null;
-                    }
-                    else
-                    {
-                        errorReason = "HTTP " + (int)response.StatusCode + " " + response.ReasonPhrase;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    errorReason = "HTTP 探测失败: " + ex.Message;
-                }
+                _probingIds.TryRemove(item.NavId, out _);
             }
-
-            // 3. 结果同步至内存对象与心跳脉冲条
-            Dispatcher.Invoke(() =>
-            {
-                item.NetStatus = isSuccess ? "在线" : "离线";
-                item.PingLatency = latencyMs;
-                item.LastCheckTime = now;
-                item.RecordHeartbeat(isSuccess, latencyMs ?? 0, now, errorReason);
-            });
-
-            // 4. 持久化至数据库 SLA 统计与故障日志
-            await _repo.RecordCheckResultAsync(
-                item.NavId,
-                item.Title,
-                !string.IsNullOrWhiteSpace(item.EffectiveUrl) ? item.EffectiveUrl : item.IpAddress,
-                isSuccess,
-                latencyMs,
-                errorReason);
         }
 
         private async void BtnPingRow_Click(object sender, RoutedEventArgs e)
@@ -378,10 +590,17 @@ namespace ITAssetManager.Wpf
                     await CheckSingleItemAsync(item, cts.Token);
                     UpdateGlobalStatusBanner();
                 }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Warn("ServiceMonitorWindow.BtnPingRow_Click", ex);
+                }
                 finally
                 {
                     btn.IsEnabled = true;
-                    btn.Content = "Ping";
+                    btn.Content = "单点检测";
                 }
             }
         }
@@ -438,23 +657,49 @@ namespace ITAssetManager.Wpf
 
         private void BtnSwitchToPortal_Click(object sender, RoutedEventArgs e)
         {
-            new OpsNavigationWindow().ShowDialogCentered();
+            // 打开导航门户前暂停本窗口后台轮询，防止双窗口并发探活风暴
+            OnDeactivated();
+            try
+            {
+                new OpsNavigationWindow().ShowDialogCentered(this);
+            }
+            finally
+            {
+                OnActivated();
+            }
         }
 
         private async void BtnRefresh_Click(object sender, RoutedEventArgs e)
         {
-            await LoadDataAsync();
+            try { await LoadDataAsync(); }
+            catch (Exception ex) { AppLogger.Warn("ServiceMonitorWindow.BtnRefresh_Click", ex); }
         }
 
         private void BtnLaunch_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button btn && btn.Tag is string url && !string.IsNullOrWhiteSpace(url))
+            if (sender is Button btn && btn.Tag is string rawUrl && !string.IsNullOrWhiteSpace(rawUrl))
             {
+                string url = rawUrl.Trim();
+                if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                    !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    url = "http://" + url;
+                }
+
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                    (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+                {
+                    MessageBox.Show("无效的网址协议，仅允许打开 http:// 或 https:// 链接。", "安全拦截",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
                 try
                 {
-                    Process.Start(new ProcessStartInfo
+                    using var _ = Process.Start(new ProcessStartInfo
                     {
-                        FileName = url,
+                        FileName = uri.AbsoluteUri,
                         UseShellExecute = true
                     });
                 }
@@ -465,8 +710,13 @@ namespace ITAssetManager.Wpf
             }
         }
 
-        private void BtnExportSlaReport_Click(object sender, RoutedEventArgs e)
+        private async void BtnExportSlaReport_Click(object sender, RoutedEventArgs e)
         {
+            if (_allItems.Count == 0)
+            {
+                MessageBox.Show("当前没有监控数据可导出。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             try
             {
                 var sfd = new Microsoft.Win32.SaveFileDialog
@@ -477,48 +727,52 @@ namespace ITAssetManager.Wpf
 
                 if (sfd.ShowDialog() != true) return;
 
-                using var workbook = new XLWorkbook();
-                var ws = workbook.Worksheets.Add("SLA考核统计");
-
-                // 表头
-                string[] headers = { "序号", "实时状态", "服务名称", "分类", "目标地址/IP", "监控协议", "可用率(SLA %)", "总巡检次数", "成功次数", "累计掉线次数", "累计故障总时长", "最后检测时间" };
-                for (int c = 0; c < headers.Length; c++)
+                var snapshot = _allItems.ToList();
+                string filePath = sfd.FileName;
+                await Task.Run(() =>
                 {
-                    var cell = ws.Cell(1, c + 1);
-                    cell.Value = headers[c];
-                    cell.Style.Font.Bold = true;
-                    cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#0F172A");
-                    cell.Style.Font.FontColor = XLColor.White;
-                    cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                }
+                    using var workbook = new XLWorkbook();
+                    var ws = workbook.Worksheets.Add("SLA考核统计");
 
-                int row = 2;
-                foreach (var it in _allItems)
-                {
-                    ws.Cell(row, 1).Value = row - 1;
-                    ws.Cell(row, 2).Value = it.NetStatus;
-                    ws.Cell(row, 3).Value = it.Title;
-                    ws.Cell(row, 4).Value = it.Category;
-                    ws.Cell(row, 5).Value = it.EffectiveUrl;
-                    ws.Cell(row, 6).Value = it.MonitorProtocol;
-                    ws.Cell(row, 7).Value = it.UptimePercent / 100.0;
-                    ws.Cell(row, 7).Style.NumberFormat.Format = "0.00%";
-                    ws.Cell(row, 8).Value = it.TotalChecks;
-                    ws.Cell(row, 9).Value = it.SuccessChecks;
-                    ws.Cell(row, 10).Value = it.OutageCount;
-                    ws.Cell(row, 11).Value = it.TotalDowntimeDisplay;
-                    ws.Cell(row, 12).Value = it.LastCheckDisplay;
-
-                    if (it.NetStatus == "离线")
+                    string[] headers = { "序号", "实时状态", "服务名称", "分类", "目标地址/IP", "监控协议", "可用率(SLA %)", "总巡检次数", "成功次数", "累计掉线次数", "累计故障总时长", "最后检测时间" };
+                    for (int c = 0; c < headers.Length; c++)
                     {
-                        ws.Row(row).Style.Fill.BackgroundColor = XLColor.FromHtml("#FEE2E2");
+                        var cell = ws.Cell(1, c + 1);
+                        cell.Value = headers[c];
+                        cell.Style.Font.Bold = true;
+                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#0F172A");
+                        cell.Style.Font.FontColor = XLColor.White;
+                        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                     }
 
-                    row++;
-                }
+                    int row = 2;
+                    foreach (var it in snapshot)
+                    {
+                        ws.Cell(row, 1).Value = row - 1;
+                        ws.Cell(row, 2).Value = it.NetStatus;
+                        ws.Cell(row, 3).Value = it.Title;
+                        ws.Cell(row, 4).Value = it.Category;
+                        ws.Cell(row, 5).Value = it.EffectiveUrl;
+                        ws.Cell(row, 6).Value = it.MonitorProtocol;
+                        ws.Cell(row, 7).Value = it.UptimePercent / 100.0;
+                        ws.Cell(row, 7).Style.NumberFormat.Format = "0.00%";
+                        ws.Cell(row, 8).Value = it.TotalChecks;
+                        ws.Cell(row, 9).Value = it.SuccessChecks;
+                        ws.Cell(row, 10).Value = it.OutageCount;
+                        ws.Cell(row, 11).Value = it.TotalDowntimeDisplay;
+                        ws.Cell(row, 12).Value = it.LastCheckDisplay;
 
-                ws.Columns().AdjustToContents();
-                workbook.SaveAs(sfd.FileName);
+                        if (it.NetStatus == "离线")
+                        {
+                            ws.Row(row).Style.Fill.BackgroundColor = XLColor.FromHtml("#FEE2E2");
+                        }
+
+                        row++;
+                    }
+
+                    ws.Columns().AdjustToContents();
+                    workbook.SaveAs(filePath);
+                });
 
                 MessageBox.Show("SLA 运行考核报表已成功导出！", "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
             }
