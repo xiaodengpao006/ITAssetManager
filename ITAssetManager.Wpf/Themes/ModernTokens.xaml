@@ -1,0 +1,472 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:ctrl="clr-namespace:ITAssetManager.Wpf.Controls"
+                    xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+                    mc:Ignorable="po">
+
+    <!-- ============================================================
+         2026 现代企业级设计令牌库 (Modern Design Tokens 2026)
+         ============================================================ -->
+
+    <!-- ============ 空间曲率体系 (Harmonious Radius) ============ -->
+    <CornerRadius x:Key="RadiusCard">12</CornerRadius>
+    <CornerRadius x:Key="RadiusSubCard">8</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">7</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+    <!-- ============ 2026 标高弥散阴影（统一 po:Freeze="True" 共享冻结实例） ============ -->
+    <DropShadowEffect x:Key="ElevationSoft1" po:Freeze="True"
+                      BlurRadius="14" Direction="270" ShadowDepth="1.5"
+                      Opacity="0.04" Color="#0F172A" />
+
+    <DropShadowEffect x:Key="ElevationHover" po:Freeze="True"
+                      BlurRadius="22" Direction="270" ShadowDepth="3.5"
+                      Opacity="0.09" Color="#0F172A" />
+
+    <DropShadowEffect x:Key="ElevationPrimaryGlow" po:Freeze="True"
+                      BlurRadius="14" Direction="270" ShadowDepth="2"
+                      Opacity="0.28" Color="#2563EB" />
+
+    <DropShadowEffect x:Key="ElevationControl" po:Freeze="True"
+                      BlurRadius="6" Direction="270" ShadowDepth="1"
+                      Opacity="0.03" Color="#0F172A" />
+
+    <!-- ============ 现代分段切换器样式 (Segmented Pill Toggle — 双主题高对比激活态) ============ -->
+    <Style x:Key="ModernSegmentedToggle" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="Padding" Value="11,4.5" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent" BorderThickness="1"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSegmentActiveBg}" />
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter TargetName="bd" Property="Effect" Value="{StaticResource ElevationControl}" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsChecked" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 现代快捷筛选药丸胶囊 (Modern Filter Pill) ============ -->
+    <Style x:Key="ModernFilterPill" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceMuted}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="9,3" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="11" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushPrimaryDim}" />
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSelectionBg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 实体键帽徽章 (Physical Hardware Keycap Badge) ============ -->
+    <Style x:Key="KbdKeycap" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceMuted}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModernStrong}" />
+        <Setter Property="BorderThickness" Value="1,1,1,2" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="5,1,5,2" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="3" Direction="270" ShadowDepth="1" Opacity="0.06" Color="#0F172A" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="KbdKeycapText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMonospace}" />
+        <Setter Property="FontSize" Value="9.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- ============ 一体化视窗控制按钮 (Modern Window Caption Controls) ============ -->
+    <Style x:Key="WindowCaptionButton" TargetType="Button">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource BrushSurfaceActive}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="WindowCaptionCloseButton" TargetType="Button" BasedOn="{StaticResource WindowCaptionButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="#EF4444" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="#DC2626" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 现代浮动卡片与交互升沉 (Modern Elevated Cards) ============ -->
+    <Style x:Key="ModernElevatedCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Effect" Value="{StaticResource ElevationSoft1}" />
+    </Style>
+
+    <!-- ============ 空间连续性位移动效 (Spatial Continuity Animation) ============ -->
+    <Style x:Key="SpatialStaggerStyle" TargetType="FrameworkElement">
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <TranslateTransform Y="0" />
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsVisible" Value="True">
+                <Trigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                             From="0.65" To="1" Duration="0:0:0.16" DecelerationRatio="0.8" />
+                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                             From="6" To="0" Duration="0:0:0.16" DecelerationRatio="0.8" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.EnterActions>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============ 典雅空状态容器 (Modern Empty State) ============ -->
+    <Style x:Key="ModernEmptyStateCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModernLight}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+        <Setter Property="Padding" Value="36,28" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Effect" Value="{StaticResource ElevationSoft1}" />
+    </Style>
+
+    <!-- ============ 2026 统一指令搜索框样式 (ModernSearchBox) ============ -->
+    <Style x:Key="ModernSearchBox" TargetType="TextBox">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource BrushPrimary}" />
+        <Setter Property="Background" Value="{DynamicResource InputBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="8" Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Data="{DynamicResource IconSearch}"
+                                  Width="12.5" Height="12.5" Stretch="Uniform"
+                                  Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <ScrollViewer x:Name="PART_ContentHost" Grid.Column="1" VerticalAlignment="Center"
+                                          Margin="0" Padding="0" BorderThickness="0" Background="Transparent" />
+                            <TextBlock x:Name="Watermark" Grid.Column="1"
+                                       Text="{TemplateBinding Tag}"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       VerticalAlignment="Center" Margin="2,0,0,0"
+                                       IsHitTestVisible="False" Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Watermark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="Text" Value="{x:Null}">
+                            <Setter TargetName="Watermark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushBorderModernStrong}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 2026 统一指令控制台浮岛 (Unified Console Bar) ============ -->
+    <Style x:Key="ModernConsoleBar" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderModern}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Effect" Value="{StaticResource ElevationSoft1}" />
+    </Style>
+
+    <!-- ============ 2026 底部居中悬浮多选动作坞 (Floating Action Dock) ============ -->
+    <Style x:Key="FloatingActionDock" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BrushOverlay}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushPrimary}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="0,0,0,18" />
+        <Setter Property="Panel.ZIndex" Value="60" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="28" Direction="270" ShadowDepth="6" Opacity="0.22" Color="#0F172A" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 2026 全软件统一工作台母版壳 (WorkbenchShell Template) ============ -->
+    <Style TargetType="ctrl:WorkbenchShell">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ctrl:WorkbenchShell">
+                    <Grid Margin="{TemplateBinding ShellMargin}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Row 0: 可选 KPI 摘要指标卡槽 -->
+                        <ContentPresenter x:Name="PART_Kpi" Grid.Row="0" Margin="0,0,0,10"
+                                          Content="{TemplateBinding KpiContent}" />
+
+                        <!-- Row 1: 统一 2026 浮岛控制台（左侧筛选检索 + 右侧动作 + 可选扩展行） -->
+                        <Border x:Name="PART_Console" Grid.Row="1" Style="{StaticResource ModernConsoleBar}" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0" LastChildFill="False">
+                                    <ContentPresenter DockPanel.Dock="Left" Content="{TemplateBinding FilterContent}" VerticalAlignment="Center" />
+                                    <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding ActionContent}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ContentPresenter Grid.Row="1" Content="{TemplateBinding ToolbarExtraContent}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- Row 2: 主工作区（12px 圆角浮岛卡片 + 可选底部悬浮动作坞） -->
+                        <Grid Grid.Row="2">
+                            <Border x:Name="PART_MainCard" Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1"
+                                    CornerRadius="12" ClipToBounds="True"
+                                    SnapsToDevicePixels="True" UseLayoutRounding="True"
+                                    Effect="{StaticResource ElevationSoft1}">
+                                <Grid>
+                                    <ContentPresenter Content="{TemplateBinding MainContent}" />
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </Grid>
+                            </Border>
+                            <ContentPresenter x:Name="PART_FloatingDock"
+                                              Content="{TemplateBinding FloatingDockContent}"
+                                              Panel.ZIndex="60" />
+                        </Grid>
+
+                        <!-- Row 3: 可选底部状态/分页栏槽 -->
+                        <ContentPresenter x:Name="PART_Footer" Grid.Row="3" Margin="4,8,4,0"
+                                          Content="{TemplateBinding FooterContent}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="KpiContent" Value="{x:Null}">
+                            <Setter TargetName="PART_Kpi" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="FilterContent" Value="{x:Null}" />
+                                <Condition Property="ActionContent" Value="{x:Null}" />
+                                <Condition Property="ToolbarExtraContent" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="PART_Console" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
+                        <Trigger Property="ShowMainCardBorder" Value="False">
+                            <Setter TargetName="PART_MainCard" Property="Background" Value="Transparent" />
+                            <Setter TargetName="PART_MainCard" Property="BorderThickness" Value="0" />
+                            <Setter TargetName="PART_MainCard" Property="CornerRadius" Value="0" />
+                            <Setter TargetName="PART_MainCard" Property="ClipToBounds" Value="False" />
+                            <Setter TargetName="PART_MainCard" Property="Effect" Value="{x:Null}" />
+                        </Trigger>
+                        <Trigger Property="FooterContent" Value="{x:Null}">
+                            <Setter TargetName="PART_Footer" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 2026 统一现代无边框弹窗母版 (ModernDialogStyle: WindowChrome + 12px 圆角 + 标题拖拽与关闭) -->
+    <Style x:Key="ModernDialogStyle" TargetType="Window">
+        <Setter Property="WindowStyle" Value="None" />
+        <Setter Property="Background" Value="{DynamicResource WindowBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamilyDocumentBody}" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="WindowChrome.WindowChrome">
+            <Setter.Value>
+                <WindowChrome CaptionHeight="40"
+                              CornerRadius="12"
+                              GlassFrameThickness="0"
+                              ResizeBorderThickness="5" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{DynamicResource BrushBorderModern}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            ClipToBounds="True"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="40" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <!-- 统一拖拽标题栏 -->
+                            <Border Grid.Row="0"
+                                    Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    Padding="16,0,8,0"
+                                    utils:WindowDragHelper.EnableDrag="True">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right"
+                                            Style="{StaticResource WindowCaptionCloseButton}"
+                                            utils:WindowDragHelper.IsCloseButton="True"
+                                            ToolTip="关闭窗口">
+                                        <Path Data="{DynamicResource IconWinClose}" Width="10" Height="10"
+                                              Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    </Button>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushPrimary}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{TemplateBinding Title}"
+                                                   FontSize="{DynamicResource FontSizeBody}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextBrush}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <!-- 弹窗内容区 -->
+                            <AdornerDecorator Grid.Row="1">
+                                <ContentPresenter />
+                            </AdornerDecorator>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

@@ -1,0 +1,5 @@
+# Go 编译产物与包含生产密钥的本地配置文件不入库
+*.exe
+config.yaml
+DbConnStr.local.txt
+internal/web/dist/assets/

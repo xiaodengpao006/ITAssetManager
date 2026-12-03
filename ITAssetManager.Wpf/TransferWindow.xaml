@@ -1,0 +1,152 @@
+<Window x:Class="ITAssetManager.Wpf.TransferWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="办理转移" Width="620" Height="640" MinWidth="540" MinHeight="500"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip" Loaded="Window_Loaded"
+        Style="{StaticResource ModernDialogStyle}"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 固定顶部标头 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="20,14">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,12,0">
+                    <Path Data="{StaticResource IconTransfer}" Style="{StaticResource IconPath}"
+                          Stroke="{DynamicResource BrushPrimary}" Width="18" Height="18"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="lblTitle" Text="设备转移办理" FontSize="{DynamicResource FontSizeTitle}" FontWeight="Bold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="同事务更新归属人、转移流水与资产履历 · 已报废设备禁止转移"
+                               FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- 可滚动表单区 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20,14,20,14">
+            <StackPanel>
+                <!-- 原设备信息 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Path Data="{StaticResource IconMonitor}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource MutedTextBrush}" Width="14" Height="14" Margin="0,0,6,0" />
+                            <TextBlock Text="原设备信息（转出方）" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="资产编号" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="txtSWNo" Style="{StaticResource FieldInput}" IsReadOnly="True" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="主机名" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="txtHostName" Style="{StaticResource FieldInput}" IsReadOnly="True" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="0" Grid.Row="1" Margin="0,10,0,0">
+                                <TextBlock Text="转出人（原负责人）" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="txtFromOwner" Style="{StaticResource FieldInput}" IsReadOnly="True" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Grid.Row="1" Margin="0,10,0,0">
+                                <TextBlock Text="原部门" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="txtFromDept" Style="{StaticResource FieldInput}" IsReadOnly="True" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="0" Grid.Row="2" Margin="0,10,0,0">
+                                <TextBlock Text="转出人工号" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="txtFromEmpNo" Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Grid.Row="2" Margin="0,10,0,0">
+                                <TextBlock Text="转出日期" Style="{StaticResource FieldLabel}" />
+                                <DatePicker x:Name="dpFromDate" Height="32" FontSize="{StaticResource FontSizeBody}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 接收信息 -->
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="12" Padding="16,12">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Path Data="{StaticResource IconUser}" Style="{StaticResource IconPath}"
+                                  Stroke="{DynamicResource BrushPrimary}" Width="14" Height="14" Margin="0,0,6,0" />
+                            <TextBlock Text="接收信息（转入方）" FontSize="{DynamicResource FontSizeSmall}" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="接收人姓名 *" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="txtToOwner" Style="{StaticResource FieldInput}" />
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="接收人工号" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="txtToEmpNo" Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="接收人职位" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="txtToTitle" Style="{StaticResource FieldInput}" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="接收部门" Style="{StaticResource FieldLabel}" />
+                                <ComboBox x:Name="cmbToDept" Style="{StaticResource FieldCombo}" IsEditable="True" utils:ComboBehavior.OpenOnClick="True" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="接收日期" Style="{StaticResource FieldLabel}" />
+                                <DatePicker x:Name="dpToDate" Height="32" FontSize="{StaticResource FontSizeBody}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Margin="0,10,0,0">
+                            <TextBlock Text="转移备注" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="txtRemark" Style="{StaticResource FieldInput}" Height="58"
+                                     TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 固定底部操作栏（永不被滚动遮挡） -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Padding="20,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="取消操作" Height="34" Padding="16,0" Margin="0,0,10,0"
+                        Style="{StaticResource SecondaryButton}" IsCancel="True" Click="BtnCancel_Click" />
+                <Button x:Name="btnSubmit" Content="确认转移" Height="34" Padding="18,0" IsDefault="True"
+                        utils:UiIcon.Data="{StaticResource IconCheck}"
+                        Style="{StaticResource PrimaryButton}" Click="BtnSubmit_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

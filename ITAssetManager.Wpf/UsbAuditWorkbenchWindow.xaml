@@ -1,0 +1,367 @@
+<Window x:Class="ITAssetManager.Wpf.UsbAuditWorkbenchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:ITAssetManager.Wpf.Controls"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="取证" Height="820" Width="1360" MinWidth="1080" MinHeight="640"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded"
+        Background="{DynamicResource WindowBgBrush}">
+
+    <ctrl:WorkbenchShell>
+        <!-- ============ 核心指标摘要栏：5 维一体化工程状态卡 ============ -->
+        <ctrl:WorkbenchShell.KpiContent>
+            <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 象限 1：在线活跃 / 近期挂载 -->
+            <Button Grid.Column="0" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiActive_Click" Focusable="False" ToolTip="24小时内有插拔挂载活跃记录的移动存储；点击筛选">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="活跃介质" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#1210B981" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold" Foreground="#10B981" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiActive" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#10B981" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="在线挂载 · 24小时内接入" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
+
+            <!-- 象限 2：未受控外来黑盘 -->
+            <Button Grid.Column="1" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiUnauthorized_Click" Focusable="False" ToolTip="未在企业白名单登记的私人外来介质；点击筛选">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#EF4444" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="未受控盘" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EF4444" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="ALERT" FontSize="9" FontWeight="Bold" Foreground="#EF4444" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiUnauthorized" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#EF4444" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="高危外来 · 未在白名单登记" Grid.Row="2" FontSize="11" Foreground="#EF4444" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
+
+            <!-- 象限 3：大容量移动硬盘 -->
+            <Button Grid.Column="2" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiLargeDrive_Click" Focusable="False" ToolTip="大于64GB移动介质，重点防泄密；点击筛选">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="大容量盘" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12F59E0B" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="LARGE" FontSize="9" FontWeight="Bold" Foreground="#F59E0B" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiLargeDrive" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="大盘合规 · 大于64G重点防泄密" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
+
+            <!-- 象限 4：涉及终端电脑 -->
+            <Button Grid.Column="3" Style="{StaticResource KpiCardCapsule}"
+                    Click="KpiHosts_Click" Focusable="False" ToolTip="全网存在移动介质接入行为的终端 PC 总数">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#2563EB" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="涉及电脑" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#122563EB" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="HOSTS" FontSize="9" FontWeight="Bold" Foreground="#2563EB" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiHosts" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="{DynamicResource BrushTextHigh}" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="终端节点 · 存在外部存储接入" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
+
+            <!-- 象限 5：企业受控白名单介质 -->
+            <Button Grid.Column="4" Style="{StaticResource KpiCardCapsule}" Margin="0"
+                    Click="KpiWhitelist_Click" Focusable="False" ToolTip="已在企业系统登记备案的官方物理序列号白名单资产">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="#0284C7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="受控白单" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#120284C7" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="CONTROL" FontSize="9" FontWeight="Bold" Foreground="#0284C7" />
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="TxtKpiWhitelist" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
+                               FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
+                               Foreground="#0284C7" VerticalAlignment="Center" Margin="0,1,0,0" />
+                    <TextBlock Text="官方受控 · 已备案硬件序列号" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Button>
+        </Grid>
+        </ctrl:WorkbenchShell.KpiContent>
+
+        <ctrl:WorkbenchShell.FilterContent>
+            <!-- 左侧：多维单选筛选项 + 噪声过滤 -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <RadioButton x:Name="RbFilterAll" Content="全部介质" IsChecked="True" Margin="4,0,12,0"
+                             VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                <RadioButton x:Name="RbFilterUnauthorized" Content="外来黑盘" Margin="0,0,12,0"
+                             Foreground="#EF4444" FontWeight="SemiBold" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                <RadioButton x:Name="RbFilterLargeDrive" Content="大容量盘" Margin="0,0,12,0"
+                             Foreground="#F59E0B" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                <RadioButton x:Name="RbFilterRecentActive" Content="近期活跃" Margin="0,0,12,0"
+                             Foreground="#10B981" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                <RadioButton x:Name="RbFilterAuthorized" Content="受控白单" Margin="0,0,12,0"
+                             Foreground="#0284C7" VerticalAlignment="Center" Checked="FilterRadio_Checked" />
+                <Border Width="1" Height="14" Background="{DynamicResource BrushBorderModern}" Margin="4,0,10,0" VerticalAlignment="Center" />
+                <CheckBox x:Name="ChkSuppressNoise" Content="屏蔽外设白噪声" IsChecked="True"
+                          VerticalAlignment="Center" Checked="ChkSuppressNoise_CheckedChanged" Unchecked="ChkSuppressNoise_CheckedChanged"
+                          ToolTip="自动过滤无物理盘符的 USB Hub 集线器、无线外设接收器等白噪声，直切真正具有文件读写风险的物理存储介质" />
+            </StackPanel>
+        </ctrl:WorkbenchShell.FilterContent>
+
+        <ctrl:WorkbenchShell.ActionContent>
+            <!-- 右侧：现代搜索输入胶囊 + 标准四字按钮 + 统一图标 -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="220" Height="28" CornerRadius="6" Background="{DynamicResource InputBgBrush}"
+                        BorderBrush="{DynamicResource BrushBorderModern}" BorderThickness="1" Padding="8,0" Margin="0,0,8,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}"
+                              Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" x:Name="TxtSearch" BorderThickness="0" Background="Transparent"
+                                 VerticalAlignment="Center" FontSize="{StaticResource FontSizeSmall}"
+                                 KeyDown="TxtSearch_KeyDown" />
+                        <TextBlock Grid.Column="1" Text="资产号/使用人/电脑名/SN..."
+                                   Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeSmall}"
+                                   VerticalAlignment="Center" Margin="2,0,0,0" IsHitTestVisible="False"
+                                   Visibility="{Binding Text, ElementName=TxtSearch, Converter={StaticResource StringEmptyToVis}}" />
+                    </Grid>
+                </Border>
+                <Button Content="执行检索" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconSearch}" Click="BtnSearch_Click" />
+                <Button x:Name="BtnRefresh" Content="刷新数据" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconRefresh}" Click="BtnRefresh_Click"
+                        ToolTip="从数据库重新拉取全网最新的移动介质插拔痕迹与审计记录" />
+                <Button x:Name="BtnWhitelist" Content="白名清单" Height="28" Padding="12,0" Margin="0,0,8,0"
+                        Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconShieldCheck}" Click="BtnWhitelist_Click"
+                        ToolTip="查看与维护企业官方受控移动硬盘/U盘物理序列号白名单" />
+                <Button x:Name="BtnExport" Content="导出审计" Height="28" Padding="14,0"
+                        Style="{StaticResource PrimaryButton}" utils:UiIcon.Data="{StaticResource IconUpload}" Click="BtnExport_Click"
+                        ToolTip="导出当前全网移动介质插拔痕迹与安全合规审计表 (CSV)" />
+            </StackPanel>
+        </ctrl:WorkbenchShell.ActionContent>
+
+        <!-- ============ 移动介质取证数据表格 (由 WorkbenchShell 统一承载) ============ -->
+        <ctrl:WorkbenchShell.MainContent>
+            <DataGrid x:Name="DgvUsbLogs" AutoGenerateColumns="False" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                      Background="Transparent" BorderThickness="0" RowHeaderWidth="0"
+                      RowHeight="44"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel"
+                      ScrollViewer.CanContentScroll="True"
+                      SelectionMode="Single" SelectionChanged="DgvUsbLogs_SelectionChanged"
+                      CanUserSortColumns="True" EnableRowVirtualization="True">
+                <DataGrid.Columns>
+                    <!-- 1. 资产与使用人 (双行复合单元格) -->
+                    <DataGridTemplateColumn Header="资产编号 / 责任人" Width="165" SortMemberPath="SwNo">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding SwNo}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="12" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0} · {1}">
+                                                <Binding Path="OwnerName" TargetNullValue="未登记" />
+                                                <Binding Path="Department" TargetNullValue="--" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 2. 终端电脑名与IP (等宽技术双行单元格) -->
+                    <DataGridTemplateColumn Header="计算机名 / IP 地址" Width="145" SortMemberPath="HostName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding HostName}" FontWeight="Bold" FontSize="11"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource BrushTextHigh}" />
+                                    <TextBlock Text="{Binding IpAddress}" FontSize="10" FontFamily="{DynamicResource FontFamilyMonospace}"
+                                               Foreground="{DynamicResource MutedTextBrush}" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 3. 介质型号与序列号 (技术双行复合单元格) -->
+                    <DataGridTemplateColumn Header="介质商业名称 / 硬件序列号 (S/N 取证)" Width="230" SortMemberPath="DeviceName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding DeviceName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource BrushTextHigh}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding DeviceName}" />
+                                    <TextBlock Text="{Binding DeviceSerial, StringFormat='SN: {0}'}" FontSize="10"
+                                               FontFamily="{DynamicResource FontFamilyMonospace}" Foreground="{DynamicResource MutedTextBrush}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,1,0,0" ToolTip="{Binding DeviceSerial}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 4. 介质形态与盘符 (双胶囊单元格) -->
+                    <DataGridTemplateColumn Header="形态 / 卷标" Width="120" SortMemberPath="StorageTypeCategory">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
+                                    <Border Background="{DynamicResource BrushPrimaryDim}" BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1"
+                                            CornerRadius="4" Padding="5,2" VerticalAlignment="Center" Margin="0,0,5,0">
+                                        <TextBlock Text="{Binding StorageTypeCategory}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimary}" />
+                                    </Border>
+                                    <TextBlock Text="{Binding VolumeLabel}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 5. 合规判定 (2026 安全全色阶微标) -->
+                    <DataGridTemplateColumn Header="合规判定" Width="110" SortMemberPath="StatusBadge">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border x:Name="SecBorder" CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0" Background="#15EF4444">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="SecDot" Width="6" Height="6" Fill="#EF4444" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SecTxt" Text="{Binding StatusBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#EF4444" />
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsAuthorized}" Value="True">
+                                        <Setter TargetName="SecBorder" Property="Background" Value="#1510B981" />
+                                        <Setter TargetName="SecDot" Property="Fill" Value="#10B981" />
+                                        <Setter TargetName="SecTxt" Property="Foreground" Value="#10B981" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 6. 活跃挂载状态 (微标) -->
+                    <DataGridTemplateColumn Header="活跃状态 / 读写倾向" Width="145" SortMemberPath="MountStateBadge">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center" Margin="6,2">
+                                    <TextBlock Text="{Binding MountStateBadge}" FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource BrushTextHigh}" />
+                                    <TextBlock Text="{Binding ActivityTendency}" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 7. 最近插拔时间 (等宽技术时间) -->
+                    <DataGridTemplateColumn Header="最近插拔时间" Width="135" SortMemberPath="LastConnectedDisplay">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding LastConnectedDisplay}" FontFamily="{DynamicResource FontFamilyMonospace}" FontSize="11"
+                                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="6,0" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- 8. 最后操作账号 -->
+                    <DataGridTextColumn Header="操作账号" Binding="{Binding LastUser}" Width="*" Foreground="{DynamicResource BrushTextMedium}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </ctrl:WorkbenchShell.MainContent>
+
+        <!-- ============ 底部操作与联动处置栏 (严格对齐“四字动作”) ============ -->
+        <ctrl:WorkbenchShell.FooterContent>
+            <Border Style="{StaticResource ModernConsoleBar}">
+                <DockPanel LastChildFill="True">
+                    <!-- 左侧：选中设备明细胶囊 -->
+                    <Border DockPanel.Dock="Left" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BrushBorderModern}"
+                            BorderThickness="1" CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource BrushPrimary}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TxtSelectedSummary" Text="请在上方表格选中一条移动存储记录执行处置"
+                                       FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource BrushTextMedium}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 右侧：严格四字动作按钮群 (加白名单 / 登记工单 / 设为只读 / 禁用存储 / 恢复放行) -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <Button x:Name="BtnAddWhitelist" Content="加白名单" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconShieldCheck}" Click="BtnAddWhitelist_Click"
+                                ToolTip="将当前选中的介质物理序列号纳入公司白名单，避免合规报警" />
+                        <Button x:Name="BtnCreateWorkOrder" Content="登记工单" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconWorkOrder}" Click="BtnCreateWorkOrder_Click"
+                                ToolTip="针对此违规外来移动介质，自动向运维组提报排查工单" />
+                        <Button x:Name="BtnSetReadOnly" Content="设为只读" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                Style="{StaticResource SecondaryButton}" Click="BtnSetReadOnly_Click"
+                                ToolTip="锁定该机器移动存储为只读模式：允许查阅资料，严禁向外拷出任何数据" />
+                        <Button x:Name="BtnSetBlocked" Content="禁用存储" Height="28" Padding="12,0" Margin="0,0,8,0"
+                                Style="{StaticResource SecondaryButton}" Foreground="#DC2626" utils:UiIcon.Data="{StaticResource IconLock}" Click="BtnSetBlocked_Click"
+                                ToolTip="禁用该机器的 USBSTOR 服务，插上任何移动硬盘/U盘均不响应" />
+                        <Button x:Name="BtnSetNormal" Content="恢复放行" Height="28" Padding="14,0"
+                                Style="{StaticResource PrimaryButton}" Click="BtnSetNormal_Click"
+                                ToolTip="解除只读或禁用策略，恢复正常全权限读写" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </ctrl:WorkbenchShell.FooterContent>
+    </ctrl:WorkbenchShell>
+</Window>

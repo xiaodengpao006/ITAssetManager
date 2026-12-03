@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>WpfSmoke</RootNamespace>
+    <AssemblyName>wpf-smoke</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\ITAssetManager\ITAssetManager.csproj" />
+    <ProjectReference Include="..\..\ITAssetManager.Wpf\ITAssetManager.Wpf.csproj" />
+  </ItemGroup>
+
+  <!-- 连接串覆盖文件：测试时从真实部署目录取（若存在），随构建复制到输出 -->
+  <ItemGroup Condition="Exists('..\..\ITAssetManager.Wpf\bin\Debug\net10.0-windows\DbConnStr.local.txt')">
+    <None Include="..\..\ITAssetManager.Wpf\bin\Debug\net10.0-windows\DbConnStr.local.txt"
+          Link="DbConnStr.local.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

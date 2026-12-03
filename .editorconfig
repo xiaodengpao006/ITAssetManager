@@ -1,0 +1,23 @@
+# ITAssetManager 统一代码风格与换行符规范（强制 Windows CRLF，防 XAML/C# 双倍空行漂移）
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{xaml,xml,csproj,slnx,manifest,config}]
+indent_size = 4
+
+[*.{json,yml,yaml}]
+indent_size = 2
+
+[*.cs]
+csharp_style_namespace_declarations = block_scoped:suggestion
+dotnet_diagnostic.CS8600.severity = warning
+dotnet_diagnostic.CS8602.severity = warning
+dotnet_diagnostic.CS8604.severity = warning
+dotnet_diagnostic.CS8625.severity = warning

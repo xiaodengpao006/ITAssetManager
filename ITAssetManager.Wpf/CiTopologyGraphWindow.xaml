@@ -1,0 +1,327 @@
+<Window x:Class="ITAssetManager.Wpf.CiTopologyGraphWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="图谱" Width="1380" Height="820" MinWidth="1100" MinHeight="620"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="18,14,18,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- 顶部标头 -->
+            <RowDefinition Height="Auto" /> <!-- 5 象限拓扑 KPI 指标 -->
+            <RowDefinition Height="Auto" /> <!-- 操作栏 (四字动作) -->
+            <RowDefinition Height="*" />    <!-- 主体：左侧关系图表 + 右侧故障影响面推演面板 -->
+            <RowDefinition Height="Auto" /> <!-- 底部状态栏 -->
+        </Grid.RowDefinitions>
+
+        <!-- 顶部标头 -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16,12" Margin="0,0,0,12"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimarySurface}"
+                            BorderBrush="{DynamicResource BrushPrimary}" BorderThickness="1" Margin="0,0,12,0">
+                        <TextBlock Text="🕸️" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="图谱 (CMDB Topology &amp; Impact Analysis)" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="企业级 CI 配置项拓扑关联 · 跨系统多跳血缘图谱 · 停机维护与硬件故障级联影响面推演"
+                                   FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 5 象限拓扑核心指标 -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 1. 关联总数 -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🔗 拓扑配置项边数" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiTotalEdges" Text="0" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 2. 宿主虚拟化 -->
+            <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🖥️ 宿主运行 (RunsOn)" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiRunsOn" Text="0" FontSize="22" FontWeight="Bold" Foreground="#3B82F6" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 3. 网络连通 -->
+            <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="🌐 网络连通 (ConnectedTo)" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiConnectedTo" Text="0" FontSize="22" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 4. 业务依赖 -->
+            <Border Grid.Column="3" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,8,0"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="⚙️ 业务依赖 (DependsOn)" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiDependsOn" Text="0" FontSize="22" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- 5. 供电容灾 -->
+            <Border Grid.Column="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10"
+                    Effect="{StaticResource ElevationSoft1}">
+                <StackPanel>
+                    <TextBlock Text="⚡ 供电容灾 (Powers/Backup)" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                    <TextBlock x:Name="lblKpiPowers" Text="0" FontSize="22" FontWeight="Bold" Foreground="#EC4899" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 工具栏 (严格遵循 GEMINI.md 四字动作) -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,10" Margin="0,0,0,10"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- 分析影响 -->
+                    <Button x:Name="btnAnalyzeImpact" Content="分析影响" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource PrimaryButton}" Click="BtnAnalyzeImpact_Click"
+                            ToolTip="推演选定资产断网、故障或停机维护时，级联波及的上下游虚机、业务系统与责任人" />
+
+                    <!-- 新增关联 -->
+                    <Button x:Name="btnAddRelation" Content="新增关联" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource SuccessButton}" Click="BtnAddRelation_Click"
+                            ToolTip="在两个配置项之间建立拓扑连接（宿主、网络连通、应用依赖、供电）" />
+
+                    <!-- 删除关联 -->
+                    <Button x:Name="btnDeleteRelation" Content="删除关联" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource DangerButton}" Click="BtnDeleteRelation_Click"
+                            ToolTip="解除选中的拓扑依赖关系" />
+
+                    <!-- 刷新图谱 -->
+                    <Button x:Name="btnRefreshGraph" Content="刷新图谱" Width="96" Height="32" Margin="0,0,8,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnRefreshGraph_Click"
+                            ToolTip="重新从数据库拉取最新的拓扑配置项关系" />
+
+                    <!-- 导出报告 -->
+                    <Button x:Name="btnExportReport" Content="导出报告" Width="96" Height="32" Margin="0,0,16,0"
+                            Style="{StaticResource SecondaryButton}" Click="BtnExportReport_Click"
+                            ToolTip="将当前拓扑关系与故障影响面推演清单导出为 Excel 报表" />
+
+                    <Separator Width="1" Height="22" Margin="0,0,16,0" Background="{DynamicResource BorderBrush}" />
+
+                    <!-- 关系类型筛选 -->
+                    <TextBlock Text="关系筛选：" VerticalAlignment="Center" Margin="0,0,6,0"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSizeBody}" />
+                    <ComboBox x:Name="cmbRelationFilter" Width="140" Height="32" SelectedIndex="0"
+                              SelectionChanged="CmbRelationFilter_SelectionChanged">
+                        <ComboBoxItem Content="全部拓扑关系" />
+                        <ComboBoxItem Content="🖥️ 宿主运行 (RunsOn)" />
+                        <ComboBoxItem Content="🌐 网络连通 (ConnectedTo)" />
+                        <ComboBoxItem Content="⚙️ 业务依赖 (DependsOn)" />
+                        <ComboBoxItem Content="⚡ 供电保障 (Powers)" />
+                    </ComboBox>
+                </StackPanel>
+
+                <!-- 搜索框 -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBox x:Name="txtSearch" Width="200" Height="32" VerticalContentAlignment="Center"
+                             Padding="8,0" Margin="0,0,6,0" TextChanged="TxtSearch_TextChanged" />
+                    <Button Content="清空搜索" Width="80" Height="32" Style="{StaticResource SecondaryButton}"
+                            Click="BtnClearSearch_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 主体布局：左侧拓扑关系表格 (60%) + 右侧故障影响面推演面板 (40%) -->
+        <Grid Grid.Row="3" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="6*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="4*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧：拓扑配置项关联列表 -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}"
+                    Effect="{StaticResource ElevationSoft1}">
+                <DataGrid x:Name="dgvRelations" AutoGenerateColumns="False" CanUserAddRows="False"
+                          CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single"
+                          GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                          BorderThickness="0" Background="Transparent"
+                          SelectionChanged="DgvRelations_SelectionChanged">
+                    <DataGrid.Columns>
+                        <!-- 关系类型 -->
+                        <DataGridTemplateColumn Header="拓扑关系类型" Width="150">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="4" Padding="6,2" HorizontalAlignment="Left"
+                                            Background="{Binding RelationBadgeBg}">
+                                        <TextBlock Text="{Binding RelationTypeDisplay}" Foreground="{Binding RelationBadgeFg}"
+                                                   FontWeight="SemiBold" FontSize="11" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 源资产 (Source) -->
+                        <DataGridTemplateColumn Header="源配置项 (上游/宿主)" Width="170">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SourceName}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding SourceSwNo}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 目标资产 (Target) -->
+                        <DataGridTemplateColumn Header="目标配置项 (下游/虚机)" Width="170">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding TargetName}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding TargetSwNo}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- 关联说明 -->
+                        <DataGridTextColumn Header="关联拓扑描述" Binding="{Binding Description}" Width="*" />
+
+                        <!-- 影响权重 -->
+                        <DataGridTemplateColumn Header="影响权重" Width="80">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="10" Background="#18EF4444" Padding="6,2" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding ImpactWeight, StringFormat='{}权重 {0}'}" FontSize="11" Foreground="#EF4444" FontWeight="Bold" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- 分隔线 -->
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" />
+
+            <!-- 右侧：故障影响面推演面板 (Impact Analysis Simulation) -->
+            <Border Grid.Column="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="16"
+                    Effect="{StaticResource ElevationSoft1}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /> <!-- 模拟推演标头 -->
+                        <RowDefinition Height="Auto" /> <!-- 选定资产与快捷推演 -->
+                        <RowDefinition Height="Auto" /> <!-- 风险大盘与汇总卡片 -->
+                        <RowDefinition Height="*" />    <!-- 受损资产列表 -->
+                    </Grid.RowDefinitions>
+
+                    <!-- 模拟推演标头 -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="⚡ 故障/停机影响面推演" FontSize="{StaticResource FontSizeMedium}" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                        <Border DockPanel.Dock="Right" CornerRadius="4" Padding="6,2" Background="#18EF4444">
+                            <TextBlock x:Name="lblRiskLevelBadge" Text="极高风险" Foreground="#EF4444" FontWeight="Bold" FontSize="11" />
+                        </Border>
+                    </DockPanel>
+
+                    <!-- 选定资产 -->
+                    <Border Grid.Row="1" Background="{DynamicResource BrushSurfaceHover}" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="当前推演模拟故障根因资产：" FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                            <TextBlock x:Name="lblRootAssetTarget" Text="未选定（请在左侧点击一行或输入资产编号）" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 风险大盘指标 -->
+                    <Grid Grid.Row="2" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource WindowBgBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="波及资产总数" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblImpactTotal" Text="0 台" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1" Background="{DynamicResource WindowBgBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="直接下联节点" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblImpactDirect" Text="0 台" FontSize="18" FontWeight="Bold" Foreground="#F59E0B" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="{DynamicResource WindowBgBrush}" CornerRadius="6" Padding="10,8">
+                            <StackPanel>
+                                <TextBlock Text="受累部门名单" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock x:Name="lblImpactDepts" Text="0 个" FontSize="18" FontWeight="Bold" Foreground="#3B82F6" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- 受累配置项明细 -->
+                    <GroupBox Grid.Row="3" Header="级联受损拓扑节点追踪 (多跳依赖)" Foreground="{DynamicResource TextBrush}">
+                        <DataGrid x:Name="dgvImpactedNodes" AutoGenerateColumns="False" CanUserAddRows="False"
+                                  CanUserDeleteRows="False" IsReadOnly="True" GridLinesVisibility="Horizontal"
+                                  BorderThickness="0" Background="Transparent" Margin="0,6,0,0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="跳数" Binding="{Binding Depth, StringFormat='{}{0} 跳'}" Width="55" />
+                                <DataGridTemplateColumn Header="风险级别" Width="75">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="4" Padding="4,1" HorizontalAlignment="Center" Background="{Binding SeverityBadgeBg}">
+                                                <TextBlock Text="{Binding SeverityLevel}" Foreground="{Binding SeverityBadgeFg}" FontSize="10" FontWeight="Bold" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="受损资产" Binding="{Binding AssetName}" Width="110" />
+                                <DataGridTextColumn Header="部门" Binding="{Binding Department}" Width="80" />
+                                <DataGridTextColumn Header="级联路径" Binding="{Binding RelationPath}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </GroupBox>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="4" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusCard}" Padding="14,8"
+                Effect="{StaticResource ElevationSoft1}">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblStatus" Text="CMDB 图谱就绪：支持查看全网设备物理与逻辑拓扑，选定任意核心节点点击【分析影响】即可推演停机风险。"
+                               FontSize="{StaticResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="关闭窗口" Width="80" Height="28" Style="{StaticResource SecondaryButton}"
+                            Click="BtnClose_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

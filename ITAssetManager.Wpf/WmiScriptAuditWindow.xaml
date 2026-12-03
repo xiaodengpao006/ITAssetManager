@@ -1,0 +1,49 @@
+﻿<Window x:Class="ITAssetManager.Wpf.WmiScriptAuditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WMI 放行脚本审计" Width="980" Height="560" MinWidth="760" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock FontSize="{StaticResource FontSizeMedium}" FontWeight="Bold"
+                   Foreground="{DynamicResource TextBrush}" Margin="0,0,0,12"
+                   Text="WMI 放行脚本审计记录（谁 / 何时 / 对哪些主机生成，是否已在目标机执行）" />
+
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="14">
+            <Grid>
+                <DataGrid x:Name="dgvLogs" AutoGenerateColumns="False" IsReadOnly="True"
+                          SelectionMode="Single" SelectionUnit="FullRow"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                          BorderThickness="0" Background="{DynamicResource CardBrush}"
+                          CanUserSortColumns="True" EnableRowVirtualization="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="生成时间" Binding="{Binding GeneratedAt}" Width="130" />
+                        <DataGridTextColumn Header="操作人" Binding="{Binding Operator}" Width="90" />
+                        <DataGridTextColumn Header="主机数" Binding="{Binding HostCount}" Width="60" />
+                        <DataGridTextColumn Header="目标主机" Binding="{Binding Hosts}" Width="*" MaxWidth="420" />
+                        <DataGridTextColumn Header="脚本路径" Binding="{Binding ScriptPath}" Width="280" />
+                        <DataGridTextColumn Header="已执行时间" Binding="{Binding ExecutedAt}" Width="130" />
+                        <DataGridTextColumn Header="执行人" Binding="{Binding ExecutedBy}" Width="90" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Style="{StaticResource EmptyHint}" Text="暂无审计记录（生成 WMI 放行脚本后自动记录）"
+                           Visibility="{Binding Items.Count, ElementName=dgvLogs, Converter={StaticResource CountToVis}}" />
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="btnMarkExecuted" Content="标记执行" Style="{StaticResource SecondaryButton}"
+                    Padding="12,6" Margin="0,0,10,0" Click="BtnMarkExecuted_Click" ToolTip="标记选中记录为已在目标计算机执行完毕" />
+            <Button Content="关闭窗口" Width="90" Height="34" Style="{StaticResource SecondaryButton}"
+                    Click="BtnClose_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

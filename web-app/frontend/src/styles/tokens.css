@@ -1,0 +1,176 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme='light'] {
+  --bg-window: #f1f5f9;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-console: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-primary-dim: rgba(37, 99, 235, 0.1);
+  --border-modern: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-high: #0f172a;
+  --text-medium: #334155;
+  --text-muted: #64748b;
+  --accent-primary: #2563eb;
+  --accent-hover: #1d4ed8;
+  --shadow-card: 0 2px 14px rgba(15, 23, 42, 0.05);
+  --shadow-console: 0 2px 10px rgba(15, 23, 42, 0.04);
+  --glass-blur: 0px;
+}
+
+[data-theme='apple'] {
+  --bg-window: #eceff4;
+  --bg-sidebar: rgba(255, 255, 255, 0.78);
+  --bg-card: rgba(255, 255, 255, 0.86);
+  --bg-console: rgba(255, 255, 255, 0.82);
+  --bg-subtle: rgba(241, 245, 249, 0.75);
+  --bg-primary-dim: rgba(0, 113, 227, 0.11);
+  --border-modern: rgba(148, 163, 184, 0.28);
+  --border-strong: rgba(100, 116, 139, 0.42);
+  --text-high: #1d1d1f;
+  --text-medium: #424245;
+  --text-muted: #6e6e73;
+  --accent-primary: #0071e3;
+  --accent-hover: #005bb5;
+  --shadow-card: 0 8px 28px rgba(15, 23, 42, 0.06);
+  --shadow-console: 0 4px 16px rgba(15, 23, 42, 0.04);
+  --glass-blur: 14px;
+}
+
+[data-theme='dark'] {
+  --bg-window: #0b1120;
+  --bg-sidebar: #0f172a;
+  --bg-card: #111c33;
+  --bg-console: #111c33;
+  --bg-subtle: #16223d;
+  --bg-primary-dim: rgba(56, 189, 248, 0.14);
+  --border-modern: #1e293b;
+  --border-strong: #334155;
+  --text-high: #f8fafc;
+  --text-medium: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent-primary: #38bdf8;
+  --accent-hover: #0ea5e9;
+  --shadow-card: 0 6px 24px rgba(2, 6, 23, 0.45);
+  --shadow-console: 0 4px 14px rgba(2, 6, 23, 0.35);
+  --glass-blur: 10px;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-window);
+  color: var(--text-high);
+  font-family: 'Inter', 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums-mono {
+  font-family: 'Cascadia Code', 'Consolas', 'Microsoft YaHei UI', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-capsule {
+  background: var(--bg-card);
+  border: 1px solid var(--border-modern);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(var(--glass-blur));
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-capsule-clickable {
+  cursor: pointer;
+}
+
+.kpi-capsule-clickable:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-primary);
+}
+
+.kpi-capsule-active {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--bg-primary-dim);
+}
+
+.surface-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-modern);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.console-bar {
+  background: var(--bg-console);
+  border: 1px solid var(--border-modern);
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow-console);
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.floating-dock {
+  background: var(--bg-card);
+  border: 1px solid var(--accent-primary);
+  border-radius: 999px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+  backdrop-filter: blur(14px);
+}
+
+/* Print Styles for QR Labels & Handover Sheets */
+@media print {
+  html,
+  body,
+  #app {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  .n-modal-container,
+  .n-modal-scroll-content,
+  .n-modal-body-wrapper,
+  .n-card,
+  .n-card__content,
+  .print-scroll-wrap {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .print-label-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

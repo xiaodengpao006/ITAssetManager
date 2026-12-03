@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="ITAssetManager.Wpf/ITAssetManager.Wpf.csproj" />
+  <Project Path="ITAssetManager/ITAssetManager.csproj" />
+  <!-- GPO 登录脚本触发的客户端本地采集 Agent（自包含单文件发布） -->
+  <Project Path="ITAssetManager.Agent/ITAssetManager.Agent.csproj" />
+  <!-- Agent 上报 HTTP 接收服务（ASP.NET Core Minimal API） -->
+  <Project Path="ITAssetManager.Server/ITAssetManager.Server.csproj" />
+  <!-- 核心与 WPF 自动化单元测试套件 (xUnit) -->
+  <Project Path="ITAssetManager.Tests/ITAssetManager.Tests.csproj" />
+</Solution>

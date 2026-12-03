@@ -1,0 +1,199 @@
+<Window x:Class="ITAssetManager.Wpf.LabelPrintWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:utils="clr-namespace:ITAssetManager.Wpf.Utils"
+        Title="批量打标" Width="880" Height="620" MinWidth="760" MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 顶部规格与打印控制坞（零文字重叠、零下拉裁切） -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="38" Height="38" CornerRadius="10" Background="{DynamicResource BrushPrimaryDim}" Margin="0,0,12,0">
+                        <Path Data="{StaticResource IconQr}" Style="{StaticResource IconPath}"
+                              Stroke="{DynamicResource BrushPrimary}" Width="18" Height="18"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="固定资产热敏标签速打" FontSize="{DynamicResource FontSizeMedium}" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="50×30 / 60×40mm 哑银标签纸 · 真实可扫二维码"
+                                   FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="规格" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"
+                               FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold" Margin="0,0,6,0" />
+                    <ComboBox x:Name="cboSize" Width="156" Height="30" Margin="0,0,10,0"
+                              SelectionChanged="CboSize_SelectionChanged">
+                        <ComboBoxItem Content="50 × 30 mm (标准)" IsSelected="True" />
+                        <ComboBoxItem Content="60 × 40 mm (大号)" />
+                    </ComboBox>
+                    <Border Background="{DynamicResource BrushPrimaryDim}" CornerRadius="8" Padding="10,4" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="lblTotalPrintCount" Text="待打 0 张"
+                                   Foreground="{DynamicResource BrushPrimary}" FontSize="{DynamicResource FontSizeTiny}"
+                                   FontWeight="Bold" Typography.NumeralAlignment="Tabular" />
+                    </Border>
+                    <Button x:Name="btnStudio" Content="高级排版" Height="30" Padding="12,0" Margin="0,0,6,0"
+                            Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconSettings}"
+                            Click="BtnStudio_Click" ToolTip="在专业 300-DPI 多模板标签中心中定制排版与 A4 拼版" />
+                    <Button x:Name="btnPrint" Content="立即打印" Height="30" Padding="14,0"
+                            Style="{StaticResource PrimaryButton}" utils:UiIcon.Data="{StaticResource IconPrinter}"
+                            Click="BtnPrint_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 中间：工程点阵舞台 + 真实 QRCoder 标签预览 -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+            <Border.Background>
+                <DrawingBrush TileMode="Tile" Viewport="0,0,22,22" ViewportUnits="Absolute">
+                    <DrawingBrush.Drawing>
+                        <DrawingGroup>
+                            <GeometryDrawing Brush="{DynamicResource BrushSurfaceMuted}">
+                                <GeometryDrawing.Geometry>
+                                    <RectangleGeometry Rect="0,0,22,22" />
+                                </GeometryDrawing.Geometry>
+                            </GeometryDrawing>
+                            <GeometryDrawing Brush="{DynamicResource BorderBrush}">
+                                <GeometryDrawing.Geometry>
+                                    <EllipseGeometry Center="11,11" RadiusX="0.9" RadiusY="0.9" />
+                                </GeometryDrawing.Geometry>
+                            </GeometryDrawing>
+                        </DrawingGroup>
+                    </DrawingBrush.Drawing>
+                </DrawingBrush>
+            </Border.Background>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="12,4" HorizontalAlignment="Center" Margin="0,0,0,14">
+                        <TextBlock x:Name="lblPreviewHint" Text="实体标签实时预览 · 50 × 30 mm 哑银防撕规格"
+                                   FontSize="{DynamicResource FontSizeTiny}" Foreground="{DynamicResource MutedTextBrush}" FontWeight="SemiBold" />
+                    </Border>
+
+                    <!-- 实体哑银标签卡片（独立底层微阴影 + 真实可扫 QR 图像） -->
+                    <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Width="{Binding ElementName=bdLabelVisual, Path=Width}"
+                                Height="{Binding ElementName=bdLabelVisual, Path=Height}"
+                                Background="#FFFFFF" CornerRadius="6">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="22" Direction="270" ShadowDepth="5" Opacity="0.18" Color="#0F172A" />
+                            </Border.Effect>
+                        </Border>
+
+                        <Border x:Name="bdLabelVisual" Width="400" Height="240" Background="#FFFFFF"
+                                BorderBrush="#0F172A" BorderThickness="1.5" CornerRadius="6" Padding="16,14"
+                                SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- 抬头 -->
+                                <Border Grid.Row="0" BorderBrush="#0F172A" BorderThickness="0,0,0,1.5" Padding="0,0,0,6" Margin="0,0,0,10">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Text="企业固定资产管理标签" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" />
+                                        <TextBlock DockPanel.Dock="Right" Text="IT ASSET TAG" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+
+                                <!-- 正文：左字段 + 右真实 QR 二维码 -->
+                                <Grid Grid.Row="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="108" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                            <TextBlock Text="资产编号" FontSize="11" FontWeight="SemiBold" Foreground="#64748B" Width="56" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="lblSwNo" Text="SW-2026-0889" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"
+                                                       FontFamily="Consolas, Segoe UI" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <TextBlock Text="设备型号" FontSize="11" Foreground="#64748B" Width="56" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="lblModel" Text="ThinkPad P16 Gen2" FontSize="11.5" FontWeight="SemiBold" Foreground="#1E293B"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="190" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <TextBlock Text="序 列 号" FontSize="11" Foreground="#64748B" Width="56" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="lblSn" Text="PF4X98A1" FontSize="11" FontFamily="Consolas, Segoe UI" Foreground="#334155"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="190" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="领 用 人" FontSize="11" Foreground="#64748B" Width="56" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="lblOwner" Text="张三 (研发部)" FontSize="11.5" Foreground="#1E293B"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="190" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- 真实 QRCoder 生成的高清二维码 -->
+                                    <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1"
+                                            CornerRadius="6" Padding="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <Image x:Name="imgQrCode" Width="90" Height="90" Stretch="Uniform"
+                                                   RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                            <TextBlock Text="扫码盘点核验" FontSize="9" FontWeight="SemiBold" Foreground="#475569"
+                                                       HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+
+                                <!-- 底注 -->
+                                <Border Grid.Row="2" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,5,0,0" Margin="0,8,0,0">
+                                    <TextBlock Text="企业固定资产 · 妥善保管 · 撕毁无效" FontSize="9.5" FontWeight="SemiBold"
+                                               Foreground="#64748B" HorizontalAlignment="Center" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 底部导航与关闭（全四字标准动作 + Lucide 矢量图标） -->
+        <Grid Grid.Row="2" Margin="0,14,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <Button x:Name="btnPrev" Content="上一标签" Height="32" Padding="12,0"
+                        Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconArrowLeft}"
+                        Click="BtnPrev_Click" Margin="0,0,8,0" />
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="12,5" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="lblPageInfo" Text="第 1 / 1 张" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextBrush}" FontSize="{DynamicResource FontSizeSmall}"
+                               FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                </Border>
+                <Button x:Name="btnNext" Content="下一标签" Height="32" Padding="12,0"
+                        Style="{StaticResource SecondaryButton}" utils:UiIcon.Data="{StaticResource IconArrowRight}"
+                        Click="BtnNext_Click" />
+            </StackPanel>
+
+            <Button Content="关闭窗口" Height="32" Padding="16,0" HorizontalAlignment="Right"
+                    Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
+        </Grid>
+    </Grid>
+</Window>

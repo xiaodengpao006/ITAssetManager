@@ -1,0 +1,99 @@
+<Window x:Class="ITAssetManager.Wpf.HardwareDiffWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="硬件变更明细" Width="780" Height="580" MinWidth="640" MinHeight="440"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="lblTitle" FontSize="{StaticResource FontSizeMedium}" FontWeight="Bold"
+                   Foreground="{DynamicResource TextBrush}" Margin="0,0,0,12" />
+
+        <!-- 结论条：变更判定 + 台账资产信息 (圆角 12px) -->
+        <Border Grid.Row="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12" Padding="12,8" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <Border x:Name="bdVerdict" CornerRadius="8" Padding="10,4" VerticalAlignment="Center"
+                        Background="{DynamicResource BrushStatusInUseBg}">
+                    <TextBlock x:Name="lblVerdict" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushStatusInUseFg}" Text="—" />
+                </Border>
+                <TextBlock x:Name="lblCompare" FontSize="{StaticResource FontSizeSmall}"
+                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"
+                           Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Border>
+
+        <!-- 逐字段对比表 (圆角 12px) -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,10">
+                <StackPanel>
+                    <ItemsControl x:Name="lstDiff">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="RowBg" Padding="12,7" Margin="0,0,0,6" CornerRadius="8"
+                                        Background="{DynamicResource BrushSurfaceHover}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="64" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Field}" FontSize="{StaticResource FontSizeSmall}"
+                                                   FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock x:Name="OldVal" Grid.Column="1" Text="{Binding OldValue}"
+                                                   FontSize="{StaticResource FontSizeSmall}"
+                                                   Foreground="{DynamicResource BrushTextMedium}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" ToolTip="{Binding OldValue}" />
+                                        <TextBlock Grid.Column="2" Text="→" FontSize="{StaticResource FontSizeSmall}"
+                                                   Foreground="{DynamicResource BrushTextLow}" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock x:Name="NewVal" Grid.Column="3" Text="{Binding NewValue}"
+                                                   FontSize="{StaticResource FontSizeSmall}"
+                                                   Foreground="{DynamicResource BrushTextHigh}" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" ToolTip="{Binding NewValue}" />
+                                        <Border x:Name="ResultBadge" Grid.Column="4" CornerRadius="10" Padding="8,2"
+                                                VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                Background="{DynamicResource BrushStatusInUseBg}">
+                                            <TextBlock x:Name="ResultText" Text="{Binding ResultText}"
+                                                       FontSize="{StaticResource FontSizeTiny}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource BrushStatusInUseFg}" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <!-- 变更行：旧值删除线 + 新值红色强调（与整行标红一致，服务资产防盗/盘点） -->
+                                    <DataTrigger Binding="{Binding Changed}" Value="True">
+                                        <Setter TargetName="RowBg" Property="Background" Value="{DynamicResource BrushSemanticDangerDim}" />
+                                        <Setter TargetName="OldVal" Property="Foreground" Value="{DynamicResource BrushTextLow}" />
+                                        <Setter TargetName="OldVal" Property="TextDecorations" Value="Strikethrough" />
+                                        <Setter TargetName="NewVal" Property="Foreground" Value="{DynamicResource BrushSemanticDangerFg}" />
+                                        <Setter TargetName="NewVal" Property="FontWeight" Value="SemiBold" />
+                                        <Setter TargetName="ResultBadge" Property="Background" Value="{DynamicResource BrushSemanticDangerDim}" />
+                                        <Setter TargetName="ResultText" Property="Foreground" Value="{DynamicResource BrushSemanticDangerFg}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="lblEmpty" Text="台账中未找到该机器的历史记录（新资产，暂无基线可对比）。"
+                               FontSize="{StaticResource FontSizeSmall}" Foreground="{DynamicResource MutedTextBrush}"
+                               Visibility="Collapsed" Margin="12,10" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Button Grid.Row="3" Content="关闭" Width="90" Height="34" HorizontalAlignment="Right"
+                Margin="0,12,0,0" Style="{StaticResource SecondaryButton}" Click="BtnClose_Click" />
+    </Grid>
+</Window>

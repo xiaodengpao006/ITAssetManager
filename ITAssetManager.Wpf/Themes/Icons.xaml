@@ -1,0 +1,139 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ============================================================
+         矢量图标库（Lucide 风格，24×24 描边路径）
+         界面规范：工具栏/上下文按钮一律纯文字；侧边栏导航项配 16px 图标
+         （视觉锚点 + 折叠模式仅显示图标）。本库图标：
+         品牌 Logo / 表头排序箭头 / 复选勾 / 台账比对状态 / AD 树 /
+         搜索框标记 / 侧栏导航。
+         用法：<Path Data="{StaticResource IconSearch}" Style="{StaticResource IconPath}" />
+         描边图标配合 IconPath 样式（Stroke 继承按钮前景色）。
+         ============================================================ -->
+
+    <!-- 系统品牌 Logo：科技盾牌徽标 -->
+    <Geometry x:Key="IconFeng">M12,2 L21,7.2 L21,16.8 L12,22 L3,16.8 L3,7.2 Z M8.5,7.5 L8.5,16.5 M8.5,7.5 L15.5,7.5 M8.5,12 L13.5,12</Geometry>
+    <Geometry x:Key="IconBrand">M12,2 L21,7.2 L21,16.8 L12,22 L3,16.8 L3,7.2 Z M8.5,7.5 L8.5,16.5 M8.5,7.5 L15.5,7.5 M8.5,12 L13.5,12</Geometry>
+    <Geometry x:Key="IconShieldCheck">M12,22 C12,22 20,18 20,12 L20,5 L12,2 L4,5 L4,12 C4,18 12,22 12,22 Z M9,12 L11,14 L15,10</Geometry>
+    <Geometry x:Key="IconBox">M12,3 L21,7.5 L21,16.5 L12,21 L3,16.5 L3,7.5 Z M3,7.5 L12,12 L21,7.5 M12,12 L12,21</Geometry>
+
+    <!-- 搜索框标记（网络设备窗口搜索输入框左侧） -->
+    <Geometry x:Key="IconSearch">M11,18.5 A7.5,7.5 0 1,1 11,3.5 A7.5,7.5 0 1,1 11,18.5 Z M20.5,20.5 L16.6,16.6</Geometry>
+
+    <!-- 表头排序箭头（小号） -->
+    <Geometry x:Key="IconChevronUpSmall">M3,9 L9,3 L15,9</Geometry>
+    <Geometry x:Key="IconChevronDownSmall">M3,9 L9,15 L15,9</Geometry>
+    <Geometry x:Key="IconChevronRight">M9,3 L15,9 L9,15</Geometry>
+
+    <!-- 复选勾（CheckBox 勾选模板） -->
+    <Geometry x:Key="IconCheckCircle">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z M8,12 L11,15 L16,9</Geometry>
+
+    <!-- 台账比对列前置状态图标（DiscoveryCompareIconConverter 动态解析） -->
+    <Geometry x:Key="IconCircle">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z</Geometry>
+    <Geometry x:Key="IconAlert">M12,3.5 L21.5,20 L2.5,20 Z M12,9.5 L12,14.5 M12,17 L12,17</Geometry>
+    <Geometry x:Key="IconPlusCircle">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z M12,8 L12,16 M8,12 L16,12</Geometry>
+    <Geometry x:Key="IconXCircle">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z M9,9 L15,15 M15,9 L9,15</Geometry>
+
+    <!-- AD 域同步树形图标（OU 文件夹 / 计算机，非按钮） -->
+    <Geometry x:Key="IconFolder">M3,6 A2,2 0 0,1 5,4 L9,4 L11,6 L19,6 A2,2 0 0,1 21,8 L21,18 A2,2 0 0,1 19,20 L5,20 A2,2 0 0,1 3,18 Z</Geometry>
+    <Geometry x:Key="IconServer">M4,4.5 L20,4.5 L20,9 L4,9 Z M4,15 L20,15 L20,19.5 L4,19.5 Z M8,6.75 L8,6.75 M8,17.25 L8,17.25</Geometry>
+
+    <!-- ============ 侧栏导航图标（16px 描边） ============ -->
+    <!-- 资产台账：清单 -->
+    <Geometry x:Key="IconLedger">M8.5,6 L20.5,6 M8.5,12 L20.5,12 M8.5,18 L20.5,18 M4,6 L4,6 M4,12 L4,12 M4,18 L4,18</Geometry>
+    <!-- 批量导入：文件+加号 -->
+    <Geometry x:Key="IconImport">M6,3.5 L14,3.5 L18,7.5 L18,20.5 L6,20.5 Z M14,3.5 L14,7.5 L18,7.5 M12,11 L12,17 M9,14 L15,14</Geometry>
+    <!-- 变更履历：时钟 -->
+    <Geometry x:Key="IconHistory">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z M12,7.5 L12,12.5 L15.5,14.5</Geometry>
+    <!-- 回收站：垃圾桶 -->
+    <Geometry x:Key="IconTrash">M4,7 L20,7 M9.5,7 L9.5,4.5 L14.5,4.5 L14.5,7 M6.5,7 L7.5,20.5 L16.5,20.5 L17.5,7 M10,11 L10,16.5 M14,11 L14,16.5</Geometry>
+    <!-- 二维码标签 -->
+    <Geometry x:Key="IconQr">M4,4 L10,4 L10,10 L4,10 Z M14,4 L20,4 L20,10 L14,10 Z M4,14 L10,14 L10,20 L4,20 Z M14.5,14.5 L14.5,14.5 M19.5,14.5 L19.5,14.5 M14.5,19.5 L14.5,19.5 M19.5,19.5 L19.5,19.5</Geometry>
+    <!-- 资产收集：扫描框 -->
+    <Geometry x:Key="IconScan">M4,8.5 L4,4 L8.5,4 M15.5,4 L20,4 L20,8.5 M20,15.5 L20,20 L15.5,20 M8.5,20 L4,20 L4,15.5 M12,12 L12,12</Geometry>
+    <!-- Agent 采集：上传 -->
+    <Geometry x:Key="IconUpload">M12,15.5 L12,4.5 M7.5,9 L12,4.5 L16.5,9 M4,15.5 L4,20.5 L20,20.5 L20,15.5</Geometry>
+    <!-- 图表分析：柱状图 -->
+    <Geometry x:Key="IconChart">M4,20.5 L20,20.5 M7.5,20.5 L7.5,12 M12,20.5 L12,5.5 M16.5,20.5 L16.5,9.5</Geometry>
+    <!-- 网络设备：地球 -->
+    <Geometry x:Key="IconNetwork">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z M3,12 L21,12 M12,3 C8.5,7 8.5,17 12,21 M12,3 C15.5,7 15.5,17 12,21</Geometry>
+    <!-- 盘点中心：剪贴板打勾 -->
+    <Geometry x:Key="IconInventory">M9,3.5 L15,3.5 M9,3.5 L6.5,3.5 L6.5,20.5 L17.5,20.5 L17.5,3.5 L15,3.5 M9.5,12.5 L11.5,14.5 L15,10</Geometry>
+    <!-- 设备转移：双向箭头 -->
+    <Geometry x:Key="IconTransfer">M4,7.5 L20,7.5 M16,3.5 L20,7.5 L16,11.5 M20,16.5 L4,16.5 M8,12.5 L4,16.5 L8,20.5</Geometry>
+    <!-- 维修工单：工单文件 -->
+    <Geometry x:Key="IconWorkOrder">M6,3.5 L14,3.5 L18,7.5 L18,20.5 L6,20.5 Z M14,3.5 L14,7.5 L18,7.5 M9.5,12.5 L14.5,12.5 M9.5,16 L14.5,16</Geometry>
+    <!-- 知识库：打开的书 -->
+    <Geometry x:Key="IconBook">M12,6.5 C10,4.5 6.5,4.5 4,5.5 L4,19 C6.5,18 10,18 12,20 C14,18 17.5,18 20,19 L20,5.5 C17.5,4.5 14,4.5 12,6.5 Z M12,6.5 L12,20</Geometry>
+    <!-- 字典维护：调节杆 -->
+    <Geometry x:Key="IconDict">M4,7.5 L20,7.5 M4,16.5 L20,16.5 M9,5 L9,10 M15,14 L15,19</Geometry>
+    <!-- 用户管理：双人 -->
+    <Geometry x:Key="IconUsers">M9,11 A3.5,3.5 0 1,1 9,4 A3.5,3.5 0 1,1 9,11 Z M3.5,20 C3.5,16.5 6,14.5 9,14.5 C12,14.5 14.5,16.5 14.5,20 M16.5,10.8 A3.2,3.2 0 1,0 16.5,4.4 M17.5,14.8 C19.8,15.4 20.8,17.4 20.8,20</Geometry>
+    <!-- 修改密码：锁 -->
+    <Geometry x:Key="IconLock">M6,10.5 L18,10.5 L18,20.5 L6,20.5 Z M8.5,10.5 L8.5,7.5 A3.5,3.5 0 0,1 15.5,7.5 L15.5,10.5 M12,14.5 L12,16.5</Geometry>
+    <!-- 退出系统：出门箭头 -->
+    <Geometry x:Key="IconLogout">M9.5,4 L4.5,4 L4.5,20 L9.5,20 M14.5,8 L18.5,12 L14.5,16 M18.5,12 L9.5,12</Geometry>
+    <!-- 折叠侧栏：双左箭头 / 展开侧栏：双右箭头（折叠按钮按状态切换） -->
+    <Geometry x:Key="IconCollapse">M11,7 L6,12 L11,17 M17,7 L12,12 L17,17</Geometry>
+    <Geometry x:Key="IconExpand">M7,7 L12,12 L7,17 M13,7 L18,12 L13,17</Geometry>
+
+    <!-- 服务监控：心跳脉冲波 (Uptime Kuma 风格) -->
+    <Geometry x:Key="IconPulse">M3,12 L7,12 L9,5 L12,19 L15,8 L17,14 L18.5,12 L21,12</Geometry>
+    <!-- 运维门户：外连直达 (Homepage 风格) -->
+    <Geometry x:Key="IconPortal">M4,4 L20,4 L20,20 L4,20 Z M4,9 L20,9 M9,4 L9,9</Geometry>
+    <!-- 软件台账：程序窗口与控制点 -->
+    <Geometry x:Key="IconSoftware">M4,4 L20,4 L20,20 L4,20 Z M4,9 L20,9 M7,6.5 L7,6.5 M10,6.5 L10,6.5</Geometry>
+
+    <!-- 设置 / 配置：齿轮 (Lucide 风格) -->
+    <Geometry x:Key="IconSettings">M12.22,2 L11.78,2 A2,2 0 0,0 9.78,4 L9.78,4.18 A2,2 0 0,1 8.78,5.91 L8.35,6.16 A2,2 0 0,1 6.35,6.16 L6.2,6.08 A2,2 0 0,0 3.47,6.81 L3.25,7.19 A2,2 0 0,0 3.98,9.92 L4.13,10.02 A2,2 0 0,1 5.13,11.74 L5.13,12.25 A2,2 0 0,1 4.13,13.99 L3.98,14.08 A2,2 0 0,0 3.25,16.81 L3.47,17.19 A2,2 0 0,0 6.2,17.92 L6.35,17.84 A2,2 0 0,1 8.35,17.84 L8.78,18.09 A2,2 0 0,1 9.78,19.82 L9.78,20 A2,2 0 0,0 11.78,22 L12.22,22 A2,2 0 0,0 14.22,20 L14.22,19.82 A2,2 0 0,1 15.22,18.09 L15.65,17.84 A2,2 0 0,1 17.65,17.84 L17.8,17.92 A2,2 0 0,0 20.53,17.19 L20.75,16.81 A2,2 0 0,0 20.02,14.08 L19.87,13.98 A2,2 0 0,1 18.87,12.26 L18.87,11.75 A2,2 0 0,1 19.87,10.01 L20.02,9.92 A2,2 0 0,0 20.75,7.19 L20.53,6.81 A2,2 0 0,0 17.8,6.08 L17.65,6.16 A2,2 0 0,1 15.65,6.16 L15.22,5.91 A2,2 0 0,1 14.22,4.18 L14.22,4 A2,2 0 0,0 12.22,2 Z M12,9 A3,3 0 1,0 12,15 A3,3 0 0,0 12,9</Geometry>
+
+    <!-- 密码明文 / 眼睛显示 -->
+    <Geometry x:Key="IconEye">M2,12 C2,12 5.5,5 12,5 C18.5,5 22,12 22,12 C22,12 18.5,19 12,19 C5.5,19 2,12 2,12 Z M12,15 A3,3 0 1,0 12,9 A3,3 0 0,0 12,15 Z</Geometry>
+
+    <!-- 密码暗文 / 眼睛划线隐藏 -->
+    <Geometry x:Key="IconEyeOff">M2,2 L22,22 M9.9,4.24 C10.58,4.08 11.28,4 12,4 C18.5,4 22,12 22,12 C20.93,14.07 19.34,15.82 17.38,16.94 M14.12,14.12 A3,3 0 0,1 9.88,9.88 M6.36,6.36 C4.15,7.88 2,12 2,12 C2,12 5.5,20 12,20 C13.78,20 15.42,19.37 16.82,18.3</Geometry>
+
+    <!-- ============ 2026 现代工具栏增量线性图标 (Plus / Refresh / Sliders) ============ -->
+    <Geometry x:Key="IconPlus">M12,5 L12,19 M5,12 L19,12</Geometry>
+    <Geometry x:Key="IconRefresh">M20,11 A8,8 0 1,0 18.2,16.5 M20,4 L20,11 L13,11</Geometry>
+
+    <!-- ============ 2026 一体化视窗控制按钮图标 (Window Caption Control Icons) ============ -->
+    <Geometry x:Key="IconWinMin">M4,10 L16,10</Geometry>
+    <Geometry x:Key="IconWinMax">M4,4 L16,4 L16,16 L4,16 Z</Geometry>
+    <Geometry x:Key="IconWinRestore">M4,7 L13,7 L13,16 L4,16 Z M7,7 L7,4 L16,4 L16,13 L13,13</Geometry>
+    <Geometry x:Key="IconWinClose">M4.5,4.5 L15.5,15.5 M15.5,4.5 L4.5,15.5</Geometry>
+
+    <!-- ============ 2026 旗舰视觉升级矢量图标（取代粗糙黑白 Unicode 符号） ============ -->
+    <Geometry x:Key="IconSun">M12,16 A4,4 0 1,1 12,8 A4,4 0 1,1 12,16 Z M12,2.5 L12,4.5 M12,19.5 L12,21.5 M4.9,4.9 L6.3,6.3 M17.7,17.7 L19.1,19.1 M2.5,12 L4.5,12 M19.5,12 L21.5,12 M4.9,19.1 L6.3,17.7 M17.7,6.3 L19.1,4.9</Geometry>
+    <Geometry x:Key="IconMoon">M20.5,14.5 A8.5,8.5 0 1,1 9.5,3.5 A6.8,6.8 0 0,0 20.5,14.5 Z</Geometry>
+    <Geometry x:Key="IconCommand">M18,3 A3,3 0 0,0 15,6 L15,18 A3,3 0 1,0 18,15 L6,15 A3,3 0 1,0 9,18 L9,6 A3,3 0 1,0 6,9 L18,9 A3,3 0 0,0 18,3 Z</Geometry>
+    <Geometry x:Key="IconArrowLeft">M19,12 L5,12 M11,6 L5,12 L11,18</Geometry>
+    <Geometry x:Key="IconArrowRight">M5,12 L19,12 M13,6 L19,12 L13,18</Geometry>
+    <Geometry x:Key="IconSparkles">M12,3 L13.8,8.8 L19.5,10.5 L13.8,12.2 L12,18 L10.2,12.2 L4.5,10.5 L10.2,8.8 Z M18.5,15.5 L19.2,17.8 L21.5,18.5 L19.2,19.2 L18.5,21.5 L17.8,19.2 L15.5,18.5 L17.8,17.8 Z</Geometry>
+    <Geometry x:Key="IconWallet">M3.5,6.5 L19.5,6.5 A1.5,1.5 0 0,1 21,8 L21,18.5 A1.5,1.5 0 0,1 19.5,20 L5,20 A1.5,1.5 0 0,1 3.5,18.5 Z M3.5,6.5 A2,2 0 0,1 5.5,4.5 L17.5,4.5 M16.5,13.25 L16.5,13.25</Geometry>
+    <Geometry x:Key="IconWrench">M14.7,6.3 A1,1 0 0,0 14.7,7.7 L16.3,9.3 A1,1 0 0,0 17.7,9.3 L21.2,5.8 A6,6 0 0,1 13.3,13.7 L6.4,20.6 A2.1,2.1 0 0,1 3.4,17.6 L10.3,10.7 A6,6 0 0,1 18.2,2.8 Z</Geometry>
+    <Geometry x:Key="IconTable">M3.5,5 L20.5,5 L20.5,19 L3.5,19 Z M3.5,10 L20.5,10 M9.5,10 L9.5,19 M15,10 L15,19</Geometry>
+    <Geometry x:Key="IconKanban">M4,4.5 L8,4.5 L8,19.5 L4,19.5 Z M10,4.5 L14,4.5 L14,14.5 L10,14.5 Z M16,4.5 L20,4.5 L20,17 L16,17 Z</Geometry>
+    <Geometry x:Key="IconGrid">M4,4 L10.5,4 L10.5,10.5 L4,10.5 Z M13.5,4 L20,4 L20,10.5 L13.5,10.5 Z M4,13.5 L10.5,13.5 L10.5,20 L4,20 Z M13.5,13.5 L20,13.5 L20,20 L13.5,20 Z</Geometry>
+    <Geometry x:Key="IconUser">M12,11.5 A4,4 0 1,1 12,3.5 A4,4 0 1,1 12,11.5 Z M4.5,20.5 C4.5,16.8 7.5,14.5 12,14.5 C16.5,14.5 19.5,16.8 19.5,20.5</Geometry>
+    <Geometry x:Key="IconMapPin">M12,21 C12,21 18.5,15.5 18.5,10 A6.5,6.5 0 1,0 5.5,10 C5.5,15.5 12,21 12,21 Z M12,12 A2.2,2.2 0 1,1 12,7.6 A2.2,2.2 0 1,1 12,12 Z</Geometry>
+    <Geometry x:Key="IconLayers">M12,3 L21,8 L12,13 L3,8 Z M3,12.5 L12,17.5 L21,12.5 M3,16.5 L12,21.5 L21,16.5</Geometry>
+    <Geometry x:Key="IconArrowUpRight">M7,17 L17,7 M9,7 L17,7 L17,15</Geometry>
+    <Geometry x:Key="IconCheck">M5,12.5 L9.5,17 L19,7.5</Geometry>
+    <Geometry x:Key="IconMonitor">M3,4.5 L21,4.5 L21,16 L3,16 Z M8.5,20 L15.5,20 M12,16 L12,20</Geometry>
+    <Geometry x:Key="IconArchive">M3.5,4.5 L20.5,4.5 L20.5,8.5 L3.5,8.5 Z M5,8.5 L5,19.5 L19,19.5 L19,8.5 M10,13 L14,13</Geometry>
+    <Geometry x:Key="IconPlay">M6.5,4.5 L19.5,12 L6.5,19.5 Z</Geometry>
+    <Geometry x:Key="IconStop">M6,6 L18,6 L18,18 L6,18 Z</Geometry>
+    <Geometry x:Key="IconTerminal">M4,17 L10,11 L4,5 M12,19 L20,19</Geometry>
+    <Geometry x:Key="IconDownload">M12,4.5 L12,15.5 M7.5,11 L12,15.5 L16.5,11 M4,16.5 L4,20.5 L20,20.5 L20,16.5</Geometry>
+    <Geometry x:Key="IconRadar">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z M12,17 A5,5 0 1,1 12,7 A5,5 0 1,1 12,17 Z M12,12 L18.5,5.5</Geometry>
+    <Geometry x:Key="IconKey">M7.5,15.5 A4.5,4.5 0 1,1 11.7,9.3 L20.5,9.3 L20.5,12.5 L18,12.5 L18,14.5 L15.5,14.5 L15.5,12.5 L11.7,12.5 A4.5,4.5 0 0,1 7.5,15.5 Z</Geometry>
+    <Geometry x:Key="IconBell">M18,8 A6,6 0 0,0 6,8 C6,15 3,17 3,17 L21,17 C21,17 18,15 18,8 Z M13.73,21 A2,2 0 0,1 10.27,21</Geometry>
+    <Geometry x:Key="IconPrinter">M6,9 L6,3 L18,3 L18,9 M6,18 L4,18 A2,2 0 0,1 2,16 L2,11 A2,2 0 0,1 4,9 L20,9 A2,2 0 0,1 22,11 L22,16 A2,2 0 0,1 20,18 L18,18 M6,14 L18,14 L18,21 L6,21 Z</Geometry>
+    <Geometry x:Key="IconShare2">M18,8 A3,3 0 1,0 18,2 A3,3 0 1,0 18,8 Z M6,15 A3,3 0 1,0 6,9 A3,3 0 1,0 6,15 Z M18,22 A3,3 0 1,0 18,16 A3,3 0 1,0 18,22 Z M8.59,13.51 L15.42,17.49 M15.41,6.51 L8.59,10.49</Geometry>
+    <Geometry x:Key="IconZap">M13,2 L3,14 L12,14 L11,22 L21,10 L12,10 Z</Geometry>
+    <Geometry x:Key="IconCopy">M9,9 L20,9 L20,20 L9,20 Z M5,15 L4,15 A2,2 0 0,1 2,13 L2,4 A2,2 0 0,1 4,2 L13,2 A2,2 0 0,1 15,4 L15,5</Geometry>
+    <Geometry x:Key="IconInfo">M12,21 A9,9 0 1,1 12,3 A9,9 0 1,1 12,21 Z M12,16 L12,12 M12,8 L12,8</Geometry>
+    <Geometry x:Key="IconPlug">M12,22 L12,17 M9,7 L9,2 M15,7 L15,2 M6,7 L18,7 L18,12 A6,6 0 0,1 6,12 Z</Geometry>
+
+</ResourceDictionary>

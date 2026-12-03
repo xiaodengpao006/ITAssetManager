@@ -1,0 +1,575 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="clr-namespace:ITAssetManager.Wpf.Converters">
+
+    <!-- 采集比对转换器（模板内 StaticResource 按本字典链解析，须在此处注册） -->
+    <conv:DiscoveryCompareBrushConverter x:Key="CompareBrush" />
+    <conv:DiscoveryCompareIconConverter x:Key="CompareIcon" />
+
+    <!-- ============================================================
+         现代化 DataGrid 样式（全局隐式生效，所有窗口共用）
+         - 表头 36px，无竖向分割线，Hover 渐变 + 排序箭头
+         - 行高 40px，隔行微加深，选中行左侧 3px 翡翠绿指示条 + 平滑过渡
+         - 状态胶囊 / 采集比对单元格模板
+         ============================================================ -->
+
+    <!-- ============ DataGrid 本体 ============ -->
+    <Style TargetType="DataGrid">
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+        <Setter Property="RowBackground" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="AlternatingRowBackground" Value="{DynamicResource BrushRowAlt}" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BrushGridLine}" />
+        <Setter Property="HeadersVisibility" Value="Column" />
+        <Setter Property="RowHeaderWidth" Value="0" />
+        <Setter Property="CanUserAddRows" Value="False" />
+        <Setter Property="CanUserDeleteRows" Value="False" />
+        <Setter Property="EnableRowVirtualization" Value="True" />
+        <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="True" />
+        <Setter Property="VirtualizingPanel.CacheLength" Value="2" />
+        <Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Page" />
+        <Setter Property="SelectionMode" Value="Single" />
+        <Setter Property="SelectionUnit" Value="FullRow" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+    </Style>
+
+    <!-- ============ 表头：38px / 浅色冷灰底拉开表头层级 / 无竖线 / Hover 高亮 ============ -->
+    <Style TargetType="DataGridColumnHeader">
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Background" Value="{DynamicResource BrushTableHeaderBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="Padding" Value="10,0,8,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridColumnHeader">
+                    <Border x:Name="HeaderBg"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid Margin="{TemplateBinding Padding}">
+                                <Grid Margin="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter VerticalAlignment="Center"
+                                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                      RecognizesAccessKey="True" />
+                                    <Path x:Name="SortArrow"
+                                          Grid.Column="1"
+                                          Data="{StaticResource IconChevronUpSmall}"
+                                          Width="10" Height="6" Margin="6,0,2,0"
+                                          Stretch="Uniform"
+                                          Stroke="{DynamicResource BrushTextMedium}"
+                                          StrokeThickness="2"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          VerticalAlignment="Center" Visibility="Collapsed" />
+                                </Grid>
+                            </Grid>
+                            <!-- 列宽拖拽/双击自适应手柄（透明模板，仅保留鼠标交互，避免露出系统浅色 Thumb）
+                                 手柄须直接挂在最外层、用负外边距骑在列分界线上，否则会被表头 Padding 顶离边界，
+                                 导致鼠标要偏到列内才能命中；名称必须是 WPF 约定的
+                                 PART_LeftHeaderGripper / PART_RightHeaderGripper，少写一个会静默失效 -->
+                            <Thumb x:Name="PART_LeftHeaderGripper"
+                                   HorizontalAlignment="Left"
+                                   Width="8" Margin="-4,0"
+                                   VerticalAlignment="Stretch"
+                                   Cursor="SizeWE">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Rectangle Fill="Transparent" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                            <Thumb x:Name="PART_RightHeaderGripper"
+                                   HorizontalAlignment="Right"
+                                   Width="8" Margin="-4,0"
+                                   VerticalAlignment="Stretch"
+                                   Cursor="SizeWE">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Rectangle Fill="Transparent" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- 悬停：走 DynamicResource 适配浅色/暗黑双主题 -->
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HeaderBg" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+                        </Trigger>
+                        <!-- 排序方向：三角箭头 升/降 -->
+                        <Trigger Property="SortDirection" Value="Ascending">
+                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SortArrow" Property="Data" Value="{StaticResource IconChevronUpSmall}" />
+                            <Setter TargetName="SortArrow" Property="Stroke" Value="{DynamicResource BrushPrimary}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+                        </Trigger>
+                        <Trigger Property="SortDirection" Value="Descending">
+                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SortArrow" Property="Data" Value="{StaticResource IconChevronDownSmall}" />
+                            <Setter TargetName="SortArrow" Property="Stroke" Value="{DynamicResource BrushPrimary}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 行：自适应舒适高度 / 隔行微加深 / 左侧选中指示条 / 平滑过渡 ============ -->
+    <Style TargetType="DataGridRow">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Background" Value="{DynamicResource BrushSurfaceCard}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridRow">
+                    <Grid>
+                        <!-- 行底色（承载隔行 / 采集失败整行着色） -->
+                        <Border x:Name="RowBg" Background="{TemplateBinding Background}" />
+
+                        <!-- 悬停层：轻量提亮，不遮挡底色 -->
+                        <Border x:Name="HoverOverlay" Background="{DynamicResource BrushSurfaceHover}" Opacity="0" />
+
+                        <!-- 选中层：平滑淡入 -->
+                        <Border x:Name="SelectionOverlay" Background="{DynamicResource BrushSelectionBg}" Opacity="0" />
+
+                        <!-- 左侧 3.5px 翡翠绿指示条（带圆润收边） -->
+                        <Border x:Name="AccentBar"
+                                Width="3.5" HorizontalAlignment="Left"
+                                CornerRadius="0,2,2,0"
+                                Background="{DynamicResource BrushPrimary}" Opacity="0" />
+
+                        <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- VirtualizationMode="Recycling" 友好：使用无状态 Setter 替代 BeginStoryboard，彻底消除高速滚动时的动画时钟泄漏与高亮残影 -->
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HoverOverlay" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="SelectionOverlay" Property="Opacity" Value="1" />
+                            <Setter TargetName="AccentBar" Property="Opacity" Value="1" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 单元格：透明底，垂直自然居中 ============ -->
+    <!-- 键盘焦点环：方向键移动选中行时提供可见焦点指示（仅键盘操作时显示） -->
+    <Style x:Key="CellFocusVisual">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Stroke="{DynamicResource BrushPrimary}" StrokeThickness="2"
+                               Margin="1" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="DataGridCell">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource CellFocusVisual}" />
+        <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridCell">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 单元格文本（供文本列 ElementStyle 复用） ============ -->
+    <Style x:Key="CellText" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextHigh}" />
+        <Setter Property="Margin" Value="8,0" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+        <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <!-- 超长文本被裁剪时悬停显示完整内容 -->
+        <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+    </Style>
+
+    <!-- 居中单元格文本（单位/状态/件数） -->
+    <Style x:Key="CellTextCenter" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+    </Style>
+
+    <!-- 右对齐单元格文本（金额/单价/计数） -->
+    <Style x:Key="CellTextRight" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+
+    <!-- 资产编号：主色强调 -->
+    <Style x:Key="CellTextPrimary" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- 等宽技术数据单元格（IP/MAC/SN/容量/日期等宽清晰对齐） -->
+    <Style x:Key="CellTextMono" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="FontFamily" Value="{DynamicResource FontFamilyMonospace}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    </Style>
+
+    <!-- ============ 全局兜底：未显式设置 ElementStyle 的文本列自动获得裁剪样式 ============
+         覆盖全部窗口 ~80 个裸奔文本列；显式设置 ElementStyle 的列（如主表 CellTextPrimary）不受影响 -->
+    <Style TargetType="DataGridTextColumn">
+        <Setter Property="ElementStyle" Value="{StaticResource CellText}" />
+    </Style>
+
+    <!-- ============ 状态胶囊模板（淡底深字 + 状态圆点 + 10px 精准药丸胶囊） ============ -->
+    <DataTemplate x:Key="StatusBadgeTemplate">
+        <Border x:Name="Badge"
+                CornerRadius="10"
+                Padding="9,3.5"
+                Background="{DynamicResource BrushStatusDefaultBg}"
+                VerticalAlignment="Center" HorizontalAlignment="Left"
+                Margin="10,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3"
+                        Background="{DynamicResource BrushStatusDefaultDot}"
+                        VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock x:Name="Txt" Text="{Binding Status}"
+                           FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                           Foreground="{DynamicResource BrushStatusDefaultFg}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Status}" Value="在用">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="In Use">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="闲置">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusIdleBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusIdleDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusIdleFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="In Stock">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusIdleBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusIdleDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusIdleFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="备用">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusSpareBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusSpareDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusSpareFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Spare">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusSpareBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusSpareDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusSpareFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="维修中">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusRepairBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusRepairDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusRepairFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="In Repair">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusRepairBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusRepairDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusRepairFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="借出">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusBorrowedBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusBorrowedDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusBorrowedFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Borrowed">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusBorrowedBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusBorrowedDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusBorrowedFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="报废">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusRetiredBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusRetiredDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusRetiredFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="已报废">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusRetiredBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusRetiredDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusRetiredFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Retired">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusRetiredBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusRetiredDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusRetiredFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="在线">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Online">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="离线">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Offline">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="异常">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusRepairBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusRepairDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusRepairFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="Abnormal">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusRepairBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusRepairDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusRepairFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="已盘点">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="待盘点">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusIdleBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusIdleDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusIdleFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="疑丢失">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="启用">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="禁用">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Status}" Value="管理员">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushPrimaryDim}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushPrimary}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- ============ 采集比对单元格：前置小图标 + 轻度前景色（不做大面积底色） ============ -->
+    <DataTemplate x:Key="CompareStatusTemplate">
+        <StackPanel Orientation="Horizontal" Margin="12,0" VerticalAlignment="Center">
+            <Path x:Name="CmpIcon"
+                  Data="{Binding DiscoveryCompare, Converter={StaticResource CompareIcon}}"
+                  Width="14" Height="14" Stretch="Uniform"
+                  Stroke="{Binding DiscoveryCompare, Converter={StaticResource CompareBrush}}"
+                  StrokeThickness="1.6"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                  VerticalAlignment="Center" />
+            <TextBlock x:Name="CmpText"
+                       Text="{Binding DiscoveryCompare}"
+                       Foreground="{Binding DiscoveryCompare, Converter={StaticResource CompareBrush}}"
+                       FontSize="{StaticResource FontSizeSmall}" Margin="6,0,0,0"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding DiscoveryCompare}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ============ 抽屉 Tab 页签（胶囊式，适配窄抽屉） ============ -->
+    <Style x:Key="DrawerTabControl" TargetType="TabControl">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local" ClipToBounds="True">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TabPanel x:Name="HeaderPanel" Grid.Row="0" Panel.ZIndex="1"
+                                  IsItemsHost="True" Margin="0,0,0,8"
+                                  KeyboardNavigation.TabIndex="1" />
+                        <ContentPresenter Grid.Row="1"
+                                          ContentSource="SelectedContent"
+                                          Margin="{TemplateBinding Padding}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DrawerTabItem" TargetType="TabItem">
+        <Setter Property="Foreground" Value="{DynamicResource BrushTextMedium}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}"
+                            Background="Transparent">
+                        <ContentPresenter ContentSource="Header"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrushPrimaryDim}" />
+                            <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrushSurfaceHover}" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="True" />
+                                <Condition Property="IsMouseOver" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrushPrimaryDim}" />
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ============ 设备役龄胶囊模板（依服役年限分级：绿<3年 / 黄3-5年 / 红>=5年，10px 精准药丸胶囊） ============ -->
+    <DataTemplate x:Key="AgeBadgeTemplate">
+        <Border x:Name="Badge"
+                CornerRadius="10"
+                Padding="9,3.5"
+                Background="{DynamicResource BrushStatusDefaultBg}"
+                VerticalAlignment="Center" HorizontalAlignment="Left"
+                ToolTip="{Binding AgeCategoryText}"
+                Margin="6,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border x:Name="Dot" Width="6" Height="6" CornerRadius="3"
+                        Background="{DynamicResource BrushStatusDefaultDot}"
+                        VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock x:Name="Txt" Text="{Binding AgeBadgeText}"
+                           FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
+                           FontFamily="{DynamicResource FontFamilyMonospace}"
+                           Foreground="{DynamicResource BrushStatusDefaultFg}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="New">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusInUseDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusInUseFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="Medium">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushStatusSpareBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushStatusSpareDot}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushStatusSpareFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="Old">
+                <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BrushFailureAccessBg}" />
+                <Setter TargetName="Dot" Property="Background" Value="{DynamicResource BrushSemanticDanger}" />
+                <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource BrushFailureAccessFg}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AgeCategory}" Value="Unknown">
+                <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- ============================================================
+         2026 现代数据表格微型能量进度槽 (Micro Progress Pills)
+         - 用于 SSD 剩余寿命、电池健康度、AI 置信度、库存充足率
+         - 5px 超薄微型能量槽，原生 WPF 硬件加速与平滑裁切
+         ============================================================ -->
+    <Style x:Key="MicroProgressPill" TargetType="ProgressBar">
+        <Setter Property="Height" Value="5" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="{DynamicResource BrushBorder}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrushPrimary}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="2.5" Height="{TemplateBinding Height}" ClipToBounds="True">
+                        <Grid>
+                            <Border x:Name="PART_Track" />
+                            <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="2.5" HorizontalAlignment="Left" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MicroProgressEmerald" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#10B981" />
+    </Style>
+
+    <Style x:Key="MicroProgressAmber" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#F59E0B" />
+    </Style>
+
+    <Style x:Key="MicroProgressRose" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#EF4444" />
+    </Style>
+
+    <Style x:Key="MicroProgressIndigo" TargetType="ProgressBar" BasedOn="{StaticResource MicroProgressPill}">
+        <Setter Property="Foreground" Value="#6366F1" />
+    </Style>
+
+</ResourceDictionary>

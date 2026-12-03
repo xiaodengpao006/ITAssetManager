@@ -1,0 +1,5 @@
+{
+  "ApiBaseUrl": "http://服务器IP:5188",
+  "Token": "与接收服务 appsettings.json 中 AgentToken 一致",
+  "Mode": "标准"
+}

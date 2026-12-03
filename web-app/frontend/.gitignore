@@ -1,0 +1,5 @@
+# Vue 3 前端构建产物与依赖目录不入库
+node_modules/
+dist/
+.vite/
+*.local
