@@ -44,8 +44,29 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            await LoadArticlesAsync();
-            await SearchTicketsAsync("");
+            ApplyRolePermissions();
+            try
+            {
+                await LoadArticlesAsync();
+                await SearchTicketsAsync("");
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("KnowledgeBaseWindow.Window_Loaded", ex);
+                MessageBox.Show("知识库加载失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void ApplyRolePermissions()
+        {
+            bool canEdit = CurrentUser.CanEditAssets;
+            bool isAdmin = CurrentUser.IsAdmin;
+            if (btnNewArticle != null) btnNewArticle.IsEnabled = canEdit;
+            if (btnEditArticle != null) btnEditArticle.IsEnabled = canEdit;
+            if (btnAddWorkOrder != null) btnAddWorkOrder.IsEnabled = canEdit;
+            if (btnAddNote != null) btnAddNote.IsEnabled = canEdit;
+            if (btnConvertToSop != null) btnConvertToSop.IsEnabled = canEdit;
+            if (btnDeleteArticle != null) btnDeleteArticle.IsEnabled = isAdmin;
         }
 
         #region 模式切换
@@ -232,25 +253,51 @@ namespace ITAssetManager.Wpf
 
         private async void BtnNewArticle_Click(object sender, RoutedEventArgs e)
         {
-            var win = new KnowledgeEditWindow();
-            if (win.ShowDialogCentered() == true)
+            if (!CurrentUser.CanEditAssets)
             {
-                await LoadArticlesAsync();
+                MessageBox.Show("权限不足：当前只读账号不可新建实战手册。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            try
+            {
+                var win = new KnowledgeEditWindow();
+                if (win.ShowDialogCentered() == true)
+                {
+                    await LoadArticlesAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("KnowledgeBaseWindow.BtnNewArticle_Click", ex);
+                MessageBox.Show("新建实战手册失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private async void BtnEditArticle_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可编辑实战手册。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (_currentArticle == null)
             {
                 MessageBox.Show("请先在左侧选择一篇需要编辑的实战手册！", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            var win = new KnowledgeEditWindow(_currentArticle);
-            if (win.ShowDialogCentered() == true)
+            try
             {
-                await LoadArticlesAsync();
+                var win = new KnowledgeEditWindow(_currentArticle);
+                if (win.ShowDialogCentered() == true)
+                {
+                    await LoadArticlesAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("KnowledgeBaseWindow.BtnEditArticle_Click", ex);
+                MessageBox.Show("编辑实战手册失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -379,10 +426,18 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            var win = new KnowledgeHistoryWindow(_currentArticle.ArticleId, _currentArticle.Title);
-            if (win.ShowDialogCentered() == true && win.WasRolledBack)
+            try
             {
-                await LoadArticlesAsync();
+                var win = new KnowledgeHistoryWindow(_currentArticle.ArticleId, _currentArticle.Title);
+                if (win.ShowDialogCentered() == true && win.WasRolledBack)
+                {
+                    await LoadArticlesAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("KnowledgeBaseWindow.BtnArticleHistory_Click", ex);
+                MessageBox.Show("查看版本历史失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -754,15 +809,33 @@ namespace ITAssetManager.Wpf
 
         private async void BtnAddWorkOrder_Click(object sender, RoutedEventArgs e)
         {
-            WorkOrderWindow orderWin = new WorkOrderWindow();
-            if (orderWin.ShowDialogCentered() == true)
+            if (!CurrentUser.CanEditAssets)
             {
-                await SearchTicketsAsync(txtSearchKey.Text.Trim());
+                MessageBox.Show("权限不足：当前只读账号不可登记报修工单。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            try
+            {
+                WorkOrderWindow orderWin = new WorkOrderWindow();
+                if (orderWin.ShowDialogCentered() == true)
+                {
+                    await SearchTicketsAsync(txtSearchKey.Text.Trim());
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("KnowledgeBaseWindow.BtnAddWorkOrder_Click", ex);
+                MessageBox.Show("登记报修失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private async void BtnConvertToSop_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可沉淀实战手册。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (dgvKnowledge.SelectedItem is not KnowledgeRecord rec)
             {
                 MessageBox.Show("请先在工单表格中选中一条已排查处置的工单！", "提示",
@@ -770,31 +843,39 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            // 将工单数据预填为新实战手册草稿
-            string titleExcerpt = rec.Symptom.Length > 25 ? rec.Symptom.Substring(0, 25) + "…" : rec.Symptom;
-            var draftArticle = new KnowledgeArticle
+            try
             {
-                Title = $"【排障指南】{titleExcerpt}",
-                Category = string.IsNullOrWhiteSpace(rec.Category) ? "疑难排错" : rec.Category,
-                Keywords = rec.Keywords,
-                Summary = $"来源于现场排修工单 #{rec.TicketId} (报修人: {rec.Requester}, 设备: {rec.SwNo})。\n故障现象：{rec.Symptom}",
-                TargetEnvironment = "现场终端",
-                Steps = new List<KnowledgeStepItem>
+                // 将工单数据预填为新实战手册草稿
+                string titleExcerpt = rec.Symptom.Length > 25 ? rec.Symptom.Substring(0, 25) + "…" : rec.Symptom;
+                var draftArticle = new KnowledgeArticle
                 {
-                    new KnowledgeStepItem
+                    Title = $"【排障指南】{titleExcerpt}",
+                    Category = string.IsNullOrWhiteSpace(rec.Category) ? "疑难排错" : rec.Category,
+                    Keywords = rec.Keywords,
+                    Summary = $"来源于现场排修工单 #{rec.TicketId} (报修人: {rec.Requester}, 设备: {rec.SwNo})。\n故障现象：{rec.Symptom}",
+                    TargetEnvironment = "现场终端",
+                    Steps = new List<KnowledgeStepItem>
                     {
-                        StepNo = 1,
-                        Title = "步骤 1：排查故障原因并执行处置方案",
-                        Description = string.IsNullOrWhiteSpace(rec.Solution) ? "请详细补充排错过程与操作细节。" : rec.Solution
+                        new KnowledgeStepItem
+                        {
+                            StepNo = 1,
+                            Title = "步骤 1：排查故障原因并执行处置方案",
+                            Description = string.IsNullOrWhiteSpace(rec.Solution) ? "请详细补充排错过程与操作细节。" : rec.Solution
+                        }
                     }
-                }
-            };
+                };
 
-            var editWin = new KnowledgeEditWindow(draftArticle);
-            if (editWin.ShowDialogCentered() == true)
+                var editWin = new KnowledgeEditWindow(draftArticle);
+                if (editWin.ShowDialogCentered() == true)
+                {
+                    rbModeRunbooks.IsChecked = true;
+                    await LoadArticlesAsync();
+                }
+            }
+            catch (Exception ex)
             {
-                rbModeRunbooks.IsChecked = true;
-                await LoadArticlesAsync();
+                AppLogger.Error("KnowledgeBaseWindow.BtnConvertToSop_Click", ex);
+                MessageBox.Show("工单沉淀为手册失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

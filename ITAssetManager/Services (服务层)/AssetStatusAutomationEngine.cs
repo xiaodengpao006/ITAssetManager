@@ -31,6 +31,9 @@ namespace ITAssetManager
             return await Repository.EnsureStatusAutomationSchemaAsync();
         }
 
+        public static string BuildRogueRetiredAlertReason(string? ip)
+            => $"警报：已报废资产非法通电连网 (IP: {ip})，系统已坚决阻止状态复活，请立即前往现场核实是否存在报废资产流失或挪用！";
+
         /// <summary>
         /// 当网络扫描、WMI、ARP、DHCP 租约或 Agent 探针发现设备活跃上线时调用
         /// 执行自愈激活或报废拦截
@@ -52,7 +55,7 @@ namespace ITAssetManager
             {
                 if (policy.EnableRogueRetiredAlert)
                 {
-                    string alertReason = $"警报：已报废资产非法通电连网 (IP: {ip})，系统已坚决阻止状态复活，请立即前往现场核实是否存在报废资产流失或挪用！";
+                    string alertReason = BuildRogueRetiredAlertReason(ip);
                     await Repository.RecordStatusAuditLogAsync(swNo, currentStatus, currentStatus,
                         StatusTransitionTrigger.RogueRetiredAlert, alertReason, 100, operatorName, $"IP: {ip}, User: {loggedInUser}");
                 }

@@ -173,16 +173,16 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                            <Ellipse Width="7" Height="7" Fill="#EC4899" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource BrushSemanticDanger}" Margin="0,0,6,0" VerticalAlignment="Center" />
                             <TextBlock Text="仿真变更" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                         </StackPanel>
-                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="#12EC4899" CornerRadius="4" Padding="5,1">
-                            <TextBlock Text="DRIFT" FontSize="9" FontWeight="Bold" Foreground="#EC4899" />
+                        <Border DockPanel.Dock="Right" HorizontalAlignment="Right" Background="{DynamicResource BrushSemanticDangerDim}" CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="DRIFT" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticDanger}" />
                         </Border>
                     </DockPanel>
                     <TextBlock x:Name="TxtKpiChangedCount" Grid.Row="1" Text="0" FontSize="22" FontWeight="Bold"
                                FontFamily="{DynamicResource FontFamilyDocumentTitle}" Typography.NumeralAlignment="Tabular"
-                               Foreground="#EC4899" VerticalAlignment="Center" Margin="0,1,0,0" />
+                               Foreground="{DynamicResource BrushSemanticDanger}" VerticalAlignment="Center" Margin="0,1,0,0" />
                     <TextBlock Text="仿真试跑 · 待复核生效项" Grid.Row="2" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Button>
@@ -251,10 +251,31 @@
                             <DataGridTemplateColumn Header="状态" Width="80">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="8" Padding="6,2" HorizontalAlignment="Center"
-                                                Background="{Binding IsEnabled, Converter={x:Null}}">
-                                            <TextBlock Text="{Binding IsEnabled, Converter={x:Null}}"
-                                                       Foreground="#FFFFFF" FontSize="11" FontWeight="Bold" />
+                                        <Border CornerRadius="8" Padding="8,2" HorizontalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource BrushStatusRetiredBg}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock FontSize="11" FontWeight="Bold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="停用" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource BrushSemanticRetired}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                                <Setter Property="Text" Value="启用" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushSemanticSuccess}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

@@ -292,5 +292,161 @@ namespace ITAssetManager.Tests
             Assert.False(UserRepository.IsAdminRole("Helpdesk"));
             Assert.False(UserRepository.IsAdminRole("Auditor"));
         }
+
+        private static bool ContainsEmoji(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            foreach (char ch in text)
+            {
+                if (char.IsSurrogate(ch)) return true;
+                if (ch is '\u26A0' or '\u2705' or '\u274C' or '\u26D4' or '\u26A1' or '\u2B50') return true;
+            }
+            return false;
+        }
+
+        [Fact]
+        public async Task UsbPolicyService_SetPolicyMode_EnforcesAdminRbac()
+        {
+            foreach (var (user, role) in new[] { ("", ""), ("auditor1", "Auditor"), ("helpdesk1", "Helpdesk") })
+            {
+                await WithUserAsync(user, role, () =>
+                {
+                    Assert.Throws<UnauthorizedAccessException>(() => UsbPolicyService.SetPolicyMode(UsbPolicyMode.ReadOnly));
+                    Assert.Throws<UnauthorizedAccessException>(() => UsbPolicyService.SetPolicyMode(UsbPolicyMode.Blocked));
+                    Assert.Throws<UnauthorizedAccessException>(() => UsbPolicyService.SetPolicyMode(UsbPolicyMode.Normal));
+                    return Task.CompletedTask;
+                });
+            }
+        }
+
+        [Fact]
+        public async Task AssetRepository_AllocateIdleAssetAsync_ValidatesRequiredInputs()
+        {
+            var repo = new AssetRepository();
+
+            await WithUserAsync("viewer1", "Auditor", async () =>
+            {
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                    repo.AllocateIdleAssetAsync("SW-001", "张三", "研发部", "viewer1"));
+            });
+
+            await WithUserAsync("admin1", "Admin", async () =>
+            {
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    repo.AllocateIdleAssetAsync("", "张三", "研发部", "admin1"));
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    repo.AllocateIdleAssetAsync("   ", "张三", "研发部", "admin1"));
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    repo.AllocateIdleAssetAsync("SW-001", "", "研发部", "admin1"));
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    repo.AllocateIdleAssetAsync("SW-001", "   ", "研发部", "admin1"));
+            });
+        }
+
+        [Fact]
+        public async Task UserRepository_BatchCreateUsersAsync_EnforcesAdminAndRoleWhitelist()
+        {
+            var repo = new UserRepository();
+            var validBatch = new List<(string username, string realName, string role)>
+            {
+                ("u_test1", "测试甲", "User")
+            };
+
+            foreach (var (user, role) in new[] { ("", ""), ("auditor1", "Auditor"), ("helpdesk1", "Helpdesk") })
+            {
+                await WithUserAsync(user, role, async () =>
+                {
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                        repo.BatchCreateUsersAsync(validBatch));
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                        repo.BatchCreateUsersWithTempPasswordsAsync(validBatch));
+                });
+            }
+
+            await WithUserAsync("admin1", "SuperAdmin", async () =>
+            {
+                var invalidRoleBatch = new List<(string username, string realName, string role)>
+                {
+                    ("u_evil", "越权用户", "RootHacker")
+                };
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    repo.BatchCreateUsersAsync(invalidRoleBatch));
+
+                var emptyRoleBatch = new List<(string username, string realName, string role)>
+                {
+                    ("u_empty", "空角色", "")
+                };
+                await Assert.ThrowsAsync<ArgumentException>(() =>
+                    repo.BatchCreateUsersWithTempPasswordsAsync(emptyRoleBatch));
+            });
+
+            // 验证随机临时密码生成器：12位、无硬编码弱口令、无易混淆字符、两次生成不相同
+            string pwd1 = UserRepository.GenerateTemporaryPassword();
+            string pwd2 = UserRepository.GenerateTemporaryPassword();
+            Assert.Equal(12, pwd1.Length);
+            Assert.Equal(12, pwd2.Length);
+            Assert.NotEqual("123456", pwd1);
+            Assert.NotEqual(pwd1, pwd2);
+            Assert.DoesNotContain('0', pwd1);
+            Assert.DoesNotContain('O', pwd1);
+            Assert.DoesNotContain('1', pwd1);
+            Assert.DoesNotContain('l', pwd1);
+            Assert.DoesNotContain('I', pwd1);
+        }
+
+        [Fact]
+        public async Task ConsumableRepository_InboundAsync_RejectsNonPositiveQuantityAndNegativeUnitPrice()
+        {
+            var repo = new ConsumableRepository();
+            await WithUserAsync("admin1", "Admin", async () =>
+            {
+                Assert.False(await repo.InboundAsync(1, 0, 10m, "admin1", "零数量测试"));
+                Assert.False(await repo.InboundAsync(1, -5, 10m, "admin1", "负数量测试"));
+                Assert.False(await repo.InboundAsync(1, 5, -0.01m, "admin1", "负单价测试"));
+            });
+        }
+
+        [Fact]
+        public void UsbModels_PeripheralNoiseFilter_AndRiskSummaryZeroEmoji()
+        {
+            // 鼠标/键盘/Hub/蓝牙等无盘符外设应识别为白噪声
+            Assert.True(new UsbAuditRecord { DeviceName = "Logitech USB Receiver" }.IsPeripheralNoise);
+            Assert.True(new UsbAuditRecord { DeviceName = "Generic USB Hub" }.IsPeripheralNoise);
+            Assert.True(new UsbAuditRecord { DeviceName = "HID Keyboard Device" }.IsPeripheralNoise);
+            Assert.True(new UsbAuditRecord { DeviceName = "USB Optical Mouse" }.IsPeripheralNoise);
+
+            // 带盘符或大容量移动硬盘绝不可误过滤为噪声
+            Assert.False(new UsbAuditRecord { DeviceName = "Composite USB Storage", DriveLetter = "E:" }.IsPeripheralNoise);
+            Assert.False(new UsbAuditRecord { DeviceName = "Seagate Backup Plus Hub HDD", DriveLetter = "" }.IsPeripheralNoise);
+            Assert.False(new UsbAuditRecord { DeviceName = "SanDisk Ultra USB 3.0", DriveLetter = "F:" }.IsPeripheralNoise);
+
+            // RiskSummary 必须零 Emoji
+            var risky = new UsbRiskAssessment { HasRecentUncontrolledUsb = true, RecentDays = 30, UncontrolledUsbCount = 2 };
+            var clean = new UsbRiskAssessment { HasRecentUncontrolledUsb = false, RecentDays = 30, UncontrolledUsbCount = 0 };
+            Assert.False(ContainsEmoji(risky.RiskSummary));
+            Assert.False(ContainsEmoji(clean.RiskSummary));
+            Assert.Contains("离职安全警告", risky.RiskSummary);
+            Assert.Contains("移动存储审计合规", clean.RiskSummary);
+        }
+
+        [Fact]
+        public void AssetStatusAutomationEngine_ActivityIntensityAndRogueAlert_ZeroEmoji()
+        {
+            var heavy = new ActivityArbitrationResult { Intensity = ActivityIntensity.ActiveHeavy };
+            var standby = new ActivityArbitrationResult { Intensity = ActivityIntensity.LightStandby };
+            var ghost = new ActivityArbitrationResult { Intensity = ActivityIntensity.GhostRunning };
+
+            Assert.Equal("重载高频在用", heavy.IntensityName);
+            Assert.Equal("轻度待机空闲", standby.IntensityName);
+            Assert.Equal("假性活跃幽灵机", ghost.IntensityName);
+            Assert.False(ContainsEmoji(heavy.IntensityName));
+            Assert.False(ContainsEmoji(standby.IntensityName));
+            Assert.False(ContainsEmoji(ghost.IntensityName));
+
+            string rogueAlert = AssetStatusAutomationEngine.BuildRogueRetiredAlertReason("10.10.8.88");
+            Assert.Contains("10.10.8.88", rogueAlert);
+            Assert.Contains("已报废资产非法通电连网", rogueAlert);
+            Assert.False(ContainsEmoji(rogueAlert));
+        }
     }
 }

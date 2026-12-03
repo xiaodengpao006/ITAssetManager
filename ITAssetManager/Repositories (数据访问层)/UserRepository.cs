@@ -98,24 +98,40 @@ namespace ITAssetManager
             CurrentUser.EnsureAdmin("删除用户");
             if (string.IsNullOrWhiteSpace(username))
                 throw new ArgumentException("用户名不能为空。", nameof(username));
-            if (string.Equals(CurrentUser.Username, username.Trim(), StringComparison.OrdinalIgnoreCase))
+            string trimmedUser = username.Trim();
+            if (string.Equals(CurrentUser.Username, trimmedUser, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("禁止删除当前已登录的管理员账号，防止系统管理锁死。");
 
-            // 防止误删系统最后一个管理员
-            string checkSql = "SELECT Role FROM Users WHERE Username = @user";
-            var dt = await SqlHelper.ExecuteTableAsync(checkSql, new SqlParameter("@user", username.Trim()));
-            if (dt != null && dt.Rows.Count > 0 && IsAdminRole(dt.Rows[0]["Role"]?.ToString()))
+            // 事务加锁（UPDLOCK, HOLDLOCK）消除并发删除最后一名管理员的 TOCTOU 竞态
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                object? cntObj = await SqlHelper.ExecuteScalarAsync(
-                    "SELECT COUNT(1) FROM Users WHERE LOWER(Role) IN ('admin', 'superadmin', 'system')");
-                int adminCount = cntObj != null && cntObj != DBNull.Value ? Convert.ToInt32(cntObj) : 0;
-                if (adminCount <= 1)
-                    throw new InvalidOperationException("禁止删除系统唯一剩余的管理员账号。");
-            }
+                string? targetRole = null;
+                using (var checkCmd = new SqlCommand(
+                    "SELECT Role FROM Users WITH (UPDLOCK, HOLDLOCK) WHERE Username = @user", conn, tx))
+                {
+                    checkCmd.Parameters.Add(new SqlParameter("@user", trimmedUser));
+                    object? roleObj = await checkCmd.ExecuteScalarAsync();
+                    if (roleObj != null && roleObj != DBNull.Value)
+                    {
+                        targetRole = roleObj.ToString();
+                    }
+                }
 
-            string deleteSql = "DELETE FROM Users WHERE Username = @user";
-            int rows = await SqlHelper.ExecuteNonQueryAsync(deleteSql, new SqlParameter("@user", username.Trim()));
-            return rows > 0;
+                if (IsAdminRole(targetRole))
+                {
+                    using var countCmd = new SqlCommand(
+                        "SELECT COUNT(1) FROM Users WITH (UPDLOCK, HOLDLOCK) WHERE LOWER(Role) IN ('admin', 'superadmin', 'system')", conn, tx);
+                    object? cntObj = await countCmd.ExecuteScalarAsync();
+                    int adminCount = cntObj != null && cntObj != DBNull.Value ? Convert.ToInt32(cntObj) : 0;
+                    if (adminCount <= 1)
+                        throw new InvalidOperationException("禁止删除系统唯一剩余的管理员账号。");
+                }
+
+                using var deleteCmd = new SqlCommand("DELETE FROM Users WHERE Username = @user", conn, tx);
+                deleteCmd.Parameters.Add(new SqlParameter("@user", trimmedUser));
+                int rows = await deleteCmd.ExecuteNonQueryAsync();
+                return rows > 0;
+            }, IsolationLevel.Serializable);
         }
 
         /// <summary>校验密码（支持新版哈希与旧版明文，兼容迁移期）</summary>
@@ -257,31 +273,51 @@ namespace ITAssetManager
             if (string.IsNullOrWhiteSpace(role) || !AllowedRoles.Contains(role.Trim()))
                 throw new ArgumentException($"无效的角色标识：{role}", nameof(role));
 
-            if (!IsAdminRole(role.Trim()))
-            {
-                if (string.Equals(CurrentUser.Username, username.Trim(), StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("禁止将当前已登录的管理员降级为非管理员角色。");
+            string trimmedUser = username.Trim();
+            string trimmedRole = role.Trim();
 
-                var curDt = await SqlHelper.ExecuteTableAsync("SELECT Role FROM Users WHERE Username = @user", new SqlParameter("@user", username.Trim()));
-                if (curDt != null && curDt.Rows.Count > 0 && IsAdminRole(curDt.Rows[0]["Role"]?.ToString()))
-                {
-                    object? cntObj = await SqlHelper.ExecuteScalarAsync(
-                        "SELECT COUNT(1) FROM Users WHERE LOWER(Role) IN ('admin', 'superadmin', 'system')");
-                    int adminCount = cntObj != null && cntObj != DBNull.Value ? Convert.ToInt32(cntObj) : 0;
-                    if (adminCount <= 1)
-                        throw new InvalidOperationException("禁止降级系统唯一剩余的管理员账号。");
-                }
+            if (!IsAdminRole(trimmedRole) &&
+                string.Equals(CurrentUser.Username, trimmedUser, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("禁止将当前已登录的管理员降级为非管理员角色。");
             }
 
-            string sql = "UPDATE Users SET Real_Name = @realName, Role = @role, Assigned_Site = @assignedSite WHERE Username = @user";
-            SqlParameter[] parameters = new SqlParameter[]
+            // 事务加锁（UPDLOCK, HOLDLOCK）消除并发降级最后一名管理员的 TOCTOU 竞态
+            return await SqlHelper.ExecuteInTransactionAsync(async (conn, tx) =>
             {
-                new SqlParameter("@realName", realName),
-                new SqlParameter("@role", role),
-                new SqlParameter("@assignedSite", string.IsNullOrWhiteSpace(assignedSite) ? (object)DBNull.Value : assignedSite.Trim()),
-                new SqlParameter("@user", username)
-            };
-            return await SqlHelper.ExecuteNonQueryAsync(sql, parameters) > 0;
+                if (!IsAdminRole(trimmedRole))
+                {
+                    string? currentRole = null;
+                    using (var curCmd = new SqlCommand(
+                        "SELECT Role FROM Users WITH (UPDLOCK, HOLDLOCK) WHERE Username = @user", conn, tx))
+                    {
+                        curCmd.Parameters.Add(new SqlParameter("@user", trimmedUser));
+                        object? roleObj = await curCmd.ExecuteScalarAsync();
+                        if (roleObj != null && roleObj != DBNull.Value)
+                        {
+                            currentRole = roleObj.ToString();
+                        }
+                    }
+
+                    if (IsAdminRole(currentRole))
+                    {
+                        using var countCmd = new SqlCommand(
+                            "SELECT COUNT(1) FROM Users WITH (UPDLOCK, HOLDLOCK) WHERE LOWER(Role) IN ('admin', 'superadmin', 'system')", conn, tx);
+                        object? cntObj = await countCmd.ExecuteScalarAsync();
+                        int adminCount = cntObj != null && cntObj != DBNull.Value ? Convert.ToInt32(cntObj) : 0;
+                        if (adminCount <= 1)
+                            throw new InvalidOperationException("禁止降级系统唯一剩余的管理员账号。");
+                    }
+                }
+
+                string sql = "UPDATE Users SET Real_Name = @realName, Role = @role, Assigned_Site = @assignedSite WHERE Username = @user";
+                using var updateCmd = new SqlCommand(sql, conn, tx);
+                updateCmd.Parameters.Add(new SqlParameter("@realName", (realName ?? string.Empty).Trim()));
+                updateCmd.Parameters.Add(new SqlParameter("@role", trimmedRole));
+                updateCmd.Parameters.Add(new SqlParameter("@assignedSite", string.IsNullOrWhiteSpace(assignedSite) ? (object)DBNull.Value : assignedSite.Trim()));
+                updateCmd.Parameters.Add(new SqlParameter("@user", trimmedUser));
+                return await updateCmd.ExecuteNonQueryAsync() > 0;
+            }, IsolationLevel.Serializable);
         }
 
         /// <summary>
@@ -356,37 +392,58 @@ namespace ITAssetManager
         }
 
         /// <summary>
-        /// 批量为多名用户快速开通账号（每账号独立随机盐哈希）
+        /// 批量为多名用户快速开通账号（角色白名单校验 + 每账号独立 12 位随机临时密码与随机盐哈希）
         /// </summary>
         public async Task<int> BatchCreateUsersAsync(List<(string username, string realName, string role)> users)
         {
+            var created = await BatchCreateUsersWithTempPasswordsAsync(users);
+            return created.Count;
+        }
+
+        /// <summary>
+        /// 批量为多名用户快速开通账号，并返回 (账号, 真实姓名, 随机临时密码) 清单供管理员安全分发
+        /// </summary>
+        public async Task<List<(string Username, string RealName, string TempPassword)>> BatchCreateUsersWithTempPasswordsAsync(
+            List<(string username, string realName, string role)> users)
+        {
             CurrentUser.EnsureAdmin("批量开通用户");
-            if (users == null || users.Count == 0) return 0;
-            int count = 0;
+            var createdList = new List<(string Username, string RealName, string TempPassword)>();
+            if (users == null || users.Count == 0) return createdList;
+
+            // 前置白名单校验，杜绝越权或非法角色入库
+            foreach (var u in users)
+            {
+                if (string.IsNullOrWhiteSpace(u.role) || !AllowedRoles.Contains(u.role.Trim()))
+                {
+                    throw new ArgumentException($"批量开通包含无效的角色标识：{u.role}", nameof(users));
+                }
+            }
 
             var existingUsers = await GetUsersAsync();
             var existingUsernames = new HashSet<string>(existingUsers.Select(u => u.Username.Trim().ToLowerInvariant()));
 
             foreach (var u in users)
             {
-                string safeUser = u.username.Trim();
+                string safeUser = (u.username ?? string.Empty).Trim();
                 if (string.IsNullOrEmpty(safeUser)) continue;
 
                 if (existingUsernames.Contains(safeUser.ToLowerInvariant()))
                 {
-                    safeUser = safeUser + "_" + (count + 1);
+                    safeUser = safeUser + "_" + (createdList.Count + 1);
                 }
 
-                // 每账号独立生成随机盐（杜绝批量建号共享同一盐值）
-                string uniqueHash = CryptoHelper.HashPassword("123456");
+                // 每账号独立生成 12 位加密随机临时密码 + 独立随机盐哈希（彻底淘汰硬编码弱口令 123456）
+                string tempPassword = GenerateTemporaryPassword();
+                string uniqueHash = CryptoHelper.HashPassword(tempPassword);
+                string safeRole = u.role.Trim();
 
                 string insertSql = "INSERT INTO Users (Username, Password, Real_Name, Role) VALUES (@user, @pwd, @realName, @role)";
                 SqlParameter[] parameters = new SqlParameter[]
                 {
                     new SqlParameter("@user", safeUser),
                     new SqlParameter("@pwd", uniqueHash),
-                    new SqlParameter("@realName", u.realName),
-                    new SqlParameter("@role", u.role)
+                    new SqlParameter("@realName", (u.realName ?? string.Empty).Trim()),
+                    new SqlParameter("@role", safeRole)
                 };
 
                 try
@@ -394,19 +451,19 @@ namespace ITAssetManager
                     if (await SqlHelper.ExecuteNonQueryAsync(insertSql, parameters) > 0)
                     {
                         existingUsernames.Add(safeUser.ToLowerInvariant());
-                        count++;
+                        createdList.Add((safeUser, (u.realName ?? string.Empty).Trim(), tempPassword));
                     }
                 }
                 catch (Exception ex)
                 {
-                    AppLogger.Warn($"UserRepository.BatchCreateUsersAsync 跳过账号 [{safeUser}]", ex);
+                    AppLogger.Warn($"UserRepository.BatchCreateUsersWithTempPasswordsAsync 跳过账号 [{safeUser}]", ex);
                 }
             }
-            return count;
+            return createdList;
         }
 
         /// <summary>生成无偏加密随机临时密码（去掉易混淆字符 0/O/1/l/I）</summary>
-        private static string GenerateTemporaryPassword()
+        public static string GenerateTemporaryPassword()
         {
             const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
             var sb = new System.Text.StringBuilder(12);

@@ -303,7 +303,7 @@
                                                 <TextBlock Text="{Binding CurrentStatus}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource BrushTextMedium}" />
                                             </Border>
                                             <TextBlock Text=" -> " FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}" VerticalAlignment="Center" Margin="3,0" />
-                                            <Border CornerRadius="999" Background="#18F59E0B" BorderBrush="#35F59E0B" BorderThickness="1" Padding="7,2" VerticalAlignment="Center">
+                                            <Border CornerRadius="999" Background="{DynamicResource BrushSemanticWarningDim}" BorderBrush="{DynamicResource BrushSemanticWarning}" BorderThickness="1" Padding="7,2" VerticalAlignment="Center">
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Ellipse Width="5" Height="5" Fill="{DynamicResource BrushSemanticWarning}" Margin="0,0,4,0" VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding RecommendedStatus}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushSemanticWarning}" />
@@ -321,7 +321,7 @@
                                         <StackPanel VerticalAlignment="Center" Margin="6,2">
                                             <DockPanel LastChildFill="False" Margin="0,0,0,2">
                                                 <TextBlock Text="置信度" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" DockPanel.Dock="Left" />
-                                                <TextBlock Text="{Binding Confidence, StringFormat='{}{0}%'}" FontSize="11" FontWeight="Bold" Foreground="#6366F1"
+                                                <TextBlock Text="{Binding Confidence, StringFormat='{}{0}%'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
                                                            FontFamily="{DynamicResource FontFamilyMonospace}" DockPanel.Dock="Right" />
                                             </DockPanel>
                                             <ProgressBar Style="{StaticResource MicroProgressIndigo}" Maximum="100" Value="{Binding Confidence}" Width="85" HorizontalAlignment="Left" />
@@ -337,13 +337,13 @@
                                         <Border CornerRadius="999" Padding="8,2.5" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Border.Style>
                                                 <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="#15EF4444" />
+                                                    <Setter Property="Background" Value="{DynamicResource BrushSemanticDangerDim}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding RiskLevel}" Value="低风险">
-                                                            <Setter Property="Background" Value="#1510B981" />
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStatusInUseBg}" />
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding RiskLevel}" Value="中风险">
-                                                            <Setter Property="Background" Value="#15F59E0B" />
+                                                            <Setter Property="Background" Value="{DynamicResource BrushSemanticWarningDim}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -352,13 +352,13 @@
                                                 <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center">
                                                     <Ellipse.Style>
                                                         <Style TargetType="Ellipse">
-                                                            <Setter Property="Fill" Value="#EF4444" />
+                                                            <Setter Property="Fill" Value="{DynamicResource BrushSemanticDanger}" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding RiskLevel}" Value="低风险">
-                                                                    <Setter Property="Fill" Value="#10B981" />
+                                                                    <Setter Property="Fill" Value="{DynamicResource BrushSemanticSuccess}" />
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding RiskLevel}" Value="中风险">
-                                                                    <Setter Property="Fill" Value="#F59E0B" />
+                                                                    <Setter Property="Fill" Value="{DynamicResource BrushSemanticWarning}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -367,13 +367,13 @@
                                                 <TextBlock Text="{Binding RiskLevel}" FontSize="11" FontWeight="SemiBold">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="#EF4444" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource BrushSemanticDanger}" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding RiskLevel}" Value="低风险">
-                                                                    <Setter Property="Foreground" Value="#10B981" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource BrushSemanticSuccess}" />
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding RiskLevel}" Value="中风险">
-                                                                    <Setter Property="Foreground" Value="#D97706" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource BrushSemanticWarning}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -1067,7 +1067,7 @@
                                                 <StackPanel VerticalAlignment="Center" Margin="6,2">
                                                     <DockPanel LastChildFill="False" Margin="0,0,0,2">
                                                         <TextBlock Text="置信" FontSize="10" Foreground="{DynamicResource MutedTextBrush}" DockPanel.Dock="Left" />
-                                                        <TextBlock Text="{Binding ConfidencePercent, StringFormat='{}{0}%'}" FontSize="11" FontWeight="Bold" Foreground="#6366F1"
+                                                        <TextBlock Text="{Binding ConfidencePercent, StringFormat='{}{0}%'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushPrimary}"
                                                                    FontFamily="{DynamicResource FontFamilyMonospace}" DockPanel.Dock="Right" />
                                                     </DockPanel>
                                                     <ProgressBar Style="{StaticResource MicroProgressIndigo}" Maximum="100" Value="{Binding ConfidencePercent}" Width="85" HorizontalAlignment="Left" />
@@ -1399,10 +1399,10 @@
                                                     <TextBlock Text="{Binding BsodCrashCount, StringFormat='蓝屏崩溃: {0} 次'}" FontSize="11" FontWeight="SemiBold">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
-                                                                <Setter Property="Foreground" Value="#EF4444" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushSemanticDanger}" />
                                                                 <Style.Triggers>
                                                                     <DataTrigger Binding="{Binding BsodCrashCount}" Value="0">
-                                                                        <Setter Property="Foreground" Value="#10B981" />
+                                                                        <Setter Property="Foreground" Value="{DynamicResource BrushSemanticSuccess}" />
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>

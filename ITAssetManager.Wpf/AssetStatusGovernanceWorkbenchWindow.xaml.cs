@@ -50,8 +50,37 @@ namespace ITAssetManager.Wpf
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            ApplyRolePermissions();
             _isInitialized = true;
-            await RefreshAllAsync();
+            try
+            {
+                await RefreshAllAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.Window_Loaded", ex);
+                TxtStatusBar.Text = "初始化失败: " + ex.Message;
+            }
+        }
+
+        private void ApplyRolePermissions()
+        {
+            bool canEdit = CurrentUser.CanEditAssets;
+            bool isAdmin = CurrentUser.IsAdmin;
+            BtnRunAudit.IsEnabled = canEdit;
+            BtnApproveBatch.IsEnabled = canEdit;
+            BtnSetIsolatedBatch.IsEnabled = canEdit;
+            BtnBatchDismiss.IsEnabled = canEdit;
+            BtnCreateDispatchTicket.IsEnabled = canEdit;
+            BtnAutoFreezeTier3.IsEnabled = canEdit;
+            BtnRunNightlyCycle.IsEnabled = canEdit;
+            BtnApplySilentHandover.IsEnabled = canEdit;
+            BtnResetBaseline.IsEnabled = canEdit;
+            BtnLockTamper.IsEnabled = canEdit;
+            BtnDispatchHealthWorkOrders.IsEnabled = canEdit;
+            BtnToggleLeaveExempt.IsEnabled = canEdit;
+            BtnExecuteLicenseReclaim.IsEnabled = canEdit;
+            BtnSavePolicies.IsEnabled = isAdmin;
         }
 
         private async Task RefreshAllAsync()
@@ -317,26 +346,56 @@ namespace ITAssetManager.Wpf
 
         private async void BtnSingleApprove_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可批准状态建议。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (sender is Button btn && btn.Tag is int id)
             {
-                string op = CurrentUser.RealName ?? "系统管理员";
-                bool ok = await _engine.Repository.ApproveRecommendationAsync(id, op);
-                if (ok)
+                try
                 {
-                    await RefreshAllAsync();
+                    string op = CurrentUser.RealName ?? "系统管理员";
+                    bool ok = await _engine.Repository.ApproveRecommendationAsync(id, op);
+                    if (ok)
+                    {
+                        await RefreshAllAsync();
+                    }
+                    else
+                    {
+                        MessageBox.Show("审批未生效：目标资产可能不存在、已删除或不在当前管辖厂区。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnSingleApprove_Click", ex);
+                    MessageBox.Show("单项审批失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
 
         private async void BtnSingleDismiss_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可驳回状态建议。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (sender is Button btn && btn.Tag is int id)
             {
-                string op = CurrentUser.RealName ?? "系统管理员";
-                bool ok = await _engine.Repository.DismissRecommendationAsync(id, op, "管理员单项驳回");
-                if (ok)
+                try
                 {
-                    await RefreshAllAsync();
+                    string op = CurrentUser.RealName ?? "系统管理员";
+                    bool ok = await _engine.Repository.DismissRecommendationAsync(id, op, "管理员单项驳回");
+                    if (ok)
+                    {
+                        await RefreshAllAsync();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnSingleDismiss_Click", ex);
+                    MessageBox.Show("单项驳回失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -428,6 +487,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnSavePolicies_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.IsAdmin)
+            {
+                MessageBox.Show("权限不足：修改全局状态机自动化策略需要系统管理员权限。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (!int.TryParse(TxtZombieDays.Text.Trim(), out int zombieDays) || zombieDays < 7)
             {
                 MessageBox.Show("请输入有效的失联判定天数（必须为 ≥7 的整数）！", "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -444,27 +508,35 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            _currentPolicy.ZombieDaysThreshold = zombieDays;
-            _currentPolicy.EnableZombieSuggestion = ChkEnableZombieSuggestion.IsChecked == true;
-            _currentPolicy.EnableZeroTouchActivation = ChkEnableZeroTouch.IsChecked == true;
-            _currentPolicy.AutoAssignLoggedInUser = ChkAutoAssignUser.IsChecked == true;
-            _currentPolicy.EnableRepairClosureSync = ChkEnableRepairSync.IsChecked == true;
-            _currentPolicy.EnableRogueRetiredAlert = ChkEnableRogueAlert.IsChecked == true;
-            _currentPolicy.ProdAuditCycleDays = prodAuditDays;
-            _currentPolicy.EnableInventoryTelemetrySync = ChkEnableInventoryTelemetry.IsChecked == true;
-            _currentPolicy.MultiDeviceRetentionDays = multiDays;
-            _currentPolicy.EnableMultiDeviceAudit = ChkEnableMultiDeviceAudit.IsChecked == true;
+            try
+            {
+                _currentPolicy.ZombieDaysThreshold = zombieDays;
+                _currentPolicy.EnableZombieSuggestion = ChkEnableZombieSuggestion.IsChecked == true;
+                _currentPolicy.EnableZeroTouchActivation = ChkEnableZeroTouch.IsChecked == true;
+                _currentPolicy.AutoAssignLoggedInUser = ChkAutoAssignUser.IsChecked == true;
+                _currentPolicy.EnableRepairClosureSync = ChkEnableRepairSync.IsChecked == true;
+                _currentPolicy.EnableRogueRetiredAlert = ChkEnableRogueAlert.IsChecked == true;
+                _currentPolicy.ProdAuditCycleDays = prodAuditDays;
+                _currentPolicy.EnableInventoryTelemetrySync = ChkEnableInventoryTelemetry.IsChecked == true;
+                _currentPolicy.MultiDeviceRetentionDays = multiDays;
+                _currentPolicy.EnableMultiDeviceAudit = ChkEnableMultiDeviceAudit.IsChecked == true;
 
-            bool ok = await _engine.Repository.SavePolicyAsync(
-                _currentPolicy, CurrentUser.RealName ?? CurrentUser.Username ?? "系统");
-            if (ok)
-            {
-                MessageBox.Show("有限状态机自动化治理策略已成功保存并立即生效！", "策略保存成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                await RefreshAllAsync();
+                bool ok = await _engine.Repository.SavePolicyAsync(
+                    _currentPolicy, CurrentUser.RealName ?? CurrentUser.Username ?? "系统");
+                if (ok)
+                {
+                    MessageBox.Show("有限状态机自动化治理策略已成功保存并立即生效！", "策略保存成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await RefreshAllAsync();
+                }
+                else
+                {
+                    MessageBox.Show("策略保存失败，请检查数据库连接！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                MessageBox.Show("策略保存失败，请检查数据库连接！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnSavePolicies_Click", ex);
+                MessageBox.Show("保存治理策略失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -544,6 +616,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnAutoFreezeTier3_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可执行保全冻结。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var tier3List = _dormancyItems.Where(x => x.Tier == 3).ToList();
             if (tier3List.Count == 0)
             {
@@ -557,30 +634,56 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            int count = 0;
-            string op = CurrentUser.RealName ?? "IT管理员";
-            foreach (var item in tier3List)
+            BtnAutoFreezeTier3.IsEnabled = false;
+            try
             {
-                if (await _engine.ApplyGraduatedGovernanceAsync(item.SwNo, 3, op))
+                int count = 0;
+                string op = CurrentUser.RealName ?? "IT管理员";
+                foreach (var item in tier3List)
                 {
-                    count++;
+                    if (await _engine.ApplyGraduatedGovernanceAsync(item.SwNo, 3, op))
+                    {
+                        count++;
+                    }
                 }
-            }
 
-            MessageBox.Show($"已成功对 {count} 台超期失联设备执行保全冻结！", "治理生效", MessageBoxButton.OK, MessageBoxImage.Information);
-            await RefreshAllAsync();
+                MessageBox.Show($"已成功对 {count} 台超期失联设备执行保全冻结！", "治理生效", MessageBoxButton.OK, MessageBoxImage.Information);
+                await RefreshAllAsync();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnAutoFreezeTier3_Click", ex);
+                MessageBox.Show("批量保全冻结失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                BtnAutoFreezeTier3.IsEnabled = CurrentUser.CanEditAssets;
+            }
         }
 
         private async void BtnExecuteDormancyTier_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可执行失联阶梯治理。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             if (sender is Button btn && btn.DataContext is GraduatedDormancyItem item)
             {
-                string op = CurrentUser.RealName ?? "IT管理员";
-                bool ok = await _engine.ApplyGraduatedGovernanceAsync(item.SwNo, item.Tier, op);
-                if (ok)
+                try
                 {
-                    MessageBox.Show($"设备【{item.SwNo}】已按【{item.TierName}】执行治理动作与审计留痕！", "治理已记录", MessageBoxButton.OK, MessageBoxImage.Information);
-                    await RefreshAllAsync();
+                    string op = CurrentUser.RealName ?? "IT管理员";
+                    bool ok = await _engine.ApplyGraduatedGovernanceAsync(item.SwNo, item.Tier, op);
+                    if (ok)
+                    {
+                        MessageBox.Show($"设备【{item.SwNo}】已按【{item.TierName}】执行治理动作与审计留痕！", "治理已记录", MessageBoxButton.OK, MessageBoxImage.Information);
+                        await RefreshAllAsync();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnExecuteDormancyTier_Click", ex);
+                    MessageBox.Show("执行失联治理动作失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -758,9 +861,14 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show($"成功为 {count} 台终端办理静默自动过户并同步部门！", "过户成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 await RefreshAllAsync();
             }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnApplySilentHandover_Click", ex);
+                MessageBox.Show("静默过户失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
             finally
             {
-                BtnApplySilentHandover.IsEnabled = true;
+                BtnApplySilentHandover.IsEnabled = CurrentUser.CanEditAssets;
             }
         }
 
@@ -828,6 +936,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnResetBaseline_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可重置黄金基线。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var selected = DgvTamperDetection.SelectedItem as TamperDetectionResult;
             if (selected == null)
             {
@@ -843,16 +956,24 @@ namespace ITAssetManager.Wpf
 
             if (confirm != MessageBoxResult.Yes) return;
 
-            string op = CurrentUser.RealName ?? "系统管理员";
-            bool ok = await GoldenBaselineTamperDetectionService.Instance.ResetBaselineFromCurrentHardwareAsync(selected.SwNo, op, "管理员手动确认新基线");
-            if (ok)
+            try
             {
-                MessageBox.Show($"设备【{selected.SwNo}】黄金基线已成功重置！已解除状态锁定。", "基线更新成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                await RefreshAllAsync();
+                string op = CurrentUser.RealName ?? "系统管理员";
+                bool ok = await GoldenBaselineTamperDetectionService.Instance.ResetBaselineFromCurrentHardwareAsync(selected.SwNo, op, "管理员手动确认新基线");
+                if (ok)
+                {
+                    MessageBox.Show($"设备【{selected.SwNo}】黄金基线已成功重置！已解除状态锁定。", "基线更新成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await RefreshAllAsync();
+                }
+                else
+                {
+                    MessageBox.Show("基线重置失败！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                MessageBox.Show("基线重置失败！", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnResetBaseline_Click", ex);
+                MessageBox.Show("重置黄金基线失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -889,9 +1010,14 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show($"成功对 {count} 台硬件异动终端执行【配置异动】安全锁死！", "锁定生效", MessageBoxButton.OK, MessageBoxImage.Information);
                 await RefreshAllAsync();
             }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnLockTamper_Click", ex);
+                MessageBox.Show("安全锁定失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
             finally
             {
-                BtnLockTamper.IsEnabled = true;
+                BtnLockTamper.IsEnabled = CurrentUser.CanEditAssets;
             }
         }
 
@@ -985,9 +1111,14 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show($"已成功派发 {count} 份预防性维保工单！已核查可用备件库存并写入工单处置建议。", "派单成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 await RefreshAllAsync();
             }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnDispatchHealthWorkOrders_Click", ex);
+                MessageBox.Show("派发维保工单失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
             finally
             {
-                BtnDispatchHealthWorkOrders.IsEnabled = true;
+                BtnDispatchHealthWorkOrders.IsEnabled = CurrentUser.CanEditAssets;
             }
         }
 
@@ -1065,6 +1196,11 @@ namespace ITAssetManager.Wpf
 
         private async void BtnToggleLeaveExempt_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可调整休假豁免。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var selected = DgvLicenseReclaim.SelectedItem as LicenseReclaimItem;
             if (selected == null)
             {
@@ -1072,18 +1208,31 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            bool newExempt = !selected.IsOnLeaveExempt;
-            string op = CurrentUser.RealName ?? "系统管理员";
-            bool ok = await SoftwareLicenseAutoReclaimService.Instance.SetLeaveExemptionAsync(selected.SwNo, newExempt, op);
-            if (ok)
+            try
             {
-                MessageBox.Show($"设备【{selected.SwNo}】已{(newExempt ? "开启" : "解除")} HR 休假许可豁免保护！", "操作成功", MessageBoxButton.OK, MessageBoxImage.Information);
-                await LoadLicenseReclaimAsync();
+                bool newExempt = !selected.IsOnLeaveExempt;
+                string op = CurrentUser.RealName ?? "系统管理员";
+                bool ok = await SoftwareLicenseAutoReclaimService.Instance.SetLeaveExemptionAsync(selected.SwNo, newExempt, op);
+                if (ok)
+                {
+                    MessageBox.Show($"设备【{selected.SwNo}】已{(newExempt ? "开启" : "解除")} HR 休假许可豁免保护！", "操作成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    await LoadLicenseReclaimAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnToggleLeaveExempt_Click", ex);
+                MessageBox.Show("切换休假豁免状态失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private async void BtnExecuteLicenseReclaim_Click(object sender, RoutedEventArgs e)
         {
+            if (!CurrentUser.CanEditAssets)
+            {
+                MessageBox.Show("权限不足：当前只读账号不可执行软件许可回收。", "权限受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var pendingItems = _licenseReclaimItems.Where(x => x.ReclaimStatus.Contains("待释放") && !x.IsOnLeaveExempt).ToList();
             if (pendingItems.Count == 0)
             {
@@ -1116,9 +1265,14 @@ namespace ITAssetManager.Wpf
                 MessageBox.Show($"成功解绑并回收 {count} 个商业软件许可证席位！", "回收成功", MessageBoxButton.OK, MessageBoxImage.Information);
                 await LoadLicenseReclaimAsync();
             }
+            catch (Exception ex)
+            {
+                AppLogger.Error("AssetStatusGovernanceWorkbenchWindow.BtnExecuteLicenseReclaim_Click", ex);
+                MessageBox.Show("批量回收软件许可失败：" + ex.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
             finally
             {
-                BtnExecuteLicenseReclaim.IsEnabled = true;
+                BtnExecuteLicenseReclaim.IsEnabled = CurrentUser.CanEditAssets;
             }
         }
 

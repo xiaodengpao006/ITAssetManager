@@ -350,16 +350,24 @@ namespace ITAssetManager.Wpf
                 return;
             }
 
-            if (att.AttachmentId > 0)
+            try
             {
-                await _repository.DeleteAttachmentAsync(att.AttachmentId);
+                if (att.AttachmentId > 0)
+                {
+                    await _repository.DeleteAttachmentAsync(att.AttachmentId);
+                }
+                else
+                {
+                    _newAttachments.RemoveAll(x => x.FileName == att.FileName);
+                }
+                _attachments.Remove(att);
+                lblSaveStatus.Text = $"已移除附件：{att.FileName}";
             }
-            else
+            catch (Exception ex)
             {
-                _newAttachments.RemoveAll(x => x.FileName == att.FileName);
+                AppLogger.Error("KnowledgeEditWindow.BtnDeleteAttachment_Click", ex);
+                MessageBox.Show("删除附件失败：" + ex.Message, "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-            _attachments.Remove(att);
-            lblSaveStatus.Text = $"已移除附件：{att.FileName}";
         }
 
         private void BtnViewImage_Click(object sender, RoutedEventArgs e)
